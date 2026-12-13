@@ -1,0 +1,107 @@
+// Pure run-out / change-cycle prediction. No I/O, fully unit-tested.
+
+export const DAY_MS = 86_400_000;
+
+export type Item = {
+  id: string;
+  name: string;
+  icon: string; // Ionicons name
+  unit: string;
+  qty: number;
+  minQty: number;
+  /** Average units consumed per day. Optional if changeEveryDays is set. */
+  usagePerDay?: number;
+  /** Device-style items (sensor, pump site, lancet…): replaced every N days. */
+  changeEveryDays?: number;
+  lastChangedAt?: number; // epoch ms
+  expiresAt?: number; // epoch ms
+  /** Warn this many days before something is due. */
+  leadDays: number;
+  createdAt: number;
+};
+
+export type Level = 'ok' | 'soon' | 'now';
+export type Reason = 'low' | 'runout' | 'change' | 'expiry';
+
+export type Status = {
+  level: Level;
+  reason: Reason | null;
+  /** Days of stock left at current usage, or null if usage is unknown. */
+  daysLeft: number | null;
+  runOutAt: number | null;
+  nextChangeAt: number | null;
+  /** Earliest of run-out, next change and expiry. */
+  dueAt: number | null;
+  /** When the earliest warning should fire, or null. */
+  alertAt: number | null;
+};
+
+export function effectiveUsage(item: Pick<Item, 'usagePerDay' | 'changeEveryDays'>): number | null {
+  if (item.usagePerDay && item.usagePerDay > 0) return item.usagePerDay;
+  if (item.changeEveryDays && item.changeEveryDays > 0) return 1 / item.changeEveryDays;
+  return null;
+}
+
+export function status(item: Item, now: number = Date.now()): Status {
+  const usage = effectiveUsage(item);
+  const qty = Math.max(0, item.qty);
+  const daysLeft = usage ? qty / usage : null;
+  const runOutAt = daysLeft !== null ? now + daysLeft * DAY_MS : null;
+  const nextChangeAt =
+    item.changeEveryDays && item.lastChangedAt
+      ? item.lastChangedAt + item.changeEveryDays * DAY_MS
+      : null;
+
+  // Each deadline has its own warning window: restock/expiry use leadDays,
+  // a device change only warns shortly before (≤ 1 day, ≤ ¼ of the cycle).
+  const deadlines: { at: number; alertAt: number; reason: Reason }[] = [];
+  const lead = item.leadDays * DAY_MS;
+  if (runOutAt !== null) deadlines.push({ at: runOutAt, alertAt: runOutAt - lead, reason: 'runout' });
+  if (nextChangeAt !== null && item.changeEveryDays) {
+    const changeLead = Math.min(DAY_MS, (item.changeEveryDays * DAY_MS) / 4);
+    deadlines.push({ at: nextChangeAt, alertAt: nextChangeAt - changeLead, reason: 'change' });
+  }
+  if (item.expiresAt) deadlines.push({ at: item.expiresAt, alertAt: item.expiresAt - lead, reason: 'expiry' });
+
+  const byDue = [...deadlines].sort((a, b) => a.at - b.at);
+  const byAlert = [...deadlines].sort((a, b) => a.alertAt - b.alertAt);
+  const dueAt = byDue[0]?.at ?? null;
+  const alertAt = byAlert[0]?.alertAt ?? null;
+
+  let level: Level = 'ok';
+  let reason: Reason | null = null;
+  if (byDue[0] && byDue[0].at <= now) {
+    level = 'now';
+    reason = byDue[0].reason;
+  } else if (qty <= item.minQty) {
+    level = qty === 0 ? 'now' : 'soon';
+    reason = 'low';
+  } else if (byAlert[0] && byAlert[0].alertAt <= now) {
+    level = 'soon';
+    reason = byAlert[0].reason;
+  }
+
+  return { level, reason, daysLeft, runOutAt, nextChangeAt, dueAt, alertAt };
+}
+
+/** 0..1 fill for the ring: share of the lead window still ahead (1 = plenty). */
+export function fill(item: Item, now: number = Date.now()): number {
+  const s = status(item, now);
+  if (s.dueAt === null) return item.qty > item.minQty ? 1 : 0;
+  const horizon = Math.max(item.leadDays * 3, 7) * DAY_MS;
+  return Math.min(1, Math.max(0, (s.dueAt - now) / horizon));
+}
+
+export function sortByUrgency(items: Item[], now: number = Date.now()): Item[] {
+  const rank: Record<Level, number> = { now: 0, soon: 1, ok: 2 };
+  return [...items].sort((a, b) => {
+    const sa = status(a, now);
+    const sb = status(b, now);
+    if (rank[sa.level] !== rank[sb.level]) return rank[sa.level] - rank[sb.level];
+    return (sa.dueAt ?? Infinity) - (sb.dueAt ?? Infinity);
+  });
+}
+
+export function daysUntil(ts: number, now: number = Date.now()): number {
+  return Math.ceil((ts - now) / DAY_MS);
+}

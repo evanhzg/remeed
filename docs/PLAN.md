@@ -1,0 +1,132 @@
+# remeed — build plan
+
+> *re* + *remed(y)* + *meed* (the old word for a reward you earned). It's a daily app built around widgets and alerts for stock, care, plans and family.
+
+## 1. Product in one screen
+
+**4 tabs + 1 button.** Short labels, icons first, every action reachable in at most 2 taps.
+
+| Tab | What it shows |
+|---|---|
+| **Today** | What's due, what's running low, upcoming appointments, a "you're missing X" card |
+| **Stock** | Inventories (personal and shared). Each item is a card with a big **−1 / +1** and a days-left ring |
+| **Plan** | Calendar (day/week/month) mixing remeed events, Google and Proton. Tasks and lists live here too |
+| **Talk** | Private and group threads. Any thread can be pinned to an item, an appointment or a list |
+| **＋** | Quick add: item, task, appointment, list entry, note-to-self |
+
+Desktop uses the same app with a sidebar and 2–3 panes (list | detail | thread). Mobile uses a bottom bar and sheets.
+
+## 2. Key decisions (recommended)
+
+| Topic | Choice | Why |
+|---|---|---|
+| App framework | **Expo (React Native) + react-native-web**, TypeScript, Expo Router | One codebase for iOS, Android and web/desktop. Native widgets are possible through config plugins |
+| Desktop | Installable **PWA** at `tools.evanhz.fr/remeed` (or `remeed.evanhz.fr`). Tauri wrapper later if needed | Free, no store |
+| Backend | **Supabase** (Postgres, Auth, Realtime, Storage, Edge Functions, pg_cron) | Free tier. Row-level security handles sharing. Realtime handles chat and shared lists. Can be self-hosted later |
+| Offline | expo-sqlite cache + outbox sync (v1). PowerSync if needed (v2) | Must work in a pharmacy with no signal |
+| Notifications | Expo Push (free), local scheduled notifications, Web Push for the PWA | |
+| Styling | Tamagui or NativeWind with design tokens taken from monid.ai | |
+| i18n | FR + EN from day 1 | |
+| Suggestions | Rule templates per condition (deterministic, editable). No LLM in v1 | Predictable and private. Not medical advice |
+
+### Widgets, staying free
+- **Android:** native home-screen widget through `react-native-android-widget` (an Expo plugin). It shows low-stock items, the next appointment and **−1 buttons**. Distributed free as an APK on GitHub Releases and later on F-Droid or Play.
+- **iOS:** WidgetKit + App Intents (interactive buttons, iOS 17+), through `expo-apple-targets`. **Limit:** installing a native iOS app for free means re-signing it every 7 days with a free Apple ID (via SideStore or AltStore). TestFlight and the App Store need the $99/yr developer account.
+  - **Free fallback (no developer account):** install the PWA on the home screen (web push works on iOS 16.4+) and use a **Scriptable** widget (a free third-party app) that reads a per-user signed JSON endpoint and opens deep links for −1 / restock. A ready-made script ships with remeed.
+- Lock-screen and quick-tile actions (Android Quick Settings tile, iOS Shortcuts actions) come in v2.
+
+### Calendars
+- **Google Calendar:** full 2-way sync through OAuth plus incremental sync tokens and push channels.
+- **Proton Calendar:** Proton has **no public API or CalDAV**. What's possible:
+  1. Proton → remeed: paste Proton's *share link* (ICS), read-only, polled.
+  2. remeed → Proton: remeed serves a private **ICS feed URL** that Proton subscribes to.
+  
+  This is a 2-way bridge but not a live edit. Revisit if Proton ships an API.
+
+## 3. Data model (Postgres)
+
+```
+profiles        id, user_id?, name, avatar, birthdate      -- a person: me, a child, a parent (managed profiles allowed)
+groups          id, name, kind(family|custom)              -- "Family", "Grandma's care"
+memberships     group_id, user_id, role(owner|editor|viewer), alert_opt_in
+conditions      id, profile_id, type(diabetes_t1|…|custom), since, notes
+inventories     id, owner_profile_id, group_id?, name, icon
+items           id, inventory_id, name, unit, qty, min_qty,
+                usage_per_day, change_every_days?,          -- e.g. CGM 14 d, pump site 3 d
+                last_changed_at?, expires_at?, lead_days,   -- alert N days before run-out/change
+                prescription_id?, barcode?
+stock_moves     id, item_id, delta, reason(use|restock|change|correct), by_user, at
+prescriptions   id, profile_id, specialist_id, renews_at, items[]
+specialists     id, profile_id?, group_id?, name, specialty, phone, address, url
+appointments    id, profile_id, specialist_id, starts_at, ends_at, status, notes, thread_id?
+care_rules      id, condition_type, specialty|item_kind, every_days, label   -- suggestion templates
+lists           id, owner, group_id?, kind(todo|grocery|custom), name
+list_entries    id, list_id, text, qty?, done, assignee?, due?, rrule?, item_link?
+tasks           (= list_entries with due/rrule; one table)
+alerts          id, target(item|appt|task|rx), rule, fire_at, channels, audience(me|group|users[]), state
+threads         id, title, group_id?, members[], linked_type?, linked_id?, self_note bool
+messages        id, thread_id, author, body, attachments[], at
+cal_accounts    id, user_id, provider(google|ics_in), tokens/enc, sync_token, url
+events          id, source(remeed|google|ics), ext_id, profile_id?, starts_at, ends_at, rrule, linked_type/id
+widget_tokens   id, user_id, scope, hash           -- signed read/act tokens for widgets/Scriptable
+```
+
+RLS rule: a row is visible if you own it, or if you are a member of its `group_id`, or if you are listed in `members[]`. All sharing goes through groups and threads.
+
+**Run-out math:** `days_left = qty / usage_per_day` and `next_change = last_changed_at + change_every_days`. An alert is set for `min(run_out, next_change, expires_at) − lead_days`. When a prescription is linked, a "renew prescription" task is added before the stock runs out.
+
+**Suggestions engine:** for each condition, compare `care_rules` against the last appointment of that specialty and suggest anything overdue or missing. Example for type 1 diabetes: endocrinologist every 3 months, HbA1c every 3 months, ophthalmologist yearly, dentist yearly, podiatrist yearly. Every rule is editable and labelled "reminder, not medical advice". Generic templates (dentist, GP check-up) apply to anyone.
+
+## 4. Build steps, with model and effort
+
+Effort = the `/effort` level to run that step at. Size: S < ½ day, M ≈ 1–2 days, L ≈ 3–5 days (agent + review).
+
+| # | Step | Model | Effort | Size |
+|---|---|---|---|---|
+| 0 | Capture the monid.ai design: tokens (colors, type, radii, shadows, buttons) → `tokens.ts` + a style board | Opus 5.5 | medium | S |
+| 1 | Clickable prototype of the 4 tabs + quick add + widget mockups (mobile and desktop), validated before code | Opus 5.5 | high | M |
+| 2 | Monorepo scaffold: Expo app, `packages/ui` (tokens/components), `supabase/`, CI (lint, typecheck, test), EAS config | Sonnet 5.5 | medium | S |
+| 3 | DB schema, migrations, **RLS policies + policy tests** | Opus 5.5 | high | M |
+| 4 | Auth (email magic link + Google), profiles, groups, invites by link/QR | Sonnet 5.5 | high | M |
+| 5 | UI kit: card, ring, stepper, sheet, list row, empty states, dark/light | Sonnet 5.5 | medium | M |
+| 6 | Inventory: items, −1/+1, change cycles, barcode scan, history | Sonnet 5.5 | high | L |
+| 7 | Run-out / change prediction + prescription linkage (pure functions, unit-tested) | Opus 5.5 | medium | S |
+| 8 | Lists: TODO, groceries, shared, realtime, recurrence (RRULE), "add low stock to groceries" | Sonnet 5.5 | medium | M |
+| 9 | Medical: conditions, specialists, appointments, prescriptions | Sonnet 5.5 | medium | M |
+| 10 | Suggestions engine + care-rule templates (FR/EN) | Opus 5.5 | high | M |
+| 11 | Alert engine: pg_cron → Edge Function → push/local/web-push, family fan-out, quiet hours, snooze, escalation if unacknowledged | Opus 5.5 | high | L |
+| 12 | Today screen (combines everything) | Sonnet 5.5 | medium | S |
+| 13 | Calendar view (day/week/month/agenda), drag to reschedule on desktop | Sonnet 5.5 | high | L |
+| 14 | Google Calendar 2-way sync (OAuth, sync tokens, watch channels, conflict rules) | Opus 5.5 | high | L |
+| 15 | Proton bridge: ICS import poller + private ICS export feed | Sonnet 5.5 | medium | S |
+| 16 | Chats: threads, group/private/self-notes, link to item/appt/list, attachments, unread badges | Sonnet 5.5 | high | L |
+| 17 | Offline cache + outbox sync + conflict handling | Opus 5.5 | high | M |
+| 18 | Android widget (list + −1 buttons + next appointment) | Opus 5.5 | high | M |
+| 19 | iOS WidgetKit + interactive App Intents (App Group shared storage) | Opus 5.5 | xhigh | L |
+| 20 | Free iOS fallback: widget JSON endpoint + Scriptable script + deep links | Sonnet 5.5 | low | S |
+| 21 | PWA build + deploy on tools.evanhz.fr (service worker, web push, install prompt) | Sonnet 5.5 | medium | S |
+| 22 | i18n strings, fixtures, seed data, store texts | Haiku 5.5 | low | S |
+| 23 | E2E tests: Playwright (web) + Maestro (mobile) for the core flows | Sonnet 5.5 | medium | M |
+| 24 | Security and privacy review: RLS, tokens, encryption of calendar tokens, GDPR art. 9 health data (export/delete account, consent) | Opus 5.5 | xhigh (`/security-review` + `/code-review high`) | M |
+| 25 | Release: APK on GitHub Releases (later F-Droid/Play), SideStore guide, optional TestFlight | Sonnet 5.5 | low | S |
+
+**Rule of thumb:** use Opus for anything touching security, sync, time and date math, native widgets or health content. Use Sonnet for screens and CRUD. Use Haiku for text and data chores.
+
+## 5. Milestones
+
+1. **M1, "Stock" (steps 0–7, 12, 21):** usable daily on the web and phone. Stock, −1, run-out alerts.
+2. **M2, "Family" (8, 9, 11, 16):** shared lists and inventories, family alerts, chats.
+3. **M3, "Plan" (10, 13–15):** calendar, Google/Proton, suggestions.
+4. **M4, "Widgets" (17–20, 25):** offline, Android and iOS widgets, release.
+5. **M5, "Harden" (22–24):** tests, security, GDPR.
+
+## 6. Risks and limits to know now
+- **iOS for free:** native widgets mean re-signing every 7 days. The Scriptable + PWA route is the zero-cost path.
+- **Proton:** no true 2-way sync until Proton offers an API.
+- **Health data in France:** fine for personal and family use. Opening it to the public commercially means health-data hosting rules (HDS certification) and a DPO/consent review.
+- **Push on web/iOS** only works once the PWA is installed to the home screen.
+
+## 7. Needed from you
+- **Repo:** which repository hosts tools.evanhz.fr? It isn't attached to this session. Or should remeed get its own repo?
+- **Design reference:** monid.ai is blocked by this session's network, so the design step needs that host allowed, or screenshots of the page.
+- **Apple developer account:** $99/yr or not? This decides the iOS widget route.
