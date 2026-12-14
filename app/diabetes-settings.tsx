@@ -1,8 +1,9 @@
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Chip } from '@/components/diabetes';
-import { Button, Eyebrow, Field, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
+import { Body, Button, Eyebrow, Field, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
+import { BLOCKS, type Block, type BolusSettings, isComplete } from '@/lib/bolus';
 import { formatGlucose, fromUnit, isPlausible, parseNumber, type Settings, type Unit } from '@/lib/diabetes';
 import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
 import { num, t } from '@/lib/i18n';
@@ -11,6 +12,23 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/follo
 const KEYS = ['veryLow', 'low', 'high', 'veryHigh'] as const;
 type Key = (typeof KEYS)[number];
 const LABELS: Record<Key, string> = { veryLow: t.veryLowTarget, low: t.lowTarget, high: t.highTarget, veryHigh: t.veryHighTarget };
+
+function bolusTexts(b: BolusSettings, unit: Unit) {
+  const text = (v: number | undefined) => (v === undefined || !Number.isFinite(v) ? '' : num(v));
+  const glucose = (v: number | undefined) => (v === undefined ? '' : num(formatGlucose(v, unit)));
+  return {
+    enabled: b.enabled,
+    acknowledged: b.acknowledged,
+    icr: text(b.icr),
+    blockIcr: Object.fromEntries(BLOCKS.map((k) => [k, text(b.blockIcr[k])])) as Record<Block, string>,
+    blockStarts: Object.fromEntries(BLOCKS.map((k) => [k, text(b.blockStarts[k])])) as Record<Block, string>,
+    isf: glucose(b.isf),
+    target: glucose(b.target),
+    actionHours: text(b.actionHours),
+    step: b.step,
+    maxBolus: text(b.maxBolus),
+  };
+}
 
 export default function DiabetesSettings() {
   return useDiabetesReady() ? <Form /> : null;
@@ -42,11 +60,45 @@ function Form() {
     if (next === unit) return;
     const current = valid ? values : settings;
     setTargets(texts(next, current));
+    const isf = glucoseValue('isf');
+    const target = glucoseValue('target');
+    const converted = bolusTexts({ ...bolus, isf, target }, next);
+    set({ isf: converted.isf, target: converted.target });
     setUnit(next);
   };
 
+  const bolus = useDiabetes((s) => s.bolus);
+  const [draft, setDraft] = useState(() => bolusTexts(bolus, settings.unit));
+  const set = (patch: Partial<typeof draft>) => setDraft({ ...draft, ...patch });
+  // Like the targets: an untouched glucose-unit value keeps its exact stored number.
+  const glucoseValue = (k: 'isf' | 'target') => {
+    if (draft[k] === bolusTexts(bolus, unit)[k]) return bolus[k];
+    const n = parseNumber(draft[k]);
+    return n === undefined ? undefined : fromUnit(n, unit);
+  };
+  const nextBolus: BolusSettings = {
+    enabled: draft.enabled,
+    acknowledged: draft.acknowledged,
+    icr: parseNumber(draft.icr),
+    blockIcr: Object.fromEntries(
+      // Text that is not a number becomes 0, which fails validation instead of being dropped.
+      BLOCKS.filter((b) => draft.blockIcr[b].trim()).map((b) => [b, parseNumber(draft.blockIcr[b]) ?? 0]),
+    ),
+    blockStarts: Object.fromEntries(BLOCKS.map((b) => [b, parseNumber(draft.blockStarts[b]) ?? -1])) as Record<Block, number>,
+    isf: glucoseValue('isf'),
+    target: glucoseValue('target'),
+    actionHours: parseNumber(draft.actionHours) ?? 0,
+    step: draft.step,
+    maxBolus: parseNumber(draft.maxBolus) ?? 0,
+    updatedAt: new Date().toISOString(),
+  };
+  const bolusOk = !draft.enabled || (draft.acknowledged && isComplete(nextBolus));
+  const canSave = valid && bolusOk;
+
   const save = () => {
-    if (!valid) return;
+    if (!canSave) return;
+    // Switching it off keeps the saved parameters.
+    useDiabetes.getState().setBolus(draft.enabled ? nextBolus : { enabled: false });
     const patch: Partial<Settings> = { ...values, unit, rapidName: rapidName.trim(), basalName: basalName.trim() };
     setSettings(patch);
     close();
@@ -77,7 +129,53 @@ function Form() {
         <Field label={t.rapidName} value={rapidName} onChangeText={setRapidName} />
         <Field label={t.basalName} value={basalName} onChangeText={setBasalName} />
       </Row>
-      <Button icon="checkmark" label={t.save} onPress={save} disabled={!valid} style={{ opacity: valid ? 1 : 0.4 }} />
+
+      <Eyebrow>{t.bolus.title}</Eyebrow>
+      <Muted>{t.bolus.intro}</Muted>
+      <Row style={{ gap: space.sm }}>
+        <Chip label={t.bolus.off} on={!draft.enabled} onPress={() => set({ enabled: false })} />
+        <Chip label={t.bolus.on} on={draft.enabled} onPress={() => set({ enabled: true })} />
+      </Row>
+      {draft.enabled && (
+        <>
+          <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+            <Field label={t.bolus.icr} value={draft.icr} inputMode="decimal" onChangeText={(icr) => set({ icr })} />
+            <Field label={t.bolus.isf(unit)} value={draft.isf} inputMode="decimal" onChangeText={(isf) => set({ isf })} />
+            <Field label={t.bolus.target(unit)} value={draft.target} inputMode="decimal" onChangeText={(target) => set({ target })} />
+            <Field label={t.bolus.duration} value={draft.actionHours} inputMode="decimal" onChangeText={(actionHours) => set({ actionHours })} />
+            <Field label={t.bolus.max} value={draft.maxBolus} inputMode="decimal" onChangeText={(maxBolus) => set({ maxBolus })} />
+          </Row>
+          <Eyebrow>{t.bolus.step}</Eyebrow>
+          <Row style={{ gap: space.sm }}>
+            {([0.5, 1] as const).map((s) => (
+              <Chip key={s} label={`${num(s)} U`} on={draft.step === s} onPress={() => set({ step: s })} />
+            ))}
+          </Row>
+          <Eyebrow>{t.bolus.perBlock}</Eyebrow>
+          {BLOCKS.map((b) => (
+            <Row key={b} style={{ alignItems: 'flex-end' }}>
+              <Field
+                label={t.bolus.blockIcr(t.bolus.blocks[b])}
+                value={draft.blockIcr[b]}
+                inputMode="decimal"
+                onChangeText={(v) => set({ blockIcr: { ...draft.blockIcr, [b]: v } })}
+              />
+              <Field
+                label={t.bolus.blockStart(t.bolus.blocks[b])}
+                value={draft.blockStarts[b]}
+                inputMode="numeric"
+                onChangeText={(v) => set({ blockStarts: { ...draft.blockStarts, [b]: v } })}
+              />
+            </Row>
+          ))}
+          <Body>{t.bolus.ack}</Body>
+          <Row style={{ gap: space.sm }}>
+            <Chip label={`${draft.acknowledged ? '✓ ' : ''}${t.bolus.accept}`} on={draft.acknowledged} onPress={() => set({ acknowledged: !draft.acknowledged })} />
+          </Row>
+          {!bolusOk && <Muted style={{ color: c.danger }}>{t.bolus.incomplete}</Muted>}
+        </>
+      )}
+      <Button icon="checkmark" label={t.save} onPress={save} disabled={!canSave} style={{ opacity: canSave ? 1 : 0.4 }} />
     </Screen>
   );
 }
