@@ -10,7 +10,7 @@ import { t } from '@/lib/i18n';
 const TABS: { href: '/' | '/stock' | '/plan' | '/follow'; label: string; icon: IconName; iconOn: IconName }[] = [
   { href: '/', label: t.today, icon: 'sunny-outline', iconOn: 'sunny' },
   { href: '/stock', label: t.stock, icon: 'cube-outline', iconOn: 'cube' },
-  { href: '/plan', label: t.plan, icon: 'calendar-clear-outline', iconOn: 'calendar-clear' },
+  { href: '/plan', label: t.plan, icon: 'notifications-outline', iconOn: 'notifications' },
   { href: '/follow', label: t.follow, icon: 'pulse-outline', iconOn: 'pulse' },
 ];
 

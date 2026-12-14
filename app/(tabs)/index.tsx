@@ -2,6 +2,7 @@ import { type Href, router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 import { GlucosePanel } from '@/components/GlucosePanel';
+import { TodayReminders } from '@/components/TodayReminders';
 import { ItemCard } from '@/components/ItemCard';
 import { Button, Empty, Eyebrow, Mark, Mono, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
 import { Logo } from '@/components/Logo';
@@ -38,6 +39,7 @@ export default function Today() {
       </Row>
 
       <GlucosePanel />
+      <TodayReminders />
 
       <Title>
         {count === 0 ? t.allGood : <>{t.stock}, <Mark>{count}</Mark></>}
