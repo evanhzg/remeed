@@ -69,5 +69,10 @@ jobs:
           TARGET: ${{ secrets.VPS_PATH }}
         run: |
           case "$TARGET" in */remeed|*/remeed/) ;; *) echo "::error::VPS_PATH must end in /remeed"; exit 1;; esac
-          rsync -az --delete -e "ssh -i ~/.ssh/id_deploy -p $PORT -o StrictHostKeyChecking=yes" \
-            dist/ "$USER@$HOST:${TARGET%/}/"
+          # The VPS sometimes drops a first connection from GitHub's runners: retry before failing.
+          for i in 1 2 3; do
+            rsync -az --delete -e "ssh -i ~/.ssh/id_deploy -p $PORT -o StrictHostKeyChecking=yes -o ConnectTimeout=20" \
+              dist/ "$USER@$HOST:${TARGET%/}/" && exit 0
+            echo "rsync attempt $i failed, retrying in 15 s"; sleep 15
+          done
+          exit 1
