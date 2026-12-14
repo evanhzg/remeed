@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { type BolusSettings, DEFAULT_BOLUS } from './bolus';
 import { classify, DEFAULT_SETTINGS, type Entry, type InsulinType, RECHECK_MINUTES, type Settings } from './diabetes';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -9,6 +10,8 @@ const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(
 type State = {
   entries: Entry[];
   settings: Settings;
+  /** Bolus calculator. Its own top-level key, so logs saved before it load with the default (off). */
+  bolus: BolusSettings;
   lastInsulin: InsulinType;
   /** When to check again after a low (ISO), or null. */
   recheckAt: string | null;
@@ -16,6 +19,7 @@ type State = {
   update: (id: string, patch: Partial<Entry>) => void;
   remove: (id: string) => void;
   setSettings: (patch: Partial<Settings>) => void;
+  setBolus: (patch: Partial<BolusSettings>) => void;
   clearRecheck: () => void;
 };
 
@@ -24,6 +28,7 @@ export const useDiabetes = create<State>()(
     (set, get) => ({
       entries: [],
       settings: DEFAULT_SETTINGS,
+      bolus: DEFAULT_BOLUS,
       lastInsulin: 'rapid',
       recheckAt: null,
       add: (list) => {
@@ -48,6 +53,7 @@ export const useDiabetes = create<State>()(
       update: (id, patch) => set({ entries: get().entries.map((e) => (e.id === id ? { ...e, ...patch } : e)) }),
       remove: (id) => set({ entries: get().entries.filter((e) => e.id !== id) }),
       setSettings: (patch) => set({ settings: { ...get().settings, ...patch } }),
+      setBolus: (patch) => set({ bolus: { ...get().bolus, ...patch } }),
       clearRecheck: () => set({ recheckAt: null }),
     }),
     { name: 'remeed-diabetes', storage: createJSONStorage(() => AsyncStorage) },

@@ -1,8 +1,11 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { createElement, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BolusSuggestion } from '@/components/BolusSuggestion';
 import { Chip, clock } from '@/components/diabetes';
 import { Body, Button, Card, Eyebrow, Field, H2, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
+import { useKeyboardInset } from '@/components/useKeyboardInset';
 import { font, radius, size, space } from '@/constants/theme';
 import {
   classify,
@@ -30,16 +33,20 @@ const OFFSETS = [
 ];
 
 export default function Log() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, insulin } = useLocalSearchParams<{ id?: string; insulin?: string }>();
+  const preset = insulin === 'basal' || insulin === 'rapid' ? insulin : undefined;
   const ready = useDiabetesReady();
   const entry = useDiabetes((s) => s.entries.find((e) => e.id === id));
   if (!ready) return null;
-  return <LogForm key={entry?.id ?? 'new'} entry={entry} />;
+  return <LogForm key={entry?.id ?? `new-${preset ?? ''}`} entry={entry} preset={preset} />;
 }
 
-function LogForm({ entry }: { entry?: Entry }) {
+function LogForm({ entry, preset }: { entry?: Entry; preset?: InsulinType }) {
   const c = usePalette();
   const settings = useDiabetes((s) => s.settings);
+  const bolusOn = useDiabetes((s) => s.bolus.enabled);
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardInset();
   const { add, update, remove } = useDiabetes.getState();
   const initial = (kind: Kind) => {
     if (entry?.kind !== kind) return '';
@@ -49,7 +56,7 @@ function LogForm({ entry }: { entry?: Entry }) {
   const [glucose, setGlucose] = useState(() => initial('glucose'));
   const [carbs, setCarbs] = useState(() => initial('carbs'));
   const [units, setUnits] = useState(() => initial('insulin'));
-  const [insulin, setInsulin] = useState<InsulinType>(() => entry?.insulin ?? useDiabetes.getState().lastInsulin);
+  const [insulin, setInsulin] = useState<InsulinType>(() => entry?.insulin ?? preset ?? useDiabetes.getState().lastInsulin);
   const [tag, setTag] = useState<Tag | undefined>(entry?.tag);
   const [note, setNote] = useState(entry?.note ?? '');
   const [offset, setOffset] = useState(0);
@@ -105,80 +112,112 @@ function LogForm({ entry }: { entry?: Entry }) {
     );
   }
 
+  // The suggestion is for a dose taken now: not for edits or readings logged well after the fact.
+  const recent = custom ? Date.now() - custom.getTime() <= 30 * 60_000 : offset <= 30;
+  const typed = (text: string) => (text.trim() ? (parseNumber(text) ?? NaN) : undefined);
+  const carbsValue = typed(carbs);
+  const glucoseTyped = typed(glucose);
+  const glucoseValue = glucoseTyped === undefined ? undefined : fromUnit(glucoseTyped, settings.unit);
+  const suggest = bolusOn && !entry && recent && (carbsValue !== undefined || glucoseValue !== undefined);
+
   const show = (kind: Kind) => !entry || entry.kind === kind;
   const big = { fontSize: 32, minHeight: 68, fontFamily: font.monoMedium };
 
   return (
-    <Screen>
-      <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
-        <Button variant="ghost" icon="close" accessibilityLabel={t.close} onPress={close} />
-        <Title style={{ flex: 1, fontSize: 28, lineHeight: 34 }}>{entry ? t.editLog : t.newLog}</Title>
-        <Button icon="checkmark" label={t.save} onPress={save} disabled={!canSave} style={{ opacity: canSave ? 1 : 0.4, paddingHorizontal: space.md }} />
-      </Row>
+    <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={{ flex: 1, backgroundColor: c.bg }}>
+      <Screen>
+        <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
+          <Button variant="ghost" icon="close" accessibilityLabel={t.close} onPress={close} />
+          <Title style={{ flex: 1, fontSize: 28, lineHeight: 34 }}>{entry ? t.editLog : t.newLog}</Title>
+        </Row>
 
-      {show('glucose') && (
+        {show('glucose') && (
+          <Row>
+            <Field label={`${t.glucose} (${settings.unit})`} value={glucose} onChangeText={setGlucose} inputMode="decimal" autoFocus={!entry && preset !== 'basal'} onSubmitEditing={save} style={big} />
+          </Row>
+        )}
+        <Row style={{ alignItems: 'flex-end' }}>
+          {show('carbs') && <Field label={`${t.carbs} (g)`} value={carbs} onChangeText={setCarbs} inputMode="decimal" onSubmitEditing={save} style={big} />}
+          {show('insulin') && <Field label={`${t.insulin} (U)`} value={units} onChangeText={setUnits} inputMode="decimal" autoFocus={!entry && preset === 'basal'} onSubmitEditing={save} style={big} />}
+        </Row>
+        {suggest && (
+          <BolusSuggestion
+            carbs={carbsValue}
+            glucose={glucoseValue}
+            onUse={(value) => {
+              setUnits(num(value));
+              setInsulin('rapid');
+            }}
+          />
+        )}
+        {show('insulin') && (
+          <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+            {(['rapid', 'basal'] as const).map((k) => {
+              const name = k === 'rapid' ? settings.rapidName : settings.basalName;
+              return <Chip key={k} label={name ? `${t[k]} · ${name}` : t[k]} on={insulin === k} onPress={() => setInsulin(k)} />;
+            })}
+          </Row>
+        )}
+        {invalid && <Muted style={{ color: c.danger }}>{t.outOfBounds}</Muted>}
+
+        <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+          {TAGS.map((x) => (
+            <Chip key={x} label={t.tags[x]} on={activeTag === x} onPress={() => setTag(x)} />
+          ))}
+        </Row>
+
+        <View style={{ gap: space.sm }}>
+          <Eyebrow>{t.when}</Eyebrow>
+          <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+            {!entry &&
+              OFFSETS.map((o) => (
+                <Chip
+                  key={o.min}
+                  label={o.label}
+                  on={!custom && offset === o.min}
+                  onPress={() => {
+                    setOffset(o.min);
+                    setCustom(null);
+                  }}
+                />
+              ))}
+            {!entry && <Chip label={t.custom_time} on={!!custom} onPress={() => setCustom(when())} />}
+          </Row>
+          {custom && <TimePicker value={custom} onChange={setCustom} />}
+          {future && <Muted style={{ color: c.danger }}>{t.futureTime}</Muted>}
+        </View>
+
         <Row>
-          <Field label={`${t.glucose} (${settings.unit})`} value={glucose} onChangeText={setGlucose} inputMode="decimal" autoFocus={!entry} onSubmitEditing={save} style={big} />
+          <Field label={t.note} value={note} onChangeText={setNote} onSubmitEditing={save} enterKeyHint="done" />
         </Row>
-      )}
-      <Row style={{ alignItems: 'flex-end' }}>
-        {show('carbs') && <Field label={`${t.carbs} (g)`} value={carbs} onChangeText={setCarbs} inputMode="decimal" onSubmitEditing={save} style={big} />}
-        {show('insulin') && <Field label={`${t.insulin} (U)`} value={units} onChangeText={setUnits} inputMode="decimal" onSubmitEditing={save} style={big} />}
-      </Row>
-      {show('insulin') && (
-        <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-          {(['rapid', 'basal'] as const).map((k) => {
-            const name = k === 'rapid' ? settings.rapidName : settings.basalName;
-            return <Chip key={k} label={name ? `${t[k]} · ${name}` : t[k]} on={insulin === k} onPress={() => setInsulin(k)} />;
-          })}
-        </Row>
-      )}
-      {invalid && <Muted style={{ color: c.danger }}>{t.outOfBounds}</Muted>}
-
-      <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-        {TAGS.map((x) => (
-          <Chip key={x} label={t.tags[x]} on={activeTag === x} onPress={() => setTag(x)} />
-        ))}
-      </Row>
-
-      <View style={{ gap: space.sm }}>
-        <Eyebrow>{t.when}</Eyebrow>
-        <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-          {!entry &&
-            OFFSETS.map((o) => (
-              <Chip
-                key={o.min}
-                label={o.label}
-                on={!custom && offset === o.min}
-                onPress={() => {
-                  setOffset(o.min);
-                  setCustom(null);
-                }}
-              />
-            ))}
-          {!entry && <Chip label={t.custom_time} on={!!custom} onPress={() => setCustom(when())} />}
-        </Row>
-        {custom && <TimePicker value={custom} onChange={setCustom} />}
-        {future && <Muted style={{ color: c.danger }}>{t.futureTime}</Muted>}
+        {entry && (
+          <Button
+            variant="danger"
+            icon="trash-outline"
+            label={confirm ? t.confirmDelete : t.delete}
+            onPress={() => {
+              if (!confirm) return setConfirm(true);
+              remove(entry.id);
+              close();
+            }}
+          />
+        )}
+      </Screen>
+      {/* Pinned outside the scroll view so it stays above the keyboard. */}
+      <View
+        style={{
+          paddingHorizontal: space.lg,
+          paddingTop: space.sm,
+          paddingBottom: keyboard ? space.sm : Math.max(insets.bottom, space.md),
+          marginBottom: keyboard,
+          borderTopWidth: 1,
+          borderTopColor: c.line,
+        }}>
+        <View style={{ width: '100%', maxWidth: size.maxContent, alignSelf: 'center' }}>
+          <Button icon="checkmark" label={t.save} onPress={save} disabled={!canSave} style={{ opacity: canSave ? 1 : 0.4 }} />
+        </View>
       </View>
-
-      <Row>
-        <Field label={t.note} value={note} onChangeText={setNote} />
-      </Row>
-      <Button icon="checkmark" label={t.save} onPress={save} disabled={!canSave} style={{ opacity: canSave ? 1 : 0.4 }} />
-      {entry && (
-        <Button
-          variant="danger"
-          icon="trash-outline"
-          label={confirm ? t.confirmDelete : t.delete}
-          onPress={() => {
-            if (!confirm) return setConfirm(true);
-            remove(entry.id);
-            close();
-          }}
-        />
-      )}
-    </Screen>
+    </KeyboardAvoidingView>
   );
 }
 
