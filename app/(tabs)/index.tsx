@@ -1,10 +1,11 @@
-import { router } from 'expo-router';
+import { type Href, router } from 'expo-router';
 import { useMemo } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { GlucosePanel } from '@/components/GlucosePanel';
 import { ItemCard } from '@/components/ItemCard';
-import { Button, Empty, Eyebrow, Mark, Mono, Muted, Row, Screen, Title, useIsDesktop, usePalette } from '@/components/ui';
+import { Button, Empty, Eyebrow, Mark, Mono, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
 import { Logo } from '@/components/Logo';
-import { space } from '@/constants/theme';
+import { size, space } from '@/constants/theme';
 import { isFr, t } from '@/lib/i18n';
 import { sortByUrgency, status } from '@/lib/predict';
 import { useStore } from '@/lib/store';
@@ -12,7 +13,6 @@ import { useStore } from '@/lib/store';
 export default function Today() {
   const c = usePalette();
   const items = useStore((s) => s.items);
-  const desk = useIsDesktop();
   const { now, soon } = useMemo(() => {
     const sorted = sortByUrgency(items);
     return {
@@ -26,15 +26,22 @@ export default function Today() {
 
   return (
     <Screen>
-      <View style={{ gap: space.sm }}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <Mono style={{ color: c.muted, textTransform: 'capitalize' }}>{date}</Mono>
-          {!desk && <Logo size={36} word={false} />}
-        </Row>
-        <Title>
-          {count === 0 ? t.allGood : <>{t.today}, <Mark>{count}</Mark></>}
-        </Title>
-      </View>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Mono style={{ color: c.muted, textTransform: 'capitalize' }}>{date}</Mono>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="remeed"
+          onPress={() => router.push('/settings' as Href)}
+          style={{ minWidth: size.tap, minHeight: size.tap, alignItems: 'center', justifyContent: 'center' }}>
+          <Logo size={36} word={false} />
+        </Pressable>
+      </Row>
+
+      <GlucosePanel />
+
+      <Title>
+        {count === 0 ? t.allGood : <>{t.stock}, <Mark>{count}</Mark></>}
+      </Title>
 
       {items.length === 0 ? (
         <Empty icon="cube-outline" title={t.emptyStock} action={<Button icon="add" label={t.addFirst} onPress={() => router.push('/add')} />} />
