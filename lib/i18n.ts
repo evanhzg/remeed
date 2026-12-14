@@ -211,9 +211,80 @@ const locale = (() => {
   }
 })();
 
-export const isFr = locale.toLowerCase().startsWith('fr');
+// The choice made in Réglages (web) wins; otherwise French unless the device is in English.
+const chosen = (() => {
+  try {
+    return globalThis.localStorage?.getItem('remeed-lang');
+  } catch {
+    return null;
+  }
+})();
+
+export const isFr = chosen ? chosen === 'fr' : !locale.toLowerCase().startsWith('en');
 export const t = isFr ? fr : en;
 export const dateLocale = isFr ? 'fr-FR' : 'en-GB';
 /** French writes 5,6 rather than 5.6. */
 export const num = (v: string | number) => (isFr ? String(v).replace('.', ',') : String(v));
 export const tName = (n: string) => (isFr ? templateNamesFr[n] ?? n : n);
+
+/* ---------- Réglages ---------- */
+
+const settingsEn = {
+  title: 'Settings',
+  back: 'Back',
+  language: 'Language',
+  theme: 'Theme',
+  auto: 'Auto',
+  light: 'Light',
+  dark: 'Dark',
+  backup: 'Backup',
+  exportData: 'Export my data',
+  importData: 'Import',
+  lastExport: (date: string) => `Last export: ${date}`,
+  neverExported: 'Never exported.',
+  nudge: 'Your data lives only here. A fresh export keeps it safe.',
+  badFile: 'This file is not a remeed backup.',
+  failed: 'That did not work. Nothing else was changed.',
+  confirmImport: (date: string) => `Replace your data with the backup from ${date}?`,
+  install: 'Add to home screen',
+  installButton: 'Install the app',
+  installIos: 'In Safari: Share → Add to Home Screen.',
+  installIosData: 'The installed app has its own storage: export here first, then import there.',
+  installOther: 'Browser menu (⋮) → Install app, or Add to Home screen.',
+  erase: 'Erase all data',
+  confirmErase: 'Erase all remeed data on this device? This cannot be undone.',
+  about: 'About',
+  version: (v: string) => `remeed ${v}`,
+  localOnly: 'Data is stored only on this device.',
+};
+
+const settingsFr: typeof settingsEn = {
+  title: 'Réglages',
+  back: 'Retour',
+  language: 'Langue',
+  theme: 'Thème',
+  auto: 'Auto',
+  light: 'Clair',
+  dark: 'Sombre',
+  backup: 'Sauvegarde',
+  exportData: 'Exporter mes données',
+  importData: 'Importer',
+  lastExport: (date) => `Dernier export : ${date}`,
+  neverExported: 'Jamais exporté.',
+  nudge: "Vos données n'existent qu'ici. Un export récent les met à l'abri.",
+  badFile: "Ce fichier n'est pas une sauvegarde remeed.",
+  failed: "Ça n'a pas marché. Rien d'autre n'a été modifié.",
+  confirmImport: (date) => `Remplacer vos données par la sauvegarde du ${date} ?`,
+  install: "Installer sur l'écran d'accueil",
+  installButton: "Installer l'application",
+  installIos: "Dans Safari : Partager → Sur l'écran d'accueil.",
+  installIosData: "L'application installée a son propre stockage : exportez ici d'abord, puis importez là-bas.",
+  installOther: "Menu du navigateur (⋮) → Installer l'application, ou Ajouter à l'écran d'accueil.",
+  erase: 'Effacer toutes les données',
+  confirmErase: 'Effacer toutes les données remeed de cet appareil ? Action irréversible.',
+  about: 'À propos',
+  version: (v) => `remeed ${v}`,
+  localOnly: 'Données stockées uniquement sur cet appareil.',
+};
+
+export const ts = isFr ? settingsFr : settingsEn;

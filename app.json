@@ -27,7 +27,6 @@
       "favicon": "./assets/images/favicon.png",
       "name": "remeed",
       "shortName": "remeed",
-      "themeColor": "#0016d7",
       "backgroundColor": "#ffffff",
       "display": "standalone",
       "lang": "fr"
