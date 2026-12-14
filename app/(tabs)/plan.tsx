@@ -1,12 +1,13 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
-import { openEditor, reminderRepeat, ReminderRow } from '@/components/Reminders';
+import { openEditor, reminderRepeat, ReminderRow, runExport } from '@/components/Reminders';
+import { Platform } from 'react-native';
+import { isIos } from '@/lib/backup';
 import { Body, Button, Card, Empty, Eyebrow, Mono, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { isFr, t, tName } from '@/lib/i18n';
 import { PRESETS, type Resolved, resolve } from '@/lib/reminders';
-import { exportIcs } from '@/lib/remindersExport';
 import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
 
@@ -75,10 +76,11 @@ export default function Plan() {
       {reminders.length > 0 && (
         <View style={{ gap: space.sm }}>
           <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-            <Button variant="outline" icon="calendar-outline" label={t.exportIcs} onPress={() => exportIcs(list)} disabled={list.length === 0} />
+            <Button variant="outline" icon="calendar-outline" label={t.exportIcs} onPress={() => runExport(list)} disabled={list.length === 0} />
             <Button variant="soft" icon="add" label={t.addReminder} onPress={() => openEditor()} />
           </Row>
           <Muted>{t.calendarHint}</Muted>
+          {Platform.OS === 'web' && isIos() && <Muted style={{ fontSize: 13 }}>{t.icsIosHint}</Muted>}
         </View>
       )}
 

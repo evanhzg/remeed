@@ -61,6 +61,11 @@ export function markDone(r: Reminder) {
   useReminders.getState().update(r.id, doneOn(r, Date.now()));
 }
 
+/** Export from a tap; a failure is said out loud instead of doing nothing. */
+export function runExport(list: Resolved[], name?: string) {
+  exportIcs(list, name).catch(() => (Platform.OS === 'web' ? window.alert(t.exportFailed) : undefined));
+}
+
 export const openEditor = (id?: string) => router.push((id ? `/reminder?id=${id}` : '/reminder') as Href);
 
 export function ReminderRow({ r, compact }: { r: Resolved; compact?: boolean }) {
@@ -99,7 +104,7 @@ export function ReminderRow({ r, compact }: { r: Resolved; compact?: boolean }) 
             <Button compact variant="soft" icon="calendar-outline" label={t.doneOn} onPress={() => openEditor(r.id)} />
           ) : (
             <>
-              <Button compact variant="ghost" icon="calendar-outline" accessibilityLabel={t.addToCalendar} onPress={() => exportIcs([r], `remeed-${r.id}.ics`)} />
+              <Button compact variant="ghost" icon="calendar-outline" accessibilityLabel={t.addToCalendar} onPress={() => runExport([r], `remeed-${r.id}.ics`)} />
               {canDo && <Button compact variant="soft" icon="checkmark" label={t.markDone} onPress={() => markDone(r)} />}
             </>
           )}
