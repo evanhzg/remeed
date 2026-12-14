@@ -122,6 +122,8 @@ const en = {
   everyN: (n: number) => (n % 365 === 0 ? (n === 365 ? 'every year' : `every ${n / 365} years`) : n % 30 === 0 || n === 91 ? `every ${Math.round(n / 30.4)} months` : `every ${n} d`),
   changeOf: (name: string) => `Change: ${name}`,
   remindersOff: 'Off',
+  icsIosHint: 'In the share menu, pick “Save to Files”, then open the file and tap “Add All”. Mail or Messages to yourself work too.',
+  exportFailed: 'Export failed. Try again from Safari.',
 };
 
 const fr: typeof en = {
@@ -246,6 +248,8 @@ const fr: typeof en = {
   everyN: (n) => (n % 365 === 0 ? (n === 365 ? 'tous les ans' : `tous les ${n / 365} ans`) : n % 30 === 0 || n === 91 ? `tous les ${Math.round(n / 30.4)} mois` : `tous les ${n} j`),
   changeOf: (name) => `Changer : ${name}`,
   remindersOff: 'Désactivés',
+  icsIosHint: 'Dans le menu de partage, choisissez « Enregistrer dans Fichiers », puis ouvrez le fichier et touchez « Ajouter tout ». Mail ou Messages à vous-même marchent aussi.',
+  exportFailed: "L'export a échoué. Réessayez depuis Safari.",
 };
 
 const templateNamesFr: Record<string, string> = {
