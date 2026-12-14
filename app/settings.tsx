@@ -1,12 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
+import { type Href, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { Body, Button, Card, Eyebrow, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
 import { eraseData, exportData, isIos, pickFile, restoreData } from '@/lib/backup';
 import { LAST_EXPORT_KEY, needsBackup, parseBackup } from '@/lib/backup-format';
-import { isFr, ts } from '@/lib/i18n';
+import { isFr, tm, ts } from '@/lib/i18n';
 import { LANG_KEY, usePrefs, type ThemePref } from '@/lib/prefs';
 import { space } from '@/constants/theme';
 
@@ -93,6 +93,8 @@ export default function Settings() {
       </Card>
 
       {web && <Install />}
+
+      <Button variant="soft" icon="restaurant-outline" label={tm.title} onPress={() => router.push('/meals' as Href)} />
 
       <Card style={{ gap: space.md }}>
         {/* Changing language needs a page reload, so it is offered on web only. */}

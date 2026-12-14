@@ -420,3 +420,59 @@ const settingsFr: typeof settingsEn = {
 };
 
 export const ts = isFr ? settingsFr : settingsEn;
+
+/* ---------- Repas et aliments ---------- */
+
+const mealsEn = {
+  title: 'Meals and foods',
+  row: 'Meals',
+  addFood: 'Add a food',
+  newFood: 'New food',
+  createAndAdd: 'Create and add',
+  buildMeal: 'Build a meal',
+  foods: 'Foods',
+  meals: 'Meals',
+  name: 'Name',
+  carbsPerPortion: 'Carbs per portion (g)',
+  portion: 'Portion (optional)',
+  portionHint: '1 slice, 100 g',
+  search: 'Search',
+  noResult: 'Nothing found.',
+  done: 'Done',
+  cancel: 'Cancel',
+  confirm: 'Confirm',
+  total: (g: string) => `Total: ${g} g of carbs`,
+  lessHalf: (name: string) => `Remove half a portion of ${name}`,
+  removeName: (name: string) => `Remove ${name}`,
+  emptyTitle: 'No foods yet',
+  emptyHint: 'Add what you eat often with the carbs in one portion, here or with ＋ when logging. Then one tap adds it.',
+  checkValues: 'Check values on the packaging. A reminder, not medical advice.',
+};
+
+const mealsFr: typeof mealsEn = {
+  title: 'Repas et aliments',
+  row: 'Repas',
+  addFood: 'Ajouter un aliment',
+  newFood: 'Nouvel aliment',
+  createAndAdd: 'Créer et ajouter',
+  buildMeal: 'Composer un repas',
+  foods: 'Aliments',
+  meals: 'Repas',
+  name: 'Nom',
+  carbsPerPortion: 'Glucides par portion (g)',
+  portion: 'Portion (facultatif)',
+  portionHint: '1 tranche, 100 g',
+  search: 'Rechercher',
+  noResult: 'Aucun résultat.',
+  done: 'Terminé',
+  cancel: 'Annuler',
+  confirm: 'Confirmer',
+  total: (g) => `Total : ${g} g de glucides`,
+  lessHalf: (name) => `Retirer une demi-portion : ${name}`,
+  removeName: (name) => `Retirer : ${name}`,
+  emptyTitle: 'Aucun aliment',
+  emptyHint: 'Ajoutez ce que vous mangez souvent avec les glucides d’une portion, ici ou avec ＋ à la saisie. Un toucher suffit ensuite.',
+  checkValues: 'Valeurs à vérifier sur l’emballage. Rappel, pas un avis médical.',
+};
+
+export const tm = isFr ? mealsFr : mealsEn;

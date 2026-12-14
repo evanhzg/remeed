@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BolusSuggestion } from '@/components/BolusSuggestion';
 import { Chip, clock } from '@/components/diabetes';
+import { MealsRow } from '@/components/Meals';
 import { Body, Button, Card, Eyebrow, Field, H2, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
 import { useKeyboardInset } from '@/components/useKeyboardInset';
 import { font, radius, size, space } from '@/constants/theme';
@@ -23,6 +24,8 @@ import {
 } from '@/lib/diabetes';
 import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
 import { num, t } from '@/lib/i18n';
+import { addPortions, type Option, type Pick, round1 } from '@/lib/meals';
+import { useMeals } from '@/lib/mealsStore';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/' as Href));
 const OFFSETS = [
@@ -63,6 +66,19 @@ function LogForm({ entry, preset }: { entry?: Entry; preset?: InsulinType }) {
   const [custom, setCustom] = useState<Date | null>(() => (entry ? new Date(entry.at) : null));
   const [confirm, setConfirm] = useState(false);
   const [hypo, setHypo] = useState(false);
+  const [picks, setPicks] = useState<Pick[]>([]);
+
+  // Emptying the field by hand also forgets what was picked.
+  const typeCarbs = (text: string) => {
+    setCarbs(text);
+    if (!text.trim()) setPicks([]);
+  };
+  const addMealPortions = (o: Option, portions: number) => {
+    const next = addPortions(picks, o.id, portions);
+    const total = round1((parseNumber(carbs) ?? 0) + o.carbs * portions);
+    setPicks(next);
+    setCarbs(total > 0 ? num(total) : '');
+  };
 
   const when = () => custom ?? new Date(Date.now() - offset * 60_000);
   const activeTag = tag ?? (entry ? undefined : defaultTag(when()));
@@ -88,6 +104,11 @@ function LogForm({ entry, preset }: { entry?: Entry; preset?: InsulinType }) {
     if (!canSave) return;
     const at = when().toISOString();
     const base = { at, tag: activeTag, note: note.trim() || undefined };
+    if (picks.length && parsed.some((p) => p.kind === 'carbs')) {
+      const { meals, markUsed } = useMeals.getState();
+      const ids = picks.flatMap((p) => [p.id, ...(meals.find((m) => m.id === p.id)?.items.map((i) => i.foodId) ?? [])]);
+      markUsed([...new Set(ids)], new Date().toISOString());
+    }
     if (entry) {
       update(entry.id, { ...base, value: parsed[0].value, insulin: entry.kind === 'insulin' ? insulin : undefined });
       return close();
@@ -137,9 +158,10 @@ function LogForm({ entry, preset }: { entry?: Entry; preset?: InsulinType }) {
           </Row>
         )}
         <Row style={{ alignItems: 'flex-end' }}>
-          {show('carbs') && <Field label={`${t.carbs} (g)`} value={carbs} onChangeText={setCarbs} inputMode="decimal" onSubmitEditing={save} style={big} />}
+          {show('carbs') && <Field label={`${t.carbs} (g)`} value={carbs} onChangeText={typeCarbs} inputMode="decimal" onSubmitEditing={save} style={big} />}
           {show('insulin') && <Field label={`${t.insulin} (U)`} value={units} onChangeText={setUnits} inputMode="decimal" autoFocus={!entry && preset === 'basal'} onSubmitEditing={save} style={big} />}
         </Row>
+        {show('carbs') && <MealsRow picks={picks} onAdd={addMealPortions} />}
         {suggest && (
           <BolusSuggestion
             carbs={carbsValue}
