@@ -1,0 +1,35 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
+import { create } from 'zustand';
+
+export type ThemePref = 'auto' | 'light' | 'dark';
+
+const THEME_KEY = 'remeed-theme';
+export const LANG_KEY = 'remeed-lang';
+
+const valid = (v: string | null | undefined): ThemePref => (v === 'light' || v === 'dark' ? v : 'auto');
+
+// Read synchronously on web so the first frame has the right colors.
+const initial = valid(Platform.OS === 'web' ? globalThis.localStorage?.getItem(THEME_KEY) : null);
+
+export const usePrefs = create<{ theme: ThemePref; setTheme: (t: ThemePref) => void }>((set) => ({
+  theme: initial,
+  setTheme: (theme) => {
+    set({ theme });
+    AsyncStorage.setItem(THEME_KEY, theme);
+    if (Platform.OS === 'web') applyToDocument(theme);
+  },
+}));
+
+if (Platform.OS !== 'web') AsyncStorage.getItem(THEME_KEY).then((v) => usePrefs.setState({ theme: valid(v) }));
+
+/** Page background and browser chrome, outside React's reach. public/index.html does the same at boot. */
+function applyToDocument(theme: ThemePref) {
+  const root = document.documentElement;
+  if (theme === 'auto') delete root.dataset.theme;
+  else root.dataset.theme = theme;
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => {
+    const dark = theme === 'dark' || (theme === 'auto' && m.media.includes('dark'));
+    m.content = dark ? '#0e0e10' : '#ffffff';
+  });
+}
