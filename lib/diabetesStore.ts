@@ -1,0 +1,66 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useEffect, useState } from 'react';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { classify, DEFAULT_SETTINGS, type Entry, type InsulinType, RECHECK_MINUTES, type Settings } from './diabetes';
+
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+type State = {
+  entries: Entry[];
+  settings: Settings;
+  lastInsulin: InsulinType;
+  /** When to check again after a low (ISO), or null. */
+  recheckAt: string | null;
+  add: (list: Omit<Entry, 'id'>[]) => void;
+  update: (id: string, patch: Partial<Entry>) => void;
+  remove: (id: string) => void;
+  setSettings: (patch: Partial<Settings>) => void;
+  clearRecheck: () => void;
+};
+
+export const useDiabetes = create<State>()(
+  persist(
+    (set, get) => ({
+      entries: [],
+      settings: DEFAULT_SETTINGS,
+      lastInsulin: 'rapid',
+      recheckAt: null,
+      add: (list) => {
+        const { entries, settings, lastInsulin, recheckAt } = get();
+        const insulin = list.find((e) => e.kind === 'insulin')?.insulin;
+        const glucose = list.find((e) => e.kind === 'glucose');
+        let next = recheckAt;
+        // A back-dated old reading neither starts nor ends a countdown.
+        if (glucose && Date.now() - Date.parse(glucose.at) < RECHECK_MINUTES * 60_000) {
+          const range = classify(glucose.value, settings);
+          next =
+            range === 'low' || range === 'veryLow'
+              ? new Date(Date.parse(glucose.at) + RECHECK_MINUTES * 60_000).toISOString()
+              : null;
+        }
+        set({
+          entries: [...list.map((e) => ({ ...e, id: uid() })), ...entries],
+          lastInsulin: insulin ?? lastInsulin,
+          recheckAt: next,
+        });
+      },
+      update: (id, patch) => set({ entries: get().entries.map((e) => (e.id === id ? { ...e, ...patch } : e)) }),
+      remove: (id) => set({ entries: get().entries.filter((e) => e.id !== id) }),
+      setSettings: (patch) => set({ settings: { ...get().settings, ...patch } }),
+      clearRecheck: () => set({ recheckAt: null }),
+    }),
+    { name: 'remeed-diabetes', storage: createJSONStorage(() => AsyncStorage) },
+  ),
+);
+
+/** True once the saved log is loaded, so forms don't start from defaults. */
+export function useDiabetesReady() {
+  const [ready, setReady] = useState(() => useDiabetes.persist.hasHydrated());
+  useEffect(() => {
+    const off = useDiabetes.persist.onFinishHydration(() => setReady(true));
+    if (useDiabetes.persist.hasHydrated()) setReady(true);
+    return off;
+  }, []);
+  return ready;
+}

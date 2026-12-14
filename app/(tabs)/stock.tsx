@@ -17,7 +17,7 @@ export default function Stock() {
     <Screen>
       <Row style={{ justifyContent: 'space-between' }}>
         <Title>{t.stock}</Title>
-        {desk && <Button icon="add" label={t.add} onPress={() => router.push('/add')} />}
+        <Button icon="add" label={t.add} onPress={() => router.push('/add')} />
       </Row>
       {sorted.length === 0 ? (
         <Empty icon="cube-outline" title={t.emptyStock} action={<Button icon="add" label={t.addFirst} onPress={() => router.push('/add')} />} />

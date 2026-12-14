@@ -1,0 +1,96 @@
+import { router } from 'expo-router';
+import { View } from 'react-native';
+import { clock, GlucoseChart, rangeColor, TREND_ARROW, useNow } from '@/components/diabetes';
+import { Body, Button, Card, Empty, Eyebrow, H2, Mono, Muted, Row, usePalette } from '@/components/ui';
+import { font, space } from '@/constants/theme';
+import { classify, dayKey, formatGlucose, latest, summarize, trend } from '@/lib/diabetes';
+import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
+import { num, t } from '@/lib/i18n';
+
+function Recheck({ at }: { at: string }) {
+  const c = usePalette();
+  const clear = useDiabetes((s) => s.clearRecheck);
+  const now = useNow(1000);
+  const left = Math.max(0, Math.ceil((Date.parse(at) - now.getTime()) / 1000));
+  const mmss = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  return (
+    <Card style={{ borderColor: c.danger, backgroundColor: c.dangerSoft, gap: space.sm }}>
+      <H2 color={c.danger}>{left ? t.recheckIn(mmss) : t.recheckNow}</H2>
+      <Body>{t.hypoText}</Body>
+      <Muted style={{ fontSize: 12 }}>{t.disclaimer}</Muted>
+      <Row>
+        <Button icon="water" label={t.recheck} onPress={() => router.push('/log')} />
+        <Button variant="ghost" label={t.dismiss} onPress={clear} />
+      </Row>
+    </Card>
+  );
+}
+
+function Fact({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <Card style={{ flex: 1, padding: space.md, gap: 2 }}>
+      <Muted style={{ fontSize: 12 }}>{label}</Muted>
+      <Mono style={{ fontSize: 18, fontFamily: font.monoMedium }}>{value}</Mono>
+      {sub ? <Muted style={{ fontSize: 12 }}>{sub}</Muted> : null}
+    </Card>
+  );
+}
+
+/** Where I am: last reading, insulin, today's totals and the last 24 h. */
+export function GlucosePanel() {
+  const c = usePalette();
+  const ready = useDiabetesReady();
+  const entries = useDiabetes((s) => s.entries);
+  const settings = useDiabetes((s) => s.settings);
+  const recheckAt = useDiabetes((s) => s.recheckAt);
+  const now = useNow();
+
+  if (!ready) return null;
+  if (!entries.length) {
+    return <Empty icon="water-outline" title={t.firstLog} hint={t.firstLogHint} action={<Button icon="add" label={t.logAction} onPress={() => router.push('/log')} />} />;
+  }
+
+  const minutes = (at: string) => Math.max(0, Math.floor((now.getTime() - Date.parse(at)) / 60_000));
+  const last = latest(entries, 'glucose');
+  const arrow = last ? trend(entries, last) : null;
+  const color = last ? rangeColor(c, classify(last.value, settings)) : c.muted;
+  const rapid = latest(entries, 'insulin', 'rapid');
+  const today = summarize(entries.filter((e) => dayKey(e.at) === dayKey(now)));
+
+  return (
+    <View style={{ gap: space.sm }}>
+      {recheckAt ? <Recheck at={recheckAt} /> : null}
+      <Card style={{ gap: space.xs }}>
+        <Eyebrow>{t.glucose}</Eyebrow>
+        {last ? (
+          <>
+            <Row style={{ alignItems: 'baseline', gap: space.sm }}>
+              <Mono style={{ fontSize: 64, lineHeight: 72, fontFamily: font.monoMedium, color }}>{num(formatGlucose(last.value, settings.unit))}</Mono>
+              {arrow ? (
+                <Mono accessibilityLabel={t.trends[arrow]} style={{ fontSize: 34, color }}>{TREND_ARROW[arrow]}</Mono>
+              ) : null}
+              <Muted>{settings.unit}</Muted>
+            </Row>
+            <Muted>{`${t.ago(minutes(last.at))} · ${clock(last.at)}`}</Muted>
+          </>
+        ) : (
+          <Mono style={{ fontSize: 48, lineHeight: 56, color }}>—</Mono>
+        )}
+        <GlucoseChart entries={entries} settings={settings} now={now} />
+      </Card>
+      <Row style={{ alignItems: 'stretch', gap: space.sm }}>
+        <Fact label={t.lastRapid} value={rapid ? `${num(rapid.value)} U` : '—'} sub={rapid ? t.ago(minutes(rapid.at)) : t.none} />
+        <Fact label={t.basalToday} value={today.basal ? `${num(today.basal)} U` : '—'} sub={today.basal ? t.taken : t.notLogged} />
+      </Row>
+      <Card style={{ padding: space.md, gap: 2 }}>
+        <Muted style={{ fontSize: 12 }}>{t.todayTotals}</Muted>
+        <Mono>{`${t.rapid} ${num(today.rapid)} U · ${t.basal} ${num(today.basal)} U · ${num(today.carbs)} g`}</Mono>
+        {today.avg !== undefined && (
+          <Muted style={{ fontSize: 13 }}>
+            {`${t.average} ${num(formatGlucose(today.avg, settings.unit))} · ${t.range} ${num(formatGlucose(today.min!, settings.unit))}–${num(formatGlucose(today.max!, settings.unit))}`}
+          </Muted>
+        )}
+      </Card>
+    </View>
+  );
+}

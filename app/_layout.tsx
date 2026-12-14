@@ -44,6 +44,7 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.bg } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="add" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="log" options={{ presentation: 'modal' }} />
         <Stack.Screen name="item/[id]" />
       </Stack>
     </ThemeProvider>
