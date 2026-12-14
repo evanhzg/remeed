@@ -1,0 +1,223 @@
+// Diabetes log: pure model and maths. Glucose is always mg/dL internally.
+// Reminders and statistics only, never dosing advice.
+
+export type Kind = 'glucose' | 'insulin' | 'carbs';
+export type InsulinType = 'rapid' | 'basal';
+export type Unit = 'mg/dL' | 'mmol/L';
+export const TAGS = ['fasting', 'before_meal', 'after_meal', 'bedtime', 'night', 'other'] as const;
+export type Tag = (typeof TAGS)[number];
+
+export type Entry = {
+  id: string;
+  at: string; // ISO
+  kind: Kind;
+  value: number;
+  insulin?: InsulinType;
+  tag?: Tag;
+  note?: string;
+};
+
+export type Settings = {
+  unit: Unit;
+  low: number;
+  high: number;
+  veryLow: number;
+  veryHigh: number;
+  rapidName: string;
+  basalName: string;
+};
+
+export const DEFAULT_SETTINGS: Settings = {
+  unit: 'mg/dL',
+  low: 70,
+  high: 180,
+  veryLow: 54,
+  veryHigh: 250,
+  rapidName: '',
+  basalName: '',
+};
+
+export const MGDL_PER_MMOL = 18.016;
+export const RECHECK_MINUTES = 15;
+const TREND_WINDOW_MS = 3 * 3600_000;
+const DAY_MS = 86_400_000;
+
+/* ---------- Units ---------- */
+
+/** mg/dL → the number shown in `unit` (mmol/L keeps 1 decimal). */
+export function toUnit(mgdl: number, unit: Unit): number {
+  return unit === 'mmol/L' ? Math.round((mgdl / MGDL_PER_MMOL) * 10) / 10 : Math.round(mgdl);
+}
+
+export function fromUnit(value: number, unit: Unit): number {
+  return unit === 'mmol/L' ? value * MGDL_PER_MMOL : value;
+}
+
+export function formatGlucose(mgdl: number, unit: Unit): string {
+  return unit === 'mmol/L' ? toUnit(mgdl, unit).toFixed(1) : String(toUnit(mgdl, unit));
+}
+
+/** Accepts "5,6" and "5.6". Returns undefined for empty or non-numeric text. */
+export function parseNumber(text: string): number | undefined {
+  const clean = text.trim().replace(',', '.');
+  if (!/^(\d+\.?\d*|\.\d+)$/.test(clean)) return undefined;
+  return Number(clean);
+}
+
+/** Bounds that catch typos (a 1200 glucose, a 300 U dose), in mg/dL, grams, units. */
+export function isPlausible(kind: Kind, value: number): boolean {
+  if (kind === 'glucose') return value >= 10 && value <= 1000;
+  if (kind === 'carbs') return value > 0 && value <= 500;
+  return value > 0 && value <= 100;
+}
+
+/* ---------- Classification ---------- */
+
+export type Range = 'veryLow' | 'low' | 'in' | 'high' | 'veryHigh';
+
+export function classify(mgdl: number, s: Settings): Range {
+  // Compare what the user sees, so a reading typed as exactly the target is in range.
+  const v = toUnit(mgdl, s.unit);
+  if (v < toUnit(s.veryLow, s.unit)) return 'veryLow';
+  if (v < toUnit(s.low, s.unit)) return 'low';
+  if (v > toUnit(s.veryHigh, s.unit)) return 'veryHigh';
+  if (v > toUnit(s.high, s.unit)) return 'high';
+  return 'in';
+}
+
+export function defaultTag(date: Date): Tag {
+  const h = date.getHours() + date.getMinutes() / 60;
+  if (h >= 23 || h < 5) return 'night';
+  if (h < 9) return 'fasting';
+  if (h >= 11 && h < 13) return 'before_meal';
+  if (h >= 13 && h < 15.5) return 'after_meal';
+  if (h >= 18 && h < 20) return 'before_meal';
+  if (h >= 20 && h < 22) return 'after_meal';
+  if (h >= 22) return 'bedtime';
+  return 'other';
+}
+
+/* ---------- Queries ---------- */
+
+const time = (e: Entry) => Date.parse(e.at);
+export const newestFirst = (entries: Entry[]) => [...entries].sort((a, b) => time(b) - time(a));
+
+export function latest(entries: Entry[], kind: Kind, insulin?: InsulinType): Entry | undefined {
+  return newestFirst(entries).find((e) => e.kind === kind && (!insulin || e.insulin === insulin));
+}
+
+export type Trend = 'upFast' | 'up' | 'flat' | 'down' | 'downFast';
+
+/** Compared with the previous reading, if there is one less than 3 h older. */
+export function trend(entries: Entry[], current: Entry): Trend | null {
+  const at = time(current);
+  const prev = newestFirst(entries).find(
+    (e) => e.kind === 'glucose' && e.id !== current.id && time(e) < at && at - time(e) <= TREND_WINDOW_MS,
+  );
+  if (!prev) return null;
+  const d = current.value - prev.value;
+  if (d >= 50) return 'upFast';
+  if (d >= 15) return 'up';
+  if (d <= -50) return 'downFast';
+  if (d <= -15) return 'down';
+  return 'flat';
+}
+
+/** Local calendar day, YYYY-MM-DD. */
+export function dayKey(date: Date | string): string {
+  const d = new Date(date);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+export type DaySummary = {
+  rapid: number;
+  basal: number;
+  carbs: number;
+  count: number;
+  avg?: number;
+  min?: number;
+  max?: number;
+};
+
+const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+const round1 = (n: number) => Math.round(n * 10) / 10;
+
+export function summarize(entries: Entry[]): DaySummary {
+  const values = (f: (e: Entry) => boolean) => entries.filter(f).map((e) => e.value);
+  const g = values((e) => e.kind === 'glucose');
+  return {
+    rapid: round1(sum(values((e) => e.kind === 'insulin' && e.insulin !== 'basal'))),
+    basal: round1(sum(values((e) => e.kind === 'insulin' && e.insulin === 'basal'))),
+    carbs: round1(sum(values((e) => e.kind === 'carbs'))),
+    count: g.length,
+    ...(g.length ? { avg: sum(g) / g.length, min: Math.min(...g), max: Math.max(...g) } : {}),
+  };
+}
+
+export function groupByDay(entries: Entry[]): { day: string; entries: Entry[]; summary: DaySummary }[] {
+  const days = new Map<string, Entry[]>();
+  for (const e of newestFirst(entries)) {
+    const key = dayKey(e.at);
+    days.set(key, [...(days.get(key) ?? []), e]);
+  }
+  return [...days].map(([day, list]) => ({ day, entries: list, summary: summarize(list) }));
+}
+
+export type Stats = {
+  count: number;
+  avg?: number;
+  gmi?: number;
+  below: number; // % of readings
+  inRange: number;
+  above: number;
+  hypos: number;
+  perDay: number;
+};
+
+export const gmi = (meanMgdl: number) => 3.31 + 0.02392 * meanMgdl;
+
+/** Glucose statistics over the last `days` calendar days, today included. */
+export function stats(entries: Entry[], days: number, s: Settings, now = new Date()): Stats {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1)).getTime();
+  const g = entries.filter((e) => e.kind === 'glucose' && time(e) >= start && time(e) <= now.getTime() + DAY_MS);
+  const n = g.length;
+  if (!n) return { count: 0, below: 0, inRange: 0, above: 0, hypos: 0, perDay: 0 };
+  const ranges = g.map((e) => classify(e.value, s));
+  const hypos = ranges.filter((r) => r === 'low' || r === 'veryLow').length;
+  const highs = ranges.filter((r) => r === 'high' || r === 'veryHigh').length;
+  const avg = sum(g.map((e) => e.value)) / n;
+  const below = Math.round((hypos / n) * 100);
+  const above = Math.round((highs / n) * 100);
+  return { count: n, avg, gmi: round1(gmi(avg)), below, above, inRange: Math.max(0, 100 - below - above), hypos, perDay: round1(n / days) };
+}
+
+/* ---------- Export ---------- */
+
+function csvCell(value: string | number): string {
+  let s = String(value);
+  // A spreadsheet would run a note starting with = + - @ as a formula.
+  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+export function toCsv(entries: Entry[], s: Settings): string {
+  const rows = [...newestFirst(entries)].reverse().map((e) => {
+    const d = new Date(e.at);
+    const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    const name = e.insulin === 'basal' ? s.basalName : e.insulin === 'rapid' ? s.rapidName : '';
+    return [
+      dayKey(d),
+      hm,
+      e.kind,
+      e.kind === 'glucose' ? formatGlucose(e.value, s.unit) : e.value,
+      e.kind === 'glucose' ? s.unit : e.kind === 'carbs' ? 'g' : 'U',
+      e.insulin ?? '',
+      name,
+      e.tag ?? '',
+      e.note ?? '',
+    ];
+  });
+  const header = ['date', 'time', 'kind', 'value', 'unit', 'insulin', 'insulin_name', 'tag', 'note'];
+  return [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\n') + '\n';
+}

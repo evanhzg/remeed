@@ -1,17 +1,17 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Slot, usePathname } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, type DimensionValue, View } from 'react-native';
 import { Logo } from '@/components/Logo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Mono, useIsDesktop, usePalette, type IconName } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { t } from '@/lib/i18n';
 
-const TABS: { href: '/' | '/stock' | '/plan' | '/talk'; label: string; icon: IconName; iconOn: IconName }[] = [
+const TABS: { href: '/' | '/stock' | '/plan' | '/follow'; label: string; icon: IconName; iconOn: IconName }[] = [
   { href: '/', label: t.today, icon: 'sunny-outline', iconOn: 'sunny' },
   { href: '/stock', label: t.stock, icon: 'cube-outline', iconOn: 'cube' },
   { href: '/plan', label: t.plan, icon: 'calendar-clear-outline', iconOn: 'calendar-clear' },
-  { href: '/talk', label: t.talk, icon: 'chatbubbles-outline', iconOn: 'chatbubbles' },
+  { href: '/follow', label: t.follow, icon: 'pulse-outline', iconOn: 'pulse' },
 ];
 
 export default function TabsLayout() {
@@ -19,6 +19,11 @@ export default function TabsLayout() {
   const desk = useIsDesktop();
   const path = usePathname();
   const insets = useSafeAreaInsets();
+  // The bar clears the iPhone home indicator; on web only CSS knows the inset.
+  const barBottom =
+    Platform.OS === 'web'
+      ? (`max(env(safe-area-inset-bottom), ${space.sm}px)` as DimensionValue)
+      : Math.max(insets.bottom, space.sm);
   const isOn = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));
 
   if (desk) {
@@ -46,10 +51,10 @@ export default function TabsLayout() {
           })}
           <View style={{ flex: 1 }} />
           <Pressable
-            onPress={() => router.push('/add')}
+            onPress={() => router.push('/log')}
             style={({ pressed }) => [st.sideAdd, { backgroundColor: pressed ? c.accentPress : c.accent }]}>
             <Ionicons name="add" size={20} color={c.onAccent} />
-            <Text style={{ fontFamily: font.textMedium, color: c.onAccent, fontSize: 15 }}>{t.add}</Text>
+            <Text style={{ fontFamily: font.textMedium, color: c.onAccent, fontSize: 15 }}>{t.logAction}</Text>
           </Pressable>
           <Mono style={{ fontSize: 11, color: c.muted, padding: space.md }}>v0.1 · local</Mono>
         </View>
@@ -63,13 +68,13 @@ export default function TabsLayout() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Slot />
-      <View style={[st.bar, { paddingBottom: Math.max(insets.bottom, space.sm), backgroundColor: c.bg, borderTopColor: c.line }]}>
+      <View style={[st.bar, { paddingBottom: barBottom, backgroundColor: c.bg, borderTopColor: c.line }]}>
         {TABS.slice(0, 2).map((tab) => (
           <TabBtn key={tab.href} {...tab} on={isOn(tab.href)} />
         ))}
         <Pressable
-          accessibilityLabel={t.add}
-          onPress={() => router.push('/add')}
+          accessibilityLabel={t.logAction}
+          onPress={() => router.push('/log')}
           style={({ pressed }) => [st.fab, { backgroundColor: pressed ? c.accentPress : c.accent }]}>
           <Ionicons name="add" size={30} color={c.onAccent} />
         </Pressable>
