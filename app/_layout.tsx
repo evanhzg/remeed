@@ -47,6 +47,7 @@ export default function RootLayout() {
         <Stack.Screen name="log" options={{ presentation: 'modal' }} />
         <Stack.Screen name="reminder" options={{ presentation: 'modal' }} />
         <Stack.Screen name="item/[id]" />
+        <Stack.Screen name="meals" />
       </Stack>
     </ThemeProvider>
   );

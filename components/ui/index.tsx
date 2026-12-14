@@ -144,7 +144,7 @@ export function Button({ label, icon, variant = 'primary', compact, style, ...p 
 }
 
 /** Big −/+ stepper with the quantity in mono, the core gesture of remeed. */
-export function Stepper({ value, unit, onMinus, onPlus }: { value: number; unit?: string; onMinus: () => void; onPlus: () => void }) {
+export function Stepper({ value, unit, onMinus, onPlus }: { value: number | string; unit?: string; onMinus: () => void; onPlus: () => void }) {
   const c = usePalette();
   return (
     <View style={[s.stepper, { backgroundColor: c.bgMuted }]}>
