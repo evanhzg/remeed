@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import { ItemCard } from '@/components/ItemCard';
-import { Button, Empty, Eyebrow, Mark, Mono, Muted, Screen, Title, usePalette } from '@/components/ui';
+import { Button, Empty, Eyebrow, Mark, Mono, Muted, Row, Screen, Title, useIsDesktop, usePalette } from '@/components/ui';
+import { Logo } from '@/components/Logo';
 import { space } from '@/constants/theme';
 import { isFr, t } from '@/lib/i18n';
 import { sortByUrgency, status } from '@/lib/predict';
@@ -11,6 +12,7 @@ import { useStore } from '@/lib/store';
 export default function Today() {
   const c = usePalette();
   const items = useStore((s) => s.items);
+  const desk = useIsDesktop();
   const { now, soon } = useMemo(() => {
     const sorted = sortByUrgency(items);
     return {
@@ -25,7 +27,10 @@ export default function Today() {
   return (
     <Screen>
       <View style={{ gap: space.sm }}>
-        <Mono style={{ color: c.muted, textTransform: 'capitalize' }}>{date}</Mono>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Mono style={{ color: c.muted, textTransform: 'capitalize' }}>{date}</Mono>
+          {!desk && <Logo size={36} word={false} />}
+        </Row>
         <Title>
           {count === 0 ? t.allGood : <>{t.today}, <Mark>{count}</Mark></>}
         </Title>

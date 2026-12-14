@@ -21,7 +21,12 @@ export default function Root({ children }: { children: ReactNode }) {
 
         {/* Using raw CSS styles as an escape-hatch to ensure the background color never flickers in dark-mode. */}
         <style dangerouslySetInnerHTML={{ __html: responsiveBackground }} />
-        {/* Add any additional <head> elements that you want globally available on web... */}
+        <meta name="theme-color" content="#0016d7" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content="remeed" />
+        <link rel="manifest" href="/remeed/manifest.webmanifest" />
+        <link rel="apple-touch-icon" href="/remeed/apple-touch-icon.png" />
+        <link rel="icon" type="image/png" href="/remeed/favicon.png" />
       </head>
       <body>{children}</body>
     </html>

@@ -1,0 +1,48 @@
+# Deploy to tools.evanhz.fr/remeed (Hostinger VPS)
+
+Every push to `main` runs typecheck, tests and the web build, then uploads `dist/` to the VPS over SSH with rsync.
+Pull requests only build.
+
+## One-time setup
+
+### 0. Enable the workflow
+The workflow file is in `deploy/ci-deploy.yml`. Claude's GitHub access can't create workflow files, so add it once yourself:
+on GitHub, choose **Add file → Create new file**, name it `.github/workflows/ci-deploy.yml`, paste the contents of `deploy/ci-deploy.yml`, and commit to `main`.
+
+### 1. On the VPS
+```bash
+# a dedicated deploy user, and the folder the app lives in
+sudo adduser --disabled-password --gecos "" deploy
+sudo mkdir -p /var/www/tools.evanhz.fr/remeed        # adjust to your tools site root
+sudo chown -R deploy:deploy /var/www/tools.evanhz.fr/remeed
+sudo apt-get install -y rsync
+```
+Add the nginx block from `deploy/nginx-remeed.conf` to the tools.evanhz.fr server block, then run `sudo nginx -t && sudo systemctl reload nginx`.
+(On Apache or Caddy, use the same rule: any unknown path under `/remeed/` serves `/remeed/index.html`.)
+
+### 2. Deploy key (on your computer)
+```bash
+ssh-keygen -t ed25519 -N "" -C "remeed-deploy" -f remeed_deploy
+ssh-copy-id -i remeed_deploy.pub deploy@YOUR_VPS_IP
+ssh-keyscan -p 22 YOUR_VPS_IP          # copy the output for VPS_KNOWN_HOSTS
+```
+
+### 3. GitHub secrets
+In the repo, go to Settings → Secrets and variables → Actions → New repository secret:
+
+| Secret | Value |
+|---|---|
+| `VPS_HOST` | VPS IP or hostname |
+| `VPS_USER` | `deploy` |
+| `VPS_PORT` | SSH port (optional, default 22) |
+| `VPS_SSH_KEY` | contents of `remeed_deploy` (the **private** key) |
+| `VPS_KNOWN_HOSTS` | output of `ssh-keyscan` |
+| `VPS_PATH` | `/var/www/tools.evanhz.fr/remeed` (**must** end in `/remeed`; rsync `--delete` cleans this folder only) |
+
+Then re-run the workflow (Actions → CI & deploy → Run workflow), or push to `main`.
+
+## Manual deploy
+```bash
+npm run build:web
+rsync -az --delete dist/ deploy@YOUR_VPS_IP:/var/www/tools.evanhz.fr/remeed/
+```

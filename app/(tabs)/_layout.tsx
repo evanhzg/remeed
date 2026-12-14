@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Slot, usePathname } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Logo } from '@/components/Logo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Mono, useIsDesktop, usePalette, type IconName } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
@@ -12,15 +13,6 @@ const TABS: { href: '/' | '/stock' | '/plan' | '/talk'; label: string; icon: Ico
   { href: '/plan', label: t.plan, icon: 'calendar-clear-outline', iconOn: 'calendar-clear' },
   { href: '/talk', label: t.talk, icon: 'chatbubbles-outline', iconOn: 'chatbubbles' },
 ];
-
-function Logo() {
-  const c = usePalette();
-  return (
-    <Text style={{ fontFamily: font.display, fontSize: 26, color: c.accent, letterSpacing: -0.8 }}>
-      remeed<Text style={{ fontFamily: font.displayHeavy }}> ✱</Text>
-    </Text>
-  );
-}
 
 export default function TabsLayout() {
   const c = usePalette();
