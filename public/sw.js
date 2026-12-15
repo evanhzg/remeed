@@ -62,3 +62,35 @@ self.addEventListener('fetch', (event) => {
       .catch(async () => (await fromCache(request)) ?? Response.error()),
   );
 });
+
+// Notifications sent by the push function (supabase/functions/push).
+self.addEventListener('push', (event) => {
+  let msg = {};
+  try {
+    msg = event.data ? event.data.json() : {};
+  } catch {
+    msg = { body: event.data ? event.data.text() : '' };
+  }
+  event.waitUntil(
+    self.registration.showNotification(msg.title || 'remeed', {
+      body: msg.body || '',
+      tag: msg.tag,
+      icon: BASE + 'pwa-192.png',
+      badge: BASE + 'pwa-192.png',
+      data: { url: msg.url || BASE },
+    }),
+  );
+});
+
+// Tapping one opens the screen it is about, in the open app if there is one.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || BASE, self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => c.url.startsWith(self.location.origin + BASE));
+      if (open) return open.focus().then((c) => (c && 'navigate' in c ? c.navigate(url) : c));
+      return self.clients.openWindow(url);
+    }),
+  );
+});

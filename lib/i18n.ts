@@ -517,3 +517,38 @@ const syncFr: typeof syncEn = {
 };
 
 export const tsync = isFr ? syncFr : syncEn;
+
+// Notifications
+const pushEn = {
+  title: 'Notifications',
+  intro: 'Basal insulin not logged by its time, glucose checks, sensor and pump-site changes, appointments, and a recheck 15 min after a low reading.',
+  enable: 'Turn on notifications',
+  disable: 'Turn off on this device',
+  test: 'Send a test',
+  on: 'On for this device.',
+  testSent: (n: number): string => (n ? 'Sent: it should arrive in a few seconds.' : 'Nothing sent: turn them on again.'),
+  denied: 'Notifications are blocked. Allow them in iPhone Settings → Notifications → remeed.',
+  install: 'On iPhone, notifications only work in the installed app: Share → Add to Home Screen, then open remeed from its icon.',
+  unsupported: 'This browser does not support notifications.',
+  signInFirst: 'Sign in above first: notifications are sent from your synced data.',
+  error: 'Something went wrong. Try again.',
+  delay: 'Sent within 5 minutes of the time. Reminder, not medical advice.',
+};
+
+const pushFr: typeof pushEn = {
+  title: 'Notifications',
+  intro: "Insuline lente pas notée à l'heure, glycémies, changement de capteur ou de cathéter, rendez-vous, et un recontrôle 15 min après une glycémie basse.",
+  enable: 'Activer les notifications',
+  disable: 'Désactiver sur cet appareil',
+  test: 'Envoyer un test',
+  on: 'Activées sur cet appareil.',
+  testSent: (n) => (n ? 'Envoyé : il arrive dans quelques secondes.' : 'Rien envoyé : réactivez-les.'),
+  denied: 'Les notifications sont bloquées. Autorisez-les dans Réglages de l’iPhone → Notifications → remeed.',
+  install: "Sur iPhone, les notifications ne marchent que dans l'app installée : Partager → Sur l'écran d'accueil, puis ouvrez remeed depuis son icône.",
+  unsupported: 'Ce navigateur ne gère pas les notifications.',
+  signInFirst: "Connectez-vous d'abord ci-dessus : les notifications partent de vos données synchronisées.",
+  error: "Ça n'a pas marché. Réessayez.",
+  delay: "Envoyées dans les 5 minutes suivant l'heure. Rappel, pas un avis médical.",
+};
+
+export const tpush = isFr ? pushFr : pushEn;
