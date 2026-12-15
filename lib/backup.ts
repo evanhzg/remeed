@@ -65,6 +65,9 @@ export function pickFile(): Promise<string> {
 
 export async function restoreData(backup: Backup) {
   for (const [k, v] of Object.entries(backup.keys)) await AsyncStorage.setItem(k, v);
+  // Forget what was synced: the next sync then merges the restored data with
+  // the account (restored records win, nothing is deleted from the cloud).
+  await AsyncStorage.removeItem('remeed-sync');
 }
 
 export async function eraseData() {

@@ -8,12 +8,16 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { useColorScheme } from '@/components/useColorScheme';
 import { dark, light } from '@/constants/theme';
+import { startSync } from '@/lib/sync';
 
 export { ErrorBoundary } from 'expo-router';
 
 export const unstable_settings = { anchor: '(tabs)' };
 
 SplashScreen.preventAutoHideAsync();
+
+// Background sync with the account, when signed in (Réglages).
+if (typeof window !== 'undefined') startSync();
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({

@@ -1,0 +1,70 @@
+import { useState } from 'react';
+import { Body, Button, Card, Eyebrow, Field, Muted, Row, usePalette } from '@/components/ui';
+import { space } from '@/constants/theme';
+import { dateLocale, tsync } from '@/lib/i18n';
+import { signIn, signOut, signUp, syncNow, useSync } from '@/lib/sync';
+
+const when = (iso: string) => new Date(iso).toLocaleString(dateLocale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** Réglages: sign in or out, and the sync state. */
+export function SyncCard() {
+  const c = usePalette();
+  const { status, email, lastSync } = useSync();
+  const [mail, setMail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const act = (fn: () => Promise<void>, bad = tsync.error) => async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await fn();
+      setPassword('');
+    } catch {
+      setError(bad);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const ready = mail.includes('@') && password.length >= 10 && !busy;
+
+  if (status !== 'off' && email) {
+    return (
+      <Card style={{ gap: space.md }}>
+        <Eyebrow>{tsync.title}</Eyebrow>
+        <Body>{tsync.signedInAs(email)}</Body>
+        <Muted style={status === 'error' ? { color: c.danger } : undefined}>
+          {status === 'syncing' ? tsync.syncing : status === 'error' ? tsync.failed : lastSync ? tsync.lastSync(when(lastSync)) : tsync.never}
+        </Muted>
+        <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+          <Button icon="sync-outline" label={tsync.syncNow} onPress={() => void syncNow()} disabled={status === 'syncing'} />
+          <Button variant="soft" icon="log-out-outline" label={tsync.signOut} onPress={() => void signOut()} />
+        </Row>
+        <Muted style={{ fontSize: 13 }}>{tsync.privacy}</Muted>
+      </Card>
+    );
+  }
+
+  return (
+    <Card style={{ gap: space.md }}>
+      <Eyebrow>{tsync.title}</Eyebrow>
+      <Muted>{tsync.intro}</Muted>
+      <Field label={tsync.email} value={mail} onChangeText={setMail} inputMode="email" autoCapitalize="none" autoComplete="email" textContentType="username" />
+      <Field
+        label={tsync.password}
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        autoComplete="current-password"
+        textContentType="password"
+        onSubmitEditing={ready ? act(() => signIn(mail, password), tsync.badLogin) : undefined}
+      />
+      <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+        <Button icon="log-in-outline" label={tsync.signIn} onPress={act(() => signIn(mail, password), tsync.badLogin)} disabled={!ready} />
+        <Button variant="soft" icon="person-add-outline" label={tsync.create} onPress={act(() => signUp(mail, password))} disabled={!ready} />
+      </Row>
+      {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
+    </Card>
+  );
+}

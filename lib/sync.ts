@@ -1,0 +1,225 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { create } from 'zustand';
+import { useDiabetes } from './diabetesStore';
+import { useMeals } from './mealsStore';
+import { useReminders } from './remindersStore';
+import { useStore } from './store';
+import { supabase } from './supabase';
+import { applyToList, type Change, type Known, keyOf, type LocalMap, planPull, planPush, type Row, type Store } from './syncCore';
+
+// Two-way sync of the local stores with public.records. Runs after a change,
+// when the app comes back to the front, and every few minutes; offline it
+// simply fails and tries again later. The phone keeps working without it.
+
+/** Under the backup prefix: a restored backup brings its sync state along, and "erase" resets it. */
+const META_KEY = 'remeed-sync';
+const PAGE = 500;
+/** Re-read this much before the cursor, for rows committed slightly out of order. */
+const OVERLAP_MS = 2 * 60_000;
+
+type Meta = { userId: string; cursor: string | null; known: Known; lastSync?: string };
+
+export type SyncState = { status: 'off' | 'idle' | 'syncing' | 'error'; email?: string; lastSync?: string; error?: string };
+export const useSync = create<SyncState>(() => ({ status: 'off' }));
+
+/* ---------- Local stores <-> records ---------- */
+
+type Rec = { id: string };
+const byId = <T extends Rec>(list: T[], store: Store, out: LocalMap) => {
+  for (const x of list) out[keyOf(store, x.id)] = x;
+};
+
+function readLocal(): LocalMap {
+  const out: LocalMap = {};
+  const s = useStore.getState();
+  byId(s.items, 'item', out);
+  byId(s.moves, 'move', out);
+  const d = useDiabetes.getState();
+  byId(d.entries, 'entry', out);
+  out[keyOf('settings', 'diabetes')] = d.settings;
+  out[keyOf('settings', 'bolus')] = d.bolus;
+  const r = useReminders.getState();
+  byId(r.reminders, 'reminder', out);
+  out[keyOf('settings', 'reminders-dismissed')] = { list: r.dismissed };
+  const m = useMeals.getState();
+  byId(m.foods, 'food', out);
+  byId(m.meals, 'meal', out);
+  return out;
+}
+
+let applying = false;
+
+function applyChanges(changes: Change[]) {
+  if (!changes.length) return;
+  const of = (store: Store) => changes.filter((c) => c.store === store);
+  const setting = (id: string) => changes.find((c) => c.store === 'settings' && c.id === id && c.value !== undefined)?.value;
+  const newest = <T extends { at: string | number }>(list: T[]) => [...list].sort((a, b) => +new Date(b.at) - +new Date(a.at));
+  applying = true;
+  try {
+    const s = useStore.getState();
+    if (of('item').length || of('move').length) {
+      useStore.setState({ items: applyToList(s.items, of('item')), moves: newest(applyToList(s.moves, of('move'), true)) });
+    }
+    const d = useDiabetes.getState();
+    const ds = setting('diabetes');
+    const bs = setting('bolus');
+    if (of('entry').length || ds || bs) {
+      useDiabetes.setState({
+        entries: of('entry').length ? newest(applyToList(d.entries, of('entry'), true)) : d.entries,
+        ...(ds ? { settings: { ...d.settings, ...(ds as object) } } : {}),
+        ...(bs ? { bolus: { ...d.bolus, ...(bs as object) } } : {}),
+      });
+    }
+    const r = useReminders.getState();
+    const dismissed = setting('reminders-dismissed') as { list?: string[] } | undefined;
+    if (of('reminder').length || dismissed) {
+      useReminders.setState({
+        reminders: applyToList(r.reminders, of('reminder')),
+        ...(dismissed?.list ? { dismissed: dismissed.list } : {}),
+      });
+    }
+    const m = useMeals.getState();
+    if (of('food').length || of('meal').length) {
+      useMeals.setState({ foods: applyToList(m.foods, of('food')), meals: applyToList(m.meals, of('meal')) });
+    }
+  } finally {
+    applying = false;
+  }
+}
+
+/* ---------- Engine ---------- */
+
+async function loadMeta(userId: string): Promise<Meta> {
+  try {
+    const m = JSON.parse((await AsyncStorage.getItem(META_KEY)) ?? 'null') as Meta | null;
+    if (m && m.userId === userId) return m;
+  } catch {
+    // A broken meta only costs a full re-sync.
+  }
+  return { userId, cursor: null, known: {} };
+}
+
+const hydrated = () =>
+  [useStore, useDiabetes, useReminders, useMeals].every((s) => s.persist.hasHydrated());
+
+async function run() {
+  const { data } = await supabase.auth.getSession();
+  const session = data.session;
+  if (!session) {
+    useSync.setState({ status: 'off', email: undefined });
+    return;
+  }
+  if (!hydrated()) return;
+  useSync.setState({ status: 'syncing', email: session.user.email });
+  const meta = await loadMeta(session.user.id);
+  let known = meta.known;
+  let cursor = meta.cursor;
+
+  // Pull: everything stored since the cursor, page by page.
+  let from = cursor ? new Date(Date.parse(cursor) - OVERLAP_MS).toISOString() : null;
+  for (;;) {
+    let q = supabase.from('records').select('store,id,data,deleted,updated_at,synced_at').order('synced_at').limit(PAGE);
+    if (from) q = q.gt('synced_at', from);
+    const { data: rows, error } = await q;
+    if (error) throw error;
+    const plan = planPull(readLocal(), known, rows as Row[]);
+    applyChanges(plan.changes);
+    known = plan.known;
+    if (rows.length) {
+      const last = rows[rows.length - 1].synced_at as string;
+      if (!cursor || last > cursor) cursor = last;
+      from = last;
+    }
+    if (rows.length < PAGE) break;
+  }
+  await AsyncStorage.setItem(META_KEY, JSON.stringify({ ...meta, known, cursor }));
+
+  // Push: every local change since the last sync.
+  const now = new Date().toISOString();
+  const plan = planPush(readLocal(), known, now);
+  for (let i = 0; i < plan.rows.length; i += 200) {
+    const chunk = plan.rows.slice(i, i + 200).map(({ synced_at: _s, ...r }) => r);
+    const { error } = await supabase.from('records').upsert(chunk, { onConflict: 'user_id,store,id' });
+    if (error) throw error;
+  }
+  const lastSync = new Date().toISOString();
+  await AsyncStorage.setItem(META_KEY, JSON.stringify({ userId: session.user.id, known: plan.known, cursor, lastSync } satisfies Meta));
+  useSync.setState({ status: 'idle', lastSync, error: undefined });
+}
+
+let running: Promise<void> | null = null;
+let again = false;
+
+/** Syncs now; a call during a run queues one more run after it. */
+export function syncNow(): Promise<void> {
+  if (running) {
+    again = true;
+    return running;
+  }
+  running = run()
+    .catch((e: unknown) => {
+      useSync.setState({ status: 'error', error: e instanceof Error ? e.message : String(e) });
+    })
+    .finally(() => {
+      running = null;
+      if (again) {
+        again = false;
+        void syncNow();
+      }
+    });
+  return running;
+}
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+/** After a local change: wait for the edits to settle, then sync. */
+export function syncSoon(delay = 4000) {
+  if (applying) return;
+  clearTimeout(timer);
+  timer = setTimeout(() => void syncNow(), delay);
+}
+
+/** Starts syncing on changes, focus and a timer. Returns a stop function. */
+export function startSync(): () => void {
+  const offs = [useStore, useDiabetes, useReminders, useMeals].map((s) => s.subscribe(() => syncSoon()));
+  const onFocus = () => {
+    if (typeof document === 'undefined' || document.visibilityState === 'visible') void syncNow();
+  };
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onFocus);
+  const every = setInterval(() => void syncNow(), 5 * 60_000);
+  const { data: auth } = supabase.auth.onAuthStateChange((event) => {
+    if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') void syncNow();
+    if (event === 'SIGNED_OUT') useSync.setState({ status: 'off', email: undefined });
+  });
+  // Stores load asynchronously: sync once they are all ready.
+  const hyd = [useStore, useDiabetes, useReminders, useMeals].map((s) => s.persist.onFinishHydration(() => hydrated() && void syncNow()));
+  AsyncStorage.getItem(META_KEY).then((m) => {
+    const lastSync = m ? (JSON.parse(m) as Meta).lastSync : undefined;
+    if (lastSync && !useSync.getState().lastSync) useSync.setState({ lastSync });
+  });
+  return () => {
+    offs.forEach((f) => f());
+    hyd.forEach((f) => f());
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onFocus);
+    clearInterval(every);
+    clearTimeout(timer);
+    auth.subscription.unsubscribe();
+  };
+}
+
+/* ---------- Account ---------- */
+
+export async function signIn(email: string, password: string) {
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) throw error;
+}
+
+export async function signUp(email: string, password: string) {
+  const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
+  if (error) throw error;
+  if (!data.session) throw new Error('No session');
+}
+
+export async function signOut() {
+  await supabase.auth.signOut();
+  useSync.setState({ status: 'off', email: undefined, error: undefined });
+}

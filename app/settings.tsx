@@ -3,10 +3,12 @@ import Constants from 'expo-constants';
 import { type Href, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
+import { SyncCard } from '@/components/SyncCard';
+import { useSync } from '@/lib/sync';
 import { Body, Button, Card, Eyebrow, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
 import { eraseData, exportData, isIos, pickFile, restoreData } from '@/lib/backup';
 import { LAST_EXPORT_KEY, needsBackup, parseBackup } from '@/lib/backup-format';
-import { isFr, tm, ts } from '@/lib/i18n';
+import { isFr, tm, ts, tsync } from '@/lib/i18n';
 import { LANG_KEY, usePrefs, type ThemePref } from '@/lib/prefs';
 import { space } from '@/constants/theme';
 
@@ -22,6 +24,7 @@ type InstallWindow = Window & { __remeedInstall?: InstallPrompt };
 const restart = () => window.location.reload();
 
 export default function Settings() {
+  const syncedAs = useSync((st) => (st.status !== 'off' ? st.email : undefined));
   const c = usePalette();
   const { theme, setTheme } = usePrefs();
   const [lastExport, setLastExport] = useState<string | null | undefined>(undefined);
@@ -79,6 +82,8 @@ export default function Settings() {
         <Title>{ts.title}</Title>
       </Row>
 
+      <SyncCard />
+
       <Card style={{ gap: space.md }}>
         <Eyebrow>{ts.backup}</Eyebrow>
         {lastExport !== undefined && (
@@ -118,7 +123,7 @@ export default function Settings() {
       <Card style={{ gap: space.sm }}>
         <Eyebrow>{ts.about}</Eyebrow>
         <Body>{ts.version(Constants.expoConfig?.version ?? '')}</Body>
-        <Muted>{ts.localOnly}</Muted>
+        <Muted>{syncedAs ? tsync.privacy : ts.localOnly}</Muted>
       </Card>
 
       {web && <Button variant="danger" icon="trash-outline" label={ts.erase} onPress={doErase} />}
