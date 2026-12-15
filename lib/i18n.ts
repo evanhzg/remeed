@@ -476,3 +476,44 @@ const mealsFr: typeof mealsEn = {
 };
 
 export const tm = isFr ? mealsFr : mealsEn;
+
+// Account and sync
+const syncEn = {
+  title: 'Account & sync',
+  intro: 'Sign in to keep a private copy of your data in the cloud (Supabase, EU). A new phone or a computer gets everything back. Without an account, data stays on this device only.',
+  email: 'Email',
+  password: 'Password (10+ characters)',
+  signIn: 'Sign in',
+  create: 'Create my account',
+  signOut: 'Sign out',
+  syncNow: 'Sync now',
+  signedInAs: (email: string) => `Signed in as ${email}`,
+  lastSync: (when: string) => `Last sync: ${when}`,
+  syncing: 'Syncing…',
+  never: 'Not synced yet.',
+  failed: 'Sync failed, it will retry. Offline?',
+  badLogin: 'Wrong email or password.',
+  error: 'Something went wrong. Check the email and the password (10+ characters).',
+  privacy: 'Only your account can read your data. It stays on this phone too, and works offline.',
+};
+
+const syncFr: typeof syncEn = {
+  title: 'Compte et synchronisation',
+  intro: "Connectez-vous pour garder une copie privée de vos données dans le cloud (Supabase, UE). Un nouveau téléphone ou un ordinateur récupère tout. Sans compte, les données restent sur cet appareil.",
+  email: 'E-mail',
+  password: 'Mot de passe (10 caractères ou plus)',
+  signIn: 'Se connecter',
+  create: 'Créer mon compte',
+  signOut: 'Se déconnecter',
+  syncNow: 'Synchroniser',
+  signedInAs: (email) => `Connecté : ${email}`,
+  lastSync: (when) => `Dernière synchro : ${when}`,
+  syncing: 'Synchronisation…',
+  never: 'Pas encore synchronisé.',
+  failed: 'La synchro a échoué, nouvel essai bientôt. Hors connexion ?',
+  badLogin: 'E-mail ou mot de passe incorrect.',
+  error: "Ça n'a pas marché. Vérifiez l'e-mail et le mot de passe (10 caractères ou plus).",
+  privacy: 'Seul votre compte peut lire vos données. Elles restent aussi sur ce téléphone et marchent hors connexion.',
+};
+
+export const tsync = isFr ? syncFr : syncEn;
