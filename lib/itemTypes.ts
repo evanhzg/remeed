@@ -1,0 +1,345 @@
+// Typed stock items: pure helpers (type inference, posologie, insulin usage from the
+// log, open-container expiry, site rotation). No I/O, fully unit-tested.
+// Reminders and arithmetic only, never dosing advice.
+
+import type { Entry, InsulinType } from './diabetes';
+import { DAY_MS, type Item } from './predict';
+import type { Reminder } from './reminders';
+
+export type ItemType = 'sensor' | 'pumpSite' | 'insulin' | 'medication' | 'supply' | 'other';
+export const ITEM_TYPES: ItemType[] = ['sensor', 'pumpSite', 'insulin', 'medication', 'supply', 'other'];
+export type InsulinFormat = 'pen' | 'cartridge' | 'vial';
+
+/** Plain JSON, every field optional. Which ones matter depends on the item's type. */
+export type Details = {
+  // sensor + pumpSite
+  model?: string; // sensor model or pump set name
+  warmupHours?: number;
+  site?: string; // reserved: the last site is the end of `sites`
+  /** Sites used at each change, oldest first (capped), to suggest the next one. */
+  sites?: string[];
+  // insulin
+  brand?: string;
+  kind?: InsulinType;
+  format?: InsulinFormat;
+  unitsPerContainer?: number;
+  openedAt?: number; // epoch ms
+  openDays?: number; // days of use once opened
+  // medication
+  dose?: number;
+  doseUnit?: string;
+  times?: string[]; // 'HH:mm'
+  everyDays?: number;
+  endDate?: string; // YYYY-MM-DD, end of treatment
+  prescriber?: string;
+  rxEnd?: string; // YYYY-MM-DD, end of the prescription
+  rxLeadDays?: number;
+  notes?: string;
+};
+
+export const DEFAULT_OPEN_DAYS = 28;
+export const DEFAULT_RX_LEAD_DAYS = 14;
+export const INSULIN_WINDOW_DAYS = 14;
+const MAX_SITE_HISTORY = 12;
+
+/* ---------- Type inference (migration of old items) ---------- */
+
+const NAME_HINTS: [RegExp, ItemType][] = [
+  [/capteur|sensor|cgm|libre|dexcom|simplera|guardian/i, 'sensor'],
+  [/cath[eé]ter|pump site|infusion|r[eé]servoir|quick-?set/i, 'pumpSite'],
+  [/needle|aiguille|strip|bandelette|lancet/i, 'supply'],
+  [/insulin|insuline|stylo|pen\b|cartouche|flacon|fiasp|novorapid|humalog|lyumjev|tresiba|lantus|toujeo|abasaglar/i, 'insulin'],
+  [/pill|comprim|g[eé]lule|m[eé]dic|tablet/i, 'medication'],
+];
+const ICON_HINTS: Record<string, ItemType> = {
+  pulse: 'sensor',
+  'git-commit': 'pumpSite',
+  eyedrop: 'insulin',
+  medical: 'medication',
+  remove: 'supply',
+  barcode: 'supply',
+};
+
+export function inferType(item: Pick<Item, 'name' | 'icon'>): ItemType {
+  for (const [re, type] of NAME_HINTS) if (re.test(item.name)) return type;
+  return ICON_HINTS[item.icon] ?? 'other';
+}
+
+/** The item's type, inferred for items saved before types existed. */
+export const typeOf = (item: Pick<Item, 'type' | 'name' | 'icon'>): ItemType => item.type ?? inferType(item);
+
+/** Persist migration: give every old item a type. Keeps ids and every other field. */
+export function migrateItems<T extends Pick<Item, 'type' | 'name' | 'icon'>>(items: T[] | undefined): T[] {
+  return (items ?? []).map((i) => (i.type ? i : { ...i, type: inferType(i) }));
+}
+
+/* ---------- Date + time helpers ---------- */
+
+const pad = (n: number) => String(n).padStart(2, '0');
+export const dayOf = (ts: number) => {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+export const timeOf = (ts: number) => {
+  const d = new Date(ts);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+export const splitDateTime = (ts: number) => ({ day: dayOf(ts), time: timeOf(ts) });
+
+/** 'HH:mm' (or 'H:mm', '8h30') → 'HH:mm', or null. */
+export function normTime(text: string): string | null {
+  const m = /^\s*(\d{1,2})\s*[:h]\s*(\d{2})?\s*$/i.exec(text);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2] ?? 0);
+  return h > 23 || min > 59 ? null : `${pad(h)}:${pad(min)}`;
+}
+
+/** Local start of a 'YYYY-MM-DD' day, or null. */
+export function parseDay(day: string | undefined): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '');
+  if (!m) return null;
+  const ts = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
+  return Number.isNaN(ts) ? null : ts;
+}
+
+/** 'YYYY-MM-DD' + 'HH:mm' → epoch ms (local), or undefined when either is invalid. */
+export function joinDateTime(day: string, time: string): number | undefined {
+  const start = parseDay(day);
+  const hm = normTime(time);
+  if (start === null || !hm) return undefined;
+  const [h, m] = hm.split(':').map(Number);
+  const d = new Date(start);
+  d.setHours(h, m, 0, 0);
+  return d.getTime();
+}
+
+const endOfDay = (day: string | undefined): number | null => {
+  const s = parseDay(day);
+  if (s === null) return null;
+  const d = new Date(s);
+  d.setHours(23, 59, 59, 999);
+  return d.getTime();
+};
+
+/* ---------- Site rotation ---------- */
+
+export const SENSOR_SITES = ['armL', 'armR', 'bellyL', 'bellyR', 'thighL', 'thighR'];
+export const PUMP_SITES = ['bellyL', 'bellyR', 'thighL', 'thighR', 'buttL', 'buttR'];
+export const sitesFor = (type: ItemType): string[] => (type === 'sensor' ? SENSOR_SITES : type === 'pumpSite' ? PUMP_SITES : []);
+
+/** The site not used for the longest time, starting after the last one used. */
+export function nextSite(history: string[] | undefined, options: string[]): string | undefined {
+  if (!options.length) return undefined;
+  const h = history ?? [];
+  const lastUsed = h[h.length - 1];
+  const start = lastUsed ? options.indexOf(lastUsed) + 1 : 0;
+  const ordered = [...options.slice(start), ...options.slice(0, start)];
+  let best = ordered[0];
+  let bestAge = h.lastIndexOf(best);
+  for (const s of ordered) {
+    const at = h.lastIndexOf(s);
+    if (at < bestAge) {
+      best = s;
+      bestAge = at;
+    }
+  }
+  return best;
+}
+
+/** History after a change at `site` (no-op without a site). */
+export function pushSite(history: string[] | undefined, site: string | undefined): string[] {
+  const h = history ?? [];
+  return site ? [...h, site].slice(-MAX_SITE_HISTORY) : h;
+}
+
+/* ---------- Insulin ---------- */
+
+/** Units per day over the last `windowDays` of the log, or null with no dose of that kind. */
+export function insulinDailyUnits(
+  entries: Entry[],
+  kind: InsulinType,
+  now: number,
+  windowDays = INSULIN_WINDOW_DAYS,
+): number | null {
+  const from = now - windowDays * DAY_MS;
+  let sum = 0;
+  let any = false;
+  let first = Infinity;
+  for (const e of entries) {
+    const at = Date.parse(e.at);
+    if (Number.isNaN(at)) continue;
+    first = Math.min(first, at);
+    if (e.kind === 'insulin' && e.insulin === kind && at >= from && at <= now) {
+      sum += e.value;
+      any = true;
+    }
+  }
+  if (!any) return null;
+  // A log that started 3 days ago is averaged over 3 days, not 14.
+  const span = Math.min(windowDays, Math.floor((now - Math.max(from, first)) / DAY_MS) + 1);
+  return sum / span;
+}
+
+/** Stock units used per day, from the logged doses ÷ units per container. */
+export function insulinUsage(d: Details, entries: Entry[], now: number): number | null {
+  if (!d.unitsPerContainer || d.unitsPerContainer <= 0) return null;
+  const daily = insulinDailyUnits(entries, d.kind ?? 'rapid', now);
+  return daily === null ? null : daily / d.unitsPerContainer;
+}
+
+/** When the open container should be thrown away, or null if none is open. */
+export function openExpiry(d: Details): number | null {
+  if (!d.openedAt) return null;
+  return d.openedAt + (d.openDays && d.openDays > 0 ? d.openDays : DEFAULT_OPEN_DAYS) * DAY_MS;
+}
+
+/** Insulin left, in units (containers × units per container, the open one counted whole). */
+export const unitsLeft = (qty: number, d: Details): number | null =>
+  d.unitsPerContainer && d.unitsPerContainer > 0 ? Math.round(Math.max(0, qty) * d.unitsPerContainer) : null;
+
+/* ---------- Medication ---------- */
+
+const UNIT_ALIASES: Record<string, string> = {
+  cp: 'comprime',
+  comprime: 'comprime',
+  pill: 'comprime',
+  tablet: 'comprime',
+  tab: 'comprime',
+  gelule: 'gelule',
+  gel: 'gelule',
+  capsule: 'gelule',
+  caps: 'gelule',
+  goutte: 'goutte',
+  drop: 'goutte',
+};
+
+export function normUnit(u: string | undefined): string {
+  const base = (u ?? '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '');
+  if (UNIT_ALIASES[base]) return UNIT_ALIASES[base];
+  const singular = base.replace(/s$/, '');
+  return UNIT_ALIASES[singular] ?? singular;
+}
+
+export const sameUnit = (a: string | undefined, b: string | undefined) => !!normUnit(a) && normUnit(a) === normUnit(b);
+
+export const intakesPerDay = (d: Details) => (d.times?.length ?? 0) * (1 / Math.max(1, Math.round(d.everyDays ?? 1)));
+
+/**
+ * Stock units used per day from the posologie, when the dose unit is the stock unit
+ * (1 comprimé at 08:00 and 20:00 → 2 a day). Undefined otherwise (a dose in mg of a
+ * box of comprimés can't be converted here) or once the treatment has ended.
+ */
+export function posologyUsage(d: Details, stockUnit: string, now: number = Date.now()): number | undefined {
+  if (!d.dose || d.dose <= 0 || !d.times?.length) return undefined;
+  if (!sameUnit(d.doseUnit, stockUnit)) return undefined;
+  const end = endOfDay(d.endDate);
+  if (end !== null && end < now) return undefined;
+  return d.dose * intakesPerDay(d);
+}
+
+/** The next intake times after `now`, from the day the item was added (for every N days). */
+export function nextIntakes(d: Details, now: number, anchor: number, count = 3): number[] {
+  const times = [...new Set(d.times ?? [])].sort();
+  if (!times.length) return [];
+  const every = Math.max(1, Math.round(d.everyDays ?? 1));
+  const end = endOfDay(d.endDate);
+  const a = new Date(anchor);
+  const startA = new Date(a.getFullYear(), a.getMonth(), a.getDate()).getTime();
+  const out: number[] = [];
+  for (let i = 0; i < 400 && out.length < count; i++) {
+    const day = new Date(new Date(now).getFullYear(), new Date(now).getMonth(), new Date(now).getDate() + i);
+    if (Math.round((day.getTime() - startA) / DAY_MS) % every !== 0) continue;
+    for (const hm of times) {
+      const [h, m] = hm.split(':').map(Number);
+      const ts = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m).getTime();
+      if (ts <= now) continue;
+      if (end !== null && ts > end) return out;
+      if (out.length < count) out.push(ts);
+    }
+  }
+  return out;
+}
+
+/** Days until the prescription ends (negative once over), and whether to warn. */
+export function rxState(d: Details, now: number): { daysLeft: number; level: 'ok' | 'soon' | 'now' } | null {
+  const end = endOfDay(d.rxEnd);
+  if (end === null) return null;
+  const daysLeft = Math.ceil((end - now) / DAY_MS);
+  const lead = d.rxLeadDays ?? DEFAULT_RX_LEAD_DAYS;
+  return { daysLeft, level: end < now ? 'now' : daysLeft <= lead ? 'soon' : 'ok' };
+}
+
+/** One routine reminder per intake time not already created for this item. */
+export function intakeReminders(
+  item: Pick<Item, 'id' | 'name'>,
+  d: Details,
+  existing: Pick<Reminder, 'preset'>[],
+  now: number,
+  anchor: number,
+  fmt: (n: number) => string = String,
+): Omit<Reminder, 'id'>[] {
+  const every = Math.max(1, Math.round(d.everyDays ?? 1));
+  const dose = d.dose ? ` · ${fmt(d.dose)}${d.doseUnit ? ` ${d.doseUnit}` : ''}` : '';
+  return [...new Set(d.times ?? [])]
+    .sort()
+    .filter((time) => !existing.some((r) => r.preset === `med:${item.id}:${time}`))
+    .map((time) => ({
+      kind: 'custom' as const,
+      title: `${item.name}${dose}`,
+      time,
+      everyDays: every,
+      nextDue: dayOf(nextIntakes({ ...d, times: [time], endDate: undefined }, now - 1, anchor, 1)[0] ?? now),
+      enabled: true,
+      preset: `med:${item.id}:${time}`,
+    }));
+}
+
+/* ---------- Putting it together ---------- */
+
+/**
+ * The item as the predictor should see it: insulin use from the log, medication use
+ * from the posologie, an opened container's expiry. Stored fields are never touched.
+ */
+export function resolveItem(item: Item, entries: Entry[] = [], now: number = Date.now()): Item {
+  const d = item.details ?? {};
+  const type = typeOf(item);
+  let usagePerDay = item.usagePerDay;
+  let expiresAt = item.expiresAt;
+  if (type === 'insulin') {
+    usagePerDay = insulinUsage(d, entries, now) ?? usagePerDay;
+    const open = openExpiry(d);
+    if (open !== null) expiresAt = expiresAt === undefined ? open : Math.min(expiresAt, open);
+  } else if (type === 'medication') {
+    usagePerDay = posologyUsage(d, item.unit, now) ?? usagePerDay;
+  }
+  return usagePerDay === item.usagePerDay && expiresAt === item.expiresAt ? item : { ...item, usagePerDay, expiresAt };
+}
+
+/** Defaults for the add flow. */
+export const SENSOR_MODELS: { name: string; days: number; warmup: number }[] = [
+  { name: 'Simplera Sync', days: 7, warmup: 2 },
+  { name: 'Guardian 4', days: 7, warmup: 2 },
+  { name: 'Libre 3', days: 14, warmup: 1 },
+  { name: 'Dexcom G7', days: 10, warmup: 0.5 },
+];
+export const PUMP_SETS: { name: string; days: number }[] = [
+  { name: 'Medtronic Extended', days: 7 },
+  { name: 'Quick-set', days: 3 },
+  { name: 'Silhouette', days: 3 },
+];
+export const INSULINS: { name: string; kind: InsulinType }[] = [
+  { name: 'Fiasp', kind: 'rapid' },
+  { name: 'NovoRapid', kind: 'rapid' },
+  { name: 'Humalog', kind: 'rapid' },
+  { name: 'Lyumjev', kind: 'rapid' },
+  { name: 'Tresiba', kind: 'basal' },
+  { name: 'Lantus', kind: 'basal' },
+  { name: 'Toujeo', kind: 'basal' },
+  { name: 'Abasaglar', kind: 'basal' },
+];
+export const FORMAT_UNITS: Record<InsulinFormat, number> = { pen: 300, cartridge: 300, vial: 1000 };
