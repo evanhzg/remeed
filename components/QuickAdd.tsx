@@ -4,7 +4,7 @@ import { AccessibilityInfo, Animated, Modal, Platform, Pressable, StyleSheet, Te
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { H2, Icon, IconButton, type IconName, useIsDesktop, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
-import { tnav } from '@/lib/i18n';
+import { tg, tnav } from '@/lib/i18n';
 import { QUICK_ADD, type QuickAdd } from '@/lib/quickAdd';
 
 const native = Platform.OS !== 'web';
@@ -26,7 +26,7 @@ function useReducedMotion() {
 
 /**
  * The quick-add sheet behind the centre +: diabetes entries first (glucose,
- * insulin, a meal), then a reminder, an appointment, a stock item, a list item.
+ * insulin, a meal), then a reminder, an appointment, a stock item, a list item, a goal.
  * Slides up from the bottom (a centred card on desktop), closes on the scrim,
  * the × or Escape.
  */
@@ -112,7 +112,7 @@ function GroupLabel({ children }: { children: string }) {
 
 function Tile({ action, strong, cols, onPress }: { action: QuickAdd; strong?: boolean; cols: number; onPress: () => void }) {
   const c = usePalette();
-  const label = tnav[action.key];
+  const label = action.key === 'goal' ? tg.quickAdd : tnav[action.key];
   return (
     <Pressable
       accessibilityRole="button"

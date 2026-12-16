@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
+import { GoalsPanel } from '@/components/GoalsPanel';
 import { ListsPanel } from '@/components/ListsPanel';
 import { openEditor, reminderRepeat, ReminderRow, runExport } from '@/components/Reminders';
 import { Platform } from 'react-native';
@@ -8,38 +9,42 @@ import { isIos } from '@/lib/backup';
 import { Body, Button, Card, Empty, Eyebrow, Mono, Muted, Row, Screen, TopBar, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
-import { isFr, t, tappt, tl, tName, tnav } from '@/lib/i18n';
+import { isFr, t, tappt, tg, tl, tName, tnav } from '@/lib/i18n';
 import { hasAt, PRESETS, type Resolved, resolve } from '@/lib/reminders';
 import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
+
+const PLAN_TABS = ['reminders', 'lists', 'goals'] as const;
+type PlanTab = (typeof PLAN_TABS)[number];
 
 type Suggestion = { key: string; title: string; hint: string; add: () => void };
 
 export default function Plan() {
   const c = usePalette();
-  const { tab } = useLocalSearchParams<{ tab?: string }>();
-  const showLists = tab === 'lists';
+  const { tab, add } = useLocalSearchParams<{ tab?: string; add?: string }>();
+  const current: PlanTab = tab === 'lists' || tab === 'goals' ? tab : 'reminders';
+  const labels: Record<PlanTab, string> = { reminders: tl.reminders, lists: tl.lists, goals: tg.goals };
   return (
     <Screen>
       <TopBar title={tnav.plan} />
 
       <View style={{ flexDirection: 'row', padding: 4, borderRadius: radius.pill, backgroundColor: c.bgMuted }}>
-        {[false, true].map((lists) => {
-          const on = lists === showLists;
+        {PLAN_TABS.map((key) => {
+          const on = key === current;
           return (
             <Pressable
-              key={String(lists)}
+              key={key}
               accessibilityRole="button"
               aria-pressed={on}
-              onPress={() => router.setParams({ tab: lists ? 'lists' : 'reminders' })}
+              onPress={() => router.setParams({ tab: key, add: undefined })}
               style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: on ? c.bg : 'transparent' }}>
-              <Body style={{ color: on ? c.ink : c.muted }}>{lists ? tl.lists : tl.reminders}</Body>
+              <Body numberOfLines={1} style={{ color: on ? c.ink : c.muted }}>{labels[key]}</Body>
             </Pressable>
           );
         })}
       </View>
 
-      {showLists ? <ListsPanel /> : <RemindersPanel />}
+      {current === 'lists' ? <ListsPanel /> : current === 'goals' ? <GoalsPanel key={add ?? ''} adding={add === '1'} /> : <RemindersPanel />}
     </Screen>
   );
 }

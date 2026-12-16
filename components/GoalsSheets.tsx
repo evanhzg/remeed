@@ -1,0 +1,228 @@
+import { useState } from 'react';
+import { Pressable, Switch, View } from 'react-native';
+import { fmtDay, PriorityPicker, Segments, Sheet } from '@/components/GoalsBits';
+import { DateField } from '@/components/Reminders';
+import { Body, Button, Field, Icon, Mono, Muted, Row, usePalette } from '@/components/ui';
+import { size, space } from '@/constants/theme';
+import { num, tg } from '@/lib/i18n';
+import {
+  clearOtherKinds, isDay, isStepDone, kindDefaults, localDay, MAX_STOPS, MIN_STOPS, parseAmount, parseStops, postponeDay, type PostponeChoice, type Priority,
+  type Step, type StepKind, STEP_KINDS,
+} from '@/lib/goals';
+import { useGoals } from '@/lib/goalsStore';
+
+/* ---------- Postpone ---------- */
+
+/** Tomorrow, this weekend, next week, a picked date, or someday (no date). One tap. */
+export function PostponeSheet({ step, open, onClose }: { step: Step; open: boolean; onClose: () => void }) {
+  return (
+    <Sheet open={open} title={step.due ? tg.postponeTo(step.title) : tg.planFor(step.title)} onClose={onClose} testID="postpone-sheet">
+      {/* Fresh choices on each opening: today may have changed, and the picked day follows the step. */}
+      {open && <PostponeChoices step={step} onClose={onClose} />}
+    </Sheet>
+  );
+}
+
+function PostponeChoices({ step, onClose }: { step: Step; onClose: () => void }) {
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState(step.due ?? '');
+  const today = localDay();
+  const go = (choice: PostponeChoice, day?: string) => {
+    useGoals.getState().postpone(step.id, choice, day);
+    onClose();
+  };
+  const quick: PostponeChoice[] = ['tomorrow', 'weekend', 'nextWeek'];
+  return (
+    <View>
+      {quick.map((choice) => (
+        <Choice key={choice} label={tg.choices[choice]} hint={fmtDay(postponeDay(choice, today)!, today)} onPress={() => go(choice)} />
+      ))}
+      <Choice label={tg.choices.pick} icon={picking ? 'chevron-up' : 'chevron-down'} onPress={() => setPicking(!picking)} />
+      {picking && (
+        <Row style={{ alignItems: 'flex-end', paddingVertical: space.sm }}>
+          <DateField label={tg.dueDate} value={picked} onChange={setPicked} />
+          <Button compact icon="checkmark" label={tg.ok} disabled={!isDay(picked)} onPress={() => go('pick', picked)} />
+        </Row>
+      )}
+      {step.due && <Choice label={tg.choices.someday} hint={tg.somedayHint} onPress={() => go('someday')} last />}
+    </View>
+  );
+}
+
+function Choice({ label, hint, icon, onPress, last }: { label: string; hint?: string; icon?: 'chevron-up' | 'chevron-down'; onPress: () => void; last?: boolean }) {
+  const c = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={hint ? `${label}, ${hint}` : label}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.md,
+        minHeight: size.tap,
+        paddingHorizontal: space.sm,
+        borderBottomWidth: last ? 0 : 1,
+        borderBottomColor: c.line,
+        backgroundColor: pressed ? c.bgMuted : 'transparent',
+      })}>
+      <Body style={{ flex: 1 }}>{label}</Body>
+      {hint ? <Mono style={{ color: c.muted, fontSize: 13 }}>{hint}</Mono> : null}
+      {icon ? <Icon name={icon} size={18} color={c.muted} /> : null}
+    </Pressable>
+  );
+}
+
+/* ---------- Details ---------- */
+
+type Form = {
+  title: string;
+  note: string;
+  kind: StepKind;
+  stops: string;
+  value: string;
+  target: string;
+  unit: string;
+  due: string;
+  priority: Priority;
+  remind: boolean;
+};
+
+const formOf = (s: Step): Form => ({
+  title: s.title,
+  note: s.note ?? '',
+  kind: s.kind,
+  stops: (s.stops ?? tg.defaultStops).join(', '),
+  value: num(s.value ?? 0),
+  target: s.target !== undefined ? num(s.target) : '',
+  unit: s.unit ?? '',
+  due: s.due ?? '',
+  priority: s.priority ?? 'none',
+  remind: !!s.remind,
+});
+
+/** Everything about a step: edit, reorder, postpone, delete (second tap). */
+export function StepSheet({ step, siblings, open, onClose, onPostpone }: { step: Step; siblings: Step[]; open: boolean; onClose: () => void; onPostpone: () => void }) {
+  return (
+    <Sheet open={open} title={step.title} onClose={onClose} testID="step-sheet">
+      {/* Fresh form on each opening. */}
+      {open && <StepForm step={step} siblings={siblings} onClose={onClose} onPostpone={onPostpone} />}
+    </Sheet>
+  );
+}
+
+function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; siblings: Step[]; onClose: () => void; onPostpone: () => void }) {
+  const c = usePalette();
+  const [f, setF] = useState<Form>(() => formOf(step));
+  const [armed, setArmed] = useState(false);
+  const set = <K extends keyof Form>(k: K) => (v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
+  const stops = parseStops(f.stops);
+  const target = parseAmount(f.target);
+  const needsTarget = f.kind === 'counter' || f.kind === 'number';
+  const valid = !!f.title.trim() && (f.kind !== 'slider' || !!stops) && (!needsTarget || (target !== undefined && target > 0));
+  const at = siblings.findIndex((s) => s.id === step.id);
+  const { editStep, moveStep, removeStep } = useGoals.getState();
+
+  const changeKind = (kind: StepKind) => {
+    const d = kindDefaults(kind, tg.defaultStops);
+    setF((x) => ({ ...x, kind, target: x.target || (d.target !== undefined ? String(d.target) : ''), stops: x.stops || tg.defaultStops.join(', ') }));
+  };
+
+  const save = () => {
+    if (!valid) return;
+    const value = parseAmount(f.value) ?? 0;
+    const kindFields: Partial<Step> =
+      f.kind === 'check'
+        ? { done: step.kind === 'check' ? !!step.done : false }
+        : f.kind === 'slider'
+          ? { stops, stop: step.kind === 'slider' ? Math.min(step.stop ?? 0, stops!.length - 1) : 0 }
+          : { value: f.kind === 'counter' ? Math.round(value) : value, target: f.kind === 'counter' ? Math.max(1, Math.round(target!)) : target, unit: f.kind === 'number' ? f.unit.trim() || undefined : undefined };
+    editStep(step.id, {
+      ...clearOtherKinds(f.kind),
+      ...kindFields,
+      kind: f.kind,
+      title: f.title.trim(),
+      note: f.note.trim() || undefined,
+      due: isDay(f.due) ? f.due : undefined,
+      priority: f.priority === 'none' ? undefined : f.priority,
+      remind: f.remind && isDay(f.due) ? true : undefined,
+    });
+    onClose();
+  };
+
+  return (
+    <View style={{ gap: space.lg }}>
+      <Row>
+        <Field label={tg.title} value={f.title} onChangeText={set('title')} onSubmitEditing={save} />
+      </Row>
+      <Segments options={STEP_KINDS.map((k) => ({ key: k, label: tg.kinds[k] }))} value={f.kind} onChange={changeKind} />
+      {f.kind === 'slider' && (
+        <View style={{ gap: 6 }}>
+          <Row>
+            <Field label={tg.stops} value={f.stops} onChangeText={set('stops')} />
+          </Row>
+          <Muted style={{ fontSize: 13, color: stops ? c.muted : c.warn }}>{tg.stopsHint(MIN_STOPS, MAX_STOPS)}</Muted>
+        </View>
+      )}
+      {needsTarget && (
+        <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <Field label={tg.value} value={f.value} onChangeText={set('value')} keyboardType="decimal-pad" inputMode="decimal" style={{ minWidth: 0 }} />
+          <Field label={tg.target} value={f.target} onChangeText={set('target')} keyboardType="decimal-pad" inputMode="decimal" style={{ minWidth: 0 }} />
+          {f.kind === 'number' && <Field label={tg.unit} value={f.unit} onChangeText={set('unit')} placeholder="km" />}
+        </Row>
+      )}
+      <Row>
+        <Field label={tg.note} value={f.note} onChangeText={set('note')} multiline />
+      </Row>
+
+      <View style={{ gap: space.sm }}>
+        <Row style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          <DateField label={tg.dueDate} value={f.due} onChange={set('due')} />
+          {f.due ? <Button compact variant="ghost" icon="close" label={tg.noDate} onPress={() => setF((x) => ({ ...x, due: '', remind: false }))} /> : null}
+        </Row>
+        <Row style={{ justifyContent: 'space-between', minHeight: size.tap }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Body>{tg.remind}</Body>
+            <Muted style={{ fontSize: 13 }}>{isDay(f.due) ? tg.remindHint : tg.remindNeedsDate}</Muted>
+          </View>
+          <Switch
+            accessibilityLabel={tg.remind}
+            value={f.remind && isDay(f.due)}
+            disabled={!isDay(f.due)}
+            onValueChange={set('remind')}
+            trackColor={{ true: c.accent, false: c.lineDefault }}
+            thumbColor={c.surface}
+            {...({ activeThumbColor: c.surface } as object)}
+          />
+        </Row>
+        {step.due && !isStepDone(step) ? (
+          <Button compact variant="soft" icon="arrow-redo-outline" label={tg.postpone} onPress={onPostpone} style={{ alignSelf: 'flex-start' }} />
+        ) : null}
+      </View>
+
+      <PriorityPicker value={f.priority} onChange={set('priority')} />
+
+      {siblings.length > 1 && (
+        <Row style={{ gap: space.sm }}>
+          <Button compact variant="soft" icon="arrow-up" label={tg.up} disabled={at <= 0} onPress={() => moveStep(step.id, -1)} />
+          <Button compact variant="soft" icon="arrow-down" label={tg.down} disabled={at >= siblings.length - 1} onPress={() => moveStep(step.id, 1)} />
+        </Row>
+      )}
+
+      <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm }}>
+        <Button
+          compact
+          variant="danger"
+          icon="trash-outline"
+          label={armed ? tg.confirmDelete : tg.delete}
+          onPress={() => {
+            if (!armed) return setArmed(true);
+            onClose();
+            removeStep(step.id);
+          }}
+        />
+        <Button compact icon="checkmark" label={tg.save} disabled={!valid} onPress={save} />
+      </Row>
+    </View>
+  );
+}
