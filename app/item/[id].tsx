@@ -1,11 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { statusLabel } from '@/components/ItemCard';
+import { cardInfo } from '@/components/ItemCard';
+import { buildDetails, formChangedAt, initDetailsForm, TypeEditor, TypeSummary } from '@/components/ItemDetails';
 import { Button, Card, Eyebrow, Field, Mono, Pill, Ring, Row, Screen, Stepper, Title, usePalette, type IconName } from '@/components/ui';
 import { space } from '@/constants/theme';
-import { isFr, t, tName } from '@/lib/i18n';
-import { fill, type Item, status } from '@/lib/predict';
+import { useDiabetes } from '@/lib/diabetesStore';
+import { isFr, num as fmtNum, t, tit, tName } from '@/lib/i18n';
+import { intakeReminders, nextSite, posologyUsage, resolveItem, sitesFor, typeOf } from '@/lib/itemTypes';
+import { fill, type Item } from '@/lib/predict';
+import { useReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
 
 const num = (s: string) => {
@@ -19,9 +23,12 @@ export default function ItemScreen() {
   const item = useStore((s) => s.items.find((i) => i.id === id));
   const allMoves = useStore((s) => s.moves);
   const moves = useMemo(() => allMoves.filter((m) => m.itemId === id).slice(0, 12), [allMoves, id]);
+  const entries = useDiabetes((st) => st.entries);
   const { update, remove, bump, markChanged } = useStore.getState();
 
   const [form, setForm] = useState<Record<string, string>>({});
+  const [times, setTimes] = useState<string[]>([]);
+  const [remindersMsg, setRemindersMsg] = useState<string | null>(null);
   useEffect(() => {
     if (!item) return;
     setForm({
@@ -31,7 +38,9 @@ export default function ItemScreen() {
       changeEveryDays: item.changeEveryDays?.toString() ?? '',
       minQty: item.minQty.toString(),
       leadDays: item.leadDays.toString(),
+      ...initDetailsForm(item),
     });
+    setTimes(item.details?.times ?? []);
   }, [item?.id]);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/stock'));
@@ -43,20 +52,44 @@ export default function ItemScreen() {
     );
   }
 
-  const s = status(item);
+  const type = typeOf(item);
+  const now = Date.now();
+  const resolved = resolveItem(item, entries, now);
+  const info = cardInfo(item, entries, now);
+  const timed = type === 'sensor' || type === 'pumpSite';
+  // Stock use per day is typed by hand unless the posologie or the dose log gives it.
+  const derivedUsage = type === 'insulin' ? resolved.usagePerDay !== item.usagePerDay || !!resolved.usagePerDay : type === 'medication' ? posologyUsage(buildDetails(type, item.details, form, times), form.unit || item.unit, now) !== undefined : false;
+  const showChangeEvery = timed || type === 'other' || !!item.changeEveryDays;
+  const showPerDay = !timed && !(type === 'medication' && derivedUsage);
   const set = (k: string) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
   const save = () => {
+    const details = buildDetails(type, item.details, form, times);
+    const unit = form.unit?.trim() || item.unit;
+    const posology = type === 'medication' ? posologyUsage(details, unit) : undefined;
     const patch: Partial<Item> = {
+      type,
+      details,
       name: form.name?.trim() || item.name,
-      unit: form.unit?.trim() || item.unit,
-      usagePerDay: num(form.usagePerDay ?? ''),
-      changeEveryDays: num(form.changeEveryDays ?? ''),
+      unit,
+      // Medication use follows the posologie (stored, so sync and push see it too).
+      usagePerDay: posology ?? (showPerDay ? num(form.usagePerDay ?? '') : item.usagePerDay),
+      changeEveryDays: showChangeEvery ? num(form.changeEveryDays ?? '') : item.changeEveryDays,
       minQty: Math.max(0, parseInt(form.minQty ?? '', 10) || 0),
       leadDays: Math.max(0, parseInt(form.leadDays ?? '', 10) || 0),
     };
-    if (patch.changeEveryDays && !item.lastChangedAt) patch.lastChangedAt = Date.now();
+    const typed = timed ? formChangedAt(form) : undefined;
+    if (typed) patch.lastChangedAt = typed;
+    else if (patch.changeEveryDays && !item.lastChangedAt) patch.lastChangedAt = Date.now();
     update(item.id, patch);
     close();
+  };
+  const createReminders = () => {
+    const details = buildDetails(type, item.details, form, times);
+    update(item.id, { details, usagePerDay: posologyUsage(details, form.unit?.trim() || item.unit) ?? item.usagePerDay });
+    const store = useReminders.getState();
+    const made = intakeReminders({ id: item.id, name: form.name?.trim() || item.name }, details, store.reminders, Date.now(), item.createdAt, fmtNum);
+    made.forEach((r) => store.add(r));
+    setRemindersMsg(made.length ? tit.remindersDone(made.length) : tit.remindersUpToDate);
   };
   const fmt = (ts: number) =>
     new Date(ts).toLocaleString(isFr ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -69,28 +102,45 @@ export default function ItemScreen() {
       </Row>
 
       <Row style={{ flexWrap: 'wrap', gap: space.lg }}>
-        <Ring value={fill(item)} level={s.level} icon={item.icon as IconName} sizePx={72} />
+        <Ring value={fill(resolved)} level={info.level} icon={item.icon as IconName} sizePx={72} />
         <View style={{ flex: 1, minWidth: 200, gap: space.sm }}>
           <Title numberOfLines={2}>{tName(item.name)}</Title>
-          <Pill text={statusLabel(item)} level={s.level} />
+          <Pill text={info.pill} level={info.level} />
         </View>
       </Row>
+
+      <TypeSummary item={item} type={type} resolved={resolved} entries={entries} now={now} />
 
       <Row style={{ flexWrap: 'wrap' }}>
         <Stepper value={item.qty} unit={item.unit} onMinus={() => bump(item.id, -1)} onPlus={() => bump(item.id, 1)} />
         <Button compact variant="soft" label="+10" onPress={() => bump(item.id, 10)} />
-        {item.changeEveryDays ? <Button compact variant="soft" icon="refresh" label={t.changed} onPress={() => markChanged(item.id)} /> : null}
+        {item.changeEveryDays || type === 'insulin' ? (
+          <Button
+            compact
+            variant="soft"
+            icon="refresh"
+            label={type === 'insulin' ? tit.openNew : t.changed}
+            onPress={() => {
+              markChanged(item.id, { site: nextSite(item.details?.sites, sitesFor(type)) });
+              const fresh = useStore.getState().items.find((i) => i.id === item.id);
+              if (fresh) setForm((f) => ({ ...f, ...initDetailsForm(fresh) }));
+            }}
+          />
+        ) : null}
       </Row>
 
       <Card style={{ gap: space.lg }}>
+        <TypeEditor type={type} form={form} set={set} times={times} setTimes={setTimes} onReminders={createReminders} remindersMsg={remindersMsg} />
         <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <Field label={t.name} value={form.name} onChangeText={set('name')} />
           <Field label={t.unit} value={form.unit} onChangeText={set('unit')} />
         </Row>
-        <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <Field label={t.perDay} value={form.usagePerDay} onChangeText={set('usagePerDay')} keyboardType="decimal-pad" placeholder="—" />
-          <Field label={t.changeEvery} value={form.changeEveryDays} onChangeText={set('changeEveryDays')} keyboardType="number-pad" placeholder="—" />
-        </Row>
+        {(showPerDay || (showChangeEvery && !timed)) && (
+          <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+            {showPerDay && <Field label={t.perDay} value={form.usagePerDay} onChangeText={set('usagePerDay')} keyboardType="decimal-pad" inputMode="decimal" placeholder="—" />}
+            {showChangeEvery && !timed && <Field label={t.changeEvery} value={form.changeEveryDays} onChangeText={set('changeEveryDays')} keyboardType="number-pad" inputMode="numeric" placeholder="—" />}
+          </Row>
+        )}
         <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <Field label={t.minQty} value={form.minQty} onChangeText={set('minQty')} keyboardType="number-pad" />
           <Field label={t.lead} value={form.leadDays} onChangeText={set('leadDays')} keyboardType="number-pad" />
