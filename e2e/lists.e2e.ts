@@ -93,3 +93,28 @@ test('a low stock item goes to the groceries, then back into the stock', async (
   await expect(entry(page, 'Lingettes')).toContainText('En stock : 3');
   await expect(entry(page, 'Lingettes')).toContainText('Ajouté au stock');
 });
+
+test('something already at home moves below what is to buy, and stays there', async ({ page }) => {
+  await page.goto('lists?add=1');
+  await expect(page.getByText('Les articles déjà achetés apparaîtront ici.')).toBeVisible();
+  await type(page, 'savon');
+  await type(page, 'lait');
+  await expect(page.getByText('Les articles déjà achetés apparaîtront ici.')).toBeVisible();
+
+  // From the details.
+  await button(page, 'Options de lait').tap();
+  await button(page, 'À la maison').tap();
+  await expect(tick(page, 'lait, à la maison')).toBeVisible();
+  await expect(entries(page)).toContainText(['savon', 'lait']);
+  await button(page, 'Options de lait').tap();
+
+  // With a long press on the row.
+  await tick(page, 'savon').click({ delay: 800 });
+  await expect(tick(page, 'savon, à la maison')).not.toBeChecked();
+
+  await page.reload();
+  await expect(tick(page, 'lait, à la maison')).toBeVisible();
+  await tick(page, 'lait, à la maison').tap();
+  await expect(tick(page, 'lait')).toBeChecked();
+  await expect(entries(page).last()).toContainText('lait');
+});

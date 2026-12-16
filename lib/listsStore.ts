@@ -26,6 +26,8 @@ type State = {
   add: (listId: string, input: string, extra?: Partial<Pick<ListItem, 'itemId' | 'qty'>>) => string | undefined;
   edit: (id: string, patch: Partial<Pick<ListItem, 'text' | 'qty' | 'unit' | 'note'>>) => void;
   toggle: (id: string) => void;
+  /** Marks an entry as already owned at home, or back to buy. */
+  toggleHome: (id: string) => void;
   restocked: (id: string) => void;
   move: (id: string, dir: -1 | 1, siblings: ListItem[]) => void;
   removeEntry: (id: string) => void;
@@ -100,6 +102,10 @@ export const useLists = create<State>()(
         toggle: (id) => {
           const e = get().entries.find((x) => x.id === id);
           if (e) patch(id, { done: !e.done, doneAt: e.done ? undefined : Date.now() });
+        },
+        toggleHome: (id) => {
+          const e = get().entries.find((x) => x.id === id);
+          if (e) patch(id, { home: !e.home });
         },
         restocked: (id) => patch(id, { restockedAt: Date.now() }),
         move: (id, dir, siblings) => {

@@ -5,21 +5,23 @@ import { DiscussionRow } from '@/components/CircleDiscussion';
 import { ListEntryRow } from '@/components/ListEntryRow';
 import { Body, Button, Eyebrow, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
-import { t, tl, ts } from '@/lib/i18n';
+import { t, th, tl, ts } from '@/lib/i18n';
 import { groupByAisle, splitEntries, suggest } from '@/lib/lists';
 import { useLists, useListsReady } from '@/lib/listsStore';
+import { useLiveSync } from '@/lib/liveSync';
 
 export default function ListScreen() {
   const c = usePalette();
   const { id, add } = useLocalSearchParams<{ id: string; add?: string }>();
+  useLiveSync();
   const ready = useListsReady();
   const list = useLists((s) => s.lists.find((l) => l.id === id));
   const all = useLists((s) => s.entries);
   const history = useLists((s) => s.history[id]);
   const [typed, setTyped] = useState('');
   const input = useRef<ComponentRef<typeof TextInput>>(null);
-  const { open, done } = useMemo(() => splitEntries(all, id), [all, id]);
-  const chips = suggest(history ?? [], open, typed);
+  const { open, home, done } = useMemo(() => splitEntries(all, id), [all, id]);
+  const chips = suggest(history ?? [], [...open, ...home], typed);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/plan?tab=lists'));
   const header = <Button variant="ghost" icon="arrow-back" accessibilityLabel={ts.back} onPress={back} style={{ alignSelf: 'flex-start' }} />;
@@ -65,9 +67,11 @@ export default function ListScreen() {
         <Button icon="add" accessibilityLabel={t.add} disabled={!typed.trim()} onPress={() => submit(typed)} />
       </Row>
 
-      {chips.length > 0 && (
-        <View style={{ gap: space.sm }}>
-          <Eyebrow>{tl.suggestions}</Eyebrow>
+      <View style={{ gap: space.sm }}>
+        <Eyebrow>{tl.suggestions}</Eyebrow>
+        {chips.length === 0 ? (
+          <Muted style={{ fontSize: 13 }}>{th.historyHint}</Muted>
+        ) : (
           <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
             {chips.map((text) => (
               <Pressable
@@ -79,10 +83,10 @@ export default function ListScreen() {
               </Pressable>
             ))}
           </Row>
-        </View>
-      )}
+        )}
+      </View>
 
-      {open.length === 0 && <Muted>{tl.nothing}</Muted>}
+      {open.length === 0 && home.length === 0 && <Muted>{tl.nothing}</Muted>}
       {open.length > 0 &&
         groups.map((g) => (
           <View key={g.aisle ?? 'all'}>
@@ -92,6 +96,15 @@ export default function ListScreen() {
             ))}
           </View>
         ))}
+
+      {home.length > 0 && (
+        <View style={{ gap: space.xs }}>
+          <Eyebrow>{th.title}</Eyebrow>
+          {home.map((e) => (
+            <ListEntryRow key={e.id} entry={e} siblings={home} />
+          ))}
+        </View>
+      )}
 
       {done.length > 0 && (
         <View>

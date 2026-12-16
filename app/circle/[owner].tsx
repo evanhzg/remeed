@@ -3,14 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { SharedGoals } from '@/components/GoalsShared';
 import { DateField } from '@/components/Reminders';
-import { Body, Button, Card, Eyebrow, Field, Mono, Muted, Row, Screen, Stepper, Title, usePalette } from '@/components/ui';
-import { space } from '@/constants/theme';
+import { Body, Button, Card, Eyebrow, Field, Mono, Muted, pressedState, Row, Screen, Stepper, Title, usePalette } from '@/components/ui';
+import { radius, space } from '@/constants/theme';
 import { canWrite, type Share, threadKey, threadPath } from '@/lib/circle';
 import { myShareIn, names, ownerRecords, type Rec, useMe, watchOwner, writeRecord } from '@/lib/circleApi';
 import { withReadings, type Reading } from '@/lib/cgm';
 import { DEFAULT_SETTINGS, dayKey, type Entry, formatGlucose, latest, type Settings } from '@/lib/diabetes';
 import type { Goal, Step } from '@/lib/goals';
-import { dateLocale, num, tcircle, tName, ts } from '@/lib/i18n';
+import { dateLocale, num, tcircle, th, tName, ts } from '@/lib/i18n';
 import { type List, type ListItem, nextOrder, parseEntry, qtyLabel, sortLists, splitEntries } from '@/lib/lists';
 import { type Item, status } from '@/lib/predict';
 import { type Reminder, resolveAll } from '@/lib/reminders';
@@ -256,6 +256,7 @@ function Stock({ owner, share, items, write }: { owner: string; share: Share; it
 
 /** Lists (lib/lists.ts): open entries first; editors tick and add, like on the owner's phone. */
 function Lists({ owner, me, share, lists, entries, write }: { owner: string; me: string; share: Share; lists: List[]; entries: ListItem[]; write: Write }) {
+  const c = usePalette();
   const editor = canWrite(share, 'listItem');
   const [text, setText] = useState<Record<string, string>>({});
   return (
@@ -263,7 +264,7 @@ function Lists({ owner, me, share, lists, entries, write }: { owner: string; me:
       <Eyebrow>{tcircle.lists}</Eyebrow>
       {lists.length === 0 && <Muted>{tcircle.noLists}</Muted>}
       {sortLists(lists).map((l) => {
-        const { open, done } = splitEntries(entries, l.id);
+        const { open, home, done } = splitEntries(entries, l.id);
         const typed = text[l.id] ?? '';
         return (
           <View key={l.id} style={{ gap: space.xs }}>
@@ -271,23 +272,37 @@ function Lists({ owner, me, share, lists, entries, write }: { owner: string; me:
               <Body style={{ flex: 1, fontSize: 17 }}>{l.name}</Body>
               <Discuss owner={owner} thread={threadKey('list', l.id)} title={l.name} />
             </Row>
-            {[...open, ...done].map((e) => {
+            {[...open, ...home, ...done].map((e) => {
               const qty = qtyLabel(e, num);
+              const text = qty ? `${e.text} · ${qty}` : e.text;
+              const atHome = !!e.home && !e.done;
               return (
-                <Button
-                  key={e.id}
-                  variant="ghost"
-                  compact
-                  icon={e.done ? 'checkbox' : 'square-outline'}
-                  label={qty ? `${e.text} · ${qty}` : e.text}
-                  disabled={!editor}
-                  accessibilityState={{ checked: e.done }}
-                  onPress={() => {
-                    const now = Date.now();
-                    void write('listItem', e.id, { ...e, done: !e.done, doneAt: e.done ? undefined : now, updatedAt: now });
-                  }}
-                  style={{ justifyContent: 'flex-start' }}
-                />
+                <Row key={e.id} testID="owner-entry" style={[{ gap: space.xs }, atHome && { backgroundColor: c.homeSoft, borderRadius: radius.md }]}>
+                  <Button
+                    variant="ghost"
+                    compact
+                    icon={e.done ? 'checkbox' : atHome ? 'home' : 'square-outline'}
+                    label={text}
+                    accessibilityLabel={atHome ? `${text}, ${th.label}` : text}
+                    disabled={!editor}
+                    accessibilityState={{ checked: e.done }}
+                    onPress={() => {
+                      const now = Date.now();
+                      void write('listItem', e.id, { ...e, done: !e.done, doneAt: e.done ? undefined : now, updatedAt: now });
+                    }}
+                    style={{ flex: 1, justifyContent: 'flex-start' }}
+                  />
+                  {editor && !e.done && (
+                    <Button
+                      variant="ghost"
+                      compact
+                      icon={e.home ? 'home' : 'home-outline'}
+                      accessibilityLabel={`${th.toggle} · ${e.text}`}
+                      {...pressedState(!!e.home)}
+                      onPress={() => void write('listItem', e.id, { ...e, home: !e.home, updatedAt: Date.now() })}
+                    />
+                  )}
+                </Row>
               );
             })}
             {editor && (
@@ -300,7 +315,7 @@ function Lists({ owner, me, share, lists, entries, write }: { owner: string; me:
                   onPress={() => {
                     const now = Date.now();
                     const id = uid();
-                    const entry: ListItem = { id, listId: l.id, ...parseEntry(typed), done: false, addedBy: me, createdAt: now, updatedAt: now, order: nextOrder(open) };
+                    const entry: ListItem = { id, listId: l.id, ...parseEntry(typed), done: false, addedBy: me, createdAt: now, updatedAt: now, order: nextOrder([...open, ...home]) };
                     void write('listItem', id, entry as unknown as Record<string, unknown>);
                     setText({ ...text, [l.id]: '' });
                   }}

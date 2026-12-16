@@ -165,6 +165,19 @@ describe('messagePushes', () => {
     ]);
   });
 
+  it('on the instant path: every follower but the author, even if the database clock is ahead', () => {
+    const fresh = msg({ author_id: V, created_at: '2026-12-16T10:00:02Z' });
+    const out = messagePushes({
+      ...base,
+      messages: [fresh],
+      follows: [O, M, V, 'stranger'].map((user_id) => ({ user_id, owner_id: O, thread: 'reminder:r1' })),
+    });
+    expect(out.map((o) => [o.userId, o.push.key])).toEqual([
+      [O, 'msg:m1'],
+      [M, 'msg:m1'],
+    ]);
+  });
+
   it('ignores old messages', () => {
     const out = messagePushes({ ...base, messages: [msg({ created_at: '2026-12-16T09:30:00Z' })], follows: [{ user_id: O, owner_id: O, thread: 'reminder:r1' }] });
     expect(out).toEqual([]);
