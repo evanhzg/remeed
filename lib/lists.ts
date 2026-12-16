@@ -161,11 +161,11 @@ export function groupByAisle(entries: ListItem[]): { aisle: Aisle; entries: List
 }
 
 /** The new `order` that moves an entry one step among its neighbours; only that entry changes. */
-export function moveOrder(siblings: ListItem[], id: string, dir: -1 | 1): number | undefined {
+export function moveOrder(siblings: Ordered[], id: string, dir: -1 | 1): number | undefined {
   const i = siblings.findIndex((e) => e.id === id);
   const j = i + dir;
   if (i < 0 || j < 0 || j >= siblings.length) return undefined;
-  const at = (e: ListItem) => e.order ?? e.createdAt;
+  const at = (e: Ordered) => e.order ?? e.createdAt;
   const near = at(siblings[j]);
   const beyond = siblings[j + dir];
   return beyond ? (near + at(beyond)) / 2 : near + dir;

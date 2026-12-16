@@ -1,7 +1,7 @@
 // Sync decisions, pure and unit-tested. The phone is the source of truth:
 // a local change not yet pushed always wins over what comes from the server.
 
-export const STORES = ['entry', 'item', 'move', 'reminder', 'food', 'meal', 'settings', 'list', 'listItem'] as const;
+export const STORES = ['entry', 'item', 'move', 'reminder', 'food', 'meal', 'settings', 'list', 'listItem', 'goal', 'step'] as const;
 export type Store = (typeof STORES)[number];
 
 /** A row of public.records. */

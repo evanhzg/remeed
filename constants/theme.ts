@@ -46,6 +46,8 @@ export const light = {
   glowA: 'rgba(0, 22, 215, 0.07)',
   glowB: 'rgba(224, 105, 47, 0.08)',
   dot: 'rgba(23, 26, 44, 0.07)',
+  /** Goal accents: muted, ≥ 4.5:1 on a card, ≥ 3:1 on bgMuted (progress track). */
+  goal: { blue: '#4a5a9c', sage: '#557a5a', clay: '#a85a3c', plum: '#86577f', ochre: '#8a6a1c', teal: '#3a767c' },
 };
 
 export const dark: typeof light = {
@@ -82,6 +84,7 @@ export const dark: typeof light = {
   glowA: 'rgba(76, 92, 255, 0.16)',
   glowB: 'rgba(255, 156, 107, 0.06)',
   dot: 'rgba(238, 240, 248, 0.05)',
+  goal: { blue: '#8f9be0', sage: '#8fb593', clay: '#e0957a', plum: '#c697bf', ochre: '#d6b26a', teal: '#7fbcc2' },
 };
 
 export type Palette = typeof light;

@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { KEEP_DAYS, mergeReadings, type Reading } from './cgm';
 import { useCgm } from './cgmStore';
 import { useDiabetes } from './diabetesStore';
+import { useGoals } from './goalsStore';
 import { useLists } from './listsStore';
 import { useMeals } from './mealsStore';
 import { useReminders } from './remindersStore';
@@ -20,6 +21,8 @@ const META_KEY = 'remeed-sync';
 const PAGE = 500;
 /** Re-read this much before the cursor, for rows committed slightly out of order. */
 const OVERLAP_MS = 2 * 60_000;
+/** Bumped when the app learns new stores: one full re-pull. */
+const META_V = 3;
 
 type Meta = { userId: string; cursor: string | null; known: Known; lastSync?: string; v?: number };
 
@@ -51,6 +54,9 @@ function readLocal(): LocalMap {
   const l = useLists.getState();
   byId(l.lists, 'list', out);
   byId(l.entries, 'listItem', out);
+  const g = useGoals.getState();
+  byId(g.goals, 'goal', out);
+  byId(g.steps, 'step', out);
   // Written by the carelink function only; listed so its updates apply.
   const cl = useCgm.getState().status;
   if (cl) out[keyOf('settings', 'carelink')] = cl;
@@ -96,6 +102,10 @@ function applyChanges(changes: Change[]) {
       const l = useLists.getState();
       useLists.setState({ lists: applyToList(l.lists, of('list')), entries: applyToList(l.entries, of('listItem')) });
     }
+    if (of('goal').length || of('step').length) {
+      const g = useGoals.getState();
+      useGoals.setState({ goals: applyToList(g.goals, of('goal')), steps: applyToList(g.steps, of('step')) });
+    }
     const cl = changes.find((c) => c.store === 'settings' && c.id === 'carelink');
     if (cl) useCgm.setState({ status: (cl.value as CarelinkStatus | undefined) ?? null });
   } finally {
@@ -108,17 +118,17 @@ function applyChanges(changes: Change[]) {
 async function loadMeta(userId: string): Promise<Meta> {
   try {
     const m = JSON.parse((await AsyncStorage.getItem(META_KEY)) ?? 'null') as Meta | null;
-    // v2 (lists): read everything once more, so a device updated from an older
-    // version gets the lists it pulled but could not keep.
-    if (m && m.userId === userId) return m.v === 2 ? m : { ...m, cursor: null, v: 2 };
+    // v2 (lists), v3 (goals): read everything once more, so a device updated
+    // from an older version gets the records it pulled but could not keep.
+    if (m && m.userId === userId) return m.v === META_V ? m : { ...m, cursor: null, v: META_V };
   } catch {
     // A broken meta only costs a full re-sync.
   }
-  return { userId, cursor: null, known: {}, v: 2 };
+  return { userId, cursor: null, known: {}, v: META_V };
 }
 
 const hydrated = () =>
-  [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists].every((s) => s.persist.hasHydrated());
+  [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals].every((s) => s.persist.hasHydrated());
 
 async function run() {
   const { data } = await supabase.auth.getSession();
@@ -166,7 +176,7 @@ async function run() {
   }
   await pullReadings(session.user.id);
   const lastSync = new Date().toISOString();
-  await AsyncStorage.setItem(META_KEY, JSON.stringify({ userId: session.user.id, known: plan.known, cursor, lastSync, v: 2 } satisfies Meta));
+  await AsyncStorage.setItem(META_KEY, JSON.stringify({ userId: session.user.id, known: plan.known, cursor, lastSync, v: META_V } satisfies Meta));
   useSync.setState({ status: 'idle', lastSync, error: undefined });
 }
 
@@ -227,7 +237,7 @@ export function syncSoon(delay = 4000) {
 
 /** Starts syncing on changes, focus and a timer. Returns a stop function. */
 export function startSync(): () => void {
-  const offs = [useStore, useDiabetes, useReminders, useMeals, useLists].map((s) => s.subscribe(() => syncSoon()));
+  const offs = [useStore, useDiabetes, useReminders, useMeals, useLists, useGoals].map((s) => s.subscribe(() => syncSoon()));
   const onFocus = () => {
     if (typeof document === 'undefined' || document.visibilityState === 'visible') void syncNow();
   };
@@ -238,7 +248,7 @@ export function startSync(): () => void {
     if (event === 'SIGNED_OUT') useSync.setState({ status: 'off', email: undefined });
   });
   // Stores load asynchronously: sync once they are all ready.
-  const hyd = [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists].map((s) => s.persist.onFinishHydration(() => hydrated() && void syncNow()));
+  const hyd = [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals].map((s) => s.persist.onFinishHydration(() => hydrated() && void syncNow()));
   AsyncStorage.getItem(META_KEY).then((m) => {
     const lastSync = m ? (JSON.parse(m) as Meta).lastSync : undefined;
     if (lastSync && !useSync.getState().lastSync) useSync.setState({ lastSync });

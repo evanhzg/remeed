@@ -1,7 +1,7 @@
 // remeed push: every 5 minutes (pg_cron, with x-cron-secret) it sends each
 // account the notifications due now; with a signed-in user's token it sends
-// that user a test notification. The planning logic is lib/pushPlan.ts and
-// lib/circle.ts, copied into _shared/ by scripts/build-functions.sh before deploying.
+// that user a test notification. The planning logic is lib/pushPlan.ts (with
+// lib/goals.ts) and lib/circle.ts, copied into _shared/ by scripts/build-functions.sh before deploying.
 // Besides each account's own notifications it sends: the owner's notifications
 // to members of their circle who chose them (within what the owner shares),
 // new chat messages to a thread's followers, and notes whose reminder time came.
@@ -42,25 +42,30 @@ async function send(sub: Sub, p: Push): Promise<boolean> {
 async function load(userId: string) {
   const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
   const since = ago(2);
-  const [rest, entries, insulin, restocks] = await Promise.all([
-    db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).in('store', ['reminder', 'item', 'settings']),
+  const [rest, entries, insulin, restocks, steps] = await Promise.all([
+    db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).in('store', ['reminder', 'item', 'settings', 'goal']),
     db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).eq('store', 'entry').gte('data->>at', since),
     // Older insulin doses only: stock usage is averaged over 14 days of the log.
     db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).eq('store', 'entry').eq('data->>kind', 'insulin').gte('data->>at', ago(15)).lt('data->>at', since),
     // Newest first (a move's `at` is epoch ms, always 13 digits, so text order works).
     db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).eq('store', 'move').eq('data->>reason', 'restock').order('data->>at', { ascending: false }).limit(1000),
+    // Goal steps with their reminder on, due from yesterday (any time zone) on.
+    db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).eq('store', 'step').eq('data->>remind', 'true').gte('data->>due', ago(2).slice(0, 10)),
   ]);
   if (rest.error) throw rest.error;
   if (entries.error) throw entries.error;
   if (insulin.error) throw insulin.error;
   if (restocks.error) throw restocks.error;
-  const all = [rest, entries, insulin, restocks].flatMap((r) => r.data as Rec[]);
+  if (steps.error) throw steps.error;
+  const all = [rest, entries, insulin, restocks, steps].flatMap((r) => r.data as Rec[]);
   const of = (store: string) => all.filter((r) => r.store === store).map((r) => r.data);
   return {
     reminders: of('reminder'),
     items: of('item'),
     entries: of('entry'),
     moves: of('move'),
+    goals: of('goal'),
+    steps: of('step'),
     settings: all.find((r) => r.store === 'settings' && r.id === 'diabetes')?.data,
   };
 }
