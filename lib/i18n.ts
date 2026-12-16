@@ -629,3 +629,58 @@ const clFr: typeof clEn = {
 };
 
 export const tcl = isFr ? clFr : clEn;
+
+// Appointments
+const apptEn = {
+  add: 'Add an appointment',
+  edit: 'Appointment',
+  kindLabel: 'Visit',
+  practitioner: 'Practitioner',
+  practitionerPh: 'Dr Martin',
+  kinds: ['Psychiatrist', 'Endocrinologist', 'GP', 'Ophthalmologist', 'Dentist', 'Podiatrist', 'Nurse', 'Psychologist'],
+  date: 'Date',
+  time: 'Time',
+  duration: 'Duration (min)',
+  place: 'Place',
+  notes: 'Notes',
+  everyWeeks: 'Repeat every N weeks',
+  everyWeeksHint: 'Optional. Once it is past, the next date is proposed, never set for you.',
+  openDoctolib: 'Open Doctolib',
+  bookDoctolib: 'Book on Doctolib',
+  link: 'Link',
+  planNext: 'Plan the next one',
+  proposed: (d: string) => `Proposed: ${d}`,
+  past: 'Past',
+  todayAt: (c: string) => `Today ${c}`,
+  tomorrowAt: (c: string) => `Tomorrow ${c}`,
+  noDate: 'No date yet',
+  everyW: (n: number) => (n === 1 ? 'every week' : `every ${n} weeks`),
+};
+
+const apptFr: typeof apptEn = {
+  add: 'Ajouter un rendez-vous',
+  edit: 'Rendez-vous',
+  kindLabel: 'Consultation',
+  practitioner: 'Praticien·ne',
+  practitionerPh: 'Dr Martin',
+  kinds: ['Psychiatre', 'Diabétologue', 'Médecin traitant', 'Ophtalmologue', 'Dentiste', 'Podologue', 'Infirmier·e', 'Psychologue'],
+  date: 'Date',
+  time: 'Heure',
+  duration: 'Durée (min)',
+  place: 'Lieu',
+  notes: 'Notes',
+  everyWeeks: 'Répéter tous les N semaines',
+  everyWeeksHint: 'Facultatif. Une fois passé, la date suivante est proposée, jamais fixée à votre place.',
+  openDoctolib: 'Ouvrir Doctolib',
+  bookDoctolib: 'Prendre RDV sur Doctolib',
+  link: 'Lien',
+  planNext: 'Planifier le suivant',
+  proposed: (d) => `Proposé : ${d}`,
+  past: 'Passés',
+  todayAt: (c) => `Aujourd'hui ${c}`,
+  tomorrowAt: (c) => `Demain ${c}`,
+  noDate: 'Pas encore de date',
+  everyW: (n) => (n === 1 ? 'toutes les semaines' : `toutes les ${n} semaines`),
+};
+
+export const tappt = isFr ? apptFr : apptEn;

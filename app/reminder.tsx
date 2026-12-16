@@ -1,20 +1,119 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { DateField } from '@/components/Reminders';
+import { Chip } from '@/components/diabetes';
+import { DateField, openUrl, TimeField } from '@/components/Reminders';
 import { Button, Field, Muted, Row, Screen, Title } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { dayKey } from '@/lib/diabetes';
-import { t } from '@/lib/i18n';
-import { addDays, parseTime, type Reminder } from '@/lib/reminders';
+import { t, tappt } from '@/lib/i18n';
+import { addDays, DEFAULT_DURATION_MIN, DOCTOLIB_BOOK_URL, DOCTOLIB_URL, hasAt, parseTime, type Reminder } from '@/lib/reminders';
 import { useReminders } from '@/lib/remindersStore';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/plan' as Href));
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 export default function ReminderScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, kind } = useLocalSearchParams<{ id?: string; kind?: string }>();
   const existing = useReminders((s) => s.reminders.find((r) => r.id === id));
+  if ((existing ?? { kind }).kind === 'appointment') return <AppointmentForm key={existing?.id ?? 'new'} r={existing} />;
   return <Form key={existing?.id ?? 'new'} r={existing} />;
+}
+
+const clockOf = (iso: string) => {
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+const toInt = (s: string) => Math.round(parseFloat(s.replace(',', '.'))) || undefined;
+
+/** An appointment: kind of visit, who, when (date + time), how long, where, and a way to Doctolib. */
+function AppointmentForm({ r }: { r?: Reminder }) {
+  const { add, update, remove } = useReminders.getState();
+  const timedAt = r && hasAt(r) ? r.at! : undefined;
+  const [title, setTitle] = useState(r?.title ?? '');
+  const [who, setWho] = useState(r?.practitioner ?? '');
+  const [day, setDay] = useState(timedAt ? dayKey(new Date(timedAt)) : (r?.nextDue ?? ''));
+  const [time, setTime] = useState(timedAt ? clockOf(timedAt) : '');
+  const [duration, setDuration] = useState(r?.durationMin ? String(r.durationMin) : '');
+  const [place, setPlace] = useState(r?.place ?? '');
+  const [notes, setNotes] = useState(r?.notes ?? '');
+  const [link, setLink] = useState(r?.link ?? '');
+  const [weeks, setWeeks] = useState(r?.everyWeeks ? String(r.everyWeeks) : r?.everyDays ? String(Math.max(1, Math.round(r.everyDays / 7))) : '');
+  const [armed, setArmed] = useState(false);
+
+  const timed = isDay(day) && parseTime(time) !== null;
+  const timeOk = time.trim() === '' || parseTime(time) !== null;
+  const canSave = timeOk && !!title.trim();
+
+  const save = () => {
+    if (!canSave) return;
+    const [h, m] = parseTime(time) ?? [0, 0];
+    const at = timed ? new Date(`${day}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`).toISOString() : undefined;
+    const patch: Partial<Reminder> = {
+      title: title.trim(),
+      practitioner: who.trim() || undefined,
+      place: place.trim() || undefined,
+      notes: notes.trim() || undefined,
+      link: link.trim() || undefined,
+      durationMin: toInt(duration),
+      everyWeeks: toInt(weeks),
+      at,
+      nextDue: isDay(day) ? day : undefined,
+    };
+    if (r) update(r.id, patch);
+    else add({ kind: 'appointment', enabled: true, ...patch } as Omit<Reminder, 'id'>);
+    close();
+  };
+
+  return (
+    <Screen>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Button variant="ghost" icon="close" accessibilityLabel="close" onPress={close} />
+        <Button label={t.save} onPress={save} disabled={!canSave} />
+      </Row>
+      <Title>{r ? tappt.edit : tappt.add}</Title>
+
+      <Field label={tappt.kindLabel} value={title} onChangeText={setTitle} autoFocus={!r} />
+      <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+        {tappt.kinds.map((k) => (
+          <Chip key={k} label={k} on={title.trim() === k} onPress={() => setTitle(k)} />
+        ))}
+      </Row>
+      <Field label={tappt.practitioner} value={who} onChangeText={setWho} placeholder={tappt.practitionerPh} />
+
+      <Row style={{ flexWrap: 'wrap', gap: space.md }}>
+        <DateField label={tappt.date} value={day} onChange={setDay} />
+        <TimeField label={tappt.time} value={time} onChange={setTime} />
+      </Row>
+      <Row style={{ flexWrap: 'wrap', gap: space.md }}>
+        <Field label={tappt.duration} value={duration} onChangeText={setDuration} inputMode="numeric" placeholder={String(DEFAULT_DURATION_MIN)} />
+        <Field label={tappt.everyWeeks} value={weeks} onChangeText={setWeeks} inputMode="numeric" placeholder="—" />
+      </Row>
+      <Muted style={{ fontSize: 13 }}>{tappt.everyWeeksHint}</Muted>
+      <Field label={tappt.place} value={place} onChangeText={setPlace} />
+      <Field label={tappt.notes} value={notes} onChangeText={setNotes} multiline />
+      <Field label={tappt.link} value={link} onChangeText={setLink} autoCapitalize="none" keyboardType="url" placeholder="https://" />
+
+      <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+        {!isDay(day) && <Button icon="calendar-outline" label={tappt.bookDoctolib} onPress={() => openUrl(DOCTOLIB_BOOK_URL)} />}
+        <Button variant={isDay(day) ? 'soft' : 'outline'} icon="open-outline" label={tappt.openDoctolib} onPress={() => openUrl(DOCTOLIB_URL)} />
+        {link.trim().startsWith('http') && <Button variant="ghost" icon="link-outline" label={tappt.link} onPress={() => openUrl(link.trim())} />}
+      </Row>
+      <Muted style={{ fontSize: 13 }}>{t.notAdvice}</Muted>
+
+      {r && (
+        <Button
+          variant="danger"
+          icon="trash-outline"
+          label={armed ? t.confirmDelete : t.delete}
+          onPress={() => {
+            if (!armed) return setArmed(true);
+            remove(r.id);
+            close();
+          }}
+        />
+      )}
+    </Screen>
+  );
 }
 
 function Form({ r }: { r?: Reminder }) {

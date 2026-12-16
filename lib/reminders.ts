@@ -23,7 +23,24 @@ export type Reminder = {
   lastDone?: string;
   /** Which suggestion it came from, so it isn't offered twice. */
   preset?: string;
+  /** A one-off timed appointment (kind 'appointment' or 'custom'): the exact moment, ISO. Not a routine. */
+  at?: string;
+  /** Length in minutes (calendar export), 30 when absent. */
+  durationMin?: number;
+  /** Repeat every N weeks: the next date is proposed once this one is past, never invented. */
+  everyWeeks?: number;
+  /** Who (e.g. 'Dr Martin'); `title` holds the kind of visit ('Psychiatre'). */
+  practitioner?: string;
+  place?: string;
+  notes?: string;
+  /** Where to find or book it (e.g. a Doctolib page). */
+  link?: string;
 };
+
+export const DOCTOLIB_URL = 'https://www.doctolib.fr/account/appointments';
+export const DOCTOLIB_BOOK_URL = 'https://www.doctolib.fr/';
+const HOUR_MS = 3_600_000;
+export const DEFAULT_DURATION_MIN = 30;
 
 export type State = 'overdue' | 'today' | 'soon' | 'later' | 'done' | 'unscheduled';
 
@@ -33,6 +50,8 @@ export type Resolved = Reminder & {
   dueAt: number | null;
   /** Whole days from today to dueAt (0 = today, negative = late). */
   days: number | null;
+  /** Timed appointment already past with a repeat: the proposed next moment (epoch ms). */
+  next?: number | null;
 };
 
 export type Context = { now?: number; items?: Item[]; entries?: Entry[] };
@@ -47,7 +66,16 @@ export function parseTime(time?: string): [number, number] | null {
   return [+m[1], +m[2]];
 }
 
-export const isRoutine = (r: Pick<Reminder, 'time' | 'kind'>) => r.kind !== 'change' && parseTime(r.time) !== null;
+/** A timed appointment: has an exact moment. Such a reminder is never a routine, even with a time. */
+export const hasAt = (r: Pick<Reminder, 'kind' | 'at'>) => (r.kind === 'appointment' || r.kind === 'custom') && !!r.at && !Number.isNaN(Date.parse(r.at));
+
+export const isRoutine = (r: Pick<Reminder, 'time' | 'kind' | 'at'>) => r.kind !== 'change' && !hasAt(r) && parseTime(r.time) !== null;
+
+/** Repeat cycle in days from everyWeeks or everyDays; 0 when it doesn't repeat. */
+export function cycleDays(r: Pick<Reminder, 'everyDays' | 'everyWeeks'>): number {
+  if (r.everyWeeks && r.everyWeeks > 0) return Math.round(r.everyWeeks) * 7;
+  return r.everyDays && r.everyDays > 0 ? Math.round(r.everyDays) : 0;
+}
 
 /** Local midnight of a day key or timestamp. */
 export function startOfDay(d: string | number | Date): number {
@@ -102,6 +130,16 @@ function autoDone(r: Reminder, occurrence: number, entries: Entry[]): boolean {
   return false;
 }
 
+/** Proposed next moment of a repeating appointment: same wall-clock time (DST-safe), first one after `now`. */
+export function nextAppointment(r: Reminder, now: number): number | null {
+  const every = cycleDays(r);
+  if (!hasAt(r) || !every) return null;
+  const d = new Date(Date.parse(r.at!));
+  do d.setDate(d.getDate() + every);
+  while (d.getTime() <= now);
+  return d.getTime();
+}
+
 /** The change cycle of a stock item, from its own data (see predict.ts). */
 export function changeDue(item: Item | undefined): number | null {
   if (!item?.changeEveryDays || !item.lastChangedAt) return null;
@@ -125,6 +163,15 @@ export function resolve(r: Reminder, ctx: Context = {}): Resolved {
       if (done) return { ...r2, state: 'done', dueAt, days: 0 };
       return { ...r2, state: now >= dueAt ? 'overdue' : 'today', dueAt, days: 0 };
     }
+  } else if (hasAt(r)) {
+    const when = Date.parse(r.at!);
+    const days = dayDiff(now, when);
+    // Late only an hour after it began: then it is over, done by itself, or (when it repeats) the next one is offered.
+    if (now > when + HOUR_MS) {
+      const next = nextAppointment(r, now);
+      return next === null ? { ...r2, state: 'done', dueAt: when, days } : { ...r2, state: 'overdue', dueAt: when, days, next };
+    }
+    return { ...r2, state: days === 0 ? 'today' : days === 1 ? 'soon' : 'later', dueAt: when, days };
   } else {
     dueAt = r.nextDue ? startOfDay(r.nextDue) : null;
   }
@@ -148,13 +195,18 @@ export function resolveAll(list: Reminder[], ctx: Context = {}): Resolved[] {
 
 /** What the Today card shows: late, due today, and changes due tomorrow (to prepare). */
 export const needsAttention = (r: Resolved) =>
-  r.state === 'overdue' || r.state === 'today' || (r.state === 'soon' && r.kind === 'change');
+  r.state === 'overdue' || r.state === 'today' || (r.state === 'soon' && (r.kind === 'change' || hasAt(r)));
 
 /** Patch for "done" on a dated reminder: next = done day + cycle, or off if one-off. */
 export function doneOn(r: Reminder, when: number): Partial<Reminder> {
   const lastDone = new Date(when).toISOString();
   if (isRoutine(r)) return { lastDone };
-  if (r.everyDays && r.everyDays > 0) return { lastDone, nextDue: addDays(when, Math.round(r.everyDays)) };
+  if (hasAt(r)) {
+    const next = nextAppointment(r, when);
+    return next === null ? { lastDone, enabled: false } : { lastDone, at: new Date(next).toISOString() };
+  }
+  const every = cycleDays(r);
+  if (every > 0) return { lastDone, nextDue: addDays(when, every) };
   return { lastDone, enabled: false };
 }
 
@@ -166,6 +218,8 @@ export const PRESETS: Preset[] = [
   { preset: 'basal', kind: 'basal', time: '21:00', everyDays: 1, title: { fr: 'Insuline lente', en: 'Basal insulin' } },
   { preset: 'check-morning', kind: 'check', time: '08:00', everyDays: 1, title: { fr: 'Glycémie du matin', en: 'Morning glucose' } },
   { preset: 'check-bedtime', kind: 'check', time: '22:30', everyDays: 1, title: { fr: 'Glycémie du coucher', en: 'Bedtime glucose' } },
+  { preset: 'psychiatrist', kind: 'appointment', title: { fr: 'Psychiatre', en: 'Psychiatrist' } },
+  { preset: 'psychologist', kind: 'appointment', title: { fr: 'Psychologue', en: 'Psychologist' } },
   { preset: 'endo', kind: 'appointment', everyDays: 91, title: { fr: 'Diabétologue', en: 'Endocrinologist' } },
   { preset: 'hba1c', kind: 'appointment', everyDays: 91, title: { fr: 'Prise de sang HbA1c', en: 'HbA1c blood test' } },
   { preset: 'eyes', kind: 'appointment', everyDays: 365, title: { fr: 'Ophtalmologue (fond d’œil)', en: 'Eye exam' } },
@@ -213,8 +267,20 @@ export function toIcs(list: Resolved[], opts: { now?: number; note?: string } = 
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//remeed//reminders//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:remeed'];
   for (const r of list) {
     if (r.dueAt === null) continue;
+    if (hasAt(r)) {
+      // One-off visit: past ones are over, and the next of a repeat is proposed in the app, not invented here.
+      if (r.state === 'done' || r.state === 'overdue') continue;
+      const mins = Math.max(1, Math.round(r.durationMin ?? DEFAULT_DURATION_MIN));
+      const detail = [r.practitioner, r.notes, r.link, opts.note].filter(Boolean).join('\n');
+      lines.push('BEGIN:VEVENT', `UID:${r.id}@remeed`, `DTSTAMP:${stampUtc(now)}`, `DTSTART:${localDateTime(r.dueAt)}`, `DURATION:PT${mins}M`, `SUMMARY:${icsEscape(r.title)}`);
+      if (r.place) lines.push(`LOCATION:${icsEscape(r.place)}`);
+      if (detail) lines.push(`DESCRIPTION:${icsEscape(detail)}`);
+      for (const trigger of ['-P1D', '-PT2H']) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEscape(r.title)}`, `TRIGGER:${trigger}`, 'END:VALARM');
+      lines.push('END:VEVENT');
+      continue;
+    }
     const timed = r.kind === 'change' || isRoutine(r);
-    const every = r.everyDays && r.everyDays > 0 ? Math.round(r.everyDays) : isRoutine(r) ? 1 : 0;
+    const every = cycleDays(r) || (isRoutine(r) ? 1 : 0);
     // A routine already done today starts tomorrow in the calendar too.
     const start = r.state === 'done' && isRoutine(r) ? nextRoutine(r, startOfDay(r.dueAt) + DAY_MS + 1)! : r.dueAt;
     lines.push('BEGIN:VEVENT', `UID:${r.id}@remeed`, `DTSTAMP:${stampUtc(now)}`);
