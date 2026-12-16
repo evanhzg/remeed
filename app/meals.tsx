@@ -1,10 +1,9 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { FoodForm, optionDetail } from '@/components/Meals';
-import { Body, Button, Card, Empty, Eyebrow, Field, Muted, Row, Screen, Stepper, Title, usePalette } from '@/components/ui';
+import { Body, Button, Card, Empty, Eyebrow, Field, Muted, Row, Screen, Stepper, usePalette, PageHeader, goBack } from '@/components/ui';
 import { space } from '@/constants/theme';
-import { num, t, tm, ts } from '@/lib/i18n';
+import { num, t, tm } from '@/lib/i18n';
 import { byUse, type Food, type Meal, totalCarbs } from '@/lib/meals';
 import { useMeals } from '@/lib/mealsStore';
 
@@ -20,15 +19,7 @@ export default function Meals() {
 
   return (
     <Screen>
-      <Row>
-        <Button
-          variant="soft"
-          icon="chevron-back"
-          accessibilityLabel={ts.back}
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-        />
-        <Title style={{ flex: 1, fontSize: 28, lineHeight: 34 }}>{tm.title}</Title>
-      </Row>
+      <PageHeader back title={tm.title} onClose={() => goBack('/')} />
       <Muted>{tm.checkValues}</Muted>
 
       {!foods.length && editing !== 'new-food' && <Empty icon="restaurant-outline" title={tm.emptyTitle} hint={tm.emptyHint} />}

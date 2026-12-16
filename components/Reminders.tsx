@@ -98,8 +98,8 @@ export function ReminderRow({ r, compact }: { r: Resolved; compact?: boolean }) 
           accessibilityRole="button"
           onPress={() => (r.kind === 'change' && r.itemId ? router.push(`/item/${r.itemId}`) : openEditor(r.id))}
           style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, flex: 1, minHeight: size.tap }}>
-          <View style={{ width: 40, height: 40, borderRadius: radius.pill, backgroundColor: c.bgMuted, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name={r.state === 'done' ? 'checkmark' : reminderIcon(r)} size={20} color={r.state === 'done' ? c.success : c.ink} />
+          <View style={{ width: 40, height: 40, borderRadius: radius.pill, backgroundColor: r.state === 'done' ? c.warmSoft : c.bgMuted, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons aria-hidden name={r.state === 'done' ? 'checkmark' : reminderIcon(r)} size={20} color={r.state === 'done' ? c.warm : c.ink} />
           </View>
           <View style={{ flex: 1, gap: 4 }}>
             <Body style={{ fontSize: 16 }} numberOfLines={2}>
@@ -117,7 +117,7 @@ export function ReminderRow({ r, compact }: { r: Resolved; compact?: boolean }) 
           </View>
         </Pressable>
         {compact ? (
-          canDo && <Button compact variant="soft" icon="checkmark" label={planNext ? tappt.planNext : t.markDone} onPress={() => markDone(r)} />
+          canDo && <Button compact variant="warm" icon="checkmark" label={planNext ? tappt.planNext : t.markDone} onPress={() => markDone(r)} />
         ) : (
           // The switch itself is small on the web: the whole 52×44 area toggles it.
           <Pressable
@@ -140,7 +140,7 @@ export function ReminderRow({ r, compact }: { r: Resolved; compact?: boolean }) 
           ) : (
             <>
               <Button compact variant="ghost" icon="calendar-outline" accessibilityLabel={t.addToCalendar} onPress={() => runExport([r], `remeed-${r.id}.ics`)} />
-              {canDo && <Button compact variant="soft" icon="checkmark" label={planNext ? tappt.planNext : t.markDone} onPress={() => markDone(r)} />}
+              {canDo && <Button compact variant="warm" icon="checkmark" label={planNext ? tappt.planNext : t.markDone} onPress={() => markDone(r)} />}
             </>
           )}
         </Row>
@@ -166,7 +166,7 @@ export function DateField({ label, value, onChange }: { label: string; value: st
           padding: `0 ${space.md}px`,
           borderRadius: radius.md,
           border: `1px solid ${c.lineDefault}`,
-          background: c.bg,
+          background: c.surface,
           color: c.ink,
           fontSize: 16,
           fontFamily: font.text,
@@ -194,7 +194,7 @@ export function TimeField({ label, value, onChange }: { label: string; value: st
           padding: `0 ${space.md}px`,
           borderRadius: radius.md,
           border: `1px solid ${c.lineDefault}`,
-          background: c.bg,
+          background: c.surface,
           color: c.ink,
           fontSize: 16,
           fontFamily: font.text,

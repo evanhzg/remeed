@@ -5,10 +5,10 @@ import { ListsPanel } from '@/components/ListsPanel';
 import { openEditor, reminderRepeat, ReminderRow, runExport } from '@/components/Reminders';
 import { Platform } from 'react-native';
 import { isIos } from '@/lib/backup';
-import { Body, Button, Card, Empty, Eyebrow, Mono, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
+import { Body, Button, Card, Empty, Eyebrow, Mono, Muted, Row, Screen, TopBar, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
-import { isFr, t, tappt, tl, tName } from '@/lib/i18n';
+import { isFr, t, tappt, tl, tName, tnav } from '@/lib/i18n';
 import { hasAt, PRESETS, type Resolved, resolve } from '@/lib/reminders';
 import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
@@ -21,7 +21,7 @@ export default function Plan() {
   const showLists = tab === 'lists';
   return (
     <Screen>
-      <Title>{t.plan}</Title>
+      <TopBar title={tnav.plan} />
 
       <View style={{ flexDirection: 'row', padding: 4, borderRadius: radius.pill, backgroundColor: c.bgMuted }}>
         {[false, true].map((lists) => {

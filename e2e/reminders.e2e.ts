@@ -27,7 +27,7 @@ test('a daily reminder and a timed appointment are grouped and can be done', asy
   // Tomorrow's appointment is announced on Today.
   await tab(page, "Aujourd'hui").tap();
   await expect(row(page, 'Psychiatre')).toContainText('Demain 14:30');
-  await tab(page, 'Rappels').tap();
+  await tab(page, 'Plan').tap();
 
   await row(page, 'Boire de l’eau').getByRole('button', { name: 'Fait', exact: true }).tap();
   await expect(row(page, 'Boire de l’eau')).toContainText("Fait aujourd'hui");

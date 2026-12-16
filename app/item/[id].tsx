@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { cardInfo } from '@/components/ItemCard';
 import { buildDetails, formChangedAt, initDetailsForm, TypeEditor, TypeSummary } from '@/components/ItemDetails';
-import { Button, Card, Eyebrow, Field, Mono, Pill, Ring, Row, Screen, Stepper, Title, usePalette, type IconName } from '@/components/ui';
+import { Button, Card, Eyebrow, Field, Mono, Pill, Ring, Row, Screen, Stepper, Title, usePalette, type IconName, PageHeader } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { isFr, num as fmtNum, t, tit, tName, ts } from '@/lib/i18n';
@@ -49,7 +49,7 @@ export default function ItemScreen() {
   if (!item) {
     return (
       <Screen>
-        <Button variant="ghost" icon="arrow-back" accessibilityLabel={ts.back} onPress={close} />
+        <PageHeader back onClose={close} />
       </Screen>
     );
   }
@@ -98,22 +98,25 @@ export default function ItemScreen() {
 
   return (
     <Screen>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Button variant="ghost" icon="arrow-back" accessibilityLabel={ts.back} onPress={close} />
-        <Button
-          variant="danger"
-          compact
-          icon="trash-outline"
-          label={confirmDelete ? t.confirmDelete : t.delete}
-          onPress={() => {
-            if (!confirmDelete) return setConfirmDelete(true);
-            remove(item.id);
-            const rs = useReminders.getState();
-            for (const r of rs.reminders) if (belongsTo(r, item.id)) rs.remove(r.id);
-            close();
-          }}
-        />
-      </Row>
+      <PageHeader
+        back
+        onClose={close}
+        right={
+          <Button
+            variant="danger"
+            compact
+            icon="trash-outline"
+            label={confirmDelete ? t.confirmDelete : t.delete}
+            onPress={() => {
+              if (!confirmDelete) return setConfirmDelete(true);
+              remove(item.id);
+              const rs = useReminders.getState();
+              for (const r of rs.reminders) if (belongsTo(r, item.id)) rs.remove(r.id);
+              close();
+            }}
+          />
+        }
+      />
 
       <Row style={{ flexWrap: 'wrap', gap: space.lg }}>
         <Ring value={fill(resolved)} level={info.level} icon={item.icon as IconName} sizePx={72} />

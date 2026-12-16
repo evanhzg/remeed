@@ -2,7 +2,7 @@ import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Chip } from '@/components/diabetes';
 import { DateField, openUrl, TimeField } from '@/components/Reminders';
-import { Button, Field, Muted, Row, Screen, Title } from '@/components/ui';
+import { Button, Field, Muted, Row, Screen, PageHeader } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { dayKey } from '@/lib/diabetes';
 import { t, tappt } from '@/lib/i18n';
@@ -66,11 +66,7 @@ function AppointmentForm({ r }: { r?: Reminder }) {
 
   return (
     <Screen>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Button variant="ghost" icon="close" accessibilityLabel={t.close} onPress={close} />
-        <Button label={t.save} onPress={save} disabled={!canSave} />
-      </Row>
-      <Title>{r ? tappt.edit : tappt.add}</Title>
+      <PageHeader title={r ? tappt.edit : tappt.add} onClose={close} right={<Button label={t.save} onPress={save} disabled={!canSave} />} />
 
       <Field label={tappt.kindLabel} value={title} onChangeText={setTitle} autoFocus={!r} />
       <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
@@ -153,11 +149,7 @@ function Form({ r }: { r?: Reminder }) {
 
   return (
     <Screen>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Button variant="ghost" icon="close" accessibilityLabel={t.close} onPress={close} />
-        <Button label={t.save} onPress={save} disabled={!timeOk} />
-      </Row>
-      <Title>{r ? t.editReminder : t.addReminder}</Title>
+      <PageHeader title={r ? t.editReminder : t.addReminder} onClose={close} right={<Button label={t.save} onPress={save} disabled={!timeOk} />} />
 
       <Field label={t.reminderTitle} value={title} onChangeText={setTitle} autoFocus={!r} onSubmitEditing={save} />
       <Row style={{ flexWrap: 'wrap', gap: space.md }}>

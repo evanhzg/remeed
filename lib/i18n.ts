@@ -944,6 +944,52 @@ const pumpFr: typeof pumpEn = {
 
 export const tpump = isFr ? pumpFr : pumpEn;
 
+/* ---------- Navigation and quick add ---------- */
+
+const navEn = {
+  plan: 'Plan',
+  quickAdd: 'Quick add',
+  quickTitle: 'Add',
+  groupHealth: 'Diabetes',
+  groupOrganise: 'Organise',
+  glucose: 'Glucose',
+  insulin: 'Insulin',
+  meal: 'Meal · carbs',
+  reminder: 'Reminder',
+  appointment: 'Appointment',
+  stockItem: 'Stock item',
+  listItem: 'List item',
+  circle: 'Circle',
+  settings: 'Settings',
+  back: 'Back',
+  close: 'Close',
+  items: (n: number): string => (n === 1 ? '1 item' : `${n} items`),
+  range: { veryLow: 'Very low', low: 'Low', in: 'In range', high: 'High', veryHigh: 'Very high' },
+};
+
+const navFr: typeof navEn = {
+  plan: 'Plan',
+  quickAdd: 'Ajout rapide',
+  quickTitle: 'Ajouter',
+  groupHealth: 'Diabète',
+  groupOrganise: 'Organisation',
+  glucose: 'Glycémie',
+  insulin: 'Insuline',
+  meal: 'Repas · glucides',
+  reminder: 'Rappel',
+  appointment: 'Rendez-vous',
+  stockItem: 'Article de stock',
+  listItem: 'Élément de liste',
+  circle: 'Cercle',
+  settings: 'Réglages',
+  back: 'Retour',
+  close: 'Fermer',
+  items: (n) => (n === 1 ? '1 article' : `${n} articles`),
+  range: { veryLow: 'Très bas', low: 'Bas', in: 'Dans la cible', high: 'Haut', veryHigh: 'Très haut' },
+};
+
+export const tnav = isFr ? navFr : navEn;
+
 /* ---------- Lists ---------- */
 
 const listsEn = {

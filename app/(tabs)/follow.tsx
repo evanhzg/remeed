@@ -2,8 +2,8 @@ import { type Href, router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Platform, Share, View } from 'react-native';
 import { Chip, EntryRow, rangeColor, useNow } from '@/components/diabetes';
-import { Button, Card, Empty, H2, Mono, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
-import { font, radius, space } from '@/constants/theme';
+import { Button, Card, Display, Empty, H2, IconButton, Mono, Muted, Row, Screen, TopBar, usePalette } from '@/components/ui';
+import { radius, space } from '@/constants/theme';
 import { dayKey, formatGlucose, groupByDay, stats, toCsv, type Entry, type Settings } from '@/lib/diabetes';
 import { useGlucoseEntries } from '@/lib/cgmStore';
 import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
@@ -36,7 +36,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ width: '50%', gap: 2 }}>
       <Muted style={{ fontSize: 12 }}>{label}</Muted>
-      <Mono style={{ fontSize: 22, fontFamily: font.monoMedium }}>{value}</Mono>
+      <Display>{value}</Display>
     </View>
   );
 }
@@ -62,10 +62,10 @@ export default function Follow() {
 
   return (
     <Screen>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Title>{t.follow}</Title>
-        <Button variant="soft" icon="settings-outline" accessibilityLabel={t.diabetesSettings} onPress={() => router.push('/diabetes-settings' as Href)} />
-      </Row>
+      <TopBar
+        title={t.follow}
+        actions={<IconButton icon="options-outline" label={t.diabetesSettings} onPress={() => router.push('/diabetes-settings' as Href)} />}
+      />
 
       {ready && !entries.length ? (
         <Empty icon="pulse-outline" title={t.firstLog} hint={t.firstLogHint} action={<Button icon="add" label={t.logAction} onPress={() => router.push('/log')} />} />
