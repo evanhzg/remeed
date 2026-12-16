@@ -927,3 +927,19 @@ const widgetFr: typeof widgetEn = {
 };
 
 export const twidget = isFr ? widgetFr : widgetEn;
+
+// Pump events imported from CareLink
+const pumpEn = {
+  pump: 'Pump',
+  smartguard: (auto?: string | 0, basal?: string | 0): string =>
+    `SmartGuard: ${[auto && `${auto} U auto`, basal && `basal ${basal} U`].filter(Boolean).join(' · ')}`,
+  already: (value: string, time: string): string => `Already imported from the pump: ${value} at ${time}`,
+};
+
+const pumpFr: typeof pumpEn = {
+  pump: 'Pompe',
+  smartguard: (auto, basal) => `SmartGuard : ${[auto && `${auto} U auto`, basal && `basale ${basal} U`].filter(Boolean).join(' · ')}`,
+  already: (value, time) => `Déjà importé de la pompe : ${value} à ${time}`,
+};
+
+export const tpump = isFr ? pumpFr : pumpEn;

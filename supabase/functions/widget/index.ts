@@ -28,7 +28,8 @@ Deno.serve(async (req) => {
     const [rest, entries, cgm] = await Promise.all([
       base().in('store', ['reminder', 'item', 'settings']),
       // 15 days: insulin use per day is averaged over the last 14.
-      base().eq('store', 'entry').gte('data->>at', days(15)),
+      // Newest first: a read is capped at 1000 rows, and the pump adds up to some 50 a day.
+      base().eq('store', 'entry').gte('data->>at', days(15)).order('data->>at', { ascending: false }),
       base().eq('store', 'cgm').gte('data->>at', new Date(now - 45 * 60_000).toISOString()),
     ]);
     for (const r of [rest, entries, cgm]) if (r.error) throw r.error;

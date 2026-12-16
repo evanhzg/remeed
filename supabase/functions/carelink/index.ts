@@ -3,10 +3,11 @@
 //   (PKCE); {action:'finish', redirect} exchanges the pasted redirect for tokens;
 //   {action:'disconnect'} forgets them.
 // - Every 5 minutes (pg_cron, x-cron-secret): refreshes tokens, reads the pump
-//   and sensor, and writes readings as 'cgm' records plus a
-//   'settings/carelink' status record. Tokens stay in carelink_links (service only).
+//   and sensor, and writes readings as 'cgm' records, the pump's meals, doses
+//   and fingersticks as 'entry' records, plus a 'settings/carelink' status record. Tokens stay in carelink_links (service only).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { type CarelinkStatus, parseReadings, parseRedirect, parseStatus } from './_shared/carelinkParse.ts';
+import { type CarelinkStatus, hourlyToWrite, isHourly, parseEvents, parseReadings, parseRedirect, parseStatus, withoutManual } from './_shared/carelinkParse.ts';
+import type { Entry } from './_shared/diabetes.ts';
 
 const DISCOVERY = 'https://clcloud.minimed.eu/connect/carepartner/v13/discover/android/3.6';
 const UA = 'Dalvik/2.1.0 (Linux; U; Android 10; Nexus 5X Build/QQ3A.200805.001)';
@@ -140,7 +141,34 @@ async function writeStatus(userId: string, s: Partial<CarelinkStatus>) {
   if (error) throw error;
 }
 
-/** One poll for one account: new readings become 'cgm' records. */
+/**
+ * The pump's events of the last 48 h become log entries. A single event never overwrites
+ * an existing id, so one edited or deleted on the phone (a tombstone) stays so. The hourly
+ * sums of automatic insulin are rewritten as their hour fills up, unless deleted.
+ */
+async function writeEvents(userId: string, body: unknown, tz: string, now: number) {
+  const events = parseEvents(body, tz, now).filter((e) => Date.parse(e.at) >= now - 48 * 3_600_000);
+  if (!events.length) return;
+  const mine = () => db.from('records').select('id,data,deleted').eq('user_id', userId).eq('store', 'entry');
+  const typed = await mine().eq('deleted', false).is('data->>source', null).gte('data->>at', new Date(now - 49 * 3_600_000).toISOString());
+  if (typed.error) throw typed.error;
+  const hourly = events.filter(isHourly);
+  const stored = hourly.length ? await mine().in('id', hourly.map((e) => e.id)) : { data: [], error: null };
+  if (stored.error) throw stored.error;
+  const single = withoutManual(events.filter((e) => !isHourly(e)), typed.data.map((r) => r.data as Entry));
+  // Stamped with the poll's start: a deletion made meanwhile is newer, so the database keeps it.
+  const write = async (list: Entry[], ignoreDuplicates: boolean) => {
+    const rows = list.map((e) => ({ user_id: userId, store: 'entry', id: e.id, data: e, deleted: false, updated_at: new Date(now).toISOString() }));
+    for (let i = 0; i < rows.length; i += 200) {
+      const { error } = await db.from('records').upsert(rows.slice(i, i + 200), { onConflict: 'user_id,store,id', ignoreDuplicates });
+      if (error) throw error;
+    }
+  };
+  await write(single, true);
+  await write(hourlyToWrite(hourly, stored.data, now), false);
+}
+
+/** One poll for one account: new readings become 'cgm' records, pump events 'entry' records. */
 async function poll(link: Link) {
   const now = Date.now();
   const body = await readPump(link);
@@ -162,6 +190,7 @@ async function poll(link: Link) {
     );
     if (error) throw error;
   }
+  await writeEvents(link.user_id, body, link.tz, now);
   const status = parseStatus(body, readings, now);
   await writeStatus(link.user_id, status);
   const last = readings[readings.length - 1]?.at ?? link.last_reading_at;

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  pumpMatch,
+  summarize,
   classify,
   DEFAULT_SETTINGS as S,
   defaultTag,
@@ -102,4 +104,24 @@ it('exports CSV oldest first, escaped and formula-safe', () => {
     '2026-03-10,09:05,insulin,4,U,rapid,Novorapid,,',
     '',
   ]);
+});
+
+describe('pump entries', () => {
+  const at = (hm: string) => `2026-12-15T${hm}:00.000Z`;
+  const pump = (id: string, hm: string, patch: Partial<Entry> = {}): Entry => ({ id, at: at(hm), kind: 'insulin', insulin: 'rapid', value: 4.5, source: 'pump', ...patch });
+
+  it('counts automatic insulin in the totals and says how much it was', () => {
+    const list = [pump('a', '12:00'), pump('b', '12:05', { value: 0.4, auto: true }), pump('c', '12:10', { insulin: 'basal', value: 0.1, auto: true })];
+    expect(summarize(list)).toMatchObject({ rapid: 4.9, basal: 0.1, autoRapid: 0.4, autoBasal: 0.1 });
+    expect(summarize([pump('a', '12:00')])).not.toHaveProperty('autoRapid');
+  });
+
+  it('finds the closest pump entry of the same kind within 15 minutes', () => {
+    const list = [pump('far', '11:50'), pump('near', '12:02'), pump('auto', '12:00', { auto: true }), pump('typed', '12:00', { source: undefined })];
+    const time = Date.parse(at('12:00'));
+    expect(pumpMatch(list, 'insulin', time, 'rapid')?.id).toBe('near');
+    expect(pumpMatch(list, 'insulin', time, 'basal')).toBeUndefined();
+    expect(pumpMatch(list, 'carbs', time)).toBeUndefined();
+    expect(pumpMatch(list, 'insulin', Date.parse(at('12:30')), 'rapid')).toBeUndefined();
+  });
 });

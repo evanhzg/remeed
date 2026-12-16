@@ -7,7 +7,7 @@ import { font, radius, space } from '@/constants/theme';
 import { dayKey, formatGlucose, groupByDay, stats, toCsv, type Entry, type Settings } from '@/lib/diabetes';
 import { useGlucoseEntries } from '@/lib/cgmStore';
 import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
-import { dateLocale, num, t } from '@/lib/i18n';
+import { dateLocale, num, t, tpump } from '@/lib/i18n';
 
 const PERIODS = [7, 14, 30];
 const PAGE = 14;
@@ -120,7 +120,12 @@ export default function Follow() {
                   .filter(Boolean)
                   .join(' · ')}
               </Muted>
-              {list.map((e) => (
+              {summary.autoRapid || summary.autoBasal ? (
+                <Muted style={{ fontSize: 13, marginBottom: space.xs }}>
+                  {tpump.smartguard(summary.autoRapid && num(summary.autoRapid), summary.autoBasal && num(summary.autoBasal))}
+                </Muted>
+              ) : null}
+              {list.filter((e) => !e.auto).map((e) => (
                 <EntryRow key={e.id} entry={e} settings={settings} />
               ))}
             </View>

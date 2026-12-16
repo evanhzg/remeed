@@ -61,7 +61,8 @@ export function GlucosePanel() {
   const fromSensor = !!last && last.id.startsWith('cl-');
   const arrow = last ? (fromSensor ? cgmTrend(readings, last.at) : trend(entries, last)) : null;
   const color = last ? rangeColor(c, classify(last.value, settings)) : c.muted;
-  const rapid = latest(entries, 'insulin', 'rapid');
+  // The last dose I decided on, not the pump's own corrections.
+  const rapid = latest(entries.filter((e) => !e.auto), 'insulin', 'rapid');
   const today = summarize(entries.filter((e) => dayKey(e.at) === dayKey(now)));
 
   return (

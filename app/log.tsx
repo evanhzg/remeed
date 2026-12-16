@@ -19,11 +19,12 @@ import {
   isPlausible,
   type Kind,
   parseNumber,
+  pumpMatch,
   type Tag,
   TAGS,
 } from '@/lib/diabetes';
 import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
-import { num, t } from '@/lib/i18n';
+import { num, t, tpump } from '@/lib/i18n';
 import { addPortions, type Option, type Pick, round1 } from '@/lib/meals';
 import { useMeals } from '@/lib/mealsStore';
 
@@ -48,6 +49,7 @@ function LogForm({ entry, preset }: { entry?: Entry; preset?: InsulinType }) {
   const c = usePalette();
   const settings = useDiabetes((s) => s.settings);
   const bolusOn = useDiabetes((s) => s.bolus.enabled);
+  const entries = useDiabetes((s) => s.entries);
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
   const { add, update, remove } = useDiabetes.getState();
@@ -141,6 +143,14 @@ function LogForm({ entry, preset }: { entry?: Entry; preset?: InsulinType }) {
   const glucoseValue = glucoseTyped === undefined ? undefined : fromUnit(glucoseTyped, settings.unit);
   const suggest = bolusOn && !entry && recent && (carbsValue !== undefined || glucoseValue !== undefined);
 
+  // What the pump already logged around that time, so it isn't typed twice.
+  const imported = entry
+    ? []
+    : [
+        carbs.trim() ? pumpMatch(entries, 'carbs', when().getTime()) : undefined,
+        units.trim() ? pumpMatch(entries, 'insulin', when().getTime(), insulin) : undefined,
+      ].filter((e): e is Entry => !!e);
+
   const show = (kind: Kind) => !entry || entry.kind === kind;
   const big = { fontSize: 32, minHeight: 68, fontFamily: font.monoMedium };
 
@@ -180,6 +190,11 @@ function LogForm({ entry, preset }: { entry?: Entry; preset?: InsulinType }) {
             })}
           </Row>
         )}
+        {imported.map((e) => (
+          <Muted key={e.id} style={{ color: c.warn }}>
+            {tpump.already(`${num(e.value)} ${e.kind === 'carbs' ? 'g' : 'U'}`, clock(e.at))}
+          </Muted>
+        ))}
         {invalid && <Muted style={{ color: c.danger }}>{t.outOfBounds}</Muted>}
 
         <Row style={{ flexWrap: 'wrap', gap: space.sm }}>

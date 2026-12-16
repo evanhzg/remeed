@@ -1,0 +1,42 @@
+import { button, expect, field, test } from './fixtures';
+
+// 14:00 in Paris. The entries are what the CareLink function writes; signed out, they are seeded.
+test.beforeEach(async ({ page }) => {
+  await page.clock.install({ time: new Date('2027-01-12T13:00:00Z') });
+  await page.addInitScript(() => {
+    if (localStorage.getItem('remeed-diabetes')) return;
+    const pump = (id: string, at: string, patch: object) => ({ id, at: `2027-01-12T${at}:00.000Z`, source: 'pump', ...patch });
+    const entries = [
+      pump('a', '12:55', { kind: 'insulin', insulin: 'basal', value: 12.1, auto: true }),
+      pump('b', '12:50', { kind: 'insulin', insulin: 'rapid', value: 3.4, auto: true }),
+      pump('c', '12:40', { kind: 'insulin', insulin: 'rapid', value: 4.5 }),
+      pump('d', '12:40', { kind: 'carbs', value: 45 }),
+    ];
+    localStorage.setItem('remeed-diabetes', JSON.stringify({ state: { entries }, version: 0 }));
+  });
+});
+
+test('pump entries are marked, and what the pump did on its own is summed in one line', async ({ page }) => {
+  await page.goto('./');
+  // The newer auto-correction is not "the last rapid dose".
+  await expect(page.getByText('4,5 U', { exact: true })).toBeVisible();
+  await expect(page.getByText('Rapide 7,9 U · Lente 12,1 U · 45 g')).toBeVisible();
+
+  await page.goto('follow');
+  await expect(page.getByText('SmartGuard : 3,4 U auto · basale 12,1 U')).toBeVisible();
+  await expect(page.getByRole('button', { name: /13:40.*Pompe.*4,5 U$/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /3,4 U$/ })).toHaveCount(0);
+});
+
+test('typing a dose or carbs the pump already logged says so, and still saves', async ({ page }) => {
+  await page.goto('log?insulin=rapid');
+  await expect(page.getByText(/Déjà importé/)).toHaveCount(0);
+  await field(page, 'Insuline (U)').fill('4');
+  await field(page, 'Glucides (g)').fill('45');
+  // 20 minutes ago by the pump, now by the form: too far apart.
+  await expect(page.getByText(/Déjà importé/)).toHaveCount(0);
+  await button(page, '−30 min').tap();
+  await expect(page.getByText('Déjà importé de la pompe : 4,5 U à 13:40')).toBeVisible();
+  await expect(page.getByText('Déjà importé de la pompe : 45 g à 13:40')).toBeVisible();
+  await expect(button(page, 'Enregistrer')).toBeEnabled();
+});

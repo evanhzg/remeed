@@ -2,6 +2,8 @@
 // remeed records. Pure and unit-tested; used by supabase/functions/carelink.
 // Field names follow the community bridges (cl2ns, nightscout-connect).
 
+import { type Entry, isPlausible, MGDL_PER_MMOL, PUMP_MATCH_MS } from './diabetes';
+
 export type Reading = { id: string; at: string; value: number };
 
 export type CarelinkStatus = {
@@ -87,6 +89,137 @@ export function parseReadings(body: unknown, tz: string, now: number): Reading[]
     out.set(`cl-${slot}`, { id: `cl-${slot}`, at: new Date(at).toISOString(), value });
   }
   return [...out.values()].sort((a, b) => a.at.localeCompare(b.at));
+}
+
+/** A number that may arrive as a string ("4.5", "4,5"). */
+const loose = (v: unknown): number | undefined => {
+  if (typeof v !== 'string') return num(v);
+  const s = v.trim().replace(',', '.');
+  return s ? num(Number(s)) : undefined;
+};
+
+type Event = Pick<Entry, 'kind' | 'value' | 'insulin' | 'auto'>;
+
+/** What one marker says was eaten, delivered or measured; null when there is nothing to log. */
+function readMarker(type: string, v: Json): Event | null {
+  if (type === 'MEAL') {
+    const value = loose(v.amount);
+    return value === undefined ? null : { kind: 'carbs', value };
+  }
+  if (type === 'INSULIN') {
+    if (String(v.completed).toLowerCase() === 'false') return null;
+    // A dual or square bolus delivers its second part as "extended".
+    const value = (loose(v.deliveredFastAmount) ?? 0) + (loose(v.deliveredExtendedAmount) ?? 0);
+    const auto = /AUTO/i.test(String(v.activationType ?? ''));
+    return { kind: 'insulin', insulin: 'rapid', value, ...(auto ? { auto } : {}) };
+  }
+  if (type === 'AUTO_BASAL_DELIVERY') {
+    const value = loose(v.bolusAmount) ?? loose(v.deliveredAmount) ?? loose(v.amount);
+    return value === undefined ? null : { kind: 'insulin', insulin: 'basal', value, auto: true };
+  }
+  if (type === 'BG_READING') {
+    const value = loose(v.unitValue);
+    if (value === undefined) return null;
+    return { kind: 'glucose', value: /MMOL/i.test(String(v.bgUnits ?? '')) ? Math.round(value * MGDL_PER_MMOL) : value };
+  }
+  return null;
+}
+
+const EVENT_TYPES = ['MEAL', 'INSULIN', 'AUTO_BASAL_DELIVERY', 'BG_READING'];
+
+const HOUR = 3_600_000;
+
+/** The instant the wall-clock hour of `at` began in `tz`. */
+function hourStart(at: number, tz: string): number {
+  const off = offsetMs(tz, at);
+  return Math.floor((at + off) / HOUR) * HOUR - off;
+}
+
+/**
+ * The pump's meals, boluses and fingersticks as log entries, oldest first. The id is the
+ * marker's type and minute, so the same event keeps it from one poll to the next.
+ * What SmartGuard delivers on its own (up to every 5 minutes) is summed per local hour:
+ * one basal and one bolus entry at most, stamped at the start of the hour.
+ */
+export function parseEvents(body: unknown, tz: string, now: number): Entry[] {
+  const markers = patientData(body).markers;
+  if (!Array.isArray(markers)) return [];
+  const seen = new Map<string, number>();
+  const out: Entry[] = [];
+  const hours = new Map<string, Entry>();
+  for (const raw of markers) {
+    const m = obj(raw);
+    const type = str(m.type);
+    if (!type || !EVENT_TYPES.includes(type)) continue;
+    const when = str(m.timestamp) ?? str(m.displayTime);
+    const at = when ? parseTime(when, tz, now) : null;
+    if (at === null || at > now + 10 * 60_000) continue;
+    // Counted before anything is skipped: a bolus still running must not renumber its neighbour.
+    const base = `pump-${type.toLowerCase()}-${Math.floor(at / 60_000)}`;
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    const event = readMarker(type, obj(obj(m.data).dataValues));
+    if (!event) continue;
+    if (event.auto) {
+      if (!(event.value > 0)) continue;
+      const start = hourStart(at, tz);
+      const id = `pump-auto${event.insulin === 'basal' ? 'basal' : 'bolus'}-${start}`;
+      const sum = (hours.get(id)?.value ?? 0) + event.value;
+      hours.set(id, { ...event, value: sum, id, at: new Date(start).toISOString(), source: 'pump' });
+      continue;
+    }
+    const value = Math.round(event.value * 1000) / 1000; // 0.1 + 0.2 noise, not precision
+    if (!isPlausible(event.kind, value)) continue;
+    out.push({ ...event, value, id: n ? `${base}-${n}` : base, at: new Date(at).toISOString(), source: 'pump' });
+  }
+  for (const e of hours.values()) {
+    const value = Math.round(e.value * 100) / 100;
+    if (isPlausible(e.kind, value)) out.push({ ...e, value });
+  }
+  return out.sort((a, b) => a.at.localeCompare(b.at));
+}
+
+/** An hourly sum of what the pump did on its own: it grows while the hour's deliveries arrive. */
+export const isHourly = (e: Entry) => e.id.startsWith('pump-auto');
+
+/** CareLink answers with 24 h: an hour that began longer ago than this may be cut short. */
+const REWRITE_MS = 23 * HOUR;
+
+/**
+ * The hourly sums to write: only hours still whole in CareLink's answer, never one the
+ * owner deleted (a tombstone), and nothing that is already stored with that value.
+ */
+export function hourlyToWrite(events: Entry[], stored: { id: string; deleted: boolean; data: unknown }[], now: number): Entry[] {
+  const rows = new Map(stored.map((r) => [r.id, r]));
+  return events.filter((e) => {
+    const row = rows.get(e.id);
+    return isHourly(e) && Date.parse(e.at) >= now - REWRITE_MS && !row?.deleted && loose(obj(row?.data).value) !== e.value;
+  });
+}
+
+/** How far apart two values may be and still be the same dose or meal, besides 10 %. */
+const SLACK = { insulin: 0.5, carbs: 5, glucose: 0 };
+
+/**
+ * Drops the pump events already typed in by hand (manual wins): same kind, within 15 minutes,
+ * about the same value. One manual entry accounts for one event, the oldest, so that later
+ * events never change what was decided earlier. What the pump did on its own is always kept.
+ */
+export function withoutManual(events: Entry[], manual: Entry[]): Entry[] {
+  const free = manual.filter((m) => !m.source);
+  return events.filter((e) => {
+    if (e.auto) return true;
+    const i = free.findIndex(
+      (m) =>
+        m.kind === e.kind &&
+        (e.kind !== 'insulin' || (m.insulin ?? 'rapid') === e.insulin) &&
+        Math.abs(Date.parse(m.at) - Date.parse(e.at)) <= PUMP_MATCH_MS &&
+        Math.abs(m.value - e.value) <= Math.max(SLACK[e.kind], m.value * 0.1) + 1e-9,
+    );
+    if (i < 0) return true;
+    free.splice(i, 1);
+    return false;
+  });
 }
 
 export function parseStatus(body: unknown, readings: Reading[], now: number): CarelinkStatus {

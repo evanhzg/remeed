@@ -6,7 +6,7 @@ import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native
 import { Mono, Muted, Row, usePalette, type IconName } from '@/components/ui';
 import { font, radius, space, type Palette } from '@/constants/theme';
 import { classify, type Entry, formatGlucose, type Range, type Settings, type Trend } from '@/lib/diabetes';
-import { dateLocale, num, t } from '@/lib/i18n';
+import { dateLocale, num, t, tpump } from '@/lib/i18n';
 
 export const TREND_ARROW: Record<Trend, string> = { upFast: '↑↑', up: '↗', flat: '→', down: '↘', downFast: '↓↓' };
 
@@ -69,9 +69,9 @@ export function EntryRow({ entry, settings }: { entry: Entry; settings: Settings
       <Ionicons name={icon} size={18} color={entry.kind === 'glucose' ? color : c.muted} />
       <View style={{ flex: 1 }}>
         <Text numberOfLines={1} style={{ fontFamily: font.text, fontSize: 15, color: c.ink }}>{label}</Text>
-        {entry.tag || entry.note ? (
+        {entry.source || entry.tag || entry.note ? (
           <Muted numberOfLines={1} style={{ fontSize: 12, lineHeight: 16 }}>
-            {[entry.tag && t.tags[entry.tag], entry.note].filter(Boolean).join(' · ')}
+            {[entry.source && tpump.pump, entry.tag && t.tags[entry.tag], entry.note].filter(Boolean).join(' · ')}
           </Muted>
         ) : null}
       </View>
