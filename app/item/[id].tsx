@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
+import { DiscussionRow } from '@/components/CircleDiscussion';
 import { cardInfo } from '@/components/ItemCard';
 import { buildDetails, formChangedAt, initDetailsForm, TypeEditor, TypeSummary } from '@/components/ItemDetails';
 import { Button, Card, Eyebrow, Field, Mono, Pill, Ring, Row, Screen, Stepper, Title, usePalette, type IconName } from '@/components/ui';
@@ -142,6 +143,8 @@ export default function ItemScreen() {
           />
         ) : null}
       </Row>
+
+      <DiscussionRow kind="item" id={item.id} title={tName(item.name)} />
 
       <Card style={{ gap: space.lg }}>
         <TypeEditor type={type} form={form} set={set} times={times} setTimes={setTimes} onReminders={createReminders} remindersMsg={remindersMsg} />

@@ -1,0 +1,71 @@
+# Sharing circle and chat
+
+The owner of a remeed account can let a few people close to them (family, partner, carer) see parts of their space, get some of its notifications, and, if allowed, add things to it. Anyone in the circle can talk about an element (a reminder or appointment, a stock item, a list).
+
+The data is health data (GDPR art. 9). Every rule below is enforced by the database (row-level security), not by the app, and is tested in `supabase/tests/circle.sql`.
+
+## Model
+
+| Table | What it holds | Who can do what |
+|---|---|---|
+| `profiles` | `user_id`, `name` | Everyone reads and edits their own. People in the same circle (owner and members, or two members of one owner) read each other's name. |
+| `shares` | `owner_id`, `member_id`, `role` (`viewer` or `editor`), `scopes`, `notify` | The owner reads it, changes `role` and `scopes`, and deletes it (revoke). The member reads it, changes only `notify`, and deletes it (leave). No one else sees it. Nobody creates one directly: accepting an invite does. |
+| `invites` | SHA-256 of the code, `owner_id`, `role`, `scopes`, `expires_at` (7 days), `used_by`, `used_at` | The owner creates, lists and deletes their own. The code itself is never stored. |
+| `invite_attempts` | salted hash of the caller's IP, time | Only the `circle` function. Used to refuse a caller after 5 bad codes in an hour. |
+| `messages` | `owner_id`, `thread` (`reminder:<id>`, `item:<id>`, `list:<id>`), `author_id`, `body` (≤ 2000), `remind_at` | Read and written by the owner and by members whose scopes cover the thread. Only the author can set or clear `remind_at` and delete the message. The text can't be edited. |
+| `thread_follows` | `user_id`, `owner_id`, `thread` | Each person manages their own, only for threads they can see. |
+
+`notify` is always within `scopes`: when the owner narrows the scopes, the member's choices shrink with them, and the owner can't choose the member's notifications.
+
+## What a member sees and does, per scope
+
+| Scope | Sees (owner's records) | An editor can also | Notifications they can choose |
+|---|---|---|---|
+| `diabetes` | log entries, CGM readings, foods and meals, diabetes settings, CareLink status | nothing: the diabetes log is never written by a member | basal not logged, glucose check, low glucose |
+| `reminders` | reminders and appointments, and their discussions | add and edit reminders | appointments, dated and routine reminders, change of a sensor or pump site |
+| `stock` | stock items and their discussions | −1 / +1 (with a stock move), add items | running low, prescription ending, open insulin to discard |
+| `lists` | lists and their entries, and their discussions | tick and add entries | (none yet) |
+
+Never shared: other settings (bolus calculator, dismissed suggestions). A member never deletes a row; a deletion would be a tombstone.
+
+A member's write is stamped with the server's clock, so it always lands and can't push the owner's later edits out with a future date. The owner's phone picks it up at its next sync.
+
+The member's phone shows the owner's space online only (`app/circle/[owner].tsx`, direct queries and Realtime). The owner's records never enter the member's own stores: `lib/sync.ts` pulls only rows whose `user_id` is the signed-in account (a test in `lib/circle.test.ts` keeps it that way).
+
+## Invitations
+
+1. Réglages → **Partage**: the owner sets their name, picks what the person can do and see, and creates a link `…/remeed/join?code=…` (valid once, for 7 days).
+2. The person opens it. The page shows who invites them and what will be shared. They sign in, or create an account there (public sign-ups stay off; the `circle` function creates the account only for a valid, unused code, with the email already confirmed).
+3. They choose their notifications among the shared scopes (none by default), here or later in **Cercles**.
+
+A failed sign-up gives the same answer whatever went wrong, so the page never tells whether an email already has an account.
+
+## Notifications
+
+Every 5 minutes the `push` function, besides each account's own notifications (unchanged):
+
+- plans the owner's notifications again in each member's time zone and language, keeps those whose category is both shared and chosen, titles them "Owner's name · …", and opens the owner's space;
+- sends each new message to the people following its thread, except its author;
+- sends a note whose `remind_at` has come to its author and the thread's followers.
+
+Each goes out once per person (`push_log`), and only to people who still have access at that moment. Posting a message follows the thread; the bell in the discussion turns it on or off.
+
+## Revoking and leaving
+
+- The owner: Réglages → Partage → **Retirer** next to the person. Access stops at once (records, messages, names, notifications). Their own messages stay in the threads until they delete them or their account.
+- A member: **Cercles** → **Quitter**.
+- Deleting an account removes its profile, shares (both ways), invites, messages and follows.
+
+## Privacy notes
+
+- Share only what helps: scopes are per person and can be narrowed at any time.
+- Notifications show on the member's lock screen; that's why they are off until the member turns them on.
+- Messages are stored as plain text in the database, like the rest of the synced data; they are not end-to-end encrypted.
+- Invite codes are stored hashed, and IPs only as salted hashes for an hour.
+- Members are trusted people: an editor can add or change reminders, stock and lists in the owner's space, and the owner's app shows what they wrote.
+
+## Deploying (by hand, in this order)
+
+1. Apply `supabase/migrations/20261217000000_circle.sql`, then run `supabase/tests/circle.sql`: it must end with `ALL_OK 73 checks`.
+2. `scripts/build-functions.sh`, then deploy `supabase/functions/circle` with JWT verification **off** (it checks the caller itself, and the sign-up from an invite has no account yet).
+3. Redeploy `supabase/functions/push`, also with JWT verification off.

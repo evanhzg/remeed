@@ -1,5 +1,6 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { DiscussionRow } from '@/components/CircleDiscussion';
 import { Chip } from '@/components/diabetes';
 import { DateField, openUrl, TimeField } from '@/components/Reminders';
 import { Button, Field, Muted, Row, Screen, Title } from '@/components/ui';
@@ -99,6 +100,7 @@ function AppointmentForm({ r }: { r?: Reminder }) {
         {link.trim().startsWith('http') && <Button variant="ghost" icon="link-outline" label={tappt.link} onPress={() => openUrl(link.trim())} />}
       </Row>
       <Muted style={{ fontSize: 13 }}>{t.notAdvice}</Muted>
+      {r && <DiscussionRow kind="reminder" id={r.id} title={r.title} />}
 
       {r && (
         <Button
@@ -182,6 +184,7 @@ function Form({ r }: { r?: Reminder }) {
       {timed && <DateField label={t.nextDueLabel} value={next} onChange={setNext} />}
 
       {kind === 'appointment' && <Muted style={{ fontSize: 13 }}>{t.notAdvice}</Muted>}
+      {r && <DiscussionRow kind="reminder" id={r.id} title={r.title} />}
 
       {r && (
         <Button

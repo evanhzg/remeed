@@ -4,6 +4,7 @@ import { type Href, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { CarelinkCard } from '@/components/CarelinkCard';
+import { CircleCard } from '@/components/CircleCard';
 import { PushCard } from '@/components/PushCard';
 import { WidgetCard } from '@/components/WidgetCard';
 import { SyncCard } from '@/components/SyncCard';
@@ -86,6 +87,7 @@ export default function Settings() {
       </Row>
 
       <SyncCard />
+      <CircleCard />
       {web && <PushCard />}
       {web && <WidgetCard />}
       {web && <CarelinkCard />}

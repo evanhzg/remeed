@@ -1,0 +1,174 @@
+import { type Href, router } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Platform, View } from 'react-native';
+import { Chip } from '@/components/diabetes';
+import { Body, Button, Card, Eyebrow, Field, Mono, Muted, Row, usePalette } from '@/components/ui';
+import { space } from '@/constants/theme';
+import { inviteLink, type Role, type Scope, SCOPES, validName } from '@/lib/circle';
+import { createInvite, myCircle, myName, type Person, removeShare, saveName, updateShare, useMe } from '@/lib/circleApi';
+import { t, tcircle } from '@/lib/i18n';
+
+const ORIGIN = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://tools.evanhz.fr';
+
+/** Toggles for a set of scopes; only `allowed` ones are shown. */
+export function ScopeChips({ value, onChange, allowed = [...SCOPES], short }: { value: Scope[]; onChange: (v: Scope[]) => void; allowed?: Scope[]; short?: boolean }) {
+  return (
+    <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+      {SCOPES.filter((s) => allowed.includes(s)).map((s) => (
+        <Chip
+          key={s}
+          label={(short ? tcircle.scopeShort : tcircle.scopes)[s]}
+          on={value.includes(s)}
+          onPress={() => onChange(value.includes(s) ? value.filter((x) => x !== s) : SCOPES.filter((x) => x === s || value.includes(x)))}
+        />
+      ))}
+    </Row>
+  );
+}
+
+export function RoleChips({ value, onChange }: { value: Role; onChange: (r: Role) => void }) {
+  return (
+    <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+      <Chip label={tcircle.viewer} on={value === 'viewer'} onPress={() => onChange('viewer')} />
+      <Chip label={tcircle.editor} on={value === 'editor'} onPress={() => onChange('editor')} />
+    </Row>
+  );
+}
+
+/** Réglages → Partage: my name, invite someone, the people in my circle. */
+export function CircleCard() {
+  const me = useMe();
+  if (!me) {
+    return (
+      <Card style={{ gap: space.md }}>
+        <Eyebrow>{tcircle.title}</Eyebrow>
+        <Muted>{tcircle.intro}</Muted>
+        {me === null && <Muted>{tcircle.signInFirst}</Muted>}
+      </Card>
+    );
+  }
+  return <Signed me={me.id} />;
+}
+
+function Signed({ me }: { me: string }) {
+  const c = usePalette();
+  const [name, setName] = useState('');
+  const [savedName, setSavedName] = useState('');
+  const [role, setRole] = useState<Role>('viewer');
+  const [scopes, setScopes] = useState<Scope[]>(['reminders']);
+  const [link, setLink] = useState('');
+  const [people, setPeople] = useState<Person[]>([]);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const refresh = useCallback(() => myCircle(me).then(setPeople), [me]);
+  useEffect(() => {
+    myName(me).then((n) => {
+      setName(n);
+      setSavedName(n);
+    }, () => setNote(tcircle.loadFailed));
+    refresh().catch(() => setNote(tcircle.loadFailed));
+  }, [me, refresh]);
+
+  const run = (fn: () => Promise<void>) => async () => {
+    setBusy(true);
+    setNote('');
+    try {
+      await fn();
+    } catch {
+      setNote(tcircle.error);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const share = async () => {
+    const text = tcircle.shareText(savedName);
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share) return await navigator.share({ title: 'remeed', text, url: link });
+    } catch {
+      return; // Closed the share sheet.
+    }
+    await navigator.clipboard?.writeText(link);
+    setNote(tcircle.copied);
+  };
+
+  return (
+    <Card style={{ gap: space.md }} testID="circle-card">
+      <Eyebrow>{tcircle.title}</Eyebrow>
+      <Muted>{tcircle.intro}</Muted>
+
+      <Field label={tcircle.yourName} value={name} onChangeText={setName} maxLength={60} autoComplete="name" />
+      <Muted style={{ fontSize: 13 }}>{tcircle.nameHint}</Muted>
+      {name.trim() !== savedName && (
+        <Row>
+          <Button
+            compact
+            label={t.save}
+            disabled={busy || !validName(name)}
+            onPress={run(async () => {
+              await saveName(me, name);
+              setSavedName(name.trim());
+              setName(name.trim());
+            })}
+          />
+        </Row>
+      )}
+
+      <Eyebrow>{tcircle.invite}</Eyebrow>
+      <Body>{tcircle.role}</Body>
+      <RoleChips value={role} onChange={setRole} />
+      {role === 'editor' && <Muted style={{ fontSize: 13 }}>{tcircle.editorHint}</Muted>}
+      <Body>{tcircle.whatShared}</Body>
+      <ScopeChips value={scopes} onChange={setScopes} />
+      {!savedName && <Muted style={{ color: c.warn }}>{tcircle.needName}</Muted>}
+      <Button
+        icon="link-outline"
+        label={tcircle.createLink}
+        disabled={busy || !savedName || !scopes.length}
+        onPress={run(async () => {
+          const { code } = await createInvite(role, scopes);
+          setLink(inviteLink(ORIGIN, code));
+        })}
+      />
+      {link ? (
+        <View style={{ gap: space.sm }}>
+          <Mono selectable style={{ fontSize: 13 }} testID="invite-link">
+            {link}
+          </Mono>
+          <Muted style={{ fontSize: 13 }}>{tcircle.linkHint}</Muted>
+          <Button variant="soft" icon="share-outline" label={tcircle.share} onPress={() => void share()} />
+        </View>
+      ) : null}
+
+      <Eyebrow>{tcircle.people}</Eyebrow>
+      {people.length === 0 && <Muted>{tcircle.noOne}</Muted>}
+      {people.map((p) => (
+        <View key={p.member_id} style={{ gap: space.sm, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: c.line }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Body style={{ flex: 1 }}>{p.name || tcircle.someone}</Body>
+            <Button
+              compact
+              variant="ghost"
+              icon="person-remove-outline"
+              label={tcircle.revoke}
+              disabled={busy}
+              onPress={() => {
+                if (!window.confirm(tcircle.revokeConfirm(p.name || tcircle.someone))) return;
+                void run(async () => {
+                  await removeShare(me, p.member_id);
+                  await refresh();
+                })();
+              }}
+            />
+          </Row>
+          <RoleChips value={p.role} onChange={(r) => void run(async () => { await updateShare(me, p.member_id, { role: r }); await refresh(); })()} />
+          <ScopeChips short value={p.scopes} onChange={(s) => void run(async () => { await updateShare(me, p.member_id, { scopes: s }); await refresh(); })()} />
+        </View>
+      ))}
+
+      <Button variant="soft" icon="people-outline" label={tcircle.openCircles} onPress={() => router.push('/circle' as Href)} />
+      {note ? <Muted style={{ color: note === tcircle.copied ? c.success : c.danger }}>{note}</Muted> : null}
+    </Card>
+  );
+}
