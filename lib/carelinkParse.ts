@@ -127,15 +127,26 @@ function readMarker(type: string, v: Json): Event | null {
 
 const EVENT_TYPES = ['MEAL', 'INSULIN', 'AUTO_BASAL_DELIVERY', 'BG_READING'];
 
+const HOUR = 3_600_000;
+
+/** The instant the wall-clock hour of `at` began in `tz`. */
+function hourStart(at: number, tz: string): number {
+  const off = offsetMs(tz, at);
+  return Math.floor((at + off) / HOUR) * HOUR - off;
+}
+
 /**
- * The pump's meals, boluses, auto basal and fingersticks as log entries, oldest first.
- * The id is the marker's type and minute, so the same event keeps it from one poll to the next.
+ * The pump's meals, boluses and fingersticks as log entries, oldest first. The id is the
+ * marker's type and minute, so the same event keeps it from one poll to the next.
+ * What SmartGuard delivers on its own (up to every 5 minutes) is summed per local hour:
+ * one basal and one bolus entry at most, stamped at the start of the hour.
  */
 export function parseEvents(body: unknown, tz: string, now: number): Entry[] {
   const markers = patientData(body).markers;
   if (!Array.isArray(markers)) return [];
   const seen = new Map<string, number>();
   const out: Entry[] = [];
+  const hours = new Map<string, Entry>();
   for (const raw of markers) {
     const m = obj(raw);
     const type = str(m.type);
@@ -149,11 +160,41 @@ export function parseEvents(body: unknown, tz: string, now: number): Entry[] {
     seen.set(base, n + 1);
     const event = readMarker(type, obj(obj(m.data).dataValues));
     if (!event) continue;
+    if (event.auto) {
+      if (!(event.value > 0)) continue;
+      const start = hourStart(at, tz);
+      const id = `pump-auto${event.insulin === 'basal' ? 'basal' : 'bolus'}-${start}`;
+      const sum = (hours.get(id)?.value ?? 0) + event.value;
+      hours.set(id, { ...event, value: sum, id, at: new Date(start).toISOString(), source: 'pump' });
+      continue;
+    }
     const value = Math.round(event.value * 1000) / 1000; // 0.1 + 0.2 noise, not precision
     if (!isPlausible(event.kind, value)) continue;
     out.push({ ...event, value, id: n ? `${base}-${n}` : base, at: new Date(at).toISOString(), source: 'pump' });
   }
+  for (const e of hours.values()) {
+    const value = Math.round(e.value * 100) / 100;
+    if (isPlausible(e.kind, value)) out.push({ ...e, value });
+  }
   return out.sort((a, b) => a.at.localeCompare(b.at));
+}
+
+/** An hourly sum of what the pump did on its own: it grows while the hour's deliveries arrive. */
+export const isHourly = (e: Entry) => e.id.startsWith('pump-auto');
+
+/** CareLink answers with 24 h: an hour that began longer ago than this may be cut short. */
+const REWRITE_MS = 23 * HOUR;
+
+/**
+ * The hourly sums to write: only hours still whole in CareLink's answer, never one the
+ * owner deleted (a tombstone), and nothing that is already stored with that value.
+ */
+export function hourlyToWrite(events: Entry[], stored: { id: string; deleted: boolean; data: unknown }[], now: number): Entry[] {
+  const rows = new Map(stored.map((r) => [r.id, r]));
+  return events.filter((e) => {
+    const row = rows.get(e.id);
+    return isHourly(e) && Date.parse(e.at) >= now - REWRITE_MS && !row?.deleted && loose(obj(row?.data).value) !== e.value;
+  });
 }
 
 /** How far apart two values may be and still be the same dose or meal, besides 10 %. */

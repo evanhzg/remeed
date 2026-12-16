@@ -160,3 +160,12 @@ describe('bad or old input', () => {
     expect(run({ carbs: 50, glucose: 110, bolus: { updatedAt: undefined } }).warnings).toEqual(['stale']);
   });
 });
+
+describe('pump hourly corrections', () => {
+  it('counts them from the end of their hour, or from now while it runs', () => {
+    const now = new Date('2026-12-15T12:30:00Z');
+    const auto = (at: string): Entry => ({ id: at, at, kind: 'insulin', insulin: 'rapid', value: 2, source: 'pump', auto: true });
+    expect(insulinOnBoard([auto('2026-12-15T12:00:00Z')], 4, now)).toBe(2);
+    expect(insulinOnBoard([auto('2026-12-15T09:00:00Z')], 4, now)).toBeCloseTo(2 * (1 - 2.5 / 4));
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countryCode, parseEvents, parseReadings, parseRedirect, parseStatus, parseTime, patientData, withoutManual } from './carelinkParse';
+import { countryCode, hourlyToWrite, parseEvents, parseReadings, parseRedirect, parseStatus, parseTime, patientData, withoutManual } from './carelinkParse';
 import type { Entry } from './diabetes';
 
 const NOW = Date.parse('2026-12-15T21:00:00Z'); // 22:00 in Paris
@@ -124,7 +124,7 @@ describe('parseEvents', () => {
       ['carbs', undefined, 45, undefined],
       ['insulin', 'rapid', 4.5, undefined],
       ['insulin', 'rapid', 0.3, true],
-      ['insulin', 'basal', 0.075, true],
+      ['insulin', 'basal', 0.08, true],
       ['glucose', undefined, 162, undefined],
     ]);
     expect(list[1]).toEqual({
@@ -193,13 +193,69 @@ describe('withoutManual', () => {
   const ids = (manual: Entry[]) => withoutManual(pump, manual).map((e) => `${e.kind}@${e.at.slice(11, 16)}`);
 
   it('lets one manual entry stand for the oldest matching event only, never an automatic one', () => {
-    expect(ids([typed({})])).toEqual(['carbs@11:00', 'insulin@11:05', 'insulin@11:10']);
-    expect(ids([typed({ kind: 'carbs', insulin: undefined, value: 40 })])).toEqual(['insulin@11:00', 'insulin@11:05', 'insulin@11:10']);
+    expect(ids([typed({})])).toEqual(['carbs@11:00', 'insulin@11:00', 'insulin@11:10']);
+    expect(ids([typed({ kind: 'carbs', insulin: undefined, value: 40 })])).toEqual(['insulin@11:00', 'insulin@11:00', 'insulin@11:10']);
   });
 
   it('keeps events too far in time or value, of the other insulin, or matched only by pump entries', () => {
     for (const patch of [{ at: '2026-12-15T11:30:00.000Z' }, { value: 6 }, { insulin: 'basal' as const }, { source: 'pump' as const }]) {
       expect(withoutManual(pump, [typed(patch)])).toHaveLength(pump.length);
     }
+  });
+});
+
+const basalAt = (time: string, amount: unknown = '0.075') => marker('AUTO_BASAL_DELIVERY', time, { bolusAmount: amount });
+/** Every 5 minutes of the wall-clock hour `hh`. */
+const fullHour = (day: string, hh: string) => Array.from({ length: 12 }, (_, i) => basalAt(`${day}T${hh}:${String(i * 5).padStart(2, '0')}:00`));
+
+describe('hourly sums of automatic insulin', () => {
+  it('makes one basal and one bolus entry per hour, stamped at its start', () => {
+    const list = events([
+      ...fullHour('2026-12-15', '12'),
+      bolus('2026-12-15T12:10:00', 0.1, 'AUTOCORRECTION'),
+      bolus('2026-12-15T12:40:00', '0.25', 'AUTOCORRECTION'),
+      basalAt('2026-12-15T13:00:00', 0.05),
+      bolus('2026-12-15T12:30:00', 4),
+    ]);
+    const noon = Date.parse('2026-12-15T11:00:00Z');
+    expect(list.map((e) => [e.id, e.at.slice(11, 16), e.value])).toEqual([
+      [`pump-autobasal-${noon}`, '11:00', 0.9],
+      [`pump-autobolus-${noon}`, '11:00', 0.35],
+      [`pump-insulin-${minute('2026-12-15T11:30:00Z')}`, '11:30', 4],
+      [`pump-autobasal-${noon + 3_600_000}`, '12:00', 0.05],
+    ]);
+    expect(list[0]).toMatchObject({ kind: 'insulin', insulin: 'basal', auto: true, source: 'pump' });
+    expect(list[1]).toMatchObject({ kind: 'insulin', insulin: 'rapid', auto: true, source: 'pump' });
+  });
+
+  it('follows the local hour through both DST nights', () => {
+    // 25 October: 02:xx happens twice and the pump cannot say which, so both share one bucket.
+    const autumn = events([...fullHour('2026-10-25', '01'), ...fullHour('2026-10-25', '02'), ...fullHour('2026-10-25', '02'), ...fullHour('2026-10-25', '03')], Date.parse('2026-10-25T12:00:00Z'));
+    expect(autumn.map((e) => [e.at.slice(11, 16), e.value])).toEqual([['23:00', 0.9], ['01:00', 1.8], ['02:00', 0.9]]);
+    const spring = events([...fullHour('2026-03-29', '01'), ...fullHour('2026-03-29', '03')], Date.parse('2026-03-29T12:00:00Z'));
+    expect(spring.map((e) => e.at.slice(11, 16))).toEqual(['00:00', '01:00']);
+  });
+
+  it('uses the local hour in a half-hour time zone', () => {
+    const list = parseEvents({ markers: [basalAt('2026-12-15T12:45:00')] }, 'Asia/Kolkata', NOW);
+    expect(list[0].at).toBe('2026-12-15T06:30:00.000Z');
+  });
+});
+
+describe('hourlyToWrite', () => {
+  // NOW is 22:00 in Paris on the 15th: 23 h before is 23:00 on the 14th.
+  const list = events([...fullHour('2026-12-14', '22'), ...fullHour('2026-12-14', '23'), ...fullHour('2026-12-15', '21'), bolus('2026-12-15T21:00:00', 4)]);
+  const [old, edge, last] = list.filter((e) => e.auto);
+  const write = (stored: Parameters<typeof hourlyToWrite>[1]) => hourlyToWrite(list, stored, NOW).map((e) => e.id);
+
+  it('rewrites only hours that began within the last 23 h, never a single event', () => {
+    expect(old.at).toBe('2026-12-14T21:00:00.000Z');
+    expect(write([])).toEqual([edge.id, last.id]);
+    expect(write([{ id: last.id, deleted: false, data: { ...last, value: 0.3 } }])).toEqual([edge.id, last.id]);
+  });
+
+  it('leaves a deleted hour deleted and an unchanged one alone', () => {
+    expect(write([{ id: last.id, deleted: true, data: null }])).toEqual([edge.id]);
+    expect(write([{ id: edge.id, deleted: false, data: edge }])).toEqual([last.id]);
   });
 });

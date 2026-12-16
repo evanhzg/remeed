@@ -42,7 +42,7 @@ async function load(userId: string) {
     db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).in('store', ['reminder', 'item', 'settings']),
     db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).eq('store', 'entry').gte('data->>at', since),
     // Older insulin doses only: stock usage is averaged over 14 days of the log.
-    db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).eq('store', 'entry').eq('data->>kind', 'insulin').gte('data->>at', ago(15)).lt('data->>at', since).or('data->>auto.is.null,data->>insulin.eq.rapid').order('data->>at', { ascending: false }),
+    db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).eq('store', 'entry').eq('data->>kind', 'insulin').gte('data->>at', ago(15)).lt('data->>at', since),
     // Newest first (a move's `at` is epoch ms, always 13 digits, so text order works).
     db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).eq('store', 'move').eq('data->>reason', 'restock').order('data->>at', { ascending: false }).limit(1000),
   ]);

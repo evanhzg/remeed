@@ -75,7 +75,10 @@ export function insulinOnBoard(entries: Entry[], actionHours: number, now: Date)
   if (!(span > 0)) return 0;
   return entries.reduce((total, e) => {
     if (e.kind !== 'insulin' || e.insulin === 'basal') return total;
-    const age = now.getTime() - Date.parse(e.at);
+    // The pump's own corrections are summed per hour and stamped at its start: count them
+    // from its end (or now), so active insulin is never underestimated.
+    const given = e.auto ? Math.min(Date.parse(e.at) + 3600_000, now.getTime()) : Date.parse(e.at);
+    const age = now.getTime() - given;
     // A dose stamped a few minutes ahead (the form allows 5) counts in full.
     if (!(age < span && age >= -5 * 60_000)) return total;
     return total + e.value * (1 - Math.max(0, age) / span);
