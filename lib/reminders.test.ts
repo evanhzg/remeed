@@ -159,3 +159,13 @@ describe('ics', () => {
     expect(nextRoutine({ ...basal, nextDue: '2026-01-01' }, NOW)! - NOW).toBeLessThan(DAY_MS);
   });
 });
+
+describe('belongsTo', () => {
+  it('ties change and intake reminders to their item only', async () => {
+    const { belongsTo } = await import('./reminders');
+    expect(belongsTo({ kind: 'change', itemId: 'i1' }, 'i1')).toBe(true);
+    expect(belongsTo({ kind: 'custom', preset: 'med:i1:08:00' }, 'i1')).toBe(true);
+    expect(belongsTo({ kind: 'custom', preset: 'med:i10:08:00' }, 'i1')).toBe(false);
+    expect(belongsTo({ kind: 'basal' }, 'i1')).toBe(false);
+  });
+});
