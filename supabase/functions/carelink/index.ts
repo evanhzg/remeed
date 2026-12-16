@@ -194,7 +194,7 @@ async function pollAll() {
   return added;
 }
 
-async function start(userId: string) {
+async function start(userId: string, country: string, lang: string) {
   const d = await discover();
   const verifier = random(32);
   const state = random(16);
@@ -229,6 +229,10 @@ async function start(userId: string) {
     state,
   });
   if (d.audience) q.set('audience', d.audience);
+  // Medtronic's sign-in reads these: without a country, its one-time-code step
+  // (asked after the password on some accounts) fails with "Oops!".
+  q.set('ext-country', country);
+  q.set('ui_locales', lang);
   return { url: `${d.authorizeUrl}?${q}` };
 }
 
@@ -287,7 +291,11 @@ Deno.serve(async (req) => {
     const { data } = token ? await db.auth.getUser(token) : { data: { user: null } };
     if (!data.user) return json({ error: 'unauthorized' }, 401);
     const body = await req.json().catch(() => ({}));
-    if (body.action === 'start') return json(await start(data.user.id));
+    if (body.action === 'start') {
+      const country = /^[A-Z]{2}$/.test(body.country ?? '') ? body.country : 'FR';
+      const lang = /^[a-z]{2}$/.test(body.lang ?? '') ? body.lang : 'fr';
+      return json(await start(data.user.id, country, lang));
+    }
     if (body.action === 'finish') return json(await finish(data.user.id, body.redirect));
     if (body.action === 'disconnect') {
       await db.from('carelink_links').delete().eq('user_id', data.user.id);
