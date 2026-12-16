@@ -13,4 +13,6 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     autoRefreshToken: true,
     detectSessionInUrl: false,
   },
+  // Tells the server which record stores this version knows (see the lists_guard migration).
+  global: { headers: { 'x-remeed-client': '2' } },
 });

@@ -1,0 +1,223 @@
+// Shared lists (groceries first): types and pure logic, unit-tested.
+// Every entry is its own synced record, so two people editing different
+// entries never overwrite each other.
+
+export type ListKind = 'groceries' | 'todo' | 'custom';
+
+export type List = {
+  id: string;
+  name: string;
+  kind: ListKind;
+  icon?: string;
+  createdAt: number;
+  updatedAt: number;
+  order?: number;
+};
+
+export type ListItem = {
+  id: string;
+  listId: string;
+  text: string;
+  qty?: number;
+  unit?: string;
+  note?: string;
+  done: boolean;
+  doneAt?: number;
+  /** User id of who added it (set once lists are shared). */
+  addedBy?: string;
+  /** Link to a stock item. */
+  itemId?: string;
+  /** When its quantity went into the stock, so it is offered only once. */
+  restockedAt?: number;
+  createdAt: number;
+  updatedAt: number;
+  order?: number;
+};
+
+export type Parsed = { text: string; qty?: number; unit?: string };
+
+/* ---------- Entry field ---------- */
+
+const UNITS: Record<string, string> = {
+  g: 'g', gr: 'g', kg: 'kg', mg: 'mg', ml: 'ml', cl: 'cl', l: 'L',
+};
+const NUM = String.raw`(\d+(?:[.,]\d+)?)`;
+const UNIT = String.raw`(kg|mg|gr|g|ml|cl|l)`;
+const toNum = (s: string) => Number(s.replace(',', '.'));
+
+/** "2 lait", "lait x2", "500 g farine", "farine 500g" → quantity, unit and text. */
+export function parseEntry(input: string): Parsed {
+  const s = input.trim().replace(/\s+/g, ' ');
+  const done = (text: string, qty: string, unit?: string): Parsed => {
+    const n = toNum(qty);
+    const clean = (unit ? text.replace(/^(de |d['’] ?|of )/i, '') : text).trim();
+    if (!clean || !(n > 0)) return { text: s };
+    return unit ? { text: clean, qty: n, unit: UNITS[unit.toLowerCase()] } : { text: clean, qty: n };
+  };
+  let m: RegExpExecArray | null;
+  // 500 g farine, 1,5L lait
+  if ((m = new RegExp(`^${NUM} ?${UNIT} (.+)$`, 'i').exec(s))) return done(m[3], m[1], m[2]);
+  // 2x lait, 2 × lait
+  if ((m = new RegExp(`^${NUM} ?[x×] (.+)$`, 'i').exec(s))) return done(m[2], m[1]);
+  // lait x2, lait ×2, lait 2x
+  if ((m = new RegExp(`^(.+?) [x×] ?${NUM}$`, 'i').exec(s))) return done(m[1], m[2]);
+  if ((m = new RegExp(`^(.+?) ${NUM} ?[x×]$`, 'i').exec(s))) return done(m[1], m[2]);
+  // farine 500 g
+  if ((m = new RegExp(`^(.+?) ${NUM} ?${UNIT}$`, 'i').exec(s))) return done(m[1], m[2], m[3]);
+  // 2 lait
+  if ((m = /^(\d{1,3}) (\D.*)$/.exec(s))) return done(m[2], m[1]);
+  return { text: s };
+}
+
+/** "500 g", "× 2" or nothing. */
+export function qtyLabel(e: Pick<ListItem, 'qty' | 'unit'>, fmt: (n: number) => string = String): string {
+  if (e.qty === undefined) return e.unit ?? '';
+  return e.unit ? `${fmt(e.qty)} ${e.unit}` : `× ${fmt(e.qty)}`;
+}
+
+/* ---------- Aisles ---------- */
+
+export const AISLES = ['produce', 'fresh', 'pantry', 'drinks', 'hygiene', 'pharmacy', 'other'] as const;
+export type Aisle = (typeof AISLES)[number];
+
+/** Lower case, no accents, words singular. */
+export function normalize(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/œ/g, 'oe')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .map((w) => (w.length > 3 ? w.replace(/[sx]$/, '') : w))
+    .join(' ');
+}
+
+// One entry per comma, written plainly: `normalize` handles accents and plurals.
+const KEYWORDS: Record<Exclude<Aisle, 'other'>, string> = {
+  produce:
+    'fruit, légume, pomme, poire, banane, orange, citron, clémentine, mandarine, fraise, framboise, cerise, raisin, pêche, abricot, prune, melon, pastèque, ananas, mangue, kiwi, avocat, tomate, salade, laitue, carotte, courgette, aubergine, poivron, concombre, oignon, ail, échalote, pomme de terre, patate, champignon, épinard, brocoli, chou, poireau, haricot vert, radis, courge, potiron, persil, basilic, coriandre, menthe, gingembre,' +
+    'apple, pear, banana, lemon, lime, strawberry, grape, peach, tomato, lettuce, carrot, zucchini, pepper, cucumber, onion, garlic, potato, mushroom, spinach, broccoli, cabbage, vegetable',
+  fresh:
+    'lait, yaourt, yogourt, fromage, beurre, crème, oeuf, jambon, poulet, viande, boeuf, porc, veau, steak, saucisse, lardon, dinde, poisson, saumon, crevette, tofu, pâte à tarte, pâte fraîche, mozzarella, emmental, comté, camembert, skyr, compote fraîche, surgelé, glace,' +
+    'milk, yogurt, yoghurt, cheese, butter, cream, egg, ham, chicken, meat, beef, pork, sausage, bacon, turkey, fish, salmon, shrimp, frozen, ice cream',
+  pantry:
+    'pâte, riz, farine, sucre, sel, poivre, huile, vinaigre, pain, biscotte, céréale, flocon, avoine, muesli, café, thé, tisane, chocolat, biscuit, gâteau, confiture, miel, nutella, conserve, thon, sardine, lentille, pois chiche, haricot, semoule, quinoa, sauce, moutarde, mayonnaise, ketchup, épice, soupe, chips, compote, levure, bouillon, noix, amande, lait de coco,' +
+    'pasta, rice, flour, sugar, salt, oil, vinegar, bread, cereal, oats, coffee, tea, chocolate, cookie, jam, honey, can, tuna, lentil, bean, spice, soup, nut, peanut butter, coconut milk',
+  drinks:
+    'eau, jus, soda, coca, cola, limonade, sirop, bière, vin, champagne, cidre, boisson, lait d amande, lait d avoine, lait de soja,' +
+    'water, juice, apple juice, orange juice, beer, wine, drink, lemonade',
+  hygiene:
+    'savon, shampooing, shampoing, gel douche, dentifrice, brosse à dent, déodorant, rasoir, coton, serviette hygiénique, tampon, couche, lingette, papier toilette, mouchoir, essuie tout, lessive, liquide vaisselle, éponge, sac poubelle, nettoyant, javel,' +
+    'soap, shampoo, toothpaste, toothbrush, deodorant, razor, diaper, wipes, toilet paper, tissue, detergent, sponge, trash bag, bleach',
+  pharmacy:
+    'doliprane, paracétamol, ibuprofène, aspirine, médicament, ordonnance, pansement, désinfectant, sérum, vitamine, bandelette, lancette, aiguille, insuline, capteur, cathéter, glucagon, glucose, sucre de raisin, pharmacie, crème solaire,' +
+    'medicine, prescription, bandage, plaster, vitamin, test strip, lancet, needle, insulin, sensor, sunscreen, ibuprofen, paracetamol',
+};
+
+const TABLE: [string, Aisle][] = (Object.entries(KEYWORDS) as [Aisle, string][]).flatMap(([aisle, words]) =>
+  words.split(',').map((w): [string, Aisle] => [normalize(w), aisle]),
+);
+
+/** The keyword found first in the text wins; at the same place, the longest one. */
+export function aisleOf(text: string): Aisle {
+  const s = ` ${normalize(text)} `;
+  let best: { at: number; len: number; aisle: Aisle } | undefined;
+  for (const [key, aisle] of TABLE) {
+    const at = s.indexOf(` ${key} `);
+    if (at < 0) continue;
+    if (!best || at < best.at || (at === best.at && key.length > best.len)) best = { at, len: key.length, aisle };
+  }
+  return best?.aisle ?? 'other';
+}
+
+/* ---------- Order ---------- */
+
+type Ordered = { id: string; order?: number; createdAt: number };
+
+const byOrder = (a: Ordered, b: Ordered) =>
+  (a.order ?? a.createdAt) - (b.order ?? b.createdAt) || a.createdAt - b.createdAt || a.id.localeCompare(b.id);
+
+export const sortLists = <T extends Ordered>(lists: T[]): T[] => [...lists].sort(byOrder);
+
+export const nextOrder = (all: Ordered[]) => all.reduce((max, x) => Math.max(max, x.order ?? 0), 0) + 1;
+
+/** Entries of one list: still to get in manual order, then the ticked ones, latest first. */
+export function splitEntries(all: ListItem[], listId: string): { open: ListItem[]; done: ListItem[] } {
+  const mine = all.filter((e) => e.listId === listId);
+  return {
+    open: mine.filter((e) => !e.done).sort(byOrder),
+    done: mine.filter((e) => e.done).sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0)),
+  };
+}
+
+export function groupByAisle(entries: ListItem[]): { aisle: Aisle; entries: ListItem[] }[] {
+  const groups = new Map<Aisle, ListItem[]>();
+  for (const e of entries) {
+    const a = aisleOf(e.text);
+    groups.set(a, [...(groups.get(a) ?? []), e]);
+  }
+  return AISLES.filter((a) => groups.has(a)).map((aisle) => ({ aisle, entries: groups.get(aisle)! }));
+}
+
+/** The new `order` that moves an entry one step among its neighbours; only that entry changes. */
+export function moveOrder(siblings: ListItem[], id: string, dir: -1 | 1): number | undefined {
+  const i = siblings.findIndex((e) => e.id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= siblings.length) return undefined;
+  const at = (e: ListItem) => e.order ?? e.createdAt;
+  const near = at(siblings[j]);
+  const beyond = siblings[j + dir];
+  return beyond ? (near + at(beyond)) / 2 : near + dir;
+}
+
+/* ---------- Suggestions ---------- */
+
+export const HISTORY_MAX = 100;
+
+/** Latest first, one per spelling. */
+export function remember(history: string[], text: string): string[] {
+  const key = normalize(text);
+  return [text, ...history.filter((h) => normalize(h) !== key)].slice(0, HISTORY_MAX);
+}
+
+/** Past entries of this list matching what is typed, minus what is already to get. */
+export function suggest(history: string[], open: ListItem[], typed: string, max = 8): string[] {
+  const q = normalize(parseEntry(typed).text);
+  const taken = new Set(open.map((e) => normalize(e.text)));
+  return history
+    .filter((h) => {
+      const k = normalize(h);
+      return !taken.has(k) && (!q || k.startsWith(q) || k.includes(` ${q}`));
+    })
+    .slice(0, max);
+}
+
+/* ---------- Stock link ---------- */
+
+/** The entry already asking for this stock item, if it is still to get. */
+export const pendingFor = (all: ListItem[], listIds: string[], itemId: string) =>
+  all.find((e) => !e.done && e.itemId === itemId && listIds.includes(e.listId));
+
+/** How many to add to the stock: the entry's count, unless it is a weight or volume. */
+export function restockQty(e: Pick<ListItem, 'qty' | 'unit'>, stockUnit: string): number {
+  if (e.qty === undefined || (e.unit && e.unit !== stockUnit)) return 1;
+  return Math.max(1, Math.round(e.qty));
+}
+
+/* ---------- First run ---------- */
+
+export const SEED_PREFIX = 'seed-';
+
+/**
+ * Each device creates a first list. After a sync, an untouched one is dropped
+ * when the account has another groceries list. Every device picks the same
+ * survivor: a list in use, else the oldest.
+ */
+export function redundantSeeds(lists: List[], entries: ListItem[]): string[] {
+  const groceries = lists.filter((l) => l.kind === 'groceries');
+  const untouched = (l: List) => l.id.startsWith(SEED_PREFIX) && l.updatedAt === l.createdAt && !entries.some((e) => e.listId === l.id);
+  const spare = groceries.filter(untouched).sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+  const inUse = groceries.length > spare.length;
+  return (inUse ? spare : spare.slice(1)).map((l) => l.id);
+}

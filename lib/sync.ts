@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { KEEP_DAYS, mergeReadings, type Reading } from './cgm';
 import { useCgm } from './cgmStore';
 import { useDiabetes } from './diabetesStore';
+import { useLists } from './listsStore';
 import { useMeals } from './mealsStore';
 import { useReminders } from './remindersStore';
 import { useStore } from './store';
@@ -20,7 +21,7 @@ const PAGE = 500;
 /** Re-read this much before the cursor, for rows committed slightly out of order. */
 const OVERLAP_MS = 2 * 60_000;
 
-type Meta = { userId: string; cursor: string | null; known: Known; lastSync?: string };
+type Meta = { userId: string; cursor: string | null; known: Known; lastSync?: string; v?: number };
 
 export type SyncState = { status: 'off' | 'idle' | 'syncing' | 'error'; email?: string; lastSync?: string; error?: string };
 export const useSync = create<SyncState>(() => ({ status: 'off' }));
@@ -47,6 +48,9 @@ function readLocal(): LocalMap {
   const m = useMeals.getState();
   byId(m.foods, 'food', out);
   byId(m.meals, 'meal', out);
+  const l = useLists.getState();
+  byId(l.lists, 'list', out);
+  byId(l.entries, 'listItem', out);
   // Written by the carelink function only; listed so its updates apply.
   const cl = useCgm.getState().status;
   if (cl) out[keyOf('settings', 'carelink')] = cl;
@@ -88,6 +92,10 @@ function applyChanges(changes: Change[]) {
     if (of('food').length || of('meal').length) {
       useMeals.setState({ foods: applyToList(m.foods, of('food')), meals: applyToList(m.meals, of('meal')) });
     }
+    if (of('list').length || of('listItem').length) {
+      const l = useLists.getState();
+      useLists.setState({ lists: applyToList(l.lists, of('list')), entries: applyToList(l.entries, of('listItem')) });
+    }
     const cl = changes.find((c) => c.store === 'settings' && c.id === 'carelink');
     if (cl) useCgm.setState({ status: (cl.value as CarelinkStatus | undefined) ?? null });
   } finally {
@@ -100,15 +108,17 @@ function applyChanges(changes: Change[]) {
 async function loadMeta(userId: string): Promise<Meta> {
   try {
     const m = JSON.parse((await AsyncStorage.getItem(META_KEY)) ?? 'null') as Meta | null;
-    if (m && m.userId === userId) return m;
+    // v2 (lists): read everything once more, so a device updated from an older
+    // version gets the lists it pulled but could not keep.
+    if (m && m.userId === userId) return m.v === 2 ? m : { ...m, cursor: null, v: 2 };
   } catch {
     // A broken meta only costs a full re-sync.
   }
-  return { userId, cursor: null, known: {} };
+  return { userId, cursor: null, known: {}, v: 2 };
 }
 
 const hydrated = () =>
-  [useStore, useDiabetes, useReminders, useMeals, useCgm].every((s) => s.persist.hasHydrated());
+  [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists].every((s) => s.persist.hasHydrated());
 
 async function run() {
   const { data } = await supabase.auth.getSession();
@@ -141,6 +151,8 @@ async function run() {
     if (rows.length < PAGE) break;
   }
   await AsyncStorage.setItem(META_KEY, JSON.stringify({ ...meta, known, cursor }));
+  // The account's lists are all here: drop this device's unused first list.
+  useLists.getState().dropRedundantSeeds();
 
   // Push: every local change since the last sync.
   const now = new Date().toISOString();
@@ -152,7 +164,7 @@ async function run() {
   }
   await pullReadings(session.user.id);
   const lastSync = new Date().toISOString();
-  await AsyncStorage.setItem(META_KEY, JSON.stringify({ userId: session.user.id, known: plan.known, cursor, lastSync } satisfies Meta));
+  await AsyncStorage.setItem(META_KEY, JSON.stringify({ userId: session.user.id, known: plan.known, cursor, lastSync, v: 2 } satisfies Meta));
   useSync.setState({ status: 'idle', lastSync, error: undefined });
 }
 
@@ -213,7 +225,7 @@ export function syncSoon(delay = 4000) {
 
 /** Starts syncing on changes, focus and a timer. Returns a stop function. */
 export function startSync(): () => void {
-  const offs = [useStore, useDiabetes, useReminders, useMeals].map((s) => s.subscribe(() => syncSoon()));
+  const offs = [useStore, useDiabetes, useReminders, useMeals, useLists].map((s) => s.subscribe(() => syncSoon()));
   const onFocus = () => {
     if (typeof document === 'undefined' || document.visibilityState === 'visible') void syncNow();
   };
@@ -224,7 +236,7 @@ export function startSync(): () => void {
     if (event === 'SIGNED_OUT') useSync.setState({ status: 'off', email: undefined });
   });
   // Stores load asynchronously: sync once they are all ready.
-  const hyd = [useStore, useDiabetes, useReminders, useMeals, useCgm].map((s) => s.persist.onFinishHydration(() => hydrated() && void syncNow()));
+  const hyd = [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists].map((s) => s.persist.onFinishHydration(() => hydrated() && void syncNow()));
   AsyncStorage.getItem(META_KEY).then((m) => {
     const lastSync = m ? (JSON.parse(m) as Meta).lastSync : undefined;
     if (lastSync && !useSync.getState().lastSync) useSync.setState({ lastSync });

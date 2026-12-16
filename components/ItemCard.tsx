@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { fmtDateTime, posologyText } from '@/components/ItemDetails';
+import { ListSendButton } from '@/components/ListSendButton';
 import { Body, Button, Card, Mono, Pill, Ring, Row, Stepper, usePalette, type IconName } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
@@ -81,6 +82,7 @@ export function ItemCard({ item }: { item: Item }) {
         </Pressable>
         {/* Wraps: a long action label and the stepper don't fit side by side on a phone. */}
         <Row style={{ gap: space.sm, marginLeft: 'auto', flexShrink: 1, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+          {info.level !== 'ok' && <ListSendButton item={item} />}
           {replaceable ? (
             <Button
               compact

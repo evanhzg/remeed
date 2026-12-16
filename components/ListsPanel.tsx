@@ -1,0 +1,124 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { Body, Button, Card, Empty, Field, Mono, Row, usePalette, type IconName } from '@/components/ui';
+import { radius, size, space } from '@/constants/theme';
+import { t, tl, tm } from '@/lib/i18n';
+import { type List, type ListKind, sortLists, splitEntries } from '@/lib/lists';
+import { useLists, useListsReady } from '@/lib/listsStore';
+
+export const LIST_ICONS: Record<ListKind, IconName> = { groceries: 'cart-outline', todo: 'checkbox-outline', custom: 'list-outline' };
+
+/** Plan → Listes: one card per list. */
+export function ListsPanel() {
+  const ready = useListsReady();
+  const lists = useLists((s) => s.lists);
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState('');
+  const [kind, setKind] = useState<ListKind>('groceries');
+  if (!ready) return null;
+
+  const create = () => {
+    if (!name.trim()) return;
+    const id = useLists.getState().addList(name, kind);
+    setAdding(false);
+    setName('');
+    router.push(`/lists/${id}`);
+  };
+
+  return (
+    <View style={{ gap: space.sm }}>
+      {lists.length === 0 && <Empty icon="list-outline" title={tl.noLists} />}
+      {sortLists(lists).map((l) => (
+        <ListCard key={l.id} list={l} />
+      ))}
+      {adding ? (
+        <Card style={{ gap: space.md }}>
+          <Row>
+            <Field label={tl.listName} value={name} onChangeText={setName} onSubmitEditing={create} autoFocus />
+          </Row>
+          <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+            {(['groceries', 'todo', 'custom'] as const).map((k) => (
+              <Button key={k} compact variant={k === kind ? 'primary' : 'soft'} icon={LIST_ICONS[k]} label={tl.kinds[k]} aria-pressed={k === kind} onPress={() => setKind(k)} />
+            ))}
+          </Row>
+          <Row style={{ justifyContent: 'flex-end' }}>
+            <Button compact variant="ghost" label={tm.cancel} onPress={() => setAdding(false)} />
+            <Button compact icon="checkmark" label={tl.create} disabled={!name.trim()} onPress={create} />
+          </Row>
+        </Card>
+      ) : (
+        <Button variant="soft" icon="add" label={tl.newList} onPress={() => setAdding(true)} />
+      )}
+    </View>
+  );
+}
+
+function ListCard({ list }: { list: List }) {
+  const c = usePalette();
+  const entries = useLists((s) => s.entries);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(list.name);
+  const [confirm, setConfirm] = useState(false);
+  const { open, done } = splitEntries(entries, list.id);
+  const total = open.length + done.length;
+  const rename = () => {
+    useLists.getState().renameList(list.id, name);
+    setEditing(false);
+  };
+
+  return (
+    <Card testID="list-card" style={{ paddingVertical: space.md, gap: space.sm }}>
+      <Row>
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => router.push(`/lists/${list.id}`)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, flex: 1, minHeight: size.tap }}>
+          <View style={{ width: 40, height: 40, borderRadius: radius.pill, backgroundColor: c.bgMuted, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name={(list.icon as IconName | undefined) ?? LIST_ICONS[list.kind]} size={20} color={c.ink} />
+          </View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Body style={{ fontSize: 17 }} numberOfLines={1}>
+              {list.name}
+            </Body>
+            <Mono style={{ color: c.muted, fontSize: 12 }}>{total ? `${tl.left(open.length)} · ${tl.progress(done.length, total)}` : tl.empty}</Mono>
+            {total > 0 && (
+              <View style={{ height: 4, borderRadius: radius.pill, backgroundColor: c.bgMuted, overflow: 'hidden' }}>
+                <View style={{ height: 4, width: `${(done.length / total) * 100}%`, backgroundColor: c.success }} />
+              </View>
+            )}
+          </View>
+        </Pressable>
+        <Button
+          compact
+          variant="ghost"
+          icon="ellipsis-horizontal"
+          accessibilityLabel={tl.options(list.name)}
+          onPress={() => {
+            setName(list.name);
+            setConfirm(false);
+            setEditing(!editing);
+          }}
+        />
+      </Row>
+      {editing && (
+        <View style={{ gap: space.sm }}>
+          <Row>
+            <Field label={tl.listName} value={name} onChangeText={setName} onSubmitEditing={rename} />
+          </Row>
+          <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+            <Button
+              compact
+              variant="danger"
+              icon="trash-outline"
+              label={confirm ? t.confirmDelete : tl.deleteList}
+              onPress={() => (confirm ? useLists.getState().removeList(list.id) : setConfirm(true))}
+            />
+            <Button compact icon="checkmark" label={tl.rename} disabled={!name.trim()} onPress={rename} />
+          </Row>
+        </View>
+      )}
+    </Card>
+  );
+}
