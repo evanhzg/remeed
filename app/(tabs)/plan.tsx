@@ -6,8 +6,8 @@ import { isIos } from '@/lib/backup';
 import { Body, Button, Card, Empty, Eyebrow, Mono, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
-import { isFr, t, tName } from '@/lib/i18n';
-import { PRESETS, type Resolved, resolve } from '@/lib/reminders';
+import { isFr, t, tappt, tName } from '@/lib/i18n';
+import { hasAt, PRESETS, type Resolved, resolve } from '@/lib/reminders';
 import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
 
@@ -51,8 +51,9 @@ export default function Plan() {
 
   const groups: { key: string; label: string; list: Resolved[] }[] = [
     { key: 'late', label: t.overdue, list: list.filter((r) => r.state === 'overdue') },
-    { key: 'today', label: t.today_, list: list.filter((r) => r.state === 'today' || r.state === 'done') },
+    { key: 'today', label: t.today_, list: list.filter((r) => r.state === 'today' || (r.state === 'done' && !(hasAt(r) && (r.days ?? 0) < 0))) },
     { key: 'next', label: t.upcoming, list: list.filter((r) => r.state === 'soon' || r.state === 'later' || r.state === 'unscheduled') },
+    { key: 'past', label: tappt.past, list: list.filter((r) => r.state === 'done' && hasAt(r) && (r.days ?? 0) < 0) },
     { key: 'off', label: t.remindersOff, list: off },
   ].filter((g) => g.list.length > 0);
 
@@ -61,7 +62,12 @@ export default function Plan() {
       <Title>{t.plan}</Title>
 
       {reminders.length === 0 && suggestions.length === 0 && (
-        <Empty icon="notifications-outline" title={t.noReminders} action={<Button icon="add" label={t.addReminder} onPress={() => openEditor()} />} />
+        <Empty icon="notifications-outline" title={t.noReminders} action={
+            <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+              <Button icon="add" label={t.addReminder} onPress={() => openEditor()} />
+              <Button variant="soft" icon="medkit-outline" label={tappt.add} onPress={() => openEditor(undefined, 'appointment')} />
+            </Row>
+          } />
       )}
 
       {groups.map((g, n) => (
@@ -78,6 +84,7 @@ export default function Plan() {
           <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
             <Button variant="outline" icon="calendar-outline" label={t.exportIcs} onPress={() => runExport(list)} disabled={list.length === 0} />
             <Button variant="soft" icon="add" label={t.addReminder} onPress={() => openEditor()} />
+            <Button variant="soft" icon="medkit-outline" label={tappt.add} onPress={() => openEditor(undefined, 'appointment')} />
           </Row>
           <Muted>{t.calendarHint}</Muted>
           {Platform.OS === 'web' && isIos() && <Muted style={{ fontSize: 13 }}>{t.icsIosHint}</Muted>}
@@ -100,6 +107,7 @@ export default function Plan() {
             ))}
           </Card>
           {reminders.length === 0 && <Button variant="ghost" icon="add" label={t.addReminder} onPress={() => openEditor()} />}
+          {reminders.length === 0 && <Button variant="ghost" icon="medkit-outline" label={tappt.add} onPress={() => openEditor(undefined, 'appointment')} />}
         </View>
       )}
 

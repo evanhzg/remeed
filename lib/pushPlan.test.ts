@@ -95,3 +95,32 @@ describe('low glucose recheck', () => {
     expect(p[0].body).toContain('mmol/L');
   });
 });
+
+describe('appointments', () => {
+  const a: Reminder = { id: 'p', kind: 'appointment', title: 'Psychiatre', practitioner: 'Dr X', at: new Date(paris('2026-12-16T14:30:00')).toISOString(), enabled: true };
+
+  it('announces the evening before from 18:00, once', () => {
+    expect(planPushes(input({ reminders: [a], now: paris('2026-12-15T17:55:00') }))).toEqual([]);
+    const p = planPushes(input({ reminders: [a], now: paris('2026-12-15T18:05:00') }));
+    expect(p).toHaveLength(1);
+    expect(p[0]).toMatchObject({ title: 'Demain 14:30 · Psychiatre — Dr X' });
+    const later = planPushes(input({ reminders: [a], now: paris('2026-12-15T21:00:00') }));
+    expect(later[0].key).toBe(p[0].key);
+  });
+
+  it('rings 2 h before, with its own key', () => {
+    expect(planPushes(input({ reminders: [a], now: paris('2026-12-16T11:00:00') }))).toEqual([]);
+    const p = planPushes(input({ reminders: [a], now: paris('2026-12-16T12:32:00') }));
+    expect(p[0].title).toBe('Dans 2 h · Psychiatre — Dr X');
+    expect(p[0].key).toBe(`p:2h:${a.at}`);
+  });
+
+  it('says minutes when found late, and stays quiet once it began', () => {
+    expect(planPushes(input({ reminders: [a], now: paris('2026-12-16T13:45:00') }))[0].title).toBe('Dans 45 min · Psychiatre — Dr X');
+    expect(planPushes(input({ reminders: [a], now: paris('2026-12-16T14:35:00') }))).toEqual([]);
+  });
+
+  it('speaks English', () => {
+    expect(planPushes(input({ reminders: [a], lang: 'en', now: paris('2026-12-15T19:00:00') }))[0].title).toBe('Tomorrow 14:30 · Psychiatre — Dr X');
+  });
+});

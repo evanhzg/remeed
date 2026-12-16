@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Href, router } from 'expo-router';
 import { createElement } from 'react';
-import { Platform, Pressable, Switch, View } from 'react-native';
+import { Linking, Platform, Pressable, Switch, View } from 'react-native';
 import { Body, Button, Card, Field, Mono, Pill, Row, usePalette, type IconName } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import type { Level } from '@/lib/predict';
-import { t, tName } from '@/lib/i18n';
-import { doneOn, isRoutine, type Reminder, type Resolved } from '@/lib/reminders';
+import { clock } from '@/components/diabetes';
+import { dateLocale, t, tappt, tName } from '@/lib/i18n';
+import { cycleDays, doneOn, hasAt, isRoutine, type Reminder, type Resolved } from '@/lib/reminders';
 import { exportIcs } from '@/lib/remindersExport';
 import { useReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
@@ -33,7 +34,16 @@ export function reminderTitle(r: Resolved): string {
   return r.title;
 }
 
+/** "Today 14:30", "Tomorrow 14:30", "mer. 16 déc. 14:30". */
+export function appointmentWhen(r: Resolved): string {
+  const at = new Date(r.dueAt!).toISOString();
+  if (r.days === 0 && r.state !== 'overdue') return tappt.todayAt(clock(at));
+  if (r.days === 1) return tappt.tomorrowAt(clock(at));
+  return `${new Date(r.dueAt!).toLocaleDateString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short' })} ${clock(at)}`;
+}
+
 export function reminderLabel(r: Resolved): string {
+  if (hasAt(r)) return appointmentWhen(r);
   if (r.state === 'unscheduled') return t.setLastDate;
   if (r.state === 'done') return t.doneToday;
   if (r.kind === 'change') return t.changeIn(r.days ?? 0);
@@ -41,9 +51,10 @@ export function reminderLabel(r: Resolved): string {
   return t.dueIn(r.days ?? 0);
 }
 
-export function reminderRepeat(r: Pick<Reminder, 'time' | 'kind' | 'everyDays'>): string {
-  const every = Math.round(r.everyDays ?? 0);
-  if (isRoutine(r)) return t.dailyAt(r.time!, Math.max(1, every));
+export function reminderRepeat(r: Pick<Reminder, 'time' | 'kind' | 'everyDays' | 'everyWeeks' | 'at'>): string {
+  if (isRoutine(r)) return t.dailyAt(r.time!, Math.max(1, Math.round(r.everyDays ?? 0)));
+  if (r.everyWeeks && r.everyWeeks > 0) return tappt.everyW(Math.round(r.everyWeeks));
+  const every = cycleDays(r);
   return every > 0 ? t.everyN(every) : '';
 }
 
@@ -66,12 +77,20 @@ export function runExport(list: Resolved[], name?: string) {
   exportIcs(list, name).catch(() => (Platform.OS === 'web' ? window.alert(t.exportFailed) : undefined));
 }
 
-export const openEditor = (id?: string) => router.push((id ? `/reminder?id=${id}` : '/reminder') as Href);
+export const openEditor = (id?: string, kind?: Reminder['kind']) => router.push((id ? `/reminder?id=${id}` : kind ? `/reminder?kind=${kind}` : '/reminder') as Href);
+
+/** Opens a page in a new tab on the web, in the browser on native. */
+export function openUrl(url: string) {
+  if (Platform.OS === 'web') window.open(url, '_blank', 'noopener');
+  else Linking.openURL(url).catch(() => undefined);
+}
 
 export function ReminderRow({ r, compact }: { r: Resolved; compact?: boolean }) {
   const c = usePalette();
   const update = useReminders((s) => s.update);
   const canDo = r.state !== 'done' && r.state !== 'unscheduled';
+  const planNext = hasAt(r) && r.state === 'overdue' && !!r.next;
+  const where = hasAt(r) ? [r.practitioner, r.place].filter(Boolean).join(' · ') : '';
   return (
     <Card style={{ paddingVertical: space.md, gap: space.sm }}>
       <Row>
@@ -86,6 +105,11 @@ export function ReminderRow({ r, compact }: { r: Resolved; compact?: boolean }) 
             <Body style={{ fontSize: 16 }} numberOfLines={2}>
               {reminderTitle(r)}
             </Body>
+            {where ? (
+              <Mono style={{ color: c.muted, fontSize: 12 }} numberOfLines={1}>
+                {where}
+              </Mono>
+            ) : null}
             <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
               <Pill text={reminderLabel(r)} level={stateLevel(r)} />
               {!compact && <Mono style={{ color: c.muted, fontSize: 12 }}>{reminderRepeat(r)}</Mono>}
@@ -93,19 +117,20 @@ export function ReminderRow({ r, compact }: { r: Resolved; compact?: boolean }) 
           </View>
         </Pressable>
         {compact ? (
-          canDo && <Button compact variant="soft" icon="checkmark" label={t.markDone} onPress={() => markDone(r)} />
+          canDo && <Button compact variant="soft" icon="checkmark" label={planNext ? tappt.planNext : t.markDone} onPress={() => markDone(r)} />
         ) : (
           <Switch value={r.enabled} onValueChange={(v) => update(r.id, { enabled: v })} trackColor={{ true: c.accent, false: c.lineDefault }} thumbColor={c.onAccent} {...({ activeThumbColor: c.onAccent } as object)} />
         )}
       </Row>
       {!compact && (
         <Row style={{ gap: space.sm, justifyContent: 'flex-end' }}>
+          {planNext && <Mono style={{ color: c.muted, fontSize: 12, flex: 1 }}>{tappt.proposed(new Date(r.next!).toLocaleDateString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + clock(new Date(r.next!).toISOString()))}</Mono>}
           {r.state === 'unscheduled' ? (
             <Button compact variant="soft" icon="calendar-outline" label={t.doneOn} onPress={() => openEditor(r.id)} />
           ) : (
             <>
               <Button compact variant="ghost" icon="calendar-outline" accessibilityLabel={t.addToCalendar} onPress={() => runExport([r], `remeed-${r.id}.ics`)} />
-              {canDo && <Button compact variant="soft" icon="checkmark" label={t.markDone} onPress={() => markDone(r)} />}
+              {canDo && <Button compact variant="soft" icon="checkmark" label={planNext ? tappt.planNext : t.markDone} onPress={() => markDone(r)} />}
             </>
           )}
         </Row>
@@ -123,6 +148,34 @@ export function DateField({ label, value, onChange }: { label: string; value: st
       <Mono style={{ fontSize: 11, color: c.muted, textTransform: 'uppercase', letterSpacing: 1 }}>{label}</Mono>
       {createElement('input', {
         type: 'date',
+        'aria-label': label,
+        value,
+        onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+        style: {
+          minHeight: size.tap,
+          padding: `0 ${space.md}px`,
+          borderRadius: radius.md,
+          border: `1px solid ${c.lineDefault}`,
+          background: c.bg,
+          color: c.ink,
+          fontSize: 16,
+          fontFamily: font.text,
+          colorScheme: 'light dark',
+        },
+      })}
+    </View>
+  );
+}
+
+/** A time-of-day input (HH:mm): the browser's time input on web, text on native. */
+export function TimeField({ label, value, onChange }: { label: string; value: string; onChange: (time: string) => void }) {
+  const c = usePalette();
+  if (Platform.OS !== 'web') return <Field label={label} value={value} onChangeText={onChange} keyboardType="numbers-and-punctuation" placeholder="14:30" />;
+  return (
+    <View style={{ gap: 6, flex: 1, minWidth: 120 }}>
+      <Mono style={{ fontSize: 11, color: c.muted, textTransform: 'uppercase', letterSpacing: 1 }}>{label}</Mono>
+      {createElement('input', {
+        type: 'time',
         'aria-label': label,
         value,
         onChange: (e: { target: { value: string } }) => onChange(e.target.value),

@@ -7,7 +7,7 @@
 import { classify, DEFAULT_SETTINGS, type Entry, formatGlucose, type Settings } from './diabetes';
 import type { Item } from './predict';
 import { dayKey } from './diabetes';
-import { isRoutine, type Reminder, resolveAll } from './reminders';
+import { hasAt, isRoutine, type Reminder, resolveAll } from './reminders';
 
 export type Push = { key: string; title: string; body: string; url: string };
 export type PushInput = {
@@ -58,6 +58,10 @@ const TEXT = {
     change: (name: string) => `Changer : ${NAMES_FR[name] ?? name}`,
     changeNow: "C'est le moment.",
     changeTomorrow: 'Demain. Préparez-le ce soir.',
+    tomorrow: 'Demain',
+    in2h: 'Dans 2 h',
+    inMin: (n: number) => `Dans ${n} min`,
+    apptBody: 'Rappel, pas un avis médical.',
     low: 'Glycémie basse',
     lowBody: (min: number, value: string) => `Il y a ${min} min : ${value}. Recontrôlez maintenant.`,
   },
@@ -69,6 +73,10 @@ const TEXT = {
     change: (name: string) => `Change: ${name}`,
     changeNow: "It's time.",
     changeTomorrow: 'Tomorrow. Get it ready tonight.',
+    tomorrow: 'Tomorrow',
+    in2h: 'In 2 h',
+    inMin: (n: number) => `In ${n} min`,
+    apptBody: 'Reminder, not medical advice.',
     low: 'Low glucose',
     lowBody: (min: number, value: string) => `${min} min ago: ${value}. Check again now.`,
   },
@@ -89,7 +97,8 @@ export function planPushes(input: PushInput): Push[] {
   }));
   const reminders = input.reminders
     .filter((r) => r.kind !== 'change' || items.some((i) => i.id === r.itemId))
-    .map((r) => ({ ...r, lastDone: shiftIso(r.lastDone) }));
+    .map((r) => ({ ...r, lastDone: shiftIso(r.lastDone), at: shiftIso(r.at) }));
+  const rawAt = new Map(input.reminders.map((r) => [r.id, r.at ?? '']));
 
   const out: Push[] = [];
   const hour = new Date(now).getHours();
@@ -106,6 +115,19 @@ export function planPushes(input: PushInput): Push[] {
       const title = tx.change(r.title);
       if (r.state === 'overdue' && now - r.dueAt <= 12 * HOUR) out.push({ key: `${r.id}:${r.dueAt}`, title, body: tx.changeNow, url: `${BASE}stock` });
       else if (r.state === 'soon' && hour >= 20) out.push({ key: `${r.id}:eve:${r.dueAt}`, title, body: tx.changeTomorrow, url: `${BASE}stock` });
+    } else if (hasAt(r)) {
+      // A timed appointment: the evening before (from 18:00), then 2 h ahead. Once each.
+      const d = new Date(r.dueAt);
+      const clock = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      const who = r.practitioner ? `${r.title} — ${r.practitioner}` : r.title;
+      const body = r.place || tx.apptBody;
+      const url = `${BASE}plan`;
+      const left = Date.parse(rawAt.get(r.id) ?? '') - input.now; // real time left, DST-proof
+      if (r.state === 'soon' && hour >= 18) out.push({ key: `${r.id}:eve:${rawAt.get(r.id)}`, title: `${tx.tomorrow} ${clock} · ${who}`, body, url });
+      else if (left > 0 && left <= 2 * HOUR) {
+        const lead = left >= 105 * 60_000 ? tx.in2h : tx.inMin(Math.max(1, Math.round(left / 60_000)));
+        out.push({ key: `${r.id}:2h:${rawAt.get(r.id)}`, title: `${lead} · ${who}`, body, url });
+      }
     } else if (r.state === 'today' && hour >= 9) {
       // Dated reminders (follow-ups, custom dates): once, in the morning of the day.
       out.push({ key: `${r.id}:${r.nextDue}`, title: r.title, body: tx.dated, url: `${BASE}plan` });
