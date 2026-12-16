@@ -40,3 +40,7 @@ yarn-error.*
 /ios
 /android
 supabase/functions/*/_shared/
+
+# Playwright
+test-results/
+playwright-report/

@@ -1,0 +1,36 @@
+import { defineConfig, devices } from '@playwright/test';
+
+// End-to-end tests of the web export on phone screens. Specs are e2e/*.e2e.ts
+// (not *.spec.ts, which vitest would pick up).
+const CI = !!process.env.CI;
+const PORT = Number(process.env.E2E_PORT) || 4317;
+
+export default defineConfig({
+  testDir: './e2e',
+  testMatch: '**/*.e2e.ts',
+  fullyParallel: true,
+  forbidOnly: CI,
+  retries: CI ? 1 : 0,
+  reporter: CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  use: {
+    // Relative paths ("./stock") stay under the app's base path.
+    baseURL: `http://localhost:${PORT}/remeed/`,
+    locale: 'fr-FR',
+    timezoneId: 'Europe/Paris',
+    // The service worker would answer behind the tests' request blocking.
+    serviceWorkers: 'block',
+    trace: 'retain-on-failure',
+  },
+  projects: [
+    { name: 'iphone', use: { ...devices['iPhone 13'] } },
+    { name: 'android', use: { ...devices['Pixel 7'] } },
+  ],
+  webServer: {
+    // CI tests the build job's dist/ instead of building again.
+    command: process.env.E2E_SKIP_BUILD ? 'node e2e/serve.mjs' : 'npm run build:web && node e2e/serve.mjs',
+    url: `http://localhost:${PORT}/remeed/`,
+    reuseExistingServer: !CI,
+    timeout: 300_000,
+    env: { EXPO_OFFLINE: '1' },
+  },
+});
