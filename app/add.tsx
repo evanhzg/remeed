@@ -114,7 +114,7 @@ export default function Add() {
     <Screen>
       <Row style={{ justifyContent: 'space-between' }}>
         <Title>{t.add}</Title>
-        <Button variant="ghost" icon="close" accessibilityLabel="close" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        <Button variant="ghost" icon="close" accessibilityLabel={t.close} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
       </Row>
       <Eyebrow>{tit.pickKind}</Eyebrow>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>

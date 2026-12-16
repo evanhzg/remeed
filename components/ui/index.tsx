@@ -148,14 +148,14 @@ export function Stepper({ value, unit, onMinus, onPlus }: { value: number | stri
   const c = usePalette();
   return (
     <View style={[s.stepper, { backgroundColor: c.bgMuted }]}>
-      <Pressable accessibilityLabel="−1" onPress={onMinus} hitSlop={6} style={({ pressed }) => [s.stepBtn, pressed && { backgroundColor: c.line }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="−1" onPress={onMinus} hitSlop={6} style={({ pressed }) => [s.stepBtn, pressed && { backgroundColor: c.line }]}>
         <Ionicons name="remove" size={22} color={c.ink} />
       </Pressable>
       <View style={{ minWidth: 44, alignItems: 'center' }}>
         <Mono style={{ fontSize: 18, fontFamily: font.monoMedium }}>{value}</Mono>
         {unit ? <Mono style={{ fontSize: 10, color: c.muted }}>{unit}</Mono> : null}
       </View>
-      <Pressable accessibilityLabel="+1" onPress={onPlus} hitSlop={6} style={({ pressed }) => [s.stepBtn, pressed && { backgroundColor: c.line }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="+1" onPress={onPlus} hitSlop={6} style={({ pressed }) => [s.stepBtn, pressed && { backgroundColor: c.line }]}>
         <Ionicons name="add" size={22} color={c.ink} />
       </Pressable>
     </View>
@@ -207,6 +207,8 @@ export function Field({ label, style, ...p }: TextInputProps & { label: string }
       <Mono style={{ fontSize: 11, color: c.muted, textTransform: 'uppercase', letterSpacing: 1 }}>{label}</Mono>
       <TextInput
         placeholderTextColor={c.muted}
+        // The visible label is a separate text: name the input for screen readers too.
+        accessibilityLabel={label}
         style={[s.input, { color: c.ink, borderColor: c.lineDefault, backgroundColor: c.bg }, style]}
         {...p}
       />

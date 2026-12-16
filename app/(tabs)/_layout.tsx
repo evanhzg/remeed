@@ -73,6 +73,7 @@ export default function TabsLayout() {
           <TabBtn key={tab.href} {...tab} on={isOn(tab.href)} />
         ))}
         <Pressable
+          accessibilityRole="button"
           accessibilityLabel={t.logAction}
           onPress={() => router.push('/log')}
           style={({ pressed }) => [st.fab, { backgroundColor: pressed ? c.accentPress : c.accent }]}>
