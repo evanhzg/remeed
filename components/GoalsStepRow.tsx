@@ -28,18 +28,7 @@ export function StepRow({ step, accent, today, siblings }: Props) {
   return (
     <View testID="goal-step" style={{ borderBottomWidth: 1, borderBottomColor: c.line, paddingVertical: space.xs, gap: space.xs }}>
       <Row style={{ gap: space.sm, alignItems: 'flex-start' }}>
-        {step.kind === 'check' && (
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: !!step.done }}
-            aria-checked={!!step.done}
-            accessibilityLabel={step.title}
-            onPress={() => useGoals.getState().toggle(step.id)}
-            hitSlop={4}
-            style={{ width: size.icon, height: size.icon, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name={step.done ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={step.done ? accentOf(c, accent) : c.muted} />
-          </Pressable>
-        )}
+        {step.kind === 'check' && <CheckBox step={step} accent={accent} onPatch={(p) => useGoals.getState().editStep(step.id, p)} />}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={tg.details(step.title)}
@@ -65,9 +54,11 @@ export function StepRow({ step, accent, today, siblings }: Props) {
           <Button compact variant="ghost" icon="arrow-redo-outline" accessibilityLabel={tg.postponeTo(step.title)} onPress={() => setSheet('postpone')} />
         )}
       </Row>
-      {step.kind === 'slider' && <Stops step={step} accent={accent} />}
-      {step.kind === 'counter' && <Counter step={step} />}
-      {step.kind === 'number' && <NumberInput step={step} />}
+      <StepControl
+        step={step}
+        accent={accent}
+        onPatch={(p) => useGoals.getState().editStep(step.id, p)}
+      />
 
       <StepSheet step={step} siblings={siblings} open={sheet === 'details'} onClose={() => setSheet(null)} onPostpone={() => setSheet('postpone')} />
       <PostponeSheet step={step} open={sheet === 'postpone'} onClose={() => setSheet(null)} />
@@ -75,8 +66,36 @@ export function StepRow({ step, accent, today, siblings }: Props) {
   );
 }
 
+type Act = { step: Step; accent?: Accent; readOnly?: boolean; onPatch: (patch: Partial<Step>) => void };
+
+/** The tick of a checkbox step. */
+export function CheckBox({ step, accent, readOnly, onPatch }: Act) {
+  const c = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: !!step.done, disabled: readOnly }}
+      aria-checked={!!step.done}
+      accessibilityLabel={step.title}
+      disabled={readOnly}
+      onPress={() => onPatch({ done: !step.done })}
+      hitSlop={4}
+      style={{ width: size.icon, height: size.icon, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={step.done ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={step.done ? accentOf(c, accent) : c.muted} />
+    </Pressable>
+  );
+}
+
+/** The stops, counter or number of a step; nothing for a checkbox. */
+export function StepControl(p: Act) {
+  if (p.step.kind === 'slider') return <Stops {...p} />;
+  if (p.step.kind === 'counter') return <Counter {...p} />;
+  if (p.step.kind === 'number') return <NumberInput {...p} />;
+  return null;
+}
+
 /** Named stops on a thin track: tap one. A radio group for screen readers. */
-function Stops({ step, accent }: { step: Step; accent?: Accent }) {
+function Stops({ step, accent, readOnly, onPatch }: Act) {
   const c = usePalette();
   const stops = step.stops ?? [];
   const n = stops.length;
@@ -95,10 +114,11 @@ function Stops({ step, accent }: { step: Step; accent?: Accent }) {
           <Pressable
             key={i}
             accessibilityRole="radio"
-            accessibilityState={{ checked: on }}
+            accessibilityState={{ checked: on, disabled: readOnly }}
             aria-checked={on}
             accessibilityLabel={label}
-            onPress={() => useGoals.getState().setStop(step.id, i)}
+            disabled={readOnly}
+            onPress={() => onPatch({ stop: i })}
             style={{ flex: 1, minHeight: size.icon, alignItems: 'center', justifyContent: 'center' }}>
             <View
               style={{
@@ -119,7 +139,7 @@ function Stops({ step, accent }: { step: Step; accent?: Accent }) {
 }
 
 /** −  3 / 8  + */
-function Counter({ step }: { step: Step }) {
+function Counter({ step, readOnly, onPatch }: Act) {
   const c = usePalette();
   const value = step.value ?? 0;
   return (
@@ -128,9 +148,9 @@ function Counter({ step }: { step: Step }) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={tg.less(step.title)}
-          disabled={value <= 0}
-          onPress={() => useGoals.getState().bump(step.id, -1)}
-          style={({ pressed }) => ({ width: size.icon, height: size.icon, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? c.line : c.surface, opacity: value <= 0 ? 0.5 : 1 })}>
+          disabled={readOnly || value <= 0}
+          onPress={() => onPatch({ value: Math.max(0, value - 1) })}
+          style={({ pressed }) => ({ width: size.icon, height: size.icon, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? c.line : c.surface, opacity: readOnly || value <= 0 ? 0.5 : 1 })}>
           <Icon name="remove" size={20} color={c.ink} />
         </Pressable>
         <Mono accessibilityLabel={`${value} / ${step.target ?? 0}`} style={{ minWidth: 64, textAlign: 'center', fontFamily: font.monoMedium, fontSize: 16 }}>
@@ -139,8 +159,9 @@ function Counter({ step }: { step: Step }) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={tg.more(step.title)}
-          onPress={() => useGoals.getState().bump(step.id, 1)}
-          style={({ pressed }) => ({ width: size.icon, height: size.icon, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? c.line : c.surface })}>
+          disabled={readOnly}
+          onPress={() => onPatch({ value: value + 1 })}
+          style={({ pressed }) => ({ width: size.icon, height: size.icon, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? c.line : c.surface, opacity: readOnly ? 0.5 : 1 })}>
           <Icon name="add" size={20} color={c.ink} />
         </Pressable>
       </View>
@@ -149,7 +170,7 @@ function Counter({ step }: { step: Step }) {
 }
 
 /** [ 4,5 ] / 10 km: saved on Enter or leaving the field. */
-function NumberInput({ step }: { step: Step }) {
+function NumberInput({ step, readOnly, onPatch }: Act) {
   const c = usePalette();
   const shown = num(step.value ?? 0);
   const [text, setText] = useState(shown);
@@ -161,13 +182,14 @@ function NumberInput({ step }: { step: Step }) {
   const commit = () => {
     const n = parseAmount(text);
     if (n === undefined) setText(shown);
-    else if (n !== step.value) useGoals.getState().setValue(step.id, n);
+    else if (n !== step.value) onPatch({ value: n });
   };
   return (
     <Row style={{ gap: space.sm, paddingLeft: space.xs }}>
       <TextInput
         value={text}
         onChangeText={setText}
+        editable={!readOnly}
         onFocus={() => setFocused(true)}
         onBlur={() => {
           setFocused(false);

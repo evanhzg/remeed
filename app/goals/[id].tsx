@@ -1,16 +1,16 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
-import { type ComponentRef, useMemo, useRef, useState } from 'react';
-import { TextInput, View } from 'react-native';
-import { AccentDot, AccentPicker, fmtDay, PriorityMark, PriorityPicker, ProgressBar, Segments } from '@/components/GoalsBits';
+import { useMemo, useState } from 'react';
+import { View } from 'react-native';
+import { DiscussionRow } from '@/components/CircleDiscussion';
+import { AddSteps } from '@/components/GoalsAddSteps';
+import { GoalSharing } from '@/components/GoalsSharing';
+import { AccentDot, AccentPicker, fmtDay, PriorityMark, PriorityPicker, ProgressBar } from '@/components/GoalsBits';
 import { StepRow } from '@/components/GoalsStepRow';
 import { DateField } from '@/components/Reminders';
 import { Button, Card, Field, Mono, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
-import { font, radius, size, space } from '@/constants/theme';
-import { t, tg, ts } from '@/lib/i18n';
-import {
-  type Accent, type Goal, goalProgress, isDay, isStepDone, kindDefaults, localDay, MAX_STOPS, MIN_STOPS, parseAmount, parseStops, type Priority,
-  type StepKind, STEP_KINDS, stepsOf,
-} from '@/lib/goals';
+import { space } from '@/constants/theme';
+import { tg, tgs, ts } from '@/lib/i18n';
+import { type Accent, type Goal, goalProgress, isDay, isStepDone, localDay, type Priority, stepsOf } from '@/lib/goals';
 import { useGoals, useGoalsReady } from '@/lib/goalsStore';
 
 export default function GoalScreen() {
@@ -54,7 +54,7 @@ export default function GoalScreen() {
         {goal.note ? <Muted>{goal.note}</Muted> : null}
         <ProgressBar value={goalProgress(steps)} accent={goal.accent} />
         <Mono style={{ color: c.muted, fontSize: 13 }}>
-          {[tg.steps(done, steps.length), goal.target ? tg.by(fmtDay(goal.target, today)) : ''].filter(Boolean).join(' · ')}
+          {[tg.steps(done, steps.length), goal.target ? tg.by(fmtDay(goal.target, today)) : '', goal.shared ? tgs.sharedTag : ''].filter(Boolean).join(' · ')}
         </Mono>
       </View>
 
@@ -75,76 +75,9 @@ export default function GoalScreen() {
         ))}
       </View>
 
-      {!goal.archived && <AddStep goalId={goal.id} autoFocus={add === '1'} />}
+      {!goal.archived && <AddSteps goalId={goal.id} autoOpen={add === '1'} />}
+      <DiscussionRow kind="goal" id={goal.id} title={goal.title} />
     </Screen>
-  );
-}
-
-/** Title first; the kind and its few numbers only when needed. Keeps the keyboard up. */
-function AddStep({ goalId, autoFocus }: { goalId: string; autoFocus: boolean }) {
-  const c = usePalette();
-  const input = useRef<ComponentRef<typeof TextInput>>(null);
-  const [title, setTitle] = useState('');
-  const [kind, setKind] = useState<StepKind>('check');
-  const [stops, setStops] = useState(tg.defaultStops.join(', '));
-  const [target, setTarget] = useState('');
-  const [unit, setUnit] = useState('');
-  const parsedStops = parseStops(stops);
-  const parsedTarget = parseAmount(target);
-  const ok =
-    !!title.trim() &&
-    (kind !== 'slider' || !!parsedStops) &&
-    (kind === 'check' || kind === 'slider' || (parsedTarget !== undefined && parsedTarget > 0));
-
-  const submit = () => {
-    if (!ok) return;
-    const fields = kindDefaults(kind, parsedStops ?? tg.defaultStops);
-    useGoals.getState().addStep(goalId, {
-      ...fields,
-      title,
-      kind,
-      ...(kind === 'counter' ? { target: Math.max(1, Math.round(parsedTarget!)) } : {}),
-      ...(kind === 'number' ? { target: parsedTarget, unit: unit.trim() || undefined } : {}),
-    });
-    setTitle('');
-    input.current?.focus();
-  };
-
-  return (
-    <View style={{ gap: space.sm }}>
-      <Row style={{ gap: space.sm }}>
-        <TextInput
-          ref={input}
-          value={title}
-          onChangeText={setTitle}
-          onSubmitEditing={submit}
-          submitBehavior="submit"
-          {...({ blurOnSubmit: false } as object)}
-          autoFocus={autoFocus}
-          enterKeyHint="done"
-          accessibilityLabel={tg.addStep}
-          placeholder={tg.addStepPlaceholder}
-          placeholderTextColor={c.muted}
-          style={{ flex: 1, minWidth: 0, minHeight: size.tap, borderWidth: 1, borderColor: c.lineDefault, borderRadius: radius.md, paddingHorizontal: space.md, fontFamily: font.text, fontSize: 17, color: c.ink, backgroundColor: c.surface }}
-        />
-        <Button icon="add" accessibilityLabel={t.add} disabled={!ok} onPress={submit} />
-      </Row>
-      <Segments options={STEP_KINDS.map((k) => ({ key: k, label: tg.kinds[k] }))} value={kind} onChange={setKind} />
-      {kind === 'slider' && (
-        <View style={{ gap: 6 }}>
-          <Row>
-            <Field label={tg.stops} value={stops} onChangeText={setStops} />
-          </Row>
-          <Muted style={{ fontSize: 13, color: parsedStops ? c.muted : c.warn }}>{tg.stopsHint(MIN_STOPS, MAX_STOPS)}</Muted>
-        </View>
-      )}
-      {(kind === 'counter' || kind === 'number') && (
-        <Row style={{ alignItems: 'flex-end' }}>
-          <Field label={tg.target} value={target} onChangeText={setTarget} onSubmitEditing={submit} keyboardType="decimal-pad" inputMode="decimal" placeholder={kind === 'counter' ? '5' : '10'} style={{ minWidth: 0 }} />
-          {kind === 'number' && <Field label={tg.unit} value={unit} onChangeText={setUnit} onSubmitEditing={submit} placeholder="km" />}
-        </Row>
-      )}
-    </View>
   );
 }
 
@@ -177,6 +110,7 @@ function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void }) {
       </Row>
       <AccentPicker value={accent} onChange={setAccent} />
       <PriorityPicker value={priority} onChange={setPriority} />
+      <GoalSharing goal={goal} />
       <Row style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
         <DateField label={tg.targetDate} value={target} onChange={setTarget} />
         {target ? <Button compact variant="ghost" icon="close" label={tg.noDate} onPress={() => setTarget('')} /> : null}
