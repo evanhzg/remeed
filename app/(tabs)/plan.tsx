@@ -1,12 +1,14 @@
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { ListsPanel } from '@/components/ListsPanel';
 import { openEditor, reminderRepeat, ReminderRow, runExport } from '@/components/Reminders';
 import { Platform } from 'react-native';
 import { isIos } from '@/lib/backup';
 import { Body, Button, Card, Empty, Eyebrow, Mono, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
-import { space } from '@/constants/theme';
+import { radius, space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
-import { isFr, t, tappt, tName } from '@/lib/i18n';
+import { isFr, t, tappt, tl, tName } from '@/lib/i18n';
 import { hasAt, PRESETS, type Resolved, resolve } from '@/lib/reminders';
 import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
@@ -14,6 +16,35 @@ import { useStore } from '@/lib/store';
 type Suggestion = { key: string; title: string; hint: string; add: () => void };
 
 export default function Plan() {
+  const c = usePalette();
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  const showLists = tab === 'lists';
+  return (
+    <Screen>
+      <Title>{t.plan}</Title>
+
+      <View style={{ flexDirection: 'row', padding: 4, borderRadius: radius.pill, backgroundColor: c.bgMuted }}>
+        {[false, true].map((lists) => {
+          const on = lists === showLists;
+          return (
+            <Pressable
+              key={String(lists)}
+              accessibilityRole="button"
+              aria-pressed={on}
+              onPress={() => router.setParams({ tab: lists ? 'lists' : 'reminders' })}
+              style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: on ? c.bg : 'transparent' }}>
+              <Body style={{ color: on ? c.ink : c.muted }}>{lists ? tl.lists : tl.reminders}</Body>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {showLists ? <ListsPanel /> : <RemindersPanel />}
+    </Screen>
+  );
+}
+
+function RemindersPanel() {
   const c = usePalette();
   const list = useResolvedReminders();
   const reminders = useReminders((s) => s.reminders);
@@ -58,8 +89,7 @@ export default function Plan() {
   ].filter((g) => g.list.length > 0);
 
   return (
-    <Screen>
-      <Title>{t.plan}</Title>
+    <View style={{ gap: space.lg }}>
 
       {reminders.length === 0 && suggestions.length === 0 && (
         <Empty icon="notifications-outline" title={t.noReminders} action={
@@ -112,6 +142,6 @@ export default function Plan() {
       )}
 
       <Muted style={{ fontSize: 13 }}>{t.notAdvice}</Muted>
-    </Screen>
+    </View>
   );
 }
