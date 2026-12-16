@@ -198,3 +198,35 @@ describe('sync pulls only the signed-in account', () => {
     for (const l of reads) expect(l).toMatch(/\.eq\('user_id', /);
   });
 });
+
+describe('shared goals', () => {
+  it('maps goals and steps to their scope, like the SQL of the goals share migration', () => {
+    expect([storeScope('goal', 'g'), storeScope('step', 's'), threadScope('goal:g')]).toEqual(['goals', 'goals', 'goals']);
+    expect(canWrite({ role: 'editor', scopes: ['goals'] }, 'step')).toBe(true);
+    expect(canWrite({ role: 'viewer', scopes: ['goals'] }, 'step')).toBe(false);
+    const sql = readFileSync(new URL('../supabase/migrations/20261219000000_goals_share.sql', import.meta.url), 'utf8');
+    expect(sql).toContain("when p_store in ('goal', 'step') then 'goals'");
+    expect(sql).toContain("when 'goal' then 'goals'");
+  });
+
+  it('offers no goal notifications to choose', () => {
+    expect(allowedNotify({ scopes: ['goals', 'stock'] })).toEqual(['stock']);
+  });
+
+  it('keeps members, but not the owner, off the thread of a goal that is not shared', () => {
+    const now = Date.parse('2026-12-17T10:00:00Z');
+    const at = new Date(now - 60_000).toISOString();
+    const input = {
+      now,
+      messages: [{ id: 'x', owner_id: O, thread: 'goal:g1', author_id: M, body: 'hi', remind_at: at, created_at: at }],
+      follows: [O, V].map((u) => ({ user_id: u, owner_id: O, thread: 'goal:g1' })),
+      shares: [M, V].map((u) => ({ owner_id: O, member_id: u, scopes: ['goals' as const] })),
+      names: {},
+      titles: {},
+      langs: {},
+    };
+    const told = (hidden?: Set<string>) => [...new Set(messagePushes({ ...input, hidden }).map((p) => p.userId))].sort();
+    expect(told()).toEqual([M, O, V].sort());
+    expect(told(new Set([`${O}|goal:g1`]))).toEqual([O]);
+  });
+});

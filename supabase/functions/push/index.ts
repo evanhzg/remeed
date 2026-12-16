@@ -137,7 +137,20 @@ async function scanCircle(byUser: Map<string, Sub[]>, dataOf: (id: string) => Pr
   return sent;
 }
 
-const STORE_OF = { reminder: 'reminder', item: 'item', list: 'list' } as const;
+const STORE_OF = { reminder: 'reminder', item: 'item', list: 'list', goal: 'goal' } as const;
+
+/** The goal threads closed to members: the goal isn't shared (mirrors public.thread_visible). */
+async function unsharedGoalThreads(messages: Message[]): Promise<Set<string>> {
+  const hidden = new Set<string>();
+  for (const key of new Set(messages.map((m) => `${m.owner_id}|${m.thread}`))) {
+    const [owner, thread] = key.split('|');
+    const t = parseThread(thread);
+    if (t?.kind !== 'goal') continue;
+    const { data, error } = await db.from('records').select('data').eq('user_id', owner).eq('store', 'goal').eq('id', t.id).eq('deleted', false).maybeSingle();
+    if (error || (data?.data as { shared?: boolean } | null)?.shared !== true) hidden.add(key);
+  }
+  return hidden;
+}
 
 /** New chat messages to followers, and notes whose reminder time came. */
 async function scanMessages(byUser: Map<string, Sub[]>) {
@@ -181,6 +194,7 @@ async function scanMessages(byUser: Map<string, Sub[]>) {
     names: await names(messages.map((m) => m.author_id)),
     titles,
     langs,
+    hidden: await unsharedGoalThreads(messages),
   });
   let sent = 0;
   for (const { userId, push } of out) {

@@ -5,8 +5,9 @@
 
 import type { Push, PushCategory } from './pushPlan';
 
-export const SCOPES = ['diabetes', 'reminders', 'stock', 'lists'] as const;
-export type Scope = PushCategory;
+export const SCOPES = ['diabetes', 'reminders', 'stock', 'lists', 'goals'] as const;
+/** 'goals' has no push category: the owner's step reminders stay their own. */
+export type Scope = PushCategory | 'goals';
 export type Role = 'viewer' | 'editor';
 
 export type Share = { owner_id: string; member_id: string; role: Role; scopes: Scope[]; notify: Scope[]; created_at?: string };
@@ -18,11 +19,12 @@ export function storeScope(store: string, id: string): Scope | null {
   if (store === 'reminder') return 'reminders';
   if (store === 'item' || store === 'move') return 'stock';
   if (store === 'list' || store === 'listItem') return 'lists';
+  if (store === 'goal' || store === 'step') return 'goals';
   return null;
 }
 
 /** Stores an editor may add to or change in the owner's space. */
-export const EDITABLE_STORES = ['reminder', 'item', 'move', 'list', 'listItem'] as const;
+export const EDITABLE_STORES = ['reminder', 'item', 'move', 'list', 'listItem', 'goal', 'step'] as const;
 
 export function canWrite(share: Pick<Share, 'role' | 'scopes'> | null | undefined, store: string, id = ''): boolean {
   if (!share || share.role !== 'editor' || !(EDITABLE_STORES as readonly string[]).includes(store)) return false;
@@ -33,14 +35,14 @@ export function canWrite(share: Pick<Share, 'role' | 'scopes'> | null | undefine
 /** Keeps known scopes, once each, in the usual order. */
 export const cleanScopes = (list: readonly string[] | null | undefined): Scope[] => SCOPES.filter((s) => (list ?? []).includes(s));
 
-/** Notifications a member may choose: the granted scopes. */
-export const allowedNotify = (share: Pick<Share, 'scopes'>): Scope[] => cleanScopes(share.scopes);
+/** Notifications a member may choose: the granted scopes that send any (goals only notify through followed chats). */
+export const allowedNotify = (share: Pick<Share, 'scopes'>): Scope[] => cleanScopes(share.scopes).filter((s) => s !== 'goals');
 
 /* ---------- Chat threads ---------- */
 
-export type ThreadKind = 'reminder' | 'item' | 'list';
-const THREAD = /^(reminder|item|list):([A-Za-z0-9_.:-]{1,100})$/;
-const THREAD_SCOPE: Record<ThreadKind, Scope> = { reminder: 'reminders', item: 'stock', list: 'lists' };
+export type ThreadKind = 'reminder' | 'item' | 'list' | 'goal';
+const THREAD = /^(reminder|item|list|goal):([A-Za-z0-9_.:-]{1,100})$/;
+const THREAD_SCOPE: Record<ThreadKind, Scope> = { reminder: 'reminders', item: 'stock', list: 'lists', goal: 'goals' };
 
 export const threadKey = (kind: ThreadKind, id: string) => `${kind}:${id}`;
 
@@ -54,9 +56,13 @@ export const threadScope = (key: string): Scope | null => {
   return t ? THREAD_SCOPE[t.kind] : null;
 };
 
-/** The owner, or a member whose scopes cover the thread. */
-export function canSeeThread(userId: string, ownerId: string, thread: string, shares: Pick<Share, 'owner_id' | 'member_id' | 'scopes'>[]): boolean {
+/**
+ * The owner, or a member whose scopes cover the thread. `hidden` holds the
+ * `${owner}|${thread}` keys closed to members (a goal that isn't shared).
+ */
+export function canSeeThread(userId: string, ownerId: string, thread: string, shares: Pick<Share, 'owner_id' | 'member_id' | 'scopes'>[], hidden?: ReadonlySet<string>): boolean {
   if (userId === ownerId) return true;
+  if (hidden?.has(`${ownerId}|${thread}`)) return false;
   const scope = threadScope(thread);
   return !!scope && shares.some((s) => s.owner_id === ownerId && s.member_id === userId && s.scopes.includes(scope));
 }
@@ -100,6 +106,8 @@ export type MessagePushInput = {
   titles: Record<string, string>;
   /** user id → language of their devices */
   langs: Record<string, 'fr' | 'en'>;
+  /** See canSeeThread. */
+  hidden?: ReadonlySet<string>;
 };
 
 /** A new message is announced if it is at most this old when the cron runs. */
@@ -126,7 +134,7 @@ export function messagePushes(input: MessagePushInput): { userId: string; push: 
     const url = `${BASE}${threadPath(m.owner_id, m.thread)}`;
     const title = input.titles[`${m.owner_id}|${m.thread}`];
     const send = (userId: string, push: (tx: (typeof TEXT)['fr']) => Omit<Push, 'url'>) => {
-      if (!canSeeThread(userId, m.owner_id, m.thread, input.shares)) return;
+      if (!canSeeThread(userId, m.owner_id, m.thread, input.shares, input.hidden)) return;
       if (out.some((o) => o.userId === userId && o.push.key === push(TEXT.fr).key)) return;
       const tx = TEXT[input.langs[userId] ?? 'fr'];
       out.push({ userId, push: { ...push(tx), url } });

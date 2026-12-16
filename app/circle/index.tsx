@@ -68,9 +68,13 @@ function Lists({ me }: { me: string }) {
               </View>
               <Button icon="arrow-forward" label={tcircle.open} onPress={() => router.push(`/circle/${o.owner_id}` as Href)} />
             </Row>
-            <Muted>{tcircle.notifications}</Muted>
-            <ScopeChips short allowed={allowedNotify(o)} value={o.notify} onChange={(notify) => void act(() => updateShare(o.owner_id, me, { notify }))} />
-            <Muted style={{ fontSize: 13 }}>{tcircle.notifyHint}</Muted>
+            {allowedNotify(o).length > 0 && (
+              <>
+                <Muted>{tcircle.notifications}</Muted>
+                <ScopeChips short allowed={allowedNotify(o)} value={o.notify} onChange={(notify) => void act(() => updateShare(o.owner_id, me, { notify }))} />
+                <Muted style={{ fontSize: 13 }}>{tcircle.notifyHint}</Muted>
+              </>
+            )}
             <Row>
               <Button
                 compact
