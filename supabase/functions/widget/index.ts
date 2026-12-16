@@ -26,11 +26,12 @@ Deno.serve(async (req) => {
     const days = (n: number) => new Date(now - n * 86_400_000).toISOString();
     const base = () => db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false);
     const [rest, entries, cgm] = await Promise.all([
-      base().in('store', ['reminder', 'item', 'settings']),
+      base().in('store', ['reminder', 'item', 'settings', 'goal', 'step']),
       // 15 days: insulin use per day is averaged over the last 14.
       // Newest first: a read is capped at 1000 rows, and the pump adds up to some 50 a day.
       base().eq('store', 'entry').gte('data->>at', days(15)).order('data->>at', { ascending: false }),
-      base().eq('store', 'cgm').gte('data->>at', new Date(now - 45 * 60_000).toISOString()),
+      // 3 h for the sparkline.
+      base().eq('store', 'cgm').gte('data->>at', new Date(now - 3 * 3_600_000).toISOString()),
     ]);
     for (const r of [rest, entries, cgm]) if (r.error) throw r.error;
     const all = [...(rest.data as Rec[]), ...(entries.data as Rec[]), ...(cgm.data as Rec[])];
@@ -51,6 +52,10 @@ Deno.serve(async (req) => {
       readings: of('cgm') as any,
       // deno-lint-ignore no-explicit-any
       settings: setting('diabetes') as any,
+      // deno-lint-ignore no-explicit-any
+      goals: of('goal') as any,
+      // deno-lint-ignore no-explicit-any
+      steps: of('step') as any,
       // deno-lint-ignore no-explicit-any
       carelink: setting('carelink') as any,
     });
