@@ -19,6 +19,8 @@ export type CarelinkStatus = {
   sensorModel?: string;
   autoMode?: string;
   pumpSuspended?: boolean;
+  /** False when MiniMed Mobile has lost the pump: CareLink then has no new readings. */
+  pumpInRange?: boolean;
 };
 
 type Json = Record<string, unknown>;
@@ -26,11 +28,11 @@ const obj = (v: unknown): Json => (v && typeof v === 'object' ? (v as Json) : {}
 const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
 
-/** CareLink wraps the useful part in data.patientData on some endpoints. */
+/** The useful part: under patientData (carepartner v13), data.patientData, or the body itself. */
 export function patientData(body: unknown): Json {
   const b = obj(body);
-  const pd = obj(obj(b.data).patientData);
-  return Object.keys(pd).length ? pd : b;
+  for (const pd of [obj(b.patientData), obj(obj(b.data).patientData)]) if (Object.keys(pd).length) return pd;
+  return b;
 }
 
 /** How far the wall clock in `tz` is ahead of UTC at `at` (ms). */
@@ -75,7 +77,7 @@ export function parseReadings(body: unknown, tz: string, now: number): Reading[]
   const out = new Map<string, Reading>();
   for (const raw of sgs) {
     const r = obj(raw);
-    const value = num(r.sg);
+    const value = num(r.sg); // 0 = no reading in that 5-minute slot
     const state = str(r.sensorState);
     if (!value || value < 20 || value > 600 || (state && state !== 'NO_ERROR_MESSAGE')) continue;
     const when = str(r.timestamp) ?? str(r.datetime) ?? str(r.dateTime);
@@ -104,6 +106,7 @@ export function parseStatus(body: unknown, readings: Reading[], now: number): Ca
     sensorModel: str(obj(p.cgmInfo).sensorProductModel),
     autoMode: str(obj(p.therapyAlgorithmState).autoModeShieldState),
     pumpSuspended: typeof p.pumpSuspended === 'boolean' ? p.pumpSuspended : undefined,
+    pumpInRange: typeof p.conduitInRange === 'boolean' ? p.conduitInRange && p.pumpCommunicationState !== false : undefined,
   };
 }
 

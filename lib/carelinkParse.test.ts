@@ -72,6 +72,12 @@ describe('parseReadings', () => {
     });
   });
 
+  it('reads carepartner v13 answers (patientData at the top) and empty slots', () => {
+    const v13 = { metadata: {}, patientData: { sgs: [{ sg: 0, kind: 'SG', version: 1 }, { sg: 120, datetime: '2026-12-15T21:50:00.000Z', kind: 'SG' }], conduitInRange: false, pumpCommunicationState: false } };
+    expect(parseReadings(v13, TZ, NOW).map((r) => r.value)).toEqual([120]);
+    expect(parseStatus(v13, [], NOW).pumpInRange).toBe(false);
+  });
+
   it('accepts an unwrapped body and an empty one', () => {
     expect(patientData({ sgs: [] })).toEqual({ sgs: [] });
     expect(parseReadings({}, TZ, NOW)).toEqual([]);
