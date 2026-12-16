@@ -4,6 +4,7 @@
 import type { CarelinkStatus } from './carelinkParse';
 import { cgmTrend, type Reading } from './cgm';
 import { classify, dayKey, DEFAULT_SETTINGS, type Entry, formatGlucose, type Range, type Settings, trend } from './diabetes';
+import { dayIn, dueSteps, type Goal, type Step } from './goals';
 import { resolveItem, typeOf } from './itemTypes';
 import { type Item, status } from './predict';
 import { offsetMs } from './pushPlan';
@@ -19,7 +20,18 @@ export type Feed = {
   next: { title: string; when: string; late: boolean }[];
   stock: { name: string; text: string; now: boolean }[];
   pump: null | { reservoir?: number; battery?: number; sensorHours?: number; iob?: number; stale: boolean };
+  // Added after the first widgets went out: optional, so an older cached feed still draws.
+  /** Last 3 h of sensor readings, oldest first: [minutes before `at`, mg/dL]. */
+  spark?: [number, number][];
+  /** Target range in mg/dL: [low, high]. */
+  target?: [number, number];
+  /** Goal steps due today or late, three at most. */
+  steps?: { title: string; late: boolean }[];
 };
+
+/** A sensor reading older than this is no longer the current glucose. */
+const CURRENT_MS = 45 * 60_000;
+export const SPARK_MINUTES = 180;
 
 export type FeedInput = {
   now: number;
@@ -31,6 +43,8 @@ export type FeedInput = {
   readings: Reading[];
   settings?: Partial<Settings>;
   carelink?: CarelinkStatus | null;
+  goals?: Goal[];
+  steps?: Step[];
 };
 
 const ARROWS = { upFast: '↑↑', up: '↗', flat: '→', down: '↘', downFast: '↓↓' } as const;
@@ -80,7 +94,8 @@ export function buildFeed(input: FeedInput): Feed {
 
   // Glucose: the newest of the sensor and the log.
   const manual = entries.filter((e) => e.kind === 'glucose').sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
-  const sensor = readings[readings.length - 1];
+  const newest = readings[readings.length - 1];
+  const sensor = newest && now - Date.parse(newest.at) <= CURRENT_MS ? newest : undefined;
   let glucose: Feed['glucose'] = null;
   const fromSensor = !!sensor && (!manual || Date.parse(sensor.at) >= Date.parse(manual.at));
   const last = fromSensor ? sensor : manual;
@@ -149,5 +164,19 @@ export function buildFeed(input: FeedInput): Feed {
         }
       : null;
 
-  return { v: 1, at: new Date(input.now).toISOString(), lang: input.lang, glucose, basal, next, stock, pump };
+  // One point per 5-minute slot (the newest wins), so 36 at most.
+  const slots = new Map<number, [number, number]>();
+  for (const r of readings) {
+    const minutes = Math.max(0, Math.round((now - Date.parse(r.at)) / 60_000));
+    if (minutes < SPARK_MINUTES) slots.set(Math.floor(minutes / 5), [minutes, r.value]);
+  }
+  const spark = [...slots.values()].sort((a, b) => b[0] - a[0]);
+
+  // Due days are the person's calendar days.
+  const todayThere = dayIn(input.tz, input.now);
+  const steps = dueSteps(input.goals ?? [], input.steps ?? [], todayThere)
+    .slice(0, 3)
+    .map((s) => ({ title: s.title, late: s.due! < todayThere }));
+
+  return { v: 1, at: new Date(input.now).toISOString(), lang: input.lang, glucose, basal, next, stock, pump, spark, target: [settings.low, settings.high], steps };
 }
