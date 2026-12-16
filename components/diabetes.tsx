@@ -125,7 +125,7 @@ export function GlucoseChart({ entries, settings, now }: { entries: Entry[]; set
               />
             )}
             {points.map((p) => (
-              <Circle key={p.id} cx={x(Date.parse(p.at))} cy={y(p.value)} r={4} fill={rangeColor(c, classify(p.value, settings))} />
+              <Circle key={p.id} cx={x(Date.parse(p.at))} cy={y(p.value)} r={p.id.startsWith('cl-') ? 2 : 4} fill={rangeColor(c, classify(p.value, settings))} />
             ))}
           </Svg>
         )}

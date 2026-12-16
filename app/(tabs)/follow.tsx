@@ -5,6 +5,7 @@ import { Chip, EntryRow, rangeColor, useNow } from '@/components/diabetes';
 import { Button, Card, Empty, H2, Mono, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
 import { font, radius, space } from '@/constants/theme';
 import { dayKey, formatGlucose, groupByDay, stats, toCsv, type Entry, type Settings } from '@/lib/diabetes';
+import { useGlucoseEntries } from '@/lib/cgmStore';
 import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
 import { dateLocale, num, t } from '@/lib/i18n';
 
@@ -43,7 +44,9 @@ export default function Follow() {
   const [shown, setShown] = useState(PAGE);
   const now = useNow(60_000);
   const days = useMemo(() => groupByDay(entries), [entries]);
-  const r = stats(entries, period, settings, now);
+  // Statistics count sensor readings too; the day list shows only what was logged.
+  const glucose = useGlucoseEntries();
+  const r = stats(glucose, period, settings, now);
   const g = (v: number) => num(formatGlucose(v, settings.unit));
   const bar = [
     { label: t.below, pct: r.below, color: rangeColor(c, 'low') },

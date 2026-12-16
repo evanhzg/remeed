@@ -3,6 +3,7 @@ import Constants from 'expo-constants';
 import { type Href, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
+import { CarelinkCard } from '@/components/CarelinkCard';
 import { PushCard } from '@/components/PushCard';
 import { SyncCard } from '@/components/SyncCard';
 import { useSync } from '@/lib/sync';
@@ -85,6 +86,7 @@ export default function Settings() {
 
       <SyncCard />
       {web && <PushCard />}
+      {web && <CarelinkCard />}
 
       <Card style={{ gap: space.md }}>
         <Eyebrow>{ts.backup}</Eyebrow>
