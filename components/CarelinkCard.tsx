@@ -74,6 +74,7 @@ export function CarelinkCard() {
     body = (
       <>
         <Body style={{ color: c.success }}>{tcl.connected}</Body>
+        {status?.pumpInRange === false ? <Body style={{ color: c.warn }}>{tcl.outOfRange}</Body> : null}
         {since === undefined ? (
           <Muted>{tcl.waiting}</Muted>
         ) : since > 20 ? (
