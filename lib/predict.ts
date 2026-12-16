@@ -1,5 +1,7 @@
 // Pure run-out / change-cycle prediction. No I/O, fully unit-tested.
 
+import type { Details, ItemType } from './itemTypes';
+
 export const DAY_MS = 86_400_000;
 
 export type Item = {
@@ -18,6 +20,10 @@ export type Item = {
   /** Warn this many days before something is due. */
   leadDays: number;
   createdAt: number;
+  /** Kind of item. Missing on items saved before types: use `typeOf` in itemTypes. */
+  type?: ItemType;
+  /** Per-type details (model, posologie, units per pen…), plain JSON. */
+  details?: Details;
 };
 
 export type Level = 'ok' | 'soon' | 'now';
