@@ -1,0 +1,200 @@
+import { useEffect, useState } from 'react';
+import { cleanScopes, type Message, type Role, type Scope, type Share } from './circle';
+import { supabase } from './supabase';
+
+// The sharing circle, online: everything here talks to Supabase directly
+// (row-level security decides what comes back). Nothing in it runs signed out.
+
+export type Me = { id: string; email?: string };
+
+/** The signed-in account; undefined while loading, null when signed out. Reads the stored session only. */
+export function useMe(): Me | null | undefined {
+  const [me, setMe] = useState<Me | null | undefined>(undefined);
+  useEffect(() => {
+    let alive = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (alive) setMe(data.session ? { id: data.session.user.id, email: data.session.user.email } : null);
+    });
+    const { data } = supabase.auth.onAuthStateChange((_e, session) => {
+      setMe(session ? { id: session.user.id, email: session.user.email } : null);
+    });
+    return () => {
+      alive = false;
+      data.subscription.unsubscribe();
+    };
+  }, []);
+  return me;
+}
+
+const check = <T>(r: { data: T; error: unknown }): T => {
+  if (r.error) throw r.error;
+  return r.data;
+};
+
+/* ---------- Profiles ---------- */
+
+export async function names(ids: string[]): Promise<Record<string, string>> {
+  const unique = [...new Set(ids)];
+  if (!unique.length) return {};
+  const rows = check(await supabase.from('profiles').select('user_id,name').in('user_id', unique)) as { user_id: string; name: string }[];
+  return Object.fromEntries(rows.map((r) => [r.user_id, r.name]));
+}
+
+export async function myName(me: string): Promise<string> {
+  return (await names([me]))[me] ?? '';
+}
+
+export async function saveName(me: string, name: string) {
+  const existing = check(await supabase.from('profiles').select('user_id').eq('user_id', me));
+  if ((existing as unknown[]).length) check(await supabase.from('profiles').update({ name: name.trim() }).eq('user_id', me));
+  else check(await supabase.from('profiles').insert({ user_id: me, name: name.trim() }));
+}
+
+/* ---------- Invites (circle function) ---------- */
+
+export class CircleError extends Error {}
+
+async function circle<T>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('circle', { body });
+  if (error) {
+    let code = 'server';
+    try {
+      const res = (error as { context?: Response }).context;
+      code = ((await res?.json()) as { error?: string })?.error ?? code;
+    } catch {
+      // Not a JSON answer (offline, gateway): keep 'server'.
+    }
+    throw new CircleError(code);
+  }
+  return data as T;
+}
+
+export type InviteInfo = { owner_name: string | null; role: Role; scopes: Scope[]; expires_at: string };
+export type Joined = { owner_id: string; owner_name: string | null; role: Role; scopes: Scope[] };
+
+export const createInvite = (role: Role, scopes: Scope[]) => circle<{ code: string; expires_at: string }>({ action: 'invite.create', role, scopes });
+export const peekInvite = (code: string) => circle<InviteInfo>({ action: 'invite.peek', code });
+export const acceptInvite = (code: string) => circle<Joined>({ action: 'invite.accept', code });
+
+/** Creates the account from the invitation, then signs in with it. */
+export async function signUpWithInvite(code: string, form: { name: string; email: string; password: string }): Promise<Joined> {
+  const joined = await circle<Joined>({ action: 'invite.signup', code, ...form });
+  const { error } = await supabase.auth.signInWithPassword({ email: form.email.trim(), password: form.password });
+  if (error) throw error;
+  return joined;
+}
+
+/* ---------- Shares ---------- */
+
+export type Person = Share & { name: string };
+
+const asShare = (s: Share): Share => ({ ...s, scopes: cleanScopes(s.scopes), notify: cleanScopes(s.notify) });
+
+/** People I share with (I am the owner). */
+export async function myCircle(me: string): Promise<Person[]> {
+  const rows = (check(await supabase.from('shares').select('owner_id,member_id,role,scopes,notify,created_at').eq('owner_id', me).order('created_at')) as Share[]).map(asShare);
+  const who = await names(rows.map((r) => r.member_id));
+  return rows.map((r) => ({ ...r, name: who[r.member_id] ?? '' }));
+}
+
+/** Owners who share with me. `name` is the owner's. */
+export async function circlesIBelong(me: string): Promise<Person[]> {
+  const rows = (check(await supabase.from('shares').select('owner_id,member_id,role,scopes,notify,created_at').eq('member_id', me).order('created_at')) as Share[]).map(asShare);
+  const who = await names(rows.map((r) => r.owner_id));
+  return rows.map((r) => ({ ...r, name: who[r.owner_id] ?? '' }));
+}
+
+export async function myShareIn(owner: string, me: string): Promise<Share | null> {
+  const rows = check(await supabase.from('shares').select('owner_id,member_id,role,scopes,notify').eq('owner_id', owner).eq('member_id', me)) as Share[];
+  return rows[0] ? asShare(rows[0]) : null;
+}
+
+/** Owner: role and scopes. Member: notify. The database refuses anything else. */
+export async function updateShare(owner: string, member: string, patch: { role?: Role; scopes?: Scope[] } | { notify: Scope[] }) {
+  check(await supabase.from('shares').update(patch).eq('owner_id', owner).eq('member_id', member));
+}
+
+/** The owner removes someone, or a member leaves. */
+export async function removeShare(owner: string, member: string) {
+  check(await supabase.from('shares').delete().eq('owner_id', owner).eq('member_id', member));
+}
+
+/* ---------- The owner's space ---------- */
+
+export type Rec = { store: string; id: string; data: Record<string, unknown> };
+
+export async function ownerRecords(owner: string, stores: string[], entriesSince?: string): Promise<Rec[]> {
+  if (!stores.length) return [];
+  const base = () => supabase.from('records').select('store,id,data').eq('user_id', owner).eq('deleted', false);
+  const rest = stores.filter((s) => s !== 'entry' && s !== 'cgm');
+  const queries = [rest.length ? base().in('store', rest) : null];
+  if (stores.includes('entry')) queries.push(base().eq('store', 'entry').gte('data->>at', entriesSince ?? new Date(Date.now() - 2 * 86_400_000).toISOString()));
+  if (stores.includes('cgm')) queries.push(base().eq('store', 'cgm').gte('data->>at', new Date(Date.now() - 45 * 60_000).toISOString()));
+  const results = await Promise.all(queries.map((q) => q ?? Promise.resolve({ data: [], error: null })));
+  return results.flatMap((r) => check(r) as Rec[]);
+}
+
+/** An editor adds or changes a record in the owner's space (the server stamps the time). */
+export async function writeRecord(owner: string, store: string, id: string, data: Record<string, unknown>) {
+  check(
+    await supabase
+      .from('records')
+      .upsert({ user_id: owner, store, id, data, deleted: false, updated_at: new Date().toISOString() }, { onConflict: 'user_id,store,id' }),
+  );
+}
+
+/** Calls `onChange` when the owner's records change (Realtime, RLS applies). Returns the stop function. */
+export function watchOwner(owner: string, onChange: () => void): () => void {
+  const ch = supabase
+    .channel(`records:${owner}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'records', filter: `user_id=eq.${owner}` }, onChange)
+    .subscribe();
+  return () => void supabase.removeChannel(ch);
+}
+
+/* ---------- Chat ---------- */
+
+export async function loadMessages(owner: string, thread: string): Promise<Message[]> {
+  return check(
+    await supabase.from('messages').select('id,owner_id,thread,author_id,body,remind_at,created_at').eq('owner_id', owner).eq('thread', thread).order('created_at').limit(500),
+  ) as Message[];
+}
+
+/** Sends a message; its author follows the thread from then on. */
+export async function sendMessage(me: string, owner: string, thread: string, body: string, remindAt?: string | null) {
+  check(await supabase.from('messages').insert({ owner_id: owner, thread, author_id: me, body: body.trim(), remind_at: remindAt ?? null }));
+  await setFollow(me, owner, thread, true).catch(() => undefined);
+}
+
+export async function setReminder(id: string, remindAt: string | null) {
+  check(await supabase.from('messages').update({ remind_at: remindAt }).eq('id', id));
+}
+
+export async function deleteMessage(id: string) {
+  check(await supabase.from('messages').delete().eq('id', id));
+}
+
+export async function isFollowing(me: string, owner: string, thread: string): Promise<boolean> {
+  const rows = check(await supabase.from('thread_follows').select('thread').eq('user_id', me).eq('owner_id', owner).eq('thread', thread));
+  return (rows as unknown[]).length > 0;
+}
+
+export async function setFollow(me: string, owner: string, thread: string, on: boolean) {
+  if (on) {
+    const { error } = await supabase.from('thread_follows').insert({ user_id: me, owner_id: owner, thread });
+    // Already following.
+    if (error && (error as { code?: string }).code !== '23505') throw error;
+  } else check(await supabase.from('thread_follows').delete().eq('user_id', me).eq('owner_id', owner).eq('thread', thread));
+}
+
+export function watchThread(owner: string, thread: string, onChange: () => void): () => void {
+  const ch = supabase
+    .channel(`messages:${owner}:${thread}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `owner_id=eq.${owner}` }, (p) => {
+      const row = (p.new ?? p.old) as { thread?: string } | undefined;
+      // Deletes carry only the id: refresh on those too.
+      if (!row?.thread || row.thread === thread) onChange();
+    })
+    .subscribe();
+  return () => void supabase.removeChannel(ch);
+}

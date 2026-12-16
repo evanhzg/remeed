@@ -133,10 +133,12 @@ async function run() {
   let known = meta.known;
   let cursor = meta.cursor;
 
-  // Pull: everything stored since the cursor, page by page.
+  // Pull: everything stored since the cursor, page by page. Only this
+  // account's rows: a member of someone's circle can also read the owner's
+  // shared rows, which must never land in this phone's own stores.
   let from = cursor ? new Date(Date.parse(cursor) - OVERLAP_MS).toISOString() : null;
   for (;;) {
-    let q = supabase.from('records').select('store,id,data,deleted,updated_at,synced_at').neq('store', 'cgm').order('synced_at').limit(PAGE);
+    let q = supabase.from('records').select('store,id,data,deleted,updated_at,synced_at').eq('user_id', session.user.id).neq('store', 'cgm').order('synced_at').limit(PAGE);
     if (from) q = q.gt('synced_at', from);
     const { data: rows, error } = await q;
     if (error) throw error;
@@ -177,7 +179,7 @@ async function pullReadings(userId: string) {
   const since = new Date(Date.now() - KEEP_DAYS * 86_400_000).toISOString();
   let from = cursor ? new Date(Date.parse(cursor) - OVERLAP_MS).toISOString() : null;
   for (;;) {
-    let q = supabase.from('records').select('data,synced_at').eq('store', 'cgm').eq('deleted', false).gte('data->>at', since).order('synced_at').limit(1000);
+    let q = supabase.from('records').select('data,synced_at').eq('user_id', userId).eq('store', 'cgm').eq('deleted', false).gte('data->>at', since).order('synced_at').limit(1000);
     if (from) q = q.gt('synced_at', from);
     const { data: rows, error } = await q;
     if (error) throw error;

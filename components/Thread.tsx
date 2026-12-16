@@ -1,0 +1,170 @@
+import { useCallback, useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { DateField, TimeField } from '@/components/Reminders';
+import { Body, Button, Card, Field, Muted, Row, usePalette } from '@/components/ui';
+import { radius, space } from '@/constants/theme';
+import type { Message } from '@/lib/circle';
+import { deleteMessage, isFollowing, loadMessages, names, sendMessage, setFollow, setReminder, useMe, watchThread } from '@/lib/circleApi';
+import { dayKey } from '@/lib/diabetes';
+import { dateLocale, tcircle, t } from '@/lib/i18n';
+import { parseTime } from '@/lib/reminders';
+
+const when = (iso: string) => new Date(iso).toLocaleString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** A local date and time → ISO, or null when incomplete. */
+function toIso(day: string, time: string): string | null {
+  const hm = parseTime(time);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !hm) return null;
+  const d = new Date(`${day}T${String(hm[0]).padStart(2, '0')}:${String(hm[1]).padStart(2, '0')}:00`);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+function RemindPicker({ onSave, onCancel }: { onSave: (iso: string) => void; onCancel: () => void }) {
+  const [day, setDay] = useState(dayKey(new Date()));
+  const [time, setTime] = useState('');
+  const iso = toIso(day, time);
+  return (
+    <View style={{ gap: space.sm }}>
+      <Row style={{ flexWrap: 'wrap', gap: space.md }}>
+        <DateField label={t.date} value={day} onChange={setDay} />
+        <TimeField label={t.timeLabel} value={time} onChange={setTime} />
+      </Row>
+      <Row style={{ gap: space.sm }}>
+        <Button compact icon="alarm-outline" label={tcircle.remindMe} disabled={!iso || Date.parse(iso!) <= Date.now()} onPress={() => iso && onSave(iso)} />
+        <Button compact variant="ghost" icon="close" accessibilityLabel={t.close} onPress={onCancel} />
+      </Row>
+    </View>
+  );
+}
+
+/** The chat on one element of `owner`'s space. Signed out it only says to sign in. */
+export function Thread({ owner, thread }: { owner: string; thread: string }) {
+  const me = useMe();
+  if (me === undefined) return null;
+  if (me === null) return <Muted>{tcircle.chatSignIn}</Muted>;
+  return <Signed me={me.id} owner={owner} thread={thread} />;
+}
+
+function Signed({ me, owner, thread }: { me: string; owner: string; thread: string }) {
+  const c = usePalette();
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [who, setWho] = useState<Record<string, string>>({});
+  const [following, setFollowing] = useState(false);
+  const [text, setText] = useState('');
+  const [remind, setRemind] = useState<string | null>(null);
+  const [picking, setPicking] = useState<string | null>(null); // message id, or 'new'
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const list = await loadMessages(owner, thread);
+      setMessages(list);
+      setWho(await names([...list.map((m) => m.author_id), me]));
+      setError('');
+    } catch {
+      setError(tcircle.loadFailed);
+    }
+  }, [owner, thread, me]);
+
+  useEffect(() => {
+    void load();
+    isFollowing(me, owner, thread).then(setFollowing, () => undefined);
+    return watchThread(owner, thread, () => void load());
+  }, [me, owner, thread, load]);
+
+  const act = (fn: () => Promise<void>) => async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await fn();
+      await load();
+    } catch {
+      setError(tcircle.error);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={{ gap: space.md }}>
+      <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+        <Button
+          compact
+          variant={following ? 'primary' : 'soft'}
+          icon={following ? 'notifications' : 'notifications-outline'}
+          label={following ? tcircle.following : tcircle.follow}
+          accessibilityState={{ selected: following }}
+          onPress={act(async () => {
+            await setFollow(me, owner, thread, !following);
+            setFollowing(!following);
+          })}
+        />
+      </Row>
+      <Muted style={{ fontSize: 13 }}>{tcircle.followHint}</Muted>
+
+      {messages.length === 0 && <Muted testID="thread-empty">{tcircle.empty}</Muted>}
+      {messages.map((m) => {
+        const mine = m.author_id === me;
+        return (
+          <Card key={m.id} testID="message" style={{ gap: space.xs, borderRadius: radius.lg, backgroundColor: mine ? c.accentSoft : c.bg, alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '92%' }}>
+            <Muted style={{ fontSize: 12 }}>
+              {mine ? tcircle.you : who[m.author_id] || tcircle.someone} · {when(m.created_at)}
+            </Muted>
+            <Body selectable>{m.body}</Body>
+            {m.remind_at ? (
+              <Muted style={{ fontSize: 13, color: c.accent }}>
+                ⏰ {tcircle.remindAt(when(m.remind_at))}
+              </Muted>
+            ) : null}
+            {mine && picking === m.id && (
+              <RemindPicker onCancel={() => setPicking(null)} onSave={(iso) => void act(async () => { await setReminder(m.id, iso); setPicking(null); })()} />
+            )}
+            {mine && picking !== m.id && (
+              <Row style={{ gap: space.xs, flexWrap: 'wrap' }}>
+                {m.remind_at ? (
+                  <Button compact variant="ghost" icon="alarm-outline" label={tcircle.clearReminder} disabled={busy} onPress={act(() => setReminder(m.id, null))} />
+                ) : (
+                  <Button compact variant="ghost" icon="alarm-outline" label={tcircle.remindMe} onPress={() => setPicking(m.id)} />
+                )}
+                <Button compact variant="ghost" icon="trash-outline" accessibilityLabel={tcircle.deleteMsg} disabled={busy} onPress={act(() => deleteMessage(m.id))} />
+              </Row>
+            )}
+          </Card>
+        );
+      })}
+
+      <Field label={tcircle.message} value={text} onChangeText={setText} multiline maxLength={2000} />
+      {remind && picking !== 'new' ? (
+        <Row>
+          <Muted style={{ flex: 1, color: c.accent }}>⏰ {tcircle.remindAt(when(remind))}</Muted>
+          <Button compact variant="ghost" icon="close" accessibilityLabel={tcircle.clearReminder} onPress={() => setRemind(null)} />
+        </Row>
+      ) : null}
+      {picking === 'new' && (
+        <RemindPicker
+          onCancel={() => setPicking(null)}
+          onSave={(iso) => {
+            setRemind(iso);
+            setPicking(null);
+          }}
+        />
+      )}
+      <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+        <Button
+          icon="send"
+          label={tcircle.send}
+          disabled={busy || !text.trim()}
+          onPress={act(async () => {
+            await sendMessage(me, owner, thread, text, remind);
+            setText('');
+            setRemind(null);
+            setFollowing(true);
+          })}
+        />
+        {!remind && picking !== 'new' && <Button variant="soft" icon="alarm-outline" label={tcircle.remindMe} onPress={() => setPicking('new')} />}
+      </Row>
+      {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
+    </View>
+  );
+}

@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
+import { DiscussionRow } from '@/components/CircleDiscussion';
 import { ListEntryRow } from '@/components/ListEntryRow';
 import { Body, Button, Eyebrow, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
@@ -103,6 +104,7 @@ export default function ListScreen() {
           ))}
         </View>
       )}
+      <DiscussionRow kind="list" id={list.id} title={list.name} />
     </Screen>
   );
 }

@@ -1,10 +1,14 @@
 // remeed push: every 5 minutes (pg_cron, with x-cron-secret) it sends each
 // account the notifications due now; with a signed-in user's token it sends
-// that user a test notification. The planning logic is lib/pushPlan.ts,
-// copied into _shared/ by scripts/build-push-function.sh before deploying.
+// that user a test notification. The planning logic is lib/pushPlan.ts and
+// lib/circle.ts, copied into _shared/ by scripts/build-functions.sh before deploying.
+// Besides each account's own notifications it sends: the owner's notifications
+// to members of their circle who chose them (within what the owner shares),
+// new chat messages to a thread's followers, and notes whose reminder time came.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
 import { planPushes, type Push } from './_shared/pushPlan.ts';
+import { memberPushes, type Message, messagePushes, LATE_REMINDER_MS, NEW_MESSAGE_MS, parseThread, type Share } from './_shared/circle.ts';
 
 type Sub = { endpoint: string; user_id: string; p256dh: string; auth: string; tz: string; lang: 'fr' | 'en' };
 type Rec = { store: string; id: string; data: Record<string, unknown> };
@@ -61,22 +65,122 @@ async function load(userId: string) {
   };
 }
 
+type Loaded = Awaited<ReturnType<typeof load>>;
+
+/** Logs the push once for this user (push_log's primary key), then sends it to each device. */
+async function sendOnce(userId: string, subs: Sub[], p: Push): Promise<number> {
+  const { error: dup } = await db.from('push_log').insert({ user_id: userId, key: p.key });
+  if (dup) return 0;
+  let sent = 0;
+  for (const s of subs) if (await send(s, p)) sent++;
+  return sent;
+}
+
+async function names(ids: string[]): Promise<Record<string, string>> {
+  if (!ids.length) return {};
+  const { data, error } = await db.from('profiles').select('user_id,name').in('user_id', [...new Set(ids)]);
+  if (error) throw error;
+  return Object.fromEntries((data as { user_id: string; name: string }[]).map((p) => [p.user_id, p.name]));
+}
+
 async function scan() {
   const { data, error } = await db.from('push_subscriptions').select('endpoint,user_id,p256dh,auth,tz,lang');
   if (error) throw error;
   const byUser = new Map<string, Sub[]>();
   for (const s of data as Sub[]) byUser.set(s.user_id, [...(byUser.get(s.user_id) ?? []), s]);
+  const cache = new Map<string, Promise<Loaded>>();
+  const dataOf = (userId: string) => {
+    if (!cache.has(userId)) cache.set(userId, load(userId));
+    return cache.get(userId)!;
+  };
   let sent = 0;
   for (const [userId, subs] of byUser) {
-    const d = await load(userId);
+    const d = await dataOf(userId);
     // deno-lint-ignore no-explicit-any
     const pushes = planPushes({ now: Date.now(), tz: subs[0].tz, lang: subs[0].lang, ...(d as any) });
-    for (const p of pushes) {
-      // The log's primary key makes each notification go out once.
-      const { error: dup } = await db.from('push_log').insert({ user_id: userId, key: p.key });
-      if (dup) continue;
-      for (const s of subs) if (await send(s, p)) sent++;
-    }
+    for (const p of pushes) sent += await sendOnce(userId, subs, p);
+  }
+  // The circle never stops an account's own notifications.
+  try {
+    sent += await scanCircle(byUser, dataOf);
+  } catch (e) {
+    console.error('circle pushes failed', e);
+  }
+  try {
+    sent += await scanMessages(byUser);
+  } catch (e) {
+    console.error('message pushes failed', e);
+  }
+  return sent;
+}
+
+/** The owner's notifications, for members who chose them, in the member's time zone and language. */
+async function scanCircle(byUser: Map<string, Sub[]>, dataOf: (id: string) => Promise<Loaded>) {
+  const { data, error } = await db.from('shares').select('owner_id,member_id,role,scopes,notify').neq('notify', '{}');
+  if (error) throw error;
+  const shares = (data as Share[]).filter((s) => byUser.has(s.member_id) && s.notify.some((n) => s.scopes.includes(n)));
+  if (!shares.length) return 0;
+  const who = await names(shares.map((s) => s.owner_id));
+  let sent = 0;
+  for (const share of shares) {
+    const subs = byUser.get(share.member_id)!;
+    const d = await dataOf(share.owner_id);
+    // deno-lint-ignore no-explicit-any
+    const pushes = planPushes({ now: Date.now(), tz: subs[0].tz, lang: subs[0].lang, ...(d as any) });
+    for (const p of memberPushes(pushes, share, who[share.owner_id] ?? 'remeed')) sent += await sendOnce(share.member_id, subs, p);
+  }
+  return sent;
+}
+
+const STORE_OF = { reminder: 'reminder', item: 'item', list: 'list' } as const;
+
+/** New chat messages to followers, and notes whose reminder time came. */
+async function scanMessages(byUser: Map<string, Sub[]>) {
+  const now = Date.now();
+  const cols = 'id,owner_id,thread,author_id,body,remind_at,created_at';
+  const [fresh, due] = await Promise.all([
+    db.from('messages').select(cols).gte('created_at', new Date(now - NEW_MESSAGE_MS).toISOString()),
+    db.from('messages').select(cols).lte('remind_at', new Date(now).toISOString()).gte('remind_at', new Date(now - LATE_REMINDER_MS).toISOString()),
+  ]);
+  if (fresh.error) throw fresh.error;
+  if (due.error) throw due.error;
+  const messages = [...new Map([...(fresh.data as Message[]), ...(due.data as Message[])].map((m) => [m.id, m])).values()];
+  if (!messages.length) return 0;
+  const owners = [...new Set(messages.map((m) => m.owner_id))];
+  const [follows, shares] = await Promise.all([
+    db.from('thread_follows').select('user_id,owner_id,thread').in('owner_id', owners),
+    db.from('shares').select('owner_id,member_id,scopes').in('owner_id', owners),
+  ]);
+  if (follows.error) throw follows.error;
+  if (shares.error) throw shares.error;
+
+  // Each element's title, from the owner's records.
+  const titles: Record<string, string> = {};
+  for (const key of new Set(messages.map((m) => `${m.owner_id}|${m.thread}`))) {
+    const [owner, thread] = key.split('|');
+    const t = parseThread(thread);
+    if (!t) continue;
+    const { data: row } = await db.from('records').select('data').eq('user_id', owner).eq('store', STORE_OF[t.kind]).eq('id', t.id).maybeSingle();
+    const d = (row?.data ?? {}) as { title?: string; name?: string };
+    const title = d.title || d.name;
+    if (title) titles[key] = title;
+  }
+  const langs: Record<string, 'fr' | 'en'> = {};
+  for (const [u, subs] of byUser) langs[u] = subs[0].lang;
+
+  const out = messagePushes({
+    now,
+    messages,
+    follows: follows.data as { user_id: string; owner_id: string; thread: string }[],
+    shares: shares.data as Share[],
+    names: await names(messages.map((m) => m.author_id)),
+    titles,
+    langs,
+  });
+  let sent = 0;
+  for (const { userId, push } of out) {
+    const subs = byUser.get(userId);
+    if (subs) sent += await sendOnce(userId, subs, push);
   }
   return sent;
 }
