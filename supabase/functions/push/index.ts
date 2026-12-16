@@ -5,6 +5,7 @@
 // Besides each account's own notifications it sends: the owner's notifications
 // to members of their circle who chose them (within what the owner shares),
 // new chat messages to a thread's followers, and notes whose reminder time came.
+// With {"message": id} (and the secret) it sends that one message's pushes at once.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
 import { planPushes, type Push } from './_shared/pushPlan.ts';
@@ -88,11 +89,16 @@ async function names(ids: string[]): Promise<Record<string, string>> {
   return Object.fromEntries((data as { user_id: string; name: string }[]).map((p) => [p.user_id, p.name]));
 }
 
+function bySubscriber(subs: Sub[]) {
+  const byUser = new Map<string, Sub[]>();
+  for (const s of subs) byUser.set(s.user_id, [...(byUser.get(s.user_id) ?? []), s]);
+  return byUser;
+}
+
 async function scan() {
   const { data, error } = await db.from('push_subscriptions').select('endpoint,user_id,p256dh,auth,tz,lang');
   if (error) throw error;
-  const byUser = new Map<string, Sub[]>();
-  for (const s of data as Sub[]) byUser.set(s.user_id, [...(byUser.get(s.user_id) ?? []), s]);
+  const byUser = bySubscriber(data as Sub[]);
   const cache = new Map<string, Promise<Loaded>>();
   const dataOf = (userId: string) => {
     if (!cache.has(userId)) cache.set(userId, load(userId));
@@ -112,7 +118,7 @@ async function scan() {
     console.error('circle pushes failed', e);
   }
   try {
-    sent += await scanMessages(byUser);
+    sent += await scanMessages();
   } catch (e) {
     console.error('message pushes failed', e);
   }
@@ -139,17 +145,29 @@ async function scanCircle(byUser: Map<string, Sub[]>, dataOf: (id: string) => Pr
 
 const STORE_OF = { reminder: 'reminder', item: 'item', list: 'list' } as const;
 
+const MESSAGE_COLS = 'id,owner_id,thread,author_id,body,remind_at,created_at';
+
 /** New chat messages to followers, and notes whose reminder time came. */
-async function scanMessages(byUser: Map<string, Sub[]>) {
+async function scanMessages() {
   const now = Date.now();
-  const cols = 'id,owner_id,thread,author_id,body,remind_at,created_at';
   const [fresh, due] = await Promise.all([
-    db.from('messages').select(cols).gte('created_at', new Date(now - NEW_MESSAGE_MS).toISOString()),
-    db.from('messages').select(cols).lte('remind_at', new Date(now).toISOString()).gte('remind_at', new Date(now - LATE_REMINDER_MS).toISOString()),
+    db.from('messages').select(MESSAGE_COLS).gte('created_at', new Date(now - NEW_MESSAGE_MS).toISOString()),
+    db.from('messages').select(MESSAGE_COLS).lte('remind_at', new Date(now).toISOString()).gte('remind_at', new Date(now - LATE_REMINDER_MS).toISOString()),
   ]);
   if (fresh.error) throw fresh.error;
   if (due.error) throw due.error;
-  const messages = [...new Map([...(fresh.data as Message[]), ...(due.data as Message[])].map((m) => [m.id, m])).values()];
+  return deliver([...new Map([...(fresh.data as Message[]), ...(due.data as Message[])].map((m) => [m.id, m])).values()]);
+}
+
+/** One message, as soon as it is written (trigger messages_after_insert). The cron above is the backup. */
+async function sendMessageNow(id: string) {
+  const { data, error } = await db.from('messages').select(MESSAGE_COLS).eq('id', id);
+  if (error) throw error;
+  return deliver(data as Message[]);
+}
+
+/** Sends what is due for these messages. push_log keys make a second pass send nothing. */
+async function deliver(messages: Message[]) {
   if (!messages.length) return 0;
   const owners = [...new Set(messages.map((m) => m.owner_id))];
   const [follows, shares] = await Promise.all([
@@ -158,6 +176,12 @@ async function scanMessages(byUser: Map<string, Sub[]>) {
   ]);
   if (follows.error) throw follows.error;
   if (shares.error) throw shares.error;
+
+  const people = [...new Set([...(follows.data as { user_id: string }[]).map((f) => f.user_id), ...messages.map((m) => m.author_id)])];
+  const { data: rows, error } = await db.from('push_subscriptions').select('endpoint,user_id,p256dh,auth,tz,lang').in('user_id', people);
+  if (error) throw error;
+  const byUser = bySubscriber(rows as Sub[]);
+  if (!byUser.size) return 0;
 
   // Each element's title, from the owner's records.
   const titles: Record<string, string> = {};
@@ -174,7 +198,7 @@ async function scanMessages(byUser: Map<string, Sub[]>) {
   for (const [u, subs] of byUser) langs[u] = subs[0].lang;
 
   const out = messagePushes({
-    now,
+    now: Date.now(),
     messages,
     follows: follows.data as { user_id: string; owner_id: string; thread: string }[],
     shares: shares.data as Share[],
@@ -194,7 +218,11 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
     const secret = Deno.env.get('PUSH_CRON_SECRET');
-    if (secret && req.headers.get('x-cron-secret') === secret) return json({ sent: await scan() });
+    if (secret && req.headers.get('x-cron-secret') === secret) {
+      const body = (await req.json().catch(() => null)) as { message?: unknown } | null;
+      if (typeof body?.message === 'string') return json({ sent: await sendMessageNow(body.message) });
+      return json({ sent: await scan() });
+    }
 
     // A test from the app: send one notification to the caller's own devices.
     const token = req.headers.get('Authorization')?.replace(/^Bearer /, '');

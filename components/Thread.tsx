@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { DateField, TimeField } from '@/components/Reminders';
-import { Body, Button, Card, Field, Muted, Row, usePalette } from '@/components/ui';
-import { radius, space } from '@/constants/theme';
+import { Body, Button, Card, Field, Icon, Muted, Row, usePalette } from '@/components/ui';
+import { radius, size, space } from '@/constants/theme';
 import type { Message } from '@/lib/circle';
 import { deleteMessage, isFollowing, loadMessages, names, sendMessage, setFollow, setReminder, useMe, watchThread } from '@/lib/circleApi';
 import { dayKey } from '@/lib/diabetes';
-import { dateLocale, tcircle, t } from '@/lib/i18n';
+import { dateLocale, tcircle, t, th } from '@/lib/i18n';
 import { parseTime } from '@/lib/reminders';
 
 const when = (iso: string) => new Date(iso).toLocaleString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -37,6 +37,38 @@ function RemindPicker({ onSave, onCancel }: { onSave: (iso: string) => void; onC
   );
 }
 
+/** Following or not, told by icon, words and tint together. */
+function FollowSwitch({ on, disabled, onPress }: { on: boolean; disabled: boolean; onPress: () => void }) {
+  const c = usePalette();
+  const fg = on ? c.accentText : c.ink2;
+  const label = on ? th.notifyOn : th.notifyOff;
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: on, disabled }}
+      aria-checked={on}
+      accessibilityLabel={label}
+      disabled={disabled}
+      onPress={onPress}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        alignSelf: 'flex-start',
+        gap: space.sm,
+        minHeight: size.tap,
+        paddingHorizontal: space.lg,
+        borderRadius: radius.pill,
+        borderWidth: 1,
+        borderColor: on ? c.accentText : c.lineDefault,
+        backgroundColor: on ? c.accentSoft : 'transparent',
+      }}>
+      <Icon name={on ? 'notifications' : 'notifications-off-outline'} size={20} color={fg} />
+      <Body style={{ color: fg, fontSize: 14 }}>{label}</Body>
+      {on ? <Icon name="checkmark" size={18} color={fg} /> : null}
+    </Pressable>
+  );
+}
+
 /** The chat on one element of `owner`'s space. Signed out it only says to sign in. */
 export function Thread({ owner, thread }: { owner: string; thread: string }) {
   const me = useMe();
@@ -49,7 +81,8 @@ function Signed({ me, owner, thread }: { me: string; owner: string; thread: stri
   const c = usePalette();
   const [messages, setMessages] = useState<Message[]>([]);
   const [who, setWho] = useState<Record<string, string>>({});
-  const [following, setFollowing] = useState(false);
+  /** null until loaded, so the switch never shows a wrong state. */
+  const [following, setFollowing] = useState<boolean | null>(null);
   const [text, setText] = useState('');
   const [remind, setRemind] = useState<string | null>(null);
   const [picking, setPicking] = useState<string | null>(null); // message id, or 'new'
@@ -57,6 +90,8 @@ function Signed({ me, owner, thread }: { me: string; owner: string; thread: stri
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
+    // The owner starts following when someone else first writes, so read it again each time.
+    isFollowing(me, owner, thread).then(setFollowing, () => undefined);
     try {
       const list = await loadMessages(owner, thread);
       setMessages(list);
@@ -69,7 +104,6 @@ function Signed({ me, owner, thread }: { me: string; owner: string; thread: stri
 
   useEffect(() => {
     void load();
-    isFollowing(me, owner, thread).then(setFollowing, () => undefined);
     return watchThread(owner, thread, () => void load());
   }, [me, owner, thread, load]);
 
@@ -88,19 +122,16 @@ function Signed({ me, owner, thread }: { me: string; owner: string; thread: stri
 
   return (
     <View style={{ gap: space.md }}>
-      <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-        <Button
-          compact
-          variant={following ? 'primary' : 'soft'}
-          icon={following ? 'notifications' : 'notifications-outline'}
-          label={following ? tcircle.following : tcircle.follow}
-          accessibilityState={{ selected: following }}
+      {following !== null && (
+        <FollowSwitch
+          on={following}
+          disabled={busy}
           onPress={act(async () => {
             await setFollow(me, owner, thread, !following);
             setFollowing(!following);
           })}
         />
-      </Row>
+      )}
       <Muted style={{ fontSize: 13 }}>{tcircle.followHint}</Muted>
 
       {messages.length === 0 && <Muted testID="thread-empty">{tcircle.empty}</Muted>}

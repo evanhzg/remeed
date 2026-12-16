@@ -1430,6 +1430,28 @@ const goalsFr: typeof goalsEn = {
 
 export const tg = isFr ? goalsFr : goalsEn;
 
+/* ---------- At home, and following a chat ---------- */
+
+const homeEn = {
+  label: 'at home',
+  toggle: 'At home',
+  title: 'At home',
+  historyHint: 'Items already bought will show up here.',
+  notifyOn: 'Notifications on',
+  notifyOff: 'Turn on notifications',
+};
+
+const homeFr: typeof homeEn = {
+  label: 'à la maison',
+  toggle: 'À la maison',
+  title: 'À la maison',
+  historyHint: 'Les articles déjà achetés apparaîtront ici.',
+  notifyOn: 'Notifications activées',
+  notifyOff: 'Activer les notifications',
+};
+
+export const th = isFr ? homeFr : homeEn;
+
 /* ---------- Widget redesign: large size, and replacing an old script ---------- */
 
 const widgetSizesEn = {

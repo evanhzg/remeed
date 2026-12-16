@@ -23,6 +23,8 @@ export type ListItem = {
   note?: string;
   done: boolean;
   doneAt?: number;
+  /** Already owned at home: no need to buy it. */
+  home?: boolean;
   /** User id of who added it (set once lists are shared). */
   addedBy?: string;
   /** Link to a stock item. */
@@ -142,11 +144,12 @@ export const sortLists = <T extends Ordered>(lists: T[]): T[] => [...lists].sort
 
 export const nextOrder = (all: Ordered[]) => all.reduce((max, x) => Math.max(max, x.order ?? 0), 0) + 1;
 
-/** Entries of one list: still to get in manual order, then the ticked ones, latest first. */
-export function splitEntries(all: ListItem[], listId: string): { open: ListItem[]; done: ListItem[] } {
+/** Entries of one list: to buy and at home, in manual order, then the ticked ones, latest first. */
+export function splitEntries(all: ListItem[], listId: string): { open: ListItem[]; home: ListItem[]; done: ListItem[] } {
   const mine = all.filter((e) => e.listId === listId);
   return {
-    open: mine.filter((e) => !e.done).sort(byOrder),
+    open: mine.filter((e) => !e.done && !e.home).sort(byOrder),
+    home: mine.filter((e) => !e.done && e.home).sort(byOrder),
     done: mine.filter((e) => e.done).sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0)),
   };
 }
@@ -181,7 +184,7 @@ export function remember(history: string[], text: string): string[] {
   return [text, ...history.filter((h) => normalize(h) !== key)].slice(0, HISTORY_MAX);
 }
 
-/** Past entries of this list matching what is typed, minus what is already to get. */
+/** Past entries of this list matching what is typed, minus what is already on it. */
 export function suggest(history: string[], open: ListItem[], typed: string, max = 8): string[] {
   const q = normalize(parseEntry(typed).text);
   const taken = new Set(open.map((e) => normalize(e.text)));

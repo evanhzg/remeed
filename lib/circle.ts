@@ -104,6 +104,8 @@ export type MessagePushInput = {
 
 /** A new message is announced if it is at most this old when the cron runs. */
 export const NEW_MESSAGE_MS = 15 * 60_000;
+/** How far in the future a new message's date may look. */
+const CLOCK_SKEW_MS = 60_000;
 /** A note's reminder still rings up to this late (missed cron runs). */
 export const LATE_REMINDER_MS = 60 * 60_000;
 
@@ -133,7 +135,8 @@ export function messagePushes(input: MessagePushInput): { userId: string; push: 
     };
 
     const age = input.now - Date.parse(m.created_at);
-    if (age >= 0 && age <= NEW_MESSAGE_MS) {
+    // Sent right after the insert, the database's clock can be a little ahead of ours.
+    if (age >= -CLOCK_SKEW_MS && age <= NEW_MESSAGE_MS) {
       for (const u of followers) {
         if (u === m.author_id) continue;
         send(u, (tx) => ({

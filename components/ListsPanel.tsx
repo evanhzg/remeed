@@ -61,8 +61,8 @@ function ListCard({ list }: { list: List }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(list.name);
   const [confirm, setConfirm] = useState(false);
-  const { open, done } = splitEntries(entries, list.id);
-  const total = open.length + done.length;
+  const { open, home, done } = splitEntries(entries, list.id);
+  const total = open.length + home.length + done.length;
   const rename = () => {
     useLists.getState().renameList(list.id, name);
     setEditing(false);

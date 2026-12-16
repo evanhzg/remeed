@@ -144,9 +144,9 @@ export async function writeRecord(owner: string, store: string, id: string, data
 }
 
 /** Calls `onChange` when the owner's records change (Realtime, RLS applies). Returns the stop function. */
-export function watchOwner(owner: string, onChange: () => void): () => void {
+export function watchOwner(owner: string, onChange: () => void, channel = `records:${owner}`): () => void {
   const ch = supabase
-    .channel(`records:${owner}`)
+    .channel(channel)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'records', filter: `user_id=eq.${owner}` }, onChange)
     .subscribe();
   return () => void supabase.removeChannel(ch);
