@@ -23,15 +23,14 @@ export default function Plan() {
     <Screen>
       <Title>{t.plan}</Title>
 
-      <View accessibilityRole="tablist" style={{ flexDirection: 'row', padding: 4, borderRadius: radius.pill, backgroundColor: c.bgMuted }}>
+      <View style={{ flexDirection: 'row', padding: 4, borderRadius: radius.pill, backgroundColor: c.bgMuted }}>
         {[false, true].map((lists) => {
           const on = lists === showLists;
           return (
             <Pressable
               key={String(lists)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              aria-selected={on}
+              accessibilityRole="button"
+              aria-pressed={on}
               onPress={() => router.setParams({ tab: lists ? 'lists' : 'reminders' })}
               style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: on ? c.bg : 'transparent' }}>
               <Body style={{ color: on ? c.ink : c.muted }}>{lists ? tl.lists : tl.reminders}</Body>

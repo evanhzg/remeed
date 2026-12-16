@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { button, expect, field, tab, test } from './fixtures';
+import { button, expect, field, test } from './fixtures';
 
 const entries = (page: Page) => page.getByTestId('list-entry');
 const entry = (page: Page, name: string) => entries(page).filter({ hasText: name });
@@ -12,7 +12,7 @@ async function type(page: Page, text: string) {
 
 test('create a list, add parsed entries, tick, clear, and keep them after a reload', async ({ page }) => {
   await page.goto('plan');
-  await tab(page, 'Listes').tap();
+  await button(page, 'Listes').tap();
   await expect(page.getByTestId('list-card')).toContainText('Courses');
 
   await button(page, 'Nouvelle liste').tap();
