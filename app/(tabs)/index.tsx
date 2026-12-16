@@ -1,13 +1,12 @@
-import { type Href, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { GlucosePanel } from '@/components/GlucosePanel';
 import { TodayReminders } from '@/components/TodayReminders';
 import { ItemCard } from '@/components/ItemCard';
 import { Upcoming, upcomingLines } from '@/components/Upcoming';
-import { Button, Empty, Eyebrow, Mark, Mono, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
-import { Logo } from '@/components/Logo';
-import { size, space } from '@/constants/theme';
+import { Button, Empty, Eyebrow, Icon, Mark, Muted, Row, Screen, Title, TopBar, usePalette } from '@/components/ui';
+import { radius, space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { isFr, t } from '@/lib/i18n';
 import { sortByUrgency, status } from '@/lib/predict';
@@ -34,23 +33,25 @@ export default function Today() {
 
   return (
     <Screen>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Mono style={{ color: c.muted }}>{date}</Mono>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="remeed"
-          onPress={() => router.push('/settings' as Href)}
-          style={{ minWidth: size.tap, minHeight: size.tap, alignItems: 'center', justifyContent: 'center' }}>
-          <Logo size={36} word={false} />
-        </Pressable>
-      </Row>
+      <TopBar eyebrow={date} title={t.today} />
 
       <GlucosePanel />
       <TodayReminders />
 
-      <Title>
-        {count === 0 ? t.allGood : <>{t.stock}, <Mark>{count}</Mark></>}
-      </Title>
+      <View style={{ gap: space.sm, marginTop: space.sm }}>
+        <Eyebrow>{t.stock}</Eyebrow>
+        <Row style={{ gap: space.sm }}>
+          {count === 0 && items.length > 0 ? (
+            // All good is a "done" moment: the warm check.
+            <View style={{ width: 32, height: 32, borderRadius: radius.pill, backgroundColor: c.warmSoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="checkmark" size={20} color={c.warm} />
+            </View>
+          ) : null}
+          <Title style={{ fontSize: 28, lineHeight: 34, flexShrink: 1 }}>
+            {count === 0 ? t.allGood : <>{t.stock}, <Mark>{count}</Mark></>}
+          </Title>
+        </Row>
+      </View>
 
       {items.length === 0 ? (
         <Empty icon="cube-outline" title={t.emptyStock} action={<Button icon="add" label={t.addFirst} onPress={() => router.push('/add')} />} />

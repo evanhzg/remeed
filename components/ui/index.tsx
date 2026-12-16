@@ -320,8 +320,12 @@ export function Eyebrow({ n, children }: { n?: string; children: ReactNode }) {
   const c = usePalette();
   return (
     <Row style={{ gap: space.sm }}>
-      {n ? <Mono style={[s.eyebrow, { color: c.accentText }]}>{n}</Mono> : <View style={[s.eyebrowDot, { backgroundColor: c.accentText }]} />}
-      <Mono style={[s.eyebrow, { color: c.muted }]}>{children}</Mono>
+      {n ? null : <View style={[s.eyebrowDot, { backgroundColor: c.accentText }]} />}
+      {/* One text, so it reads as "01 En retard". */}
+      <Mono style={[s.eyebrow, { color: c.muted }]}>
+        {n ? <Text style={{ color: c.accentText }}>{`${n}  `}</Text> : null}
+        {children}
+      </Mono>
     </Row>
   );
 }

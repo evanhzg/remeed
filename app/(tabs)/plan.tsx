@@ -3,10 +3,10 @@ import { View } from 'react-native';
 import { openEditor, reminderRepeat, ReminderRow, runExport } from '@/components/Reminders';
 import { Platform } from 'react-native';
 import { isIos } from '@/lib/backup';
-import { Body, Button, Card, Empty, Eyebrow, Mono, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
+import { Body, Button, Card, Empty, Eyebrow, Mono, Muted, Row, Screen, TopBar, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
-import { isFr, t, tappt, tName } from '@/lib/i18n';
+import { isFr, t, tappt, tName, tnav } from '@/lib/i18n';
 import { hasAt, PRESETS, type Resolved, resolve } from '@/lib/reminders';
 import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
@@ -59,7 +59,7 @@ export default function Plan() {
 
   return (
     <Screen>
-      <Title>{t.plan}</Title>
+      <TopBar title={tnav.plan} />
 
       {reminders.length === 0 && suggestions.length === 0 && (
         <Empty icon="notifications-outline" title={t.noReminders} action={

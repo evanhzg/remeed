@@ -1,7 +1,7 @@
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Chip } from '@/components/diabetes';
-import { Body, Button, Eyebrow, Field, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
+import { Body, Button, Eyebrow, Field, Muted, Row, Screen, usePalette, PageHeader } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { BLOCKS, type Block, type BolusSettings, isComplete } from '@/lib/bolus';
 import { formatGlucose, fromUnit, isPlausible, parseNumber, type Settings, type Unit } from '@/lib/diabetes';
@@ -106,10 +106,7 @@ function Form() {
 
   return (
     <Screen>
-      <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
-        <Title style={{ flex: 1, fontSize: 28, lineHeight: 34 }}>{t.diabetesSettings}</Title>
-        <Button variant="ghost" icon="close" accessibilityLabel={t.close} onPress={close} />
-      </Row>
+      <PageHeader title={t.diabetesSettings} onClose={close} />
       <Eyebrow>{t.glucoseUnit}</Eyebrow>
       <Row style={{ gap: space.sm }}>
         {(['mg/dL', 'mmol/L'] as const).map((u) => (

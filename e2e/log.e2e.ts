@@ -5,7 +5,11 @@ import { button, expect, field, tab, test } from './fixtures';
 test.beforeEach(({ page }) => page.clock.install({ time: new Date('2027-01-12T09:00:00Z') }));
 
 const save = (page: Page) => button(page, 'Enregistrer').tap();
-const openLog = (page: Page) => button(page, 'Saisir').last().tap();
+// The centre + opens the quick-add sheet; Glycémie opens a new entry.
+async function openLog(page: Page) {
+  await button(page, 'Ajout rapide').tap();
+  await page.getByTestId('quick-add').getByRole('button', { name: 'Glycémie', exact: true }).tap();
+}
 
 async function logThree(page: Page) {
   await page.goto('./');

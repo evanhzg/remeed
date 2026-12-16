@@ -8,7 +8,7 @@ import { PushCard } from '@/components/PushCard';
 import { WidgetCard } from '@/components/WidgetCard';
 import { SyncCard } from '@/components/SyncCard';
 import { useSync } from '@/lib/sync';
-import { Body, Button, Card, Eyebrow, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
+import { Body, Button, Card, Eyebrow, Muted, Screen, usePalette, PageHeader, goBack, pressedState } from '@/components/ui';
 import { eraseData, exportData, isIos, pickFile, restoreData } from '@/lib/backup';
 import { LAST_EXPORT_KEY, needsBackup, parseBackup } from '@/lib/backup-format';
 import { isFr, tm, ts, tsync } from '@/lib/i18n';
@@ -75,15 +75,7 @@ export default function Settings() {
 
   return (
     <Screen>
-      <Row>
-        <Button
-          variant="soft"
-          icon="chevron-back"
-          accessibilityLabel={ts.back}
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-        />
-        <Title>{ts.title}</Title>
-      </Row>
+      <PageHeader back title={ts.title} onClose={() => goBack('/')} />
 
       <SyncCard />
       {web && <PushCard />}
@@ -145,7 +137,7 @@ function Choices<K extends string>({ value, options, onChange }: { value: K; opt
           key={o.key}
           label={o.label}
           variant={o.key === value ? 'primary' : 'soft'}
-          accessibilityState={{ selected: o.key === value }}
+          {...pressedState(o.key === value)}
           onPress={() => onChange(o.key)}
           style={{ flex: 1, paddingHorizontal: space.sm }}
         />

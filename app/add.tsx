@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
-import { Body, Button, Eyebrow, Field, Muted, Row, Screen, Title, usePalette, type IconName } from '@/components/ui';
+import { Body, Button, Eyebrow, Field, Muted, Row, Screen, usePalette, type IconName, PageHeader, goBack, pressedState } from '@/components/ui';
 import { font, radius, space } from '@/constants/theme';
 import { isFr, t, tit, tName } from '@/lib/i18n';
 import {
@@ -112,10 +112,7 @@ export default function Add() {
 
   return (
     <Screen>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Title>{t.add}</Title>
-        <Button variant="ghost" icon="close" accessibilityLabel={t.close} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
-      </Row>
+      <PageHeader title={t.add} onClose={() => goBack('/')} />
       <Eyebrow>{tit.pickKind}</Eyebrow>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
         {ITEM_TYPES.map((x) => {
@@ -124,7 +121,7 @@ export default function Add() {
             <Pressable
               key={x}
               accessibilityRole="button"
-              accessibilityState={{ selected: on }}
+              {...pressedState(on)}
               onPress={() => pick(x)}
               style={{
                 flexBasis: '47%',
@@ -137,7 +134,7 @@ export default function Add() {
                 borderRadius: radius.lg,
                 borderWidth: 1,
                 borderColor: on ? c.accent : c.lineDefault,
-                backgroundColor: on ? c.accent : c.bg,
+                backgroundColor: on ? c.accent : c.surface,
               }}>
               <Ionicons name={ICON[x]} size={26} color={on ? c.onAccent : c.ink} />
               <Text style={{ fontFamily: font.textMedium, fontSize: 16, color: on ? c.onAccent : c.ink }}>{tit.types[x]}</Text>

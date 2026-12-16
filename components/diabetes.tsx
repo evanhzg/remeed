@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
-import { Mono, Muted, Row, usePalette, type IconName } from '@/components/ui';
+import { Icon, Mono, Muted, pressedState, Row, usePalette, type IconName } from '@/components/ui';
 import { font, radius, space, type Palette } from '@/constants/theme';
 import { classify, type Entry, formatGlucose, type Range, type Settings, type Trend } from '@/lib/diabetes';
 import { dateLocale, num, t, tpump } from '@/lib/i18n';
@@ -33,9 +33,14 @@ export function Chip({ label, on, onPress }: { label: string; on?: boolean; onPr
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected: !!on }}
+      {...pressedState(!!on)}
       onPress={onPress}
-      style={[st.chip, { borderColor: on ? c.accent : c.lineDefault, backgroundColor: on ? c.accent : c.bg }]}>
+      style={({ pressed }) => [
+        st.chip,
+        { borderColor: on ? c.accent : c.lineDefault, backgroundColor: on ? c.accent : pressed ? c.bgMuted : c.surface },
+        on && { boxShadow: c.shadowAccent },
+      ]}>
+      {on ? <Icon name="checkmark" size={16} color={c.onAccent} /> : null}
       <Text style={{ fontFamily: font.textMedium, fontSize: 14, color: on ? c.onAccent : c.ink }}>{label}</Text>
     </Pressable>
   );
@@ -135,6 +140,6 @@ export function GlucoseChart({ entries, settings, now }: { entries: Entry[]; set
 }
 
 const st = StyleSheet.create({
-  chip: { minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  chip: { minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48, borderTopWidth: 1, paddingVertical: space.xs },
 });

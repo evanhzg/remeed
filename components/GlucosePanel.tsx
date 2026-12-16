@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { clock, GlucoseChart, rangeColor, TREND_ARROW, useNow } from '@/components/diabetes';
-import { Body, Button, Card, Empty, Eyebrow, H2, Mono, Muted, Row, usePalette } from '@/components/ui';
+import { Body, Button, Card, Display, Empty, Eyebrow, H2, Mono, Muted, RangeBadge, Row, usePalette } from '@/components/ui';
 import { font, space } from '@/constants/theme';
 import { classify, dayKey, formatGlucose, latest, summarize, trend } from '@/lib/diabetes';
 import { usePumpFacts } from '@/components/CarelinkCard';
@@ -33,7 +33,7 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
   return (
     <Card style={{ flex: 1, padding: space.md, gap: 2 }}>
       <Muted style={{ fontSize: 12 }}>{label}</Muted>
-      <Mono style={{ fontSize: 18, fontFamily: font.monoMedium }}>{value}</Mono>
+      <Display style={{ fontSize: 20 }}>{value}</Display>
       {sub ? <Muted style={{ fontSize: 12 }}>{sub}</Muted> : null}
     </Card>
   );
@@ -69,11 +69,14 @@ export function GlucosePanel() {
     <View style={{ gap: space.sm }}>
       {recheckAt ? <Recheck at={recheckAt} /> : null}
       <Card style={{ gap: space.xs }}>
-        <Eyebrow>{t.glucose}</Eyebrow>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Eyebrow>{t.glucose}</Eyebrow>
+          {last ? <RangeBadge range={classify(last.value, settings)} /> : null}
+        </Row>
         {last ? (
           <>
             <Row style={{ alignItems: 'baseline', gap: space.sm }}>
-              <Mono testID="last-glucose" style={{ fontSize: 64, lineHeight: 72, fontFamily: font.monoMedium, color }}>{num(formatGlucose(last.value, settings.unit))}</Mono>
+              <Display big testID="last-glucose" color={color}>{num(formatGlucose(last.value, settings.unit))}</Display>
               {arrow ? (
                 <Mono accessibilityLabel={t.trends[arrow]} style={{ fontSize: 34, color }}>{TREND_ARROW[arrow]}</Mono>
               ) : null}
