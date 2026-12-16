@@ -35,4 +35,4 @@ alter table public.push_log enable row level security;
 revoke all on public.push_log from anon, authenticated;
 
 create extension if not exists pg_cron;
-create extension if not exists pg_net;
+create extension if not exists pg_net with schema extensions;

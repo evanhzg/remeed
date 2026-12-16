@@ -24,7 +24,9 @@ export default function Today() {
     };
   }, [items]);
 
-  const date = new Date().toLocaleDateString(isFr ? 'fr-FR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const long = new Date().toLocaleDateString(isFr ? 'fr-FR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  // "Mercredi 16 décembre": only the first letter is a capital in French.
+  const date = long.charAt(0).toUpperCase() + long.slice(1);
   const entries = useDiabetes((s) => s.entries);
   const listed = new Set([...now, ...soon].map((i) => i.id));
   const upcoming = upcomingLines(items, entries, listed);
@@ -33,7 +35,7 @@ export default function Today() {
   return (
     <Screen>
       <Row style={{ justifyContent: 'space-between' }}>
-        <Mono style={{ color: c.muted, textTransform: 'capitalize' }}>{date}</Mono>
+        <Mono style={{ color: c.muted }}>{date}</Mono>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="remeed"

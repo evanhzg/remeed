@@ -9,6 +9,7 @@ import { useDiabetes } from '@/lib/diabetesStore';
 import { isFr, num as fmtNum, t, tit, tName, ts } from '@/lib/i18n';
 import { intakeReminders, nextSite, posologyUsage, resolveItem, sitesFor, typeOf } from '@/lib/itemTypes';
 import { fill, type Item } from '@/lib/predict';
+import { belongsTo } from '@/lib/reminders';
 import { useReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
 
@@ -107,6 +108,8 @@ export default function ItemScreen() {
           onPress={() => {
             if (!confirmDelete) return setConfirmDelete(true);
             remove(item.id);
+            const rs = useReminders.getState();
+            for (const r of rs.reminders) if (belongsTo(r, item.id)) rs.remove(r.id);
             close();
           }}
         />

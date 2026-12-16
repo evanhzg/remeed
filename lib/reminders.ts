@@ -67,6 +67,10 @@ export function parseTime(time?: string): [number, number] | null {
 }
 
 /** A timed appointment: has an exact moment. Such a reminder is never a routine, even with a time. */
+/** Reminders made from a stock item (its change, its intakes): they go when the item goes. */
+export const belongsTo = (r: Pick<Reminder, 'kind' | 'itemId' | 'preset'>, itemId: string) =>
+  (r.kind === 'change' && r.itemId === itemId) || (r.preset ?? '').startsWith(`med:${itemId}:`);
+
 export const hasAt = (r: Pick<Reminder, 'kind' | 'at'>) => (r.kind === 'appointment' || r.kind === 'custom') && !!r.at && !Number.isNaN(Date.parse(r.at));
 
 export const isRoutine = (r: Pick<Reminder, 'time' | 'kind' | 'at'>) => r.kind !== 'change' && !hasAt(r) && parseTime(r.time) !== null;

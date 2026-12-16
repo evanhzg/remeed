@@ -119,7 +119,17 @@ export function ReminderRow({ r, compact }: { r: Resolved; compact?: boolean }) 
         {compact ? (
           canDo && <Button compact variant="soft" icon="checkmark" label={planNext ? tappt.planNext : t.markDone} onPress={() => markDone(r)} />
         ) : (
-          <Switch value={r.enabled} onValueChange={(v) => update(r.id, { enabled: v })} trackColor={{ true: c.accent, false: c.lineDefault }} thumbColor={c.onAccent} {...({ activeThumbColor: c.onAccent } as object)} />
+          // The switch itself is small on the web: the whole 52×44 area toggles it.
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel={r.title || tName(r.title)}
+            accessibilityState={{ checked: r.enabled }}
+            onPress={() => update(r.id, { enabled: !r.enabled })}
+            style={{ minWidth: 52, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <View pointerEvents="none">
+              <Switch value={r.enabled} trackColor={{ true: c.accent, false: c.lineDefault }} thumbColor={c.onAccent} {...({ activeThumbColor: c.onAccent } as object)} />
+            </View>
+          </Pressable>
         )}
       </Row>
       {!compact && (
