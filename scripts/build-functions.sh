@@ -13,3 +13,4 @@ copy() {
 }
 copy push pushPlan upcoming itemTypes reminders diabetes predict
 copy carelink carelinkParse
+copy widget widgetFeed carelinkParse cgm diabetes itemTypes predict pushPlan reminders upcoming

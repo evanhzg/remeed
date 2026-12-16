@@ -868,3 +868,54 @@ export const tit = isFr ? titFr : titEn;
 const upEn = { title: 'Coming up' };
 const upFr: typeof upEn = { title: 'À prévoir' };
 export const tup = isFr ? upFr : upEn;
+
+// iOS widget
+const widgetEn = {
+  title: 'Home-screen widget',
+  intro: 'Glucose, basal of the day, what is next and stock running low, on your iPhone home screen. Free, with the Scriptable app.',
+  signInFirst: 'Sign in above first: the widget reads your synced data.',
+  create: 'Create a widget',
+  copied: 'Script copied.',
+  notCopied: 'Copy the script below (select all, copy).',
+  steps: [
+    '1. Install Scriptable (free) from the App Store.',
+    '2. In Scriptable, tap +, paste the script, and name it remeed.',
+    '3. On the home screen, press and hold → Edit → Add widget → Scriptable, choose small or medium, then add it.',
+    '4. Press and hold the new widget → Edit widget → Script: remeed.',
+  ],
+  tap: 'Tapping the widget opens remeed in Safari, where you can sign in to the same account: iOS cannot open an installed web app from a widget.',
+  openStore: 'Scriptable on the App Store',
+  script: 'Script',
+  private: 'Keep this script private: it holds the key to your summary.',
+  active: (n: number): string => (n === 1 ? '1 widget active' : `${n} widgets active`),
+  lastUsed: (ago: string): string => `last refresh ${ago}`,
+  revoke: 'Revoke all widgets',
+  revokeConfirm: 'Revoke every widget? They stop showing your data; create a new one to start again.',
+  error: 'Something went wrong. Try again.',
+};
+
+const widgetFr: typeof widgetEn = {
+  title: "Widget d'écran d'accueil",
+  intro: "Glycémie, lente du jour, prochains rappels et stock bas, sur l'écran d'accueil de l'iPhone. Gratuit, avec l'app Scriptable.",
+  signInFirst: "Connectez-vous d'abord ci-dessus : le widget lit vos données synchronisées.",
+  create: 'Créer un widget',
+  copied: 'Script copié.',
+  notCopied: 'Copiez le script ci-dessous (tout sélectionner, copier).',
+  steps: [
+    "1. Installez Scriptable (gratuit) depuis l'App Store.",
+    '2. Dans Scriptable, touchez +, collez le script et nommez-le remeed.',
+    "3. Sur l'écran d'accueil, appui long → Modifier → Ajouter un widget → Scriptable, taille petite ou moyenne, puis ajoutez-le.",
+    '4. Appui long sur le nouveau widget → Modifier le widget → Script : remeed.',
+  ],
+  tap: "Toucher le widget ouvre remeed dans Safari, où vous pouvez vous connecter au même compte : iOS ne sait pas ouvrir une app web installée depuis un widget.",
+  openStore: "Scriptable sur l'App Store",
+  script: 'Script',
+  private: 'Gardez ce script pour vous : il contient la clé de votre résumé.',
+  active: (n) => (n === 1 ? '1 widget actif' : `${n} widgets actifs`),
+  lastUsed: (ago) => `dernière mise à jour ${ago}`,
+  revoke: 'Révoquer tous les widgets',
+  revokeConfirm: "Révoquer tous les widgets ? Ils n'afficheront plus vos données ; créez-en un nouveau pour recommencer.",
+  error: "Ça n'a pas marché. Réessayez.",
+};
+
+export const twidget = isFr ? widgetFr : widgetEn;

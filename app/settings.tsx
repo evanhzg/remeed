@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { CarelinkCard } from '@/components/CarelinkCard';
 import { PushCard } from '@/components/PushCard';
+import { WidgetCard } from '@/components/WidgetCard';
 import { SyncCard } from '@/components/SyncCard';
 import { useSync } from '@/lib/sync';
 import { Body, Button, Card, Eyebrow, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
@@ -86,6 +87,7 @@ export default function Settings() {
 
       <SyncCard />
       {web && <PushCard />}
+      {web && <WidgetCard />}
       {web && <CarelinkCard />}
 
       <Card style={{ gap: space.md }}>
