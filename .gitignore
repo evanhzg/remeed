@@ -39,4 +39,4 @@ yarn-error.*
 # generated native folders
 /ios
 /android
-supabase/functions/push/_shared/
+supabase/functions/*/_shared/

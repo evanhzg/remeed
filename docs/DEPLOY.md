@@ -52,9 +52,10 @@ rsync -az --delete dist/ deploy@YOUR_VPS_IP:/var/www/tools.evanhz.fr/remeed/
 The app syncs with the Supabase project `remeed` (eu-central-1). Merging to `main` deploys only the web app: the database and the push function are deployed by hand.
 
 - **Database:** apply each file of `supabase/migrations/` in order (SQL editor, or the Management API's `database/query`). The cron migration names the project ref as `<project-ref>`: replace it before running.
-- **Push function:** run `scripts/build-push-function.sh`, which copies `lib/pushPlan.ts` and its dependencies into `supabase/functions/push/_shared/`. Then deploy `supabase/functions/push` with JWT verification **off**, because the function checks the caller itself: `supabase functions deploy push --no-verify-jwt`, or the Management API's `functions/deploy`.
+- **Push function:** run `scripts/build-functions.sh`, which copies the shared `lib/` code into each function's `_shared/`. Then deploy `supabase/functions/push` with JWT verification **off**, because the function checks the caller itself: `supabase functions deploy push --no-verify-jwt`, or the Management API's `functions/deploy`.
 - **Secrets:**
   - Function secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` and `PUSH_CRON_SECRET`.
   - In Vault, `push_cron_secret` must equal `PUSH_CRON_SECRET`.
   - `lib/push.ts` holds the VAPID public key. Changing the key pair means every device has to turn notifications on again.
 - **Sign-ups:** they stay open until the owner's account exists, then get turned off (`disable_signup`) in the auth settings.
+- **CareLink function:** deploy `supabase/functions/carelink` the same way, JWT verification off. It uses `PUSH_CRON_SECRET` for its cron job (`remeed-carelink`, every 5 minutes). Its tokens live in `carelink_links`, which only the service role can read.

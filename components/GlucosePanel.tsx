@@ -4,8 +4,11 @@ import { clock, GlucoseChart, rangeColor, TREND_ARROW, useNow } from '@/componen
 import { Body, Button, Card, Empty, Eyebrow, H2, Mono, Muted, Row, usePalette } from '@/components/ui';
 import { font, space } from '@/constants/theme';
 import { classify, dayKey, formatGlucose, latest, summarize, trend } from '@/lib/diabetes';
+import { usePumpFacts } from '@/components/CarelinkCard';
+import { cgmTrend } from '@/lib/cgm';
+import { useCgm, useGlucoseEntries } from '@/lib/cgmStore';
 import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
-import { num, t } from '@/lib/i18n';
+import { num, t, tcl } from '@/lib/i18n';
 
 function Recheck({ at }: { at: string }) {
   const c = usePalette();
@@ -40,7 +43,9 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
 export function GlucosePanel() {
   const c = usePalette();
   const ready = useDiabetesReady();
-  const entries = useDiabetes((s) => s.entries);
+  const entries = useGlucoseEntries();
+  const readings = useCgm((s) => s.readings);
+  const facts = usePumpFacts();
   const settings = useDiabetes((s) => s.settings);
   const recheckAt = useDiabetes((s) => s.recheckAt);
   const now = useNow();
@@ -52,7 +57,9 @@ export function GlucosePanel() {
 
   const minutes = (at: string) => Math.max(0, Math.floor((now.getTime() - Date.parse(at)) / 60_000));
   const last = latest(entries, 'glucose');
-  const arrow = last ? trend(entries, last) : null;
+  // A sensor reading gets a CGM-style arrow (rate over 15 min); a fingerstick, the usual one.
+  const fromSensor = !!last && last.id.startsWith('cl-');
+  const arrow = last ? (fromSensor ? cgmTrend(readings, last.at) : trend(entries, last)) : null;
   const color = last ? rangeColor(c, classify(last.value, settings)) : c.muted;
   const rapid = latest(entries, 'insulin', 'rapid');
   const today = summarize(entries.filter((e) => dayKey(e.at) === dayKey(now)));
@@ -71,12 +78,15 @@ export function GlucosePanel() {
               ) : null}
               <Muted>{settings.unit}</Muted>
             </Row>
-            <Muted>{`${t.ago(minutes(last.at))} · ${clock(last.at)}`}</Muted>
+            <Muted>{`${t.ago(minutes(last.at))} · ${clock(last.at)}${fromSensor ? ` · ${tcl.fromSensor}` : ''}`}</Muted>
           </>
         ) : (
           <Mono style={{ fontSize: 48, lineHeight: 56, color }}>—</Mono>
         )}
         <GlucoseChart entries={entries} settings={settings} now={now} />
+        {facts.length ? (
+          <Muted style={{ fontSize: 13 }}>{facts.map(([k, v]) => `${k} ${v}`).join(' · ')}</Muted>
+        ) : null}
       </Card>
       <Row style={{ alignItems: 'stretch', gap: space.sm }}>
         <Fact label={t.lastRapid} value={rapid ? `${num(rapid.value)} U` : '—'} sub={rapid ? t.ago(minutes(rapid.at)) : t.none} />
