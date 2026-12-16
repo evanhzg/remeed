@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Body, Button, Card, Eyebrow, Field, Muted, Row, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { dateLocale, tsync } from '@/lib/i18n';
-import { signIn, signOut, signUp, syncNow, useSync } from '@/lib/sync';
+import { deleteAccount, signIn, signOut, signUp, syncNow, useSync } from '@/lib/sync';
 
 const when = (iso: string) => new Date(iso).toLocaleString(dateLocale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -42,6 +42,19 @@ export function SyncCard() {
           <Button variant="soft" icon="log-out-outline" label={tsync.signOut} onPress={() => void signOut()} />
         </Row>
         <Muted style={{ fontSize: 13 }}>{tsync.privacy}</Muted>
+        <Row>
+          <Button
+            variant="ghost"
+            icon="trash-outline"
+            label={tsync.deleteAccount}
+            disabled={busy}
+            onPress={() => {
+              if (!window.confirm(tsync.deleteConfirm)) return;
+              void act(deleteAccount, tsync.deleteFailed)();
+            }}
+          />
+        </Row>
+        {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
       </Card>
     );
   }

@@ -60,3 +60,4 @@ The app syncs with the Supabase project `remeed` (eu-central-1). Merging to `mai
 - **Sign-ups:** they stay open until the owner's account exists, then get turned off (`disable_signup`) in the auth settings.
 - **CareLink function:** deploy `supabase/functions/carelink` the same way, JWT verification off. It uses `PUSH_CRON_SECRET` for its cron job (`remeed-carelink`, every 5 minutes). Its tokens live in `carelink_links`, which only the service role can read.
 - **Widget function:** deploy `supabase/functions/widget` the same way, JWT verification off: it checks the `x-widget-token` header against `widget_tokens` (SHA-256 only).
+- **Account function:** deploy `supabase/functions/account` the same way. It deletes the signed-in user; every table cascades from `auth.users`.

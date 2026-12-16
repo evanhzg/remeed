@@ -495,6 +495,9 @@ const syncEn = {
   badLogin: 'Wrong email or password.',
   error: 'Something went wrong. Check the email and the password (10+ characters).',
   privacy: 'Only your account can read your data. It stays on this phone too, and works offline.',
+  deleteAccount: 'Delete my account',
+  deleteConfirm: 'Delete your account and everything stored online (synced data, notifications, widgets, CareLink link)? This cannot be undone. The data on this phone stays.',
+  deleteFailed: 'Could not delete the account. Try again.',
 };
 
 const syncFr: typeof syncEn = {
@@ -514,6 +517,9 @@ const syncFr: typeof syncEn = {
   badLogin: 'E-mail ou mot de passe incorrect.',
   error: "Ça n'a pas marché. Vérifiez l'e-mail et le mot de passe (10 caractères ou plus).",
   privacy: 'Seul votre compte peut lire vos données. Elles restent aussi sur ce téléphone et marchent hors connexion.',
+  deleteAccount: 'Supprimer mon compte',
+  deleteConfirm: 'Supprimer votre compte et tout ce qui est stocké en ligne (données synchronisées, notifications, widgets, lien CareLink) ? Impossible à annuler. Les données de ce téléphone restent.',
+  deleteFailed: "Impossible de supprimer le compte. Réessayez.",
 };
 
 export const tsync = isFr ? syncFr : syncEn;

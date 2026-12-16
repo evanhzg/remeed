@@ -252,6 +252,24 @@ export async function signUp(email: string, password: string) {
   if (!data.session) throw new Error('No session');
 }
 
+/** Deletes the account and everything stored online; this phone keeps its own data. */
+export async function deleteAccount() {
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return;
+  // This device's notifications stop with the account.
+  try {
+    const reg = await navigator.serviceWorker?.ready;
+    await (await reg?.pushManager.getSubscription())?.unsubscribe();
+  } catch {
+    // Nothing to unsubscribe.
+  }
+  const { error } = await supabase.functions.invoke('account', { body: { action: 'delete', confirm: data.user.id } });
+  if (error) throw error;
+  await AsyncStorage.multiRemove([META_KEY, 'remeed-cgm']);
+  useCgm.setState({ userId: undefined, cursor: null, readings: [], status: null });
+  await signOut();
+}
+
 export async function signOut() {
   await supabase.auth.signOut();
   useSync.setState({ status: 'off', email: undefined, error: undefined });
