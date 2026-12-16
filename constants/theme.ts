@@ -1,53 +1,87 @@
-// remeed design tokens, derived from the monid.ai visual language:
-// white canvas, near-black ink, one electric-blue accent, hairline borders,
+// remeed design tokens.
+// Light: warm paper canvas, ink-blue text, white-ish cards with soft layered
+// shadows. Dark: deep ink-blue night instead of pure black. One electric-blue
+// accent, one warm apricot for "done" moments. Glucose ranges keep their own
+// unambiguous colours (low red, in-range green, high amber), AA on every surface.
 // Outfit for display, Inter for text, JetBrains Mono for numbers.
 
 export const light = {
-  bg: '#ffffff',
-  bgSubtle: '#fafafa',
-  bgMuted: '#f5f5f5',
-  ink: '#1e1e1e',
-  ink2: '#4d4d4d',
-  muted: '#6b6b6b',
-  line: '#ebebeb',
-  lineDefault: '#d6d6d6',
-  lineStrong: '#8a8a8a',
+  /** Page canvas (the backdrop sits on it). */
+  bg: '#f6f4ef',
+  bgSubtle: '#f1eee7',
+  bgMuted: '#ece8df',
+  /** Cards, sheets, inputs. */
+  surface: '#fffefb',
+  ink: '#171a2c',
+  ink2: '#43475a',
+  muted: '#646779',
+  line: '#e7e2d7',
+  lineDefault: '#d3ccbd',
+  lineStrong: '#8b8577',
   accent: '#0016d7',
   accentHover: '#0012b0',
   accentPress: '#000e8c',
-  accentSoft: '#e8eafd',
+  accentSoft: '#e5e8fb',
+  /** Accent used as text or an icon on a page or a card (AA). */
+  accentText: '#0016d7',
   onAccent: '#ffffff',
-  success: '#00784b',
-  successSoft: '#e6f4ee',
-  warn: '#a15c00',
-  warnSoft: '#fdf1dc',
-  danger: '#c4231b',
-  dangerSoft: '#fde8e7',
-  terminal: '#1e1e1e',
+  /** Warm secondary: done, taken, all good. Never a glucose colour. */
+  warm: '#b0431b',
+  warmSoft: '#fbe7da',
+  success: '#00754a',
+  successSoft: '#e2f2e9',
+  warn: '#975400',
+  warnSoft: '#fbeed6',
+  danger: '#c0211a',
+  dangerSoft: '#fbe5e3',
+  terminal: '#171a2c',
+  /** Behind a sheet. */
+  scrim: 'rgba(23, 26, 44, 0.38)',
+  /** Bottom bar, translucent over the content. */
+  bar: 'rgba(255, 254, 251, 0.88)',
+  shadowCard: '0px 1px 2px rgba(23, 26, 44, 0.04), 0px 6px 20px -8px rgba(23, 26, 44, 0.10)',
+  shadowRaised: '0px 2px 6px rgba(23, 26, 44, 0.06), 0px 18px 40px -12px rgba(23, 26, 44, 0.22)',
+  shadowAccent: '0px 6px 18px -4px rgba(0, 22, 215, 0.45)',
+  /** Backdrop: two soft colour fields and a faint dot grid. */
+  glowA: 'rgba(0, 22, 215, 0.07)',
+  glowB: 'rgba(224, 105, 47, 0.08)',
+  dot: 'rgba(23, 26, 44, 0.07)',
 };
 
 export const dark: typeof light = {
-  bg: '#0e0e10',
-  bgSubtle: '#141416',
-  bgMuted: '#1b1b1e',
-  ink: '#f2f2f2',
-  ink2: '#c7c7c7',
-  muted: '#8f8f8f',
-  line: '#26262a',
-  lineDefault: '#34343a',
-  lineStrong: '#6b6b72',
-  accent: '#4d5cff',
+  bg: '#0b0e1c',
+  bgSubtle: '#10142a',
+  bgMuted: '#1b2140',
+  surface: '#131830',
+  ink: '#eef0f8',
+  ink2: '#c4c8da',
+  muted: '#9095b0',
+  line: '#232946',
+  lineDefault: '#30375c',
+  lineStrong: '#676e94',
+  accent: '#4c5cff',
   accentHover: '#3d4cf0',
   accentPress: '#2f3ed9',
-  accentSoft: '#1a1f4d',
+  accentSoft: '#1c2257',
+  accentText: '#9aa4ff',
   onAccent: '#ffffff',
-  success: '#34d399',
-  successSoft: '#0f2a20',
+  warm: '#ff9c6b',
+  warmSoft: '#33201a',
+  success: '#3ad39a',
+  successSoft: '#0d2a22',
   warn: '#f5b547',
-  warnSoft: '#2d2310',
-  danger: '#ff6b61',
-  dangerSoft: '#331513',
-  terminal: '#000000',
+  warnSoft: '#2c2413',
+  danger: '#ff6f66',
+  dangerSoft: '#341619',
+  terminal: '#05070f',
+  scrim: 'rgba(3, 4, 12, 0.6)',
+  bar: 'rgba(19, 24, 48, 0.86)',
+  shadowCard: '0px 1px 0px rgba(255, 255, 255, 0.03), 0px 10px 28px -12px rgba(0, 0, 0, 0.6)',
+  shadowRaised: '0px 2px 8px rgba(0, 0, 0, 0.35), 0px 24px 48px -12px rgba(0, 0, 0, 0.7)',
+  shadowAccent: '0px 6px 20px -4px rgba(76, 92, 255, 0.55)',
+  glowA: 'rgba(76, 92, 255, 0.16)',
+  glowB: 'rgba(255, 156, 107, 0.06)',
+  dot: 'rgba(238, 240, 248, 0.05)',
 };
 
 export type Palette = typeof light;
@@ -62,9 +96,14 @@ export const font = {
   monoMedium: 'JetBrainsMono_500Medium',
 };
 
-export const radius = { sm: 4, md: 8, lg: 16, xl: 24, pill: 999 };
+/**
+ * One radius per kind of thing: sm for small marks, md for controls
+ * (buttons, inputs), lg for cards, xl for sheets, pill for chips, pills,
+ * steppers and round icon buttons.
+ */
+export const radius = { sm: 8, md: 14, lg: 20, xl: 28, pill: 999 };
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
-export const size = { tap: 48, maxContent: 1100, sidebar: 232 };
+export const size = { tap: 48, icon: 44, maxContent: 1100, sidebar: 232, bar: 64 };
 
 /** Width at which the app switches to the desktop layout (sidebar + panes). */
 export const DESKTOP_BREAKPOINT = 900;

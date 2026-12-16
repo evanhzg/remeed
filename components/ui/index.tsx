@@ -1,6 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ComponentProps, ReactNode } from 'react';
+import { type Href, router } from 'expo-router';
+import { type ComponentProps, type ReactNode, useState } from 'react';
 import {
+  Image,
+  Platform,
   Pressable,
   type PressableProps,
   ScrollView,
@@ -15,8 +18,11 @@ import {
 } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Backdrop } from '@/components/Backdrop';
 import { useColorScheme } from '@/components/useColorScheme';
 import { DESKTOP_BREAKPOINT, dark, font, light, radius, size, space, type Palette } from '@/constants/theme';
+import type { Range } from '@/lib/diabetes';
+import { tnav } from '@/lib/i18n';
 import type { Level } from '@/lib/predict';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -33,6 +39,32 @@ export function levelColors(p: Palette, level: Level) {
   if (level === 'now') return { fg: p.danger, bg: p.dangerSoft };
   if (level === 'soon') return { fg: p.warn, bg: p.warnSoft };
   return { fg: p.success, bg: p.successSoft };
+}
+
+/** Glucose range as a level: low and very high are red, high amber, in range green. */
+export function rangeLevel(range: Range): Level {
+  if (range === 'in') return 'ok';
+  if (range === 'high') return 'soon';
+  return 'now';
+}
+
+/**
+ * A toggle's state for screen readers. react-native-web ignores
+ * accessibilityState, so the web gets aria-pressed (a "toggle button, pressed")
+ * and native keeps accessibilityState.selected.
+ */
+export function pressedState(on: boolean) {
+  return { accessibilityState: { selected: on }, 'aria-pressed': on } as { accessibilityState: { selected: boolean } };
+}
+
+/** Back from a modal or a pushed screen; a deep link with no history goes to `fallback`. */
+export const goBack = (fallback: Href = '/') => (router.canGoBack() ? router.back() : router.replace(fallback));
+
+/* ---------- Icons ---------- */
+
+/** An icon glyph: decorative, so screen readers skip it (the control carries the label). */
+export function Icon(p: ComponentProps<typeof Ionicons>) {
+  return <Ionicons aria-hidden accessibilityElementsHidden importantForAccessibility="no" {...p} />;
 }
 
 /* ---------- Text ---------- */
@@ -71,10 +103,16 @@ export function Mono({ style, color, ...p }: TxtProps) {
   return <Text style={[s.mono, { color: color ?? c.ink }, style]} {...p} />;
 }
 
-/** Word highlighted like monid's hero: accent block behind white text. */
+/** A big tabular number (glucose, counts): mono, tight, one size per role. */
+export function Display({ style, color, big, ...p }: TxtProps & { big?: boolean }) {
+  const c = usePalette();
+  return <Text style={[big ? s.displayBig : s.display, { color: color ?? c.ink }, style]} {...p} />;
+}
+
+/** A word highlighted in the accent: rounded block behind white text. */
 export function Mark({ children }: { children: ReactNode }) {
   const c = usePalette();
-  return <Text style={{ backgroundColor: c.accent, color: c.onAccent }}> {children} </Text>;
+  return <Text style={{ backgroundColor: c.accent, color: c.onAccent, borderRadius: radius.sm }}> {children} </Text>;
 }
 
 /* ---------- Layout ---------- */
@@ -84,22 +122,29 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
   const insets = useSafeAreaInsets();
   const desk = useIsDesktop();
   const pad = {
-    paddingTop: insets.top + (desk ? space.xxl : space.lg),
+    paddingTop: insets.top + (desk ? space.xxl : space.md),
     paddingHorizontal: desk ? space.xxl : space.lg,
-    paddingBottom: desk ? space.xxl : 120,
+    paddingBottom: desk ? space.xxl : 128,
   };
   const inner = <View style={{ width: '100%', maxWidth: size.maxContent, alignSelf: 'center', gap: space.lg }}>{children}</View>;
-  if (!scroll) return <View style={[{ flex: 1, backgroundColor: c.bg }, pad]}>{inner}</View>;
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={pad} keyboardShouldPersistTaps="handled">
-      {inner}
-    </ScrollView>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <Backdrop />
+      {scroll ? (
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={pad} keyboardShouldPersistTaps="handled">
+          {inner}
+        </ScrollView>
+      ) : (
+        <View style={[{ flex: 1 }, pad]}>{inner}</View>
+      )}
+    </View>
   );
 }
 
+/** A raised surface: off-white on paper (ink-blue at night), soft layered shadow, hairline edge. */
 export function Card({ style, ...p }: ViewProps) {
   const c = usePalette();
-  return <View style={[s.card, { backgroundColor: c.bg, borderColor: c.line }, style]} {...p} />;
+  return <View style={[s.card, { backgroundColor: c.surface, borderColor: c.line, boxShadow: c.shadowCard }, style]} {...p} />;
 }
 
 export function Row({ style, ...p }: ViewProps) {
@@ -111,7 +156,7 @@ export function Row({ style, ...p }: ViewProps) {
 type BtnProps = PressableProps & {
   label?: string;
   icon?: IconName;
-  variant?: 'primary' | 'soft' | 'outline' | 'ghost' | 'danger';
+  variant?: 'primary' | 'soft' | 'outline' | 'ghost' | 'danger' | 'warm';
   compact?: boolean;
 };
 
@@ -120,9 +165,10 @@ export function Button({ label, icon, variant = 'primary', compact, style, ...p 
   const v = {
     primary: { bg: c.accent, press: c.accentPress, fg: c.onAccent, border: c.accent },
     soft: { bg: c.bgMuted, press: c.line, fg: c.ink, border: c.bgMuted },
-    outline: { bg: c.bg, press: c.bgMuted, fg: c.ink, border: c.lineDefault },
+    outline: { bg: c.surface, press: c.bgMuted, fg: c.ink, border: c.lineDefault },
     ghost: { bg: 'transparent', press: c.bgMuted, fg: c.ink, border: 'transparent' },
     danger: { bg: c.dangerSoft, press: c.dangerSoft, fg: c.danger, border: c.dangerSoft },
+    warm: { bg: c.warmSoft, press: c.warmSoft, fg: c.warm, border: c.warmSoft },
   }[variant];
   return (
     <Pressable
@@ -131,14 +177,35 @@ export function Button({ label, icon, variant = 'primary', compact, style, ...p 
       style={(st) => [
         s.btn,
         compact && s.btnCompact,
+        // Icon-only buttons are round, everywhere.
         !label && s.btnIcon,
-        variant === 'outline' && { borderRadius: radius.pill },
         { backgroundColor: st.pressed ? v.press : v.bg, borderColor: v.border },
+        variant === 'primary' && !p.disabled && { boxShadow: c.shadowAccent },
+        st.pressed && { transform: [{ scale: 0.98 }] },
         typeof style === 'function' ? style(st) : style,
       ]}
       {...p}>
-      {icon && <Ionicons name={icon} size={compact ? 18 : 22} color={v.fg} />}
+      {icon && <Icon name={icon} size={compact ? 18 : 22} color={v.fg} />}
       {label && <Text style={[s.btnLabel, { color: v.fg }]}>{label}</Text>}
+    </Pressable>
+  );
+}
+
+/** Round 44 px icon button on a surface: header actions, close and back. */
+export function IconButton({ icon, label, onPress, tone = 'surface' }: { icon: IconName; label: string; onPress: () => void; tone?: 'surface' | 'ghost' }) {
+  const c = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={4}
+      style={({ pressed }) => [
+        s.iconBtn,
+        tone === 'surface' && { backgroundColor: c.surface, borderColor: c.line, boxShadow: c.shadowCard },
+        pressed && { backgroundColor: c.bgMuted },
+      ]}>
+      <Icon name={icon} size={20} color={c.ink} />
     </Pressable>
   );
 }
@@ -148,15 +215,15 @@ export function Stepper({ value, unit, onMinus, onPlus }: { value: number | stri
   const c = usePalette();
   return (
     <View style={[s.stepper, { backgroundColor: c.bgMuted }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="−1" onPress={onMinus} hitSlop={6} style={({ pressed }) => [s.stepBtn, pressed && { backgroundColor: c.line }]}>
-        <Ionicons name="remove" size={22} color={c.ink} />
+      <Pressable accessibilityRole="button" accessibilityLabel="−1" onPress={onMinus} hitSlop={6} style={({ pressed }) => [s.stepBtn, { backgroundColor: pressed ? c.line : c.surface }]}>
+        <Icon name="remove" size={22} color={c.ink} />
       </Pressable>
       <View style={{ minWidth: 44, alignItems: 'center' }}>
         <Mono style={{ fontSize: 18, fontFamily: font.monoMedium }}>{value}</Mono>
         {unit ? <Mono style={{ fontSize: 10, color: c.muted }}>{unit}</Mono> : null}
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="+1" onPress={onPlus} hitSlop={6} style={({ pressed }) => [s.stepBtn, pressed && { backgroundColor: c.line }]}>
-        <Ionicons name="add" size={22} color={c.ink} />
+      <Pressable accessibilityRole="button" accessibilityLabel="+1" onPress={onPlus} hitSlop={6} style={({ pressed }) => [s.stepBtn, { backgroundColor: pressed ? c.line : c.surface }]}>
+        <Icon name="add" size={22} color={c.ink} />
       </Pressable>
     </View>
   );
@@ -171,6 +238,7 @@ export function Ring({ value, level, icon, sizePx = 52 }: { value: number; level
   return (
     <View style={{ width: sizePx, height: sizePx, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={sizePx} height={sizePx} style={StyleSheet.absoluteFill}>
+        <Circle cx={sizePx / 2} cy={sizePx / 2} r={r - stroke} fill={bg} opacity={0.6} />
         <Circle cx={sizePx / 2} cy={sizePx / 2} r={r} stroke={bg} strokeWidth={stroke} fill="none" />
         <Circle
           cx={sizePx / 2}
@@ -185,44 +253,76 @@ export function Ring({ value, level, icon, sizePx = 52 }: { value: number; level
           transform={`rotate(-90 ${sizePx / 2} ${sizePx / 2})`}
         />
       </Svg>
-      <Ionicons name={icon} size={sizePx * 0.4} color={c.ink} />
+      <Icon name={icon} size={sizePx * 0.4} color={c.ink} />
     </View>
   );
 }
 
+/** Status pill: a small dot plus the text, so the colour is never the only cue. */
 export function Pill({ text, level }: { text: string; level: Level }) {
   const c = usePalette();
   const { fg, bg } = levelColors(c, level);
   return (
     <View style={[s.pill, { backgroundColor: bg }]}>
+      <View style={[s.pillDot, { backgroundColor: fg }]} />
       <Mono style={{ color: fg, fontSize: 12 }}>{text}</Mono>
     </View>
   );
 }
 
-export function Field({ label, style, ...p }: TextInputProps & { label: string }) {
+/** The glucose range in words, coloured like the value. */
+export function RangeBadge({ range }: { range: Range }) {
+  return <Pill text={tnav.range[range]} level={rangeLevel(range)} />;
+}
+
+export function FieldLabel({ children }: { children: ReactNode }) {
   const c = usePalette();
+  return <Mono style={{ fontSize: 11, color: c.muted, textTransform: 'uppercase', letterSpacing: 1.2 }}>{children}</Mono>;
+}
+
+/** Shared look of every text input, including the browser date/time inputs. */
+export function inputLook(c: Palette, focused = false) {
+  return {
+    color: c.ink,
+    borderColor: focused ? c.accent : c.lineDefault,
+    backgroundColor: c.surface,
+    boxShadow: focused ? `0px 0px 0px 3px ${c.accentSoft}` : undefined,
+  };
+}
+
+export function Field({ label, style, onFocus, onBlur, ...p }: TextInputProps & { label: string }) {
+  const c = usePalette();
+  const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: 6, flex: 1, minWidth: 140 }}>
-      <Mono style={{ fontSize: 11, color: c.muted, textTransform: 'uppercase', letterSpacing: 1 }}>{label}</Mono>
+      <FieldLabel>{label}</FieldLabel>
       <TextInput
         placeholderTextColor={c.muted}
         // The visible label is a separate text: name the input for screen readers too.
         accessibilityLabel={label}
-        style={[s.input, { color: c.ink, borderColor: c.lineDefault, backgroundColor: c.bg }, style]}
+        onFocus={(e) => {
+          setFocused(true);
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          onBlur?.(e);
+        }}
+        style={[s.input, inputLook(c, focused), Platform.OS === 'web' && ({ outlineStyle: 'none' } as object), style]}
         {...p}
       />
     </View>
   );
 }
 
+/** Small section label: optional accent number, then the name in spaced capitals. */
 export function Eyebrow({ n, children }: { n?: string; children: ReactNode }) {
   const c = usePalette();
   return (
-    <Mono style={{ fontSize: 12, color: c.muted, letterSpacing: 2, textTransform: 'uppercase' }}>
-      {n ? `${n}  ` : ''}
-      {children}
-    </Mono>
+    <Row style={{ gap: space.sm }}>
+      {n ? <Mono style={[s.eyebrow, { color: c.accentText }]}>{n}</Mono> : <View style={[s.eyebrowDot, { backgroundColor: c.accentText }]} />}
+      <Mono style={[s.eyebrow, { color: c.muted }]}>{children}</Mono>
+    </Row>
   );
 }
 
@@ -230,7 +330,9 @@ export function Empty({ icon, title, hint, action }: { icon: IconName; title: st
   const c = usePalette();
   return (
     <Card style={{ alignItems: 'center', paddingVertical: space.xxl, gap: space.md }}>
-      <Ionicons name={icon} size={36} color={c.accent} />
+      <View style={[s.emptyIcon, { backgroundColor: c.accentSoft }]}>
+        <Icon name={icon} size={28} color={c.accentText} />
+      </View>
       <H2 style={{ textAlign: 'center' }}>{title}</H2>
       {hint ? <Muted style={{ textAlign: 'center' }}>{hint}</Muted> : null}
       {action}
@@ -238,11 +340,70 @@ export function Empty({ icon, title, hint, action }: { icon: IconName; title: st
   );
 }
 
+/* ---------- Headers ---------- */
+
+/** The settings avatar: remeed's face in a round surface. */
+function Avatar() {
+  const c = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={tnav.settings}
+      onPress={() => router.push('/settings' as Href)}
+      hitSlop={4}
+      style={({ pressed }) => [s.iconBtn, { backgroundColor: pressed ? c.bgMuted : c.surface, borderColor: c.line, boxShadow: c.shadowCard }]}>
+      <Image source={require('@/assets/images/logo-face.png')} aria-hidden style={{ width: 30, height: 30, tintColor: c.ink }} />
+    </Pressable>
+  );
+}
+
+/**
+ * Top bar of a tab: optional eyebrow (a date, a count), the title, then the
+ * screen's own actions, the circle of people and the settings avatar.
+ */
+export function TopBar({ title, eyebrow, actions }: { title: string; eyebrow?: string; actions?: ReactNode }) {
+  const c = usePalette();
+  const desk = useIsDesktop();
+  return (
+    <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end', minHeight: 56 }}>
+      <View style={{ flex: 1, gap: 2 }}>
+        {eyebrow ? <Mono style={{ color: c.muted, fontSize: 13 }}>{eyebrow}</Mono> : null}
+        <Title numberOfLines={1} style={{ fontSize: desk ? 40 : 30, lineHeight: desk ? 46 : 36 }}>
+          {title}
+        </Title>
+      </View>
+      <Row style={{ gap: space.sm }}>
+        {actions}
+        <IconButton icon="people-outline" label={tnav.circle} onPress={() => router.push('/circle' as Href)} />
+        <Avatar />
+      </Row>
+    </Row>
+  );
+}
+
+/**
+ * Header of a modal or pushed screen: one round close (×) or back (‹) button
+ * on the left, the title, and an optional action on the right.
+ */
+export function PageHeader({ title, onClose, back, right }: { title?: string; onClose: () => void; back?: boolean; right?: ReactNode }) {
+  return (
+    <View style={{ gap: space.md }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <IconButton icon={back ? 'chevron-back' : 'close'} label={back ? tnav.back : tnav.close} onPress={onClose} />
+        {right}
+      </Row>
+      {title ? <Title style={{ fontSize: 28, lineHeight: 34 }}>{title}</Title> : null}
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
-  title: { fontFamily: font.displayHeavy, letterSpacing: -1.5 },
+  title: { fontFamily: font.displayHeavy, letterSpacing: -1.2 },
   h2: { fontFamily: font.display, fontSize: 22, letterSpacing: -0.6 },
   body: { fontFamily: font.text, fontSize: 16, lineHeight: 22 },
   mono: { fontFamily: font.mono, fontSize: 14 },
+  display: { fontFamily: font.monoMedium, fontSize: 22, letterSpacing: -0.5 },
+  displayBig: { fontFamily: font.monoMedium, fontSize: 68, lineHeight: 74, letterSpacing: -3 },
   card: { borderWidth: 1, borderRadius: radius.lg, padding: space.lg },
   btn: {
     minHeight: size.tap,
@@ -255,10 +416,23 @@ const s = StyleSheet.create({
     gap: space.sm,
   },
   btnCompact: { minHeight: size.tap, paddingHorizontal: space.md },
-  btnIcon: { paddingHorizontal: 0, width: size.tap },
+  btnIcon: { paddingHorizontal: 0, width: size.tap, borderRadius: radius.pill },
   btnLabel: { fontFamily: font.textMedium, fontSize: 16 },
-  stepper: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.pill, padding: 4 },
+  iconBtn: {
+    width: size.icon,
+    height: size.icon,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepper: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.pill, padding: 4, gap: 2 },
   stepBtn: { width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, alignSelf: 'flex-start' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, alignSelf: 'flex-start' },
+  pillDot: { width: 6, height: 6, borderRadius: 3 },
   input: { borderWidth: 1, borderRadius: radius.md, minHeight: size.tap, paddingHorizontal: space.md, fontFamily: font.text, fontSize: 16 },
+  eyebrow: { fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase' },
+  eyebrowDot: { width: 5, height: 5, borderRadius: 3 },
+  emptyIcon: { width: 56, height: 56, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
 });
