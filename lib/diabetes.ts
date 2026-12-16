@@ -15,6 +15,10 @@ export type Entry = {
   insulin?: InsulinType;
   tag?: Tag;
   note?: string;
+  /** Imported from the pump through CareLink; absent for what was typed in. */
+  source?: 'pump';
+  /** Delivered by the pump on its own (SmartGuard): auto-correction or auto basal. */
+  auto?: boolean;
 };
 
 export type Settings = {
@@ -106,6 +110,19 @@ export function latest(entries: Entry[], kind: Kind, insulin?: InsulinType): Ent
   return newestFirst(entries).find((e) => e.kind === kind && (!insulin || e.insulin === insulin));
 }
 
+export const PUMP_MATCH_MS = 15 * 60_000;
+
+/**
+ * The pump entry that what is being typed may repeat: same kind (and insulin type),
+ * within 15 minutes of `at`, closest first. What the pump delivered on its own never counts.
+ */
+export function pumpMatch(entries: Entry[], kind: Kind, at: number, insulin?: InsulinType): Entry | undefined {
+  const gap = (e: Entry) => Math.abs(time(e) - at);
+  return entries
+    .filter((e) => e.source === 'pump' && !e.auto && e.kind === kind && (!insulin || e.insulin === insulin) && gap(e) <= PUMP_MATCH_MS)
+    .sort((a, b) => gap(a) - gap(b))[0];
+}
+
 export type Trend = 'upFast' | 'up' | 'flat' | 'down' | 'downFast';
 
 /** Compared with the previous reading, if there is one less than 3 h older. */
@@ -138,6 +155,9 @@ export type DaySummary = {
   avg?: number;
   min?: number;
   max?: number;
+  /** The parts of `rapid` and `basal` the pump delivered on its own, when there are any. */
+  autoRapid?: number;
+  autoBasal?: number;
 };
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -146,7 +166,11 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 export function summarize(entries: Entry[]): DaySummary {
   const values = (f: (e: Entry) => boolean) => entries.filter(f).map((e) => e.value);
   const g = values((e) => e.kind === 'glucose');
+  const autoRapid = round1(sum(values((e) => !!e.auto && e.kind === 'insulin' && e.insulin !== 'basal')));
+  const autoBasal = round1(sum(values((e) => !!e.auto && e.kind === 'insulin' && e.insulin === 'basal')));
   return {
+    ...(autoRapid ? { autoRapid } : {}),
+    ...(autoBasal ? { autoBasal } : {}),
     rapid: round1(sum(values((e) => e.kind === 'insulin' && e.insulin !== 'basal'))),
     basal: round1(sum(values((e) => e.kind === 'insulin' && e.insulin === 'basal'))),
     carbs: round1(sum(values((e) => e.kind === 'carbs'))),

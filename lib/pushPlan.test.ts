@@ -38,6 +38,12 @@ describe('basal', () => {
     expect(planPushes(input({ reminders: [basal], entries: [e] }))).toEqual([]);
   });
 
+  it('counts the pump auto basal of the day as done, not yesterday’s', () => {
+    const auto = (iso: string): Entry => ({ id: iso, at: new Date(paris(iso)).toISOString(), kind: 'insulin', insulin: 'basal', value: 0.05, source: 'pump', auto: true });
+    expect(planPushes(input({ reminders: [basal], entries: [auto('2026-12-15T20:55:00')] }))).toEqual([]);
+    expect(planPushes(input({ reminders: [basal], entries: [auto('2026-12-14T23:55:00')] }))).toHaveLength(1);
+  });
+
   it('gives up 3 hours after the time', () => {
     expect(planPushes(input({ reminders: [basal], now: paris('2026-12-16T00:30:00') }))).toEqual([]);
   });
