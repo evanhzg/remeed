@@ -1,0 +1,98 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Linking } from 'react-native';
+import { Button, Card, Eyebrow, Field, Muted, Row } from '@/components/ui';
+import { space } from '@/constants/theme';
+import { t, twidget } from '@/lib/i18n';
+import { useSync } from '@/lib/sync';
+import { listWidgets, newWidget, registerWidget, revokeWidgets, type WidgetInfo } from '@/lib/widget';
+
+const SCRIPTABLE = 'https://apps.apple.com/app/scriptable/id1405459188';
+
+/** Réglages: make a Scriptable widget for the iPhone home screen, and revoke them. */
+export function WidgetCard() {
+  const signedIn = useSync((s) => s.status !== 'off');
+  const [list, setList] = useState<WidgetInfo[]>([]);
+  const [script, setScript] = useState('');
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const refresh = useCallback(() => {
+    listWidgets().then(setList, () => setList([]));
+  }, []);
+  useEffect(() => {
+    if (signedIn) refresh();
+  }, [signedIn, refresh]);
+
+  const create = () => {
+    setNote('');
+    const w = newWidget();
+    setScript(w.script);
+    // Copy inside the tap (iOS refuses the clipboard after an await), save right after.
+    navigator.clipboard?.writeText(w.script).then(
+      () => setCopied(true),
+      () => setCopied(false),
+    ) ?? setCopied(false);
+    setBusy(true);
+    registerWidget(w.token)
+      .then(refresh, () => {
+        setScript('');
+        setCopied(null);
+        setNote(twidget.error);
+      })
+      .finally(() => setBusy(false));
+  };
+
+  const revoke = async () => {
+    if (!window.confirm(twidget.revokeConfirm)) return;
+    setBusy(true);
+    try {
+      await revokeWidgets();
+      setScript('');
+      setCopied(null);
+      refresh();
+    } catch {
+      setNote(twidget.error);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const last = list.map((w) => w.last_used_at).filter(Boolean).sort().pop();
+  const minutes = last ? Math.max(0, Math.floor((Date.now() - Date.parse(last)) / 60_000)) : null;
+
+  return (
+    <Card style={{ gap: space.md }}>
+      <Eyebrow>{twidget.title}</Eyebrow>
+      <Muted>{twidget.intro}</Muted>
+      {!signedIn ? (
+        <Muted>{twidget.signInFirst}</Muted>
+      ) : (
+        <>
+          {list.length ? <Muted>{`${twidget.active(list.length)}${minutes !== null ? ` · ${twidget.lastUsed(t.ago(minutes))}` : ''}`}</Muted> : null}
+          <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+            <Button icon="apps-outline" label={twidget.create} disabled={busy} onPress={create} />
+            <Button variant="ghost" icon="open-outline" label={twidget.openStore} onPress={() => Linking.openURL(SCRIPTABLE)} />
+          </Row>
+          {script ? (
+            <>
+              <Muted>{copied ? twidget.copied : twidget.notCopied}</Muted>
+              {twidget.steps.map((s) => (
+                <Muted key={s}>{s}</Muted>
+              ))}
+              <Muted style={{ fontSize: 13 }}>{twidget.tap}</Muted>
+              {copied === false ? <Field label={twidget.script} value={script} editable={false} multiline selectTextOnFocus style={{ height: 120, fontSize: 12 }} /> : null}
+              <Muted style={{ fontSize: 13 }}>{twidget.private}</Muted>
+            </>
+          ) : null}
+          {list.length ? (
+            <Row>
+              <Button variant="soft" icon="trash-outline" label={twidget.revoke} disabled={busy} onPress={revoke} />
+            </Row>
+          ) : null}
+        </>
+      )}
+      {note ? <Muted>{note}</Muted> : null}
+    </Card>
+  );
+}
