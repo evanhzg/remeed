@@ -36,19 +36,27 @@ async function send(sub: Sub, p: Push): Promise<boolean> {
 }
 
 async function load(userId: string) {
-  const since = new Date(Date.now() - 2 * 86_400_000).toISOString();
-  const [rest, entries] = await Promise.all([
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const since = ago(2);
+  const [rest, entries, insulin, restocks] = await Promise.all([
     db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).in('store', ['reminder', 'item', 'settings']),
     db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).eq('store', 'entry').gte('data->>at', since),
+    // Older insulin doses only: stock usage is averaged over 14 days of the log.
+    db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).eq('store', 'entry').eq('data->>kind', 'insulin').gte('data->>at', ago(15)).lt('data->>at', since),
+    // Newest first (a move's `at` is epoch ms, always 13 digits, so text order works).
+    db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).eq('store', 'move').eq('data->>reason', 'restock').order('data->>at', { ascending: false }).limit(1000),
   ]);
   if (rest.error) throw rest.error;
   if (entries.error) throw entries.error;
-  const all = [...(rest.data as Rec[]), ...(entries.data as Rec[])];
+  if (insulin.error) throw insulin.error;
+  if (restocks.error) throw restocks.error;
+  const all = [rest, entries, insulin, restocks].flatMap((r) => r.data as Rec[]);
   const of = (store: string) => all.filter((r) => r.store === store).map((r) => r.data);
   return {
     reminders: of('reminder'),
     items: of('item'),
     entries: of('entry'),
+    moves: of('move'),
     settings: all.find((r) => r.store === 'settings' && r.id === 'diabetes')?.data,
   };
 }

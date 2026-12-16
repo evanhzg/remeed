@@ -4,9 +4,11 @@ import { Pressable, View } from 'react-native';
 import { GlucosePanel } from '@/components/GlucosePanel';
 import { TodayReminders } from '@/components/TodayReminders';
 import { ItemCard } from '@/components/ItemCard';
+import { Upcoming, upcomingLines } from '@/components/Upcoming';
 import { Button, Empty, Eyebrow, Mark, Mono, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
 import { Logo } from '@/components/Logo';
 import { size, space } from '@/constants/theme';
+import { useDiabetes } from '@/lib/diabetesStore';
 import { isFr, t } from '@/lib/i18n';
 import { sortByUrgency, status } from '@/lib/predict';
 import { useStore } from '@/lib/store';
@@ -23,7 +25,10 @@ export default function Today() {
   }, [items]);
 
   const date = new Date().toLocaleDateString(isFr ? 'fr-FR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-  const count = now.length + soon.length;
+  const entries = useDiabetes((s) => s.entries);
+  const listed = new Set([...now, ...soon].map((i) => i.id));
+  const upcoming = upcomingLines(items, entries, listed);
+  const count = new Set([...listed, ...upcoming.map((l) => l.item.id)]).size;
 
   return (
     <Screen>
@@ -63,6 +68,7 @@ export default function Today() {
           {soon.map((i) => <ItemCard key={i.id} item={i} />)}
         </View>
       )}
+      <Upcoming lines={upcoming} />
     </Screen>
   );
 }

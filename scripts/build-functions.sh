@@ -11,5 +11,5 @@ copy() {
     sed -E "s#from '\./([A-Za-z]+)'#from './\1.ts'#g" "lib/$f.ts" > "$out/$f.ts"
   done
 }
-copy push pushPlan reminders diabetes predict
+copy push pushPlan upcoming itemTypes reminders diabetes predict
 copy carelink carelinkParse

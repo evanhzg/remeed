@@ -862,3 +862,9 @@ const titFr: typeof titEn = {
 };
 
 export const tit = isFr ? titFr : titEn;
+
+/* ---------- Coming up (Today) ---------- */
+
+const upEn = { title: 'Coming up' };
+const upFr: typeof upEn = { title: 'À prévoir' };
+export const tup = isFr ? upFr : upEn;
