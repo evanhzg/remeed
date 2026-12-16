@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking } from 'react-native';
 import { Button, Card, Eyebrow, Field, Muted, Row } from '@/components/ui';
 import { space } from '@/constants/theme';
-import { t, twidget } from '@/lib/i18n';
+import { t, twidget, twidgetSizes } from '@/lib/i18n';
 import { useSync } from '@/lib/sync';
 import { listWidgets, newWidget, registerWidget, revokeWidgets, type WidgetInfo } from '@/lib/widget';
 
@@ -70,6 +70,7 @@ export function WidgetCard() {
       ) : (
         <>
           {list.length ? <Muted>{`${twidget.active(list.length)}${minutes !== null ? ` · ${twidget.lastUsed(t.ago(minutes))}` : ''}`}</Muted> : null}
+          {list.length && !script ? <Muted style={{ fontSize: 13 }}>{twidgetSizes.replace}</Muted> : null}
           <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
             <Button icon="apps-outline" label={twidget.create} disabled={busy} onPress={create} />
             <Button variant="ghost" icon="open-outline" label={twidget.openStore} onPress={() => Linking.openURL(SCRIPTABLE)} />
@@ -77,7 +78,7 @@ export function WidgetCard() {
           {script ? (
             <>
               <Muted>{copied ? twidget.copied : twidget.notCopied}</Muted>
-              {twidget.steps.map((s) => (
+              {twidgetSizes.steps.map((s) => (
                 <Muted key={s}>{s}</Muted>
               ))}
               <Muted style={{ fontSize: 13 }}>{twidget.tap}</Muted>

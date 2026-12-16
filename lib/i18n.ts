@@ -1451,3 +1451,27 @@ const homeFr: typeof homeEn = {
 };
 
 export const th = isFr ? homeFr : homeEn;
+
+/* ---------- Widget redesign: large size, and replacing an old script ---------- */
+
+const widgetSizesEn = {
+  steps: [
+    '1. Install Scriptable (free) from the App Store.',
+    '2. In Scriptable, tap +, paste the script, and name it remeed. Already have it? Replace all of the old script.',
+    '3. On the home screen, press and hold → Edit → Add widget → Scriptable, choose small, medium or large, then add it.',
+    '4. Press and hold the new widget → Edit widget → Script: remeed.',
+  ],
+  replace: 'New look: create a widget again and replace the script in Scriptable.',
+};
+
+const widgetSizesFr: typeof widgetSizesEn = {
+  steps: [
+    "1. Installez Scriptable (gratuit) depuis l'App Store.",
+    "2. Dans Scriptable, touchez +, collez le script et nommez-le remeed. Déjà installé ? Remplacez tout l'ancien script.",
+    "3. Sur l'écran d'accueil, appui long → Modifier → Ajouter un widget → Scriptable, taille petite, moyenne ou grande, puis ajoutez-le.",
+    '4. Appui long sur le nouveau widget → Modifier le widget → Script : remeed.',
+  ],
+  replace: 'Nouveau design : recréez un widget et remplacez le script dans Scriptable.',
+};
+
+export const twidgetSizes = isFr ? widgetSizesFr : widgetSizesEn;

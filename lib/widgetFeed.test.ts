@@ -70,3 +70,34 @@ describe('pump', () => {
     expect(buildFeed(input({})).pump).toBeNull();
   });
 });
+
+describe('sparkline', () => {
+  it('keeps the last 3 h, one point per 5 minutes, 36 at most, oldest first', () => {
+    const readings = Array.from({ length: 300 }, (_, i) => ({ id: `r${i}`, at: new Date(NOW - i * 60_000).toISOString(), value: 100 + (i % 50) }));
+    const spark = buildFeed(input({ readings })).spark!;
+    expect(spark).toHaveLength(36);
+    expect(spark[0][0]).toBeGreaterThan(170);
+    expect(spark[35][0]).toBeLessThan(5);
+    expect(spark.every((p) => p[0] < 180)).toBe(true);
+  });
+
+  it('does not call an hour-old sensor reading current, but still draws it', () => {
+    const f = buildFeed(input({ readings: [reading('2026-12-16T17:00:00', 130)] }));
+    expect(f.glucose).toBeNull();
+    expect(f.spark).toEqual([[60, 130]]);
+    expect(f.target).toEqual([70, 180]);
+  });
+});
+
+describe('goal steps', () => {
+  it('lists up to three steps due today or late, not done, of active goals', () => {
+    const goal = { id: 'g', title: 'Courir', accent: 'blue' as const, createdAt: 1, updatedAt: 1 };
+    const step = (id: string, due: string | undefined, extra = {}) => ({ id, goalId: 'g', title: id, kind: 'check' as const, due, createdAt: 1, updatedAt: 1, ...extra });
+    const steps = [step('today', '2026-12-16'), step('late', '2026-12-10'), step('tomorrow', '2026-12-17'), step('done', '2026-12-16', { done: true }), step('undated', undefined)];
+    expect(buildFeed(input({ goals: [goal], steps })).steps).toEqual([
+      { title: 'late', late: true },
+      { title: 'today', late: false },
+    ]);
+    expect(buildFeed(input({ goals: [{ ...goal, archived: true }], steps })).steps).toEqual([]);
+  });
+});
