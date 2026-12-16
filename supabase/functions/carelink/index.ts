@@ -3,10 +3,11 @@
 //   (PKCE); {action:'finish', redirect} exchanges the pasted redirect for tokens;
 //   {action:'disconnect'} forgets them.
 // - Every 5 minutes (pg_cron, x-cron-secret): refreshes tokens, reads the pump
-//   and sensor, and writes readings as 'cgm' records plus a
-//   'settings/carelink' status record. Tokens stay in carelink_links (service only).
+//   and sensor, and writes readings as 'cgm' records, the pump's meals, doses
+//   and fingersticks as 'entry' records, plus a 'settings/carelink' status record. Tokens stay in carelink_links (service only).
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { type CarelinkStatus, parseReadings, parseRedirect, parseStatus } from './_shared/carelinkParse.ts';
+import { type CarelinkStatus, parseEvents, parseReadings, parseRedirect, parseStatus, withoutManual } from './_shared/carelinkParse.ts';
+import type { Entry } from './_shared/diabetes.ts';
 
 const DISCOVERY = 'https://clcloud.minimed.eu/connect/carepartner/v13/discover/android/3.6';
 const UA = 'Dalvik/2.1.0 (Linux; U; Android 10; Nexus 5X Build/QQ3A.200805.001)';
@@ -140,7 +141,37 @@ async function writeStatus(userId: string, s: Partial<CarelinkStatus>) {
   if (error) throw error;
 }
 
-/** One poll for one account: new readings become 'cgm' records. */
+/**
+ * The pump's events of the last 48 h become log entries. Existing ids are never
+ * overwritten: an entry edited or deleted on the phone (a tombstone) stays so.
+ */
+async function writeEvents(userId: string, body: unknown, tz: string, now: number) {
+  const events = parseEvents(body, tz, now).filter((e) => Date.parse(e.at) >= now - 48 * 3_600_000);
+  if (!events.length) return;
+  const { data, error: readError } = await db
+    .from('records')
+    .select('data')
+    .eq('user_id', userId)
+    .eq('store', 'entry')
+    .eq('deleted', false)
+    .is('data->>source', null)
+    .gte('data->>at', new Date(now - 49 * 3_600_000).toISOString());
+  if (readError) throw readError;
+  const rows = withoutManual(events, data.map((r) => r.data as Entry)).map((e) => ({
+    user_id: userId,
+    store: 'entry',
+    id: e.id,
+    data: e,
+    deleted: false,
+    updated_at: new Date(now).toISOString(),
+  }));
+  for (let i = 0; i < rows.length; i += 200) {
+    const { error } = await db.from('records').upsert(rows.slice(i, i + 200), { onConflict: 'user_id,store,id', ignoreDuplicates: true });
+    if (error) throw error;
+  }
+}
+
+/** One poll for one account: new readings become 'cgm' records, pump events 'entry' records. */
 async function poll(link: Link) {
   const now = Date.now();
   const body = await readPump(link);
@@ -162,6 +193,7 @@ async function poll(link: Link) {
     );
     if (error) throw error;
   }
+  await writeEvents(link.user_id, body, link.tz, now);
   const status = parseStatus(body, readings, now);
   await writeStatus(link.user_id, status);
   const last = readings[readings.length - 1]?.at ?? link.last_reading_at;
