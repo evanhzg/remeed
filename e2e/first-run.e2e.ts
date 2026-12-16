@@ -10,8 +10,8 @@ test('empty screens render on a first visit', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Stock' })).toBeVisible();
   await expect(page.getByText('Aucun article.')).toBeVisible();
 
-  await tab(page, 'Rappels').tap();
-  await expect(page.getByRole('heading', { name: 'Rappels' })).toBeVisible();
+  await tab(page, 'Plan').tap();
+  await expect(page.getByRole('heading', { name: 'Plan' })).toBeVisible();
   await expect(page.getByText('Suggestions')).toBeVisible();
 
   await tab(page, 'Suivi').tap();

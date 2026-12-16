@@ -1,11 +1,11 @@
-import { type Href, router, useLocalSearchParams } from 'expo-router';
+import { type Href, useLocalSearchParams } from 'expo-router';
 import { createElement, useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BolusSuggestion } from '@/components/BolusSuggestion';
 import { Chip, clock } from '@/components/diabetes';
 import { MealsRow } from '@/components/Meals';
-import { Body, Button, Card, Eyebrow, Field, H2, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
+import { Body, Button, Card, Eyebrow, Field, goBack, H2, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
 import { useKeyboardInset } from '@/components/useKeyboardInset';
 import { font, radius, size, space } from '@/constants/theme';
 import {
@@ -27,8 +27,9 @@ import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
 import { num, t, tpump } from '@/lib/i18n';
 import { addPortions, type Option, type Pick, round1 } from '@/lib/meals';
 import { useMeals } from '@/lib/mealsStore';
+import { type LogFocus, logPreset } from '@/lib/quickAdd';
 
-const close = () => (router.canGoBack() ? router.back() : router.replace('/' as Href));
+const close = () => goBack('/' as Href);
 const OFFSETS = [
   { min: 0, label: t.nowChip },
   { min: 15, label: '−15 min' },
@@ -37,15 +38,15 @@ const OFFSETS = [
 ];
 
 export default function Log() {
-  const { id, insulin } = useLocalSearchParams<{ id?: string; insulin?: string }>();
-  const preset = insulin === 'basal' || insulin === 'rapid' ? insulin : undefined;
+  const { id, insulin, focus: focusParam } = useLocalSearchParams<{ id?: string; insulin?: string; focus?: string }>();
+  const { insulin: preset, focus } = logPreset({ insulin, focus: focusParam });
   const ready = useDiabetesReady();
   const entry = useDiabetes((s) => s.entries.find((e) => e.id === id));
   if (!ready) return null;
-  return <LogForm key={entry?.id ?? `new-${preset ?? ''}`} entry={entry} preset={preset} />;
+  return <LogForm key={entry?.id ?? `new-${preset ?? ''}-${focus}`} entry={entry} preset={preset} focus={focus} />;
 }
 
-function LogForm({ entry, preset }: { entry?: Entry; preset?: InsulinType }) {
+function LogForm({ entry, preset, focus }: { entry?: Entry; preset?: InsulinType; focus: LogFocus }) {
   const c = usePalette();
   const settings = useDiabetes((s) => s.settings);
   const bolusOn = useDiabetes((s) => s.bolus.enabled);
@@ -157,19 +158,16 @@ function LogForm({ entry, preset }: { entry?: Entry; preset?: InsulinType }) {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={{ flex: 1, backgroundColor: c.bg }}>
       <Screen>
-        <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
-          <Button variant="ghost" icon="close" accessibilityLabel={t.close} onPress={close} />
-          <Title style={{ flex: 1, fontSize: 28, lineHeight: 34 }}>{entry ? t.editLog : t.newLog}</Title>
-        </Row>
+        <PageHeader title={entry ? t.editLog : t.newLog} onClose={close} />
 
         {show('glucose') && (
           <Row>
-            <Field label={`${t.glucose} (${settings.unit})`} value={glucose} onChangeText={setGlucose} inputMode="decimal" autoFocus={!entry && preset !== 'basal'} onSubmitEditing={save} style={big} />
+            <Field label={`${t.glucose} (${settings.unit})`} value={glucose} onChangeText={setGlucose} inputMode="decimal" autoFocus={!entry && focus === 'glucose'} onSubmitEditing={save} style={big} />
           </Row>
         )}
         <Row style={{ alignItems: 'flex-end' }}>
-          {show('carbs') && <Field label={`${t.carbs} (g)`} value={carbs} onChangeText={typeCarbs} inputMode="decimal" onSubmitEditing={save} style={big} />}
-          {show('insulin') && <Field label={`${t.insulin} (U)`} value={units} onChangeText={setUnits} inputMode="decimal" autoFocus={!entry && preset === 'basal'} onSubmitEditing={save} style={big} />}
+          {show('carbs') && <Field label={`${t.carbs} (g)`} value={carbs} onChangeText={typeCarbs} inputMode="decimal" autoFocus={!entry && focus === 'carbs'} onSubmitEditing={save} style={big} />}
+          {show('insulin') && <Field label={`${t.insulin} (U)`} value={units} onChangeText={setUnits} inputMode="decimal" autoFocus={!entry && focus === 'insulin'} onSubmitEditing={save} style={big} />}
         </Row>
         {show('carbs') && <MealsRow picks={picks} onAdd={addMealPortions} />}
         {suggest && (
@@ -249,6 +247,7 @@ function LogForm({ entry, preset }: { entry?: Entry; preset?: InsulinType }) {
           marginBottom: keyboard,
           borderTopWidth: 1,
           borderTopColor: c.line,
+          backgroundColor: c.bar,
         }}>
         <View style={{ width: '100%', maxWidth: size.maxContent, alignSelf: 'center' }}>
           <Button icon="checkmark" label={t.save} onPress={save} disabled={!canSave} style={{ opacity: canSave ? 1 : 0.4 }} />
@@ -278,7 +277,7 @@ function TimePicker({ value, onChange }: { value: Date; onChange: (d: Date) => v
         padding: `0 ${space.md}px`,
         borderRadius: radius.md,
         border: `1px solid ${c.lineDefault}`,
-        background: c.bg,
+        background: c.surface,
         color: c.ink,
         fontSize: 16,
         fontFamily: font.text,
