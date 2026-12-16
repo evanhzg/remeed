@@ -120,6 +120,25 @@ Effort = the `/effort` level to run that step at. Size: S < ½ day, M ≈ 1–2 
 4. **M4, "Widgets" (17–20, 25):** offline, Android and iOS widgets, release.
 5. **M5, "Harden" (22–24):** tests, security, GDPR.
 
+## 5b. Goals and steps (next)
+
+A sober **Objectifs** view in Plan, next to Rappels and Listes: goals broken into steps you can tick, slide or count. It keeps the app's look: one card per goal, a thin progress bar, color only as a small accent.
+
+- **Goal:** title, optional note, one of 6 muted accent colors, priority (none, low, normal, high), optional target date, archived once done. The list is sorted by priority, then by date.
+- **Step kinds:**
+  - **checkbox:** done or not;
+  - **stepped slider:** 2 to 10 named stops, such as "not started, drafted, sent, answered";
+  - **counter toward a target:** for example 3/8 walks;
+  - **number toward a target, with a unit:** for example 4.5/10 km.
+  
+  Each step can have a note, a due date, a priority and a reminder.
+- **Postpone, in one tap:** tomorrow, this weekend, next week, or a date you pick. "Someday" removes the date. The step keeps how many times it was pushed back, shown quietly after 3.
+- **Progress:** each step counts as a share between 0 and 1, and a goal shows the average of its steps. Steps can be reordered.
+- **Reminders:** a step with a due date and its reminder on sends a push at 9:00 on that day (the existing push job).
+- **Sync and data:**
+  - the records stores `goal` and `step`, private in v1, with sharing to the circle and a chat thread later;
+  - the sync guard is extended so older app versions can't delete them.
+
 ## 6. Risks and limits to know now
 - **iOS for free:** native widgets mean re-signing every 7 days. The Scriptable + PWA route is the zero-cost path.
 - **Proton:** no true 2-way sync until Proton offers an API.
