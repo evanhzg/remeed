@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addDays, dayIn, daysBetween, dueState, dueSteps, type Goal, goalProgress, isDay, nextDue, parseAmount, parseStops, postponeDay, postponePatch,
+  addDays, dayIn, daysBetween, dueState, dueSteps, type Goal, goalProgress, isDay, nextDue, parseAmount, parseStepLines, parseStops, postponeDay, postponePatch,
   sortGoals, type Step, stepProgress, stepsOf, stepsToRemind, weekday, withDone,
 } from './goals';
 
@@ -192,9 +192,9 @@ describe('due', () => {
 
 describe('editing', () => {
   it('reads named stops', () => {
-    expect(parseStops('à faire, brouillon ,envoyé;répondu')).toEqual(['à faire', 'brouillon', 'envoyé', 'répondu']);
+    expect(parseStops('à faire\n brouillon \n\nenvoyé, relu\nrépondu')).toEqual(['à faire', 'brouillon', 'envoyé, relu', 'répondu']);
     expect(parseStops('seul')).toBeUndefined();
-    expect(parseStops('1,2,3,4,5,6,7,8,9,10,11,12')).toHaveLength(10);
+    expect(parseStops('1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12')).toHaveLength(10);
   });
 
   it('reads amounts with a comma or a dot', () => {
@@ -203,5 +203,13 @@ describe('editing', () => {
     expect(parseAmount('')).toBeUndefined();
     expect(parseAmount('-1')).toBeUndefined();
     expect(parseAmount('abc')).toBeUndefined();
+  });
+});
+
+describe('parseStepLines', () => {
+  it('takes one step per line, trimmed, without empty lines, commas kept, 50 at most', () => {
+    expect(parseStepLines(' Lait, œufs \r\n\n   \nPain\n')).toEqual(['Lait, œufs', 'Pain']);
+    expect(parseStepLines('')).toEqual([]);
+    expect(parseStepLines(Array.from({ length: 60 }, (_, i) => `s${i}`).join('\n'))).toHaveLength(50);
   });
 });

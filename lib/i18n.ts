@@ -1081,10 +1081,10 @@ const circleEn = {
   role: 'They can',
   viewer: 'See',
   editor: 'See and add',
-  editorHint: 'Add reminders, stock and list items; never change your diabetes log.',
+  editorHint: 'Add reminders, stock and list items, tick shared goal steps; never change your diabetes log.',
   whatShared: 'What they see',
-  scopes: { diabetes: 'Diabetes (glucose, insulin)', reminders: 'Reminders and appointments', stock: 'Stock', lists: 'Lists' },
-  scopeShort: { diabetes: 'Diabetes', reminders: 'Reminders', stock: 'Stock', lists: 'Lists' },
+  scopes: { diabetes: 'Diabetes (glucose, insulin)', reminders: 'Reminders and appointments', stock: 'Stock', lists: 'Lists', goals: 'Shared goals' },
+  scopeShort: { diabetes: 'Diabetes', reminders: 'Reminders', stock: 'Stock', lists: 'Lists', goals: 'Goals' },
   createLink: 'Create the link',
   linkHint: 'Works once, for 7 days. Send it only to that person.',
   share: 'Share the link',
@@ -1186,10 +1186,10 @@ const circleFr: typeof circleEn = {
   role: 'Cette personne peut',
   viewer: 'Voir',
   editor: 'Voir et ajouter',
-  editorHint: 'Ajouter des rappels, du stock et des éléments de liste ; jamais modifier votre suivi diabète.',
+  editorHint: 'Ajouter des rappels, du stock et des éléments de liste, cocher les étapes d’objectifs partagés ; jamais modifier votre suivi diabète.',
   whatShared: "Ce qu'elle voit",
-  scopes: { diabetes: 'Diabète (glycémie, insuline)', reminders: 'Rappels et rendez-vous', stock: 'Stock', lists: 'Listes' },
-  scopeShort: { diabetes: 'Diabète', reminders: 'Rappels', stock: 'Stock', lists: 'Listes' },
+  scopes: { diabetes: 'Diabète (glycémie, insuline)', reminders: 'Rappels et rendez-vous', stock: 'Stock', lists: 'Listes', goals: 'Objectifs partagés' },
+  scopeShort: { diabetes: 'Diabète', reminders: 'Rappels', stock: 'Stock', lists: 'Listes', goals: 'Objectifs' },
   createLink: 'Créer le lien',
   linkHint: "Valable une fois, pendant 7 jours. Envoyez-le seulement à cette personne.",
   share: 'Partager le lien',
@@ -1323,7 +1323,7 @@ const goalsEn = {
   addStep: 'New step',
   addStepPlaceholder: 'Call, book, run…',
   kinds: { check: 'Checkbox', slider: 'Stops', counter: 'Counter', number: 'Number' },
-  stops: 'Stops, separated by commas',
+  stops: 'Stops, one per line',
   defaultStops: ['To do', 'Started', 'Done'],
   stopsHint: (min: number, max: number): string => `From ${min} to ${max} stops.`,
   value: 'Now',
@@ -1397,7 +1397,7 @@ const goalsFr: typeof goalsEn = {
   addStep: 'Nouvelle étape',
   addStepPlaceholder: 'Appeler, réserver, courir…',
   kinds: { check: 'Case', slider: 'Paliers', counter: 'Compteur', number: 'Nombre' },
-  stops: 'Paliers, séparés par des virgules',
+  stops: 'Paliers, un par ligne',
   defaultStops: ['À faire', 'Commencé', 'Fait'],
   stopsHint: (min, max) => `De ${min} à ${max} paliers.`,
   value: 'Où j’en suis',
@@ -1475,3 +1475,39 @@ const widgetSizesFr: typeof widgetSizesEn = {
 };
 
 export const twidgetSizes = isFr ? widgetSizesFr : widgetSizesEn;
+
+/* ---------- Goals: several steps at once, sharing ---------- */
+
+const gsEn = {
+  panel: 'Add steps',
+  lines: 'Steps, one per line',
+  add: (n: number): string => `Add (${n})`,
+  max: (n: number): string => `${n} steps at most at a time.`,
+  share: 'Share with the circle',
+  shareHint: 'Only this goal. People who see shared goals can also discuss it.',
+  whoSees: (names: string): string => `Seen by: ${names}.`,
+  nobody: 'No one in your circle sees goals yet.',
+  manage: 'Manage the circle',
+  signIn: 'Sign in to share this goal.',
+  sharedTag: 'Shared',
+  cardTitle: 'Goals',
+  none: 'No shared goal.',
+};
+
+const gsFr: typeof gsEn = {
+  panel: 'Ajouter des étapes',
+  lines: 'Étapes, une par ligne',
+  add: (n) => `Ajouter (${n})`,
+  max: (n) => `${n} étapes au plus à la fois.`,
+  share: 'Partager avec le cercle',
+  shareHint: 'Cet objectif seulement. Les personnes qui voient les objectifs partagés peuvent aussi en discuter.',
+  whoSees: (names) => `Visible par : ${names}.`,
+  nobody: 'Personne dans votre cercle ne voit encore les objectifs.',
+  manage: 'Gérer le cercle',
+  signIn: 'Connectez-vous pour partager cet objectif.',
+  sharedTag: 'Partagé',
+  cardTitle: 'Objectifs',
+  none: 'Aucun objectif partagé.',
+};
+
+export const tgs = isFr ? gsFr : gsEn;

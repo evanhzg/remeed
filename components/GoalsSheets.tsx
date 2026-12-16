@@ -92,7 +92,7 @@ const formOf = (s: Step): Form => ({
   title: s.title,
   note: s.note ?? '',
   kind: s.kind,
-  stops: (s.stops ?? tg.defaultStops).join(', '),
+  stops: (s.stops ?? tg.defaultStops).join('\n'),
   value: num(s.value ?? 0),
   target: s.target !== undefined ? num(s.target) : '',
   unit: s.unit ?? '',
@@ -125,7 +125,7 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
 
   const changeKind = (kind: StepKind) => {
     const d = kindDefaults(kind, tg.defaultStops);
-    setF((x) => ({ ...x, kind, target: x.target || (d.target !== undefined ? String(d.target) : ''), stops: x.stops || tg.defaultStops.join(', ') }));
+    setF((x) => ({ ...x, kind, target: x.target || (d.target !== undefined ? String(d.target) : ''), stops: x.stops || tg.defaultStops.join('\n') }));
   };
 
   const save = () => {
@@ -159,7 +159,7 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
       {f.kind === 'slider' && (
         <View style={{ gap: 6 }}>
           <Row>
-            <Field label={tg.stops} value={f.stops} onChangeText={set('stops')} />
+            <Field label={tg.stops} value={f.stops} onChangeText={set('stops')} multiline style={{ minHeight: 112, paddingTop: space.md, textAlignVertical: 'top' }} />
           </Row>
           <Muted style={{ fontSize: 13, color: stops ? c.muted : c.warn }}>{tg.stopsHint(MIN_STOPS, MAX_STOPS)}</Muted>
         </View>

@@ -1,5 +1,5 @@
 -- Goals and steps: store check, old-app guard, privacy. Run after
--- 20261218000000_goals.sql (SQL editor or the Management API's database/query).
+-- 20261219000000_goals_share.sql (SQL editor or the Management API's database/query).
 -- Everything runs in one block that ends with an exception, so nothing it
 -- creates is kept: the expected result is the error "ALL_OK …". Any other
 -- error names the failed check.
@@ -15,7 +15,7 @@ begin
   /* ---------- Setup (as the database owner) ---------- */
   insert into auth.users (id, email) values (o, o || '@test.invalid'), (m, m || '@test.invalid');
   insert into public.shares (owner_id, member_id, role, scopes, notify) values
-    (o, m, 'editor', '{diabetes,reminders,stock,lists}', '{diabetes,reminders,stock,lists}');
+    (o, m, 'editor', '{diabetes,reminders,stock,lists,goals}', '{diabetes,reminders,stock,lists}');
 
   /* ---------- The store check takes goal and step ---------- */
   perform set_config('role', 'authenticated', true);
@@ -109,11 +109,11 @@ begin
   if t is distinct from 'Valise faite' then raise exception 'FAIL stale write applied'; end if;
   ok := ok + 1;
 
-  /* ---------- A circle member with every scope sees and writes none of it ---------- */
+  /* ---------- A circle member with every scope sees and writes no unshared goal ---------- */
   perform set_config('request.jwt.claims', json_build_object('sub', m, 'role', 'authenticated')::text, true);
   perform set_config('request.headers', '{"x-remeed-client":"3"}', true);
   select count(*) into n from public.records where user_id = o and store in ('goal', 'step');
-  if n <> 0 then raise exception 'FAIL member reads % goal/step rows', n; end if;
+  if n <> 0 then raise exception 'FAIL member reads % rows of an unshared goal', n; end if;
   select count(*) into n from public.records where user_id = o and store = 'list';
   if n <> 1 then raise exception 'FAIL member lost the shared lists (% rows)', n; end if;
   ok := ok + 2;

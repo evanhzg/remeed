@@ -7,9 +7,11 @@ test.beforeEach(({ page }) => page.clock.install({ time: new Date('2026-12-16T09
 const steps = (page: Page) => page.getByTestId('goal-step');
 const stepRow = (page: Page, name: string) => steps(page).filter({ has: page.getByRole('button', { name: `Détails de ${name}`, exact: true }) });
 
+const lines = (page: Page) => field(page, 'Étapes, une par ligne');
+
 async function addStep(page: Page, title: string) {
-  await field(page, 'Nouvelle étape').fill(title);
-  await field(page, 'Nouvelle étape').press('Enter');
+  await lines(page).fill(title);
+  await button(page, 'Ajouter (1)').tap();
 }
 
 test('create a goal, add a step of each kind, act on each, postpone, and keep it after a reload', async ({ page }) => {
@@ -22,11 +24,11 @@ test('create a goal, add a step of each kind, act on each, postpone, and keep it
   await page.getByRole('radio', { name: 'Sauge' }).tap();
   await button(page, 'Créer').tap();
   await expect(page.getByRole('heading', { name: 'Courir un 10 km' })).toBeVisible();
-  await expect(field(page, 'Nouvelle étape')).toBeFocused();
+  await expect(lines(page)).toBeFocused();
 
   // One of each kind.
   await addStep(page, 'Acheter des chaussures');
-  await expect(field(page, 'Nouvelle étape')).toHaveValue('');
+  await expect(lines(page)).toHaveValue('');
   await button(page, 'Compteur').tap();
   await field(page, 'Cible').fill('3');
   await addStep(page, 'Sorties');
@@ -35,7 +37,7 @@ test('create a goal, add a step of each kind, act on each, postpone, and keep it
   await field(page, 'Unité').fill('km');
   await addStep(page, 'Plus longue sortie');
   await button(page, 'Paliers').tap();
-  await expect(field(page, 'Paliers, séparés par des virgules')).toHaveValue('À faire, Commencé, Fait');
+  await expect(field(page, 'Paliers, un par ligne')).toHaveValue('À faire\nCommencé\nFait');
   await addStep(page, 'Inscription');
   await expect(steps(page)).toHaveCount(4);
 
@@ -97,6 +99,39 @@ test('create a goal, add a step of each kind, act on each, postpone, and keep it
   const card = page.getByTestId('goal-card');
   await expect(card).toContainText('1 étape sur 4');
   await expect(card).toContainText('Prochaine : Sorties · lun. 21 déc.');
+});
+
+test('several steps at once, one per line, folded away until asked', async ({ page }) => {
+  await page.goto('plan?tab=goals');
+  await button(page, 'Nouvel objectif').tap();
+  await field(page, 'Titre').fill('Déménager');
+  await button(page, 'Créer').tap();
+  await expect(lines(page)).toBeFocused();
+  await button(page, 'Ajouter des étapes').tap();
+  await expect(lines(page)).toHaveCount(0);
+  await button(page, 'Ajouter des étapes').tap();
+
+  await expect(button(page, 'Ajouter (0)')).toBeDisabled();
+  await lines(page).fill('Cartons, scotch et feutres');
+  await lines(page).press('Enter');
+  await lines(page).pressSequentially('\n  Camion  ');
+  await expect(steps(page)).toHaveCount(0);
+  await button(page, 'Ajouter (2)').tap();
+  await expect(steps(page)).toHaveCount(2);
+  await expect(steps(page).first()).toContainText('Cartons, scotch et feutres');
+  await expect(steps(page).nth(1)).toContainText('Camion');
+
+  await button(page, 'Paliers').tap();
+  await field(page, 'Paliers, un par ligne').fill('Demandé, en attente\n\nReçu');
+  await lines(page).fill('Internet\nÉlectricité');
+  await button(page, 'Ajouter (2)').tap();
+  await expect(steps(page)).toHaveCount(4);
+  await expect(page.getByRole('radio', { name: 'Demandé, en attente' })).toHaveCount(2);
+
+  // Sharing needs the account.
+  await button(page, 'Options de Déménager').tap();
+  await expect(page.getByText('Connectez-vous pour partager cet objectif.')).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Partager avec le cercle' })).toHaveCount(0);
 });
 
 test('steps due today show on Today, and a done goal folds away', async ({ page }) => {

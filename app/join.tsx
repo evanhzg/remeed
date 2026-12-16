@@ -5,7 +5,7 @@ import { Chip } from '@/components/diabetes';
 import { ScopeChips } from '@/components/CircleCard';
 import { Body, Button, Card, Field, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
-import { canSignUp, isInviteCode, type Scope } from '@/lib/circle';
+import { canSignUp, isInviteCode, type Scope, allowedNotify } from '@/lib/circle';
 import { acceptInvite, CircleError, type InviteInfo, type Joined, peekInvite, signUpWithInvite, updateShare, useMe } from '@/lib/circleApi';
 import { tcircle, ts, tsync } from '@/lib/i18n';
 import { signIn } from '@/lib/sync';
@@ -162,16 +162,20 @@ function Done({ joined, me }: { joined: Joined; me?: string }) {
   return (
     <Card style={{ gap: space.md }}>
       <Body testID="join-done">{tcircle.joined(owner)}</Body>
-      <Muted>{tcircle.chooseNotify}</Muted>
-      <ScopeChips
-        allowed={joined.scopes}
-        value={notify}
-        onChange={(next) => {
-          setNotify(next);
-          if (me) updateShare(joined.owner_id, me, { notify: next }).catch(() => setError(tcircle.error));
-        }}
-      />
-      <Muted style={{ fontSize: 13 }}>{tcircle.notifyHint}</Muted>
+      {allowedNotify(joined).length > 0 && (
+        <>
+          <Muted>{tcircle.chooseNotify}</Muted>
+          <ScopeChips
+            allowed={allowedNotify(joined)}
+            value={notify}
+            onChange={(next) => {
+              setNotify(next);
+              if (me) updateShare(joined.owner_id, me, { notify: next }).catch(() => setError(tcircle.error));
+            }}
+          />
+          <Muted style={{ fontSize: 13 }}>{tcircle.notifyHint}</Muted>
+        </>
+      )}
       {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
       <View>
         <Button icon="arrow-forward" label={tcircle.open} onPress={() => router.replace(`/circle/${joined.owner_id}` as Href)} />

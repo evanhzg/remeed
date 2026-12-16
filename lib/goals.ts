@@ -20,6 +20,8 @@ export type Goal = {
   target?: string;
   archived?: boolean;
   archivedAt?: number;
+  /** The circle members with the 'goals' scope see it (only the owner sets it). */
+  shared?: boolean;
   createdAt: number;
   updatedAt: number;
   order?: number;
@@ -235,13 +237,21 @@ export function stepsToRemind(goals: Goal[], steps: Step[], today: string): Step
 
 /* ---------- Editing ---------- */
 
-/** "Pas commencé, En cours, Fini" → the stops, trimmed, 2 to 10; undefined if fewer than 2. */
-export function parseStops(text: string): string[] | undefined {
-  const stops = text
-    .split(/[,;\n]/)
+export const MAX_BULK_STEPS = 50;
+
+/** One entry per line, trimmed, empty lines ignored; commas stay in the text. */
+const lines = (text: string) =>
+  text
+    .split('\n')
     .map((s) => s.trim())
-    .filter(Boolean)
-    .slice(0, MAX_STOPS);
+    .filter(Boolean);
+
+/** A multiline paste → step titles, 50 at most. */
+export const parseStepLines = (text: string) => lines(text).slice(0, MAX_BULK_STEPS);
+
+/** One stop per line, 2 to 10; undefined if fewer than 2. */
+export function parseStops(text: string): string[] | undefined {
+  const stops = lines(text).slice(0, MAX_STOPS);
   return stops.length >= MIN_STOPS ? stops : undefined;
 }
 

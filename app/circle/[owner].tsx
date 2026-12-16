@@ -1,6 +1,7 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { SharedGoals } from '@/components/GoalsShared';
 import { DateField } from '@/components/Reminders';
 import { Body, Button, Card, Eyebrow, Field, Mono, Muted, pressedState, Row, Screen, Stepper, Title, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
@@ -8,6 +9,7 @@ import { canWrite, type Share, threadKey, threadPath } from '@/lib/circle';
 import { myShareIn, names, ownerRecords, type Rec, useMe, watchOwner, writeRecord } from '@/lib/circleApi';
 import { withReadings, type Reading } from '@/lib/cgm';
 import { DEFAULT_SETTINGS, dayKey, type Entry, formatGlucose, latest, type Settings } from '@/lib/diabetes';
+import type { Goal, Step } from '@/lib/goals';
 import { dateLocale, num, tcircle, th, tName, ts } from '@/lib/i18n';
 import { type List, type ListItem, nextOrder, parseEntry, qtyLabel, sortLists, splitEntries } from '@/lib/lists';
 import { type Item, status } from '@/lib/predict';
@@ -52,6 +54,7 @@ function Space({ owner, me }: { owner: string; me: string }) {
         ...(share.scopes.includes('reminders') ? ['reminder'] : []),
         ...(share.scopes.includes('stock') ? ['item'] : []),
         ...(share.scopes.includes('lists') ? ['list', 'listItem'] : []),
+        ...(share.scopes.includes('goals') ? ['goal', 'step'] : []),
       ];
       const [who, recs] = await Promise.all([names([owner]), ownerRecords(owner, stores)]);
       setData({ share, name: who[owner] ?? '', recs });
@@ -67,14 +70,24 @@ function Space({ owner, me }: { owner: string; me: string }) {
       clearTimeout(timer.current);
       timer.current = setTimeout(() => void load(), 800);
     });
+    // Realtime says nothing about a goal that stops being shared: read again on coming back.
+    const seen = () => document.visibilityState === 'visible' && void load();
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', seen);
     return () => {
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', seen);
       stop();
       clearTimeout(timer.current);
     };
   }, [owner, load]);
 
-  const write = (store: string, id: string, value: Record<string, unknown>) =>
-    writeRecord(owner, store, id, value).then(load, () => setError(tcircle.error));
+  const write = (store: string, id: string, value: Record<string, unknown>) => {
+    // Shown at once, so a second tap counts from the new value.
+    setData((d) => d && { ...d, recs: d.recs.some((r) => r.store === store && r.id === id) ? d.recs.map((r) => (r.store === store && r.id === id ? { ...r, data: value } : r)) : [...d.recs, { store, id, data: value }] });
+    return writeRecord(owner, store, id, value).then(load, async () => {
+      await load();
+      setError(tcircle.error);
+    });
+  };
 
   const share = data?.share;
   const name = data?.name || tcircle.someone;
@@ -94,6 +107,7 @@ function Space({ owner, me }: { owner: string; me: string }) {
       {share?.scopes.includes('reminders') && <Reminders owner={owner} share={share} reminders={of<Reminder>('reminder')} items={of<Item>('item')} entries={of<Entry>('entry')} write={write} />}
       {share?.scopes.includes('stock') && <Stock owner={owner} share={share} items={of<Item>('item')} write={write} />}
       {share?.scopes.includes('lists') && <Lists owner={owner} me={me} share={share} lists={of<List>('list')} entries={of<ListItem>('listItem')} write={write} />}
+      {share?.scopes.includes('goals') && <SharedGoals owner={owner} share={share} goals={of<Goal>('goal')} steps={of<Step>('step')} write={write} />}
     </>
   );
 }
