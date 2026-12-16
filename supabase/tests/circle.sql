@@ -33,6 +33,7 @@ begin
     (o, 'reminder', 'r1', '{"id":"r1","title":"Dentist"}', now()),
     (o, 'item', 'i1', '{"id":"i1","name":"Strips","qty":5}', now()),
     (o, 'move', 'mv1', '{"id":"mv1","itemId":"i1"}', now()),
+    (o, 'list', 'l1', '{"id":"l1","name":"Courses"}', now()),
     (o2, 'reminder', 'r2', '{"id":"r2","title":"Other"}', now());
   insert into public.shares (owner_id, member_id, role, scopes) values
     (o, m, 'editor', '{reminders,stock}'),
@@ -336,8 +337,18 @@ begin
   select data->>'title' into t from public.records where user_id = o and store = 'reminder' and id = 'r1';
   if t <> 'Dentist' then raise exception 'FAIL owner stale write applied'; end if;
   select count(*) into n from public.records where user_id = o;
-  if n <> 11 then raise exception 'FAIL owner reads % own rows', n; end if;
+  if n <> 12 then raise exception 'FAIL owner reads % own rows', n; end if;
   ok := ok + 3;
+
+  -- The lists guard (20261216030001) still holds: an app without the client header can't delete lists.
+  update public.records set data = null, deleted = true, updated_at = now() + interval '1 second' where user_id = o and store = 'list' and id = 'l1';
+  select count(*) into n from public.records where user_id = o and store = 'list' and not deleted;
+  if n <> 1 then raise exception 'FAIL lists guard lost: an old app deleted a list'; end if;
+  perform set_config('request.headers', '{"x-remeed-client":"2"}', true);
+  update public.records set data = null, deleted = true, updated_at = now() + interval '2 seconds' where user_id = o and store = 'list' and id = 'l1';
+  select count(*) into n from public.records where user_id = o and store = 'list' and not deleted;
+  if n <> 0 then raise exception 'FAIL a current app could not delete a list'; end if;
+  ok := ok + 2;
 
   /* ---------- Anonymous ---------- */
   perform set_config('role', 'anon', true);

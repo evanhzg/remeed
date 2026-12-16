@@ -199,7 +199,7 @@ create policy "records: editors update" on public.records for update to authenti
 
 -- The row's key never changes on update, and a member's write is stamped with
 -- the server's clock so it lands (and can't push the owner's edits out with a
--- future date).
+-- future date). Keeps the lists guard of 20261216030001_lists_guard.sql.
 create or replace function public.records_before_write() returns trigger
 language plpgsql
 set search_path = ''
@@ -214,6 +214,11 @@ begin
       new.updated_at := greatest(clock_timestamp(), old.updated_at + interval '1 millisecond');
     elsif new.updated_at < old.updated_at then
       return null; -- stale: keep the newer row
+    end if;
+    if new.deleted and not old.deleted and new.store in ('list', 'listItem')
+       and coalesce((nullif(current_setting('request.headers', true), '')::json ->> 'x-remeed-client'), '0') < '2'
+       and coalesce(current_setting('request.jwt.claims', true)::json ->> 'role', '') = 'authenticated' then
+      return null; -- an older app deleting what it doesn't know
     end if;
   elsif me is not null and me <> new.user_id then
     new.updated_at := clock_timestamp();

@@ -9,6 +9,7 @@ import { myShareIn, names, ownerRecords, type Rec, useMe, watchOwner, writeRecor
 import { withReadings, type Reading } from '@/lib/cgm';
 import { DEFAULT_SETTINGS, dayKey, type Entry, formatGlucose, latest, type Settings } from '@/lib/diabetes';
 import { dateLocale, num, tcircle, tName, ts } from '@/lib/i18n';
+import { type List, type ListItem, nextOrder, parseEntry, qtyLabel, sortLists, splitEntries } from '@/lib/lists';
 import { type Item, status } from '@/lib/predict';
 import { type Reminder, resolveAll } from '@/lib/reminders';
 
@@ -92,7 +93,7 @@ function Space({ owner, me }: { owner: string; me: string }) {
       {share?.scopes.includes('diabetes') && <Today entries={of<Entry>('entry')} readings={of<Reading>('cgm')} settings={data!.recs.find((r) => r.store === 'settings' && r.id === 'diabetes')?.data as Partial<Settings> | undefined} />}
       {share?.scopes.includes('reminders') && <Reminders owner={owner} share={share} reminders={of<Reminder>('reminder')} items={of<Item>('item')} entries={of<Entry>('entry')} write={write} />}
       {share?.scopes.includes('stock') && <Stock owner={owner} share={share} items={of<Item>('item')} write={write} />}
-      {share?.scopes.includes('lists') && <Lists owner={owner} share={share} lists={of<Record<string, unknown>>('list')} entries={of<Record<string, unknown>>('listItem')} write={write} />}
+      {share?.scopes.includes('lists') && <Lists owner={owner} me={me} share={share} lists={of<List>('list')} entries={of<ListItem>('listItem')} write={write} />}
     </>
   );
 }
@@ -239,48 +240,55 @@ function Stock({ owner, share, items, write }: { owner: string; share: Share; it
   );
 }
 
-/** Lists, shown from their stored shape (name/title, entries with listId, text and done). */
-function Lists({ owner, share, lists, entries, write }: { owner: string; share: Share; lists: Record<string, unknown>[]; entries: Record<string, unknown>[]; write: Write }) {
+/** Lists (lib/lists.ts): open entries first; editors tick and add, like on the owner's phone. */
+function Lists({ owner, me, share, lists, entries, write }: { owner: string; me: string; share: Share; lists: List[]; entries: ListItem[]; write: Write }) {
   const editor = canWrite(share, 'listItem');
   const [text, setText] = useState<Record<string, string>>({});
-  const label = (x: Record<string, unknown>) => String(x.name ?? x.title ?? x.text ?? '');
   return (
     <Card style={{ gap: space.sm }}>
       <Eyebrow>{tcircle.lists}</Eyebrow>
       {lists.length === 0 && <Muted>{tcircle.noLists}</Muted>}
-      {lists.map((l) => {
-        const id = String(l.id);
-        const mine = entries.filter((e) => e.listId === id);
+      {sortLists(lists).map((l) => {
+        const { open, done } = splitEntries(entries, l.id);
+        const typed = text[l.id] ?? '';
         return (
-          <View key={id} style={{ gap: space.xs }}>
+          <View key={l.id} style={{ gap: space.xs }}>
             <Row style={{ justifyContent: 'space-between' }}>
-              <Body style={{ flex: 1, fontSize: 17 }}>{label(l)}</Body>
-              <Discuss owner={owner} thread={threadKey('list', id)} title={label(l)} />
+              <Body style={{ flex: 1, fontSize: 17 }}>{l.name}</Body>
+              <Discuss owner={owner} thread={threadKey('list', l.id)} title={l.name} />
             </Row>
-            {mine.map((e) => (
-              <Button
-                key={String(e.id)}
-                variant="ghost"
-                compact
-                icon={e.done ? 'checkbox' : 'square-outline'}
-                label={label(e)}
-                disabled={!editor}
-                accessibilityState={{ checked: !!e.done }}
-                onPress={() => void write('listItem', String(e.id), { ...e, done: !e.done })}
-                style={{ justifyContent: 'flex-start' }}
-              />
-            ))}
+            {[...open, ...done].map((e) => {
+              const qty = qtyLabel(e, num);
+              return (
+                <Button
+                  key={e.id}
+                  variant="ghost"
+                  compact
+                  icon={e.done ? 'checkbox' : 'square-outline'}
+                  label={qty ? `${e.text} · ${qty}` : e.text}
+                  disabled={!editor}
+                  accessibilityState={{ checked: e.done }}
+                  onPress={() => {
+                    const now = Date.now();
+                    void write('listItem', e.id, { ...e, done: !e.done, doneAt: e.done ? undefined : now, updatedAt: now });
+                  }}
+                  style={{ justifyContent: 'flex-start' }}
+                />
+              );
+            })}
             {editor && (
               <Row style={{ alignItems: 'flex-end' }}>
-                <Field label={tcircle.addEntry} value={text[id] ?? ''} onChangeText={(v) => setText({ ...text, [id]: v })} maxLength={200} />
+                <Field label={tcircle.addEntry} value={typed} onChangeText={(v) => setText({ ...text, [l.id]: v })} maxLength={200} />
                 <Button
                   icon="add"
                   accessibilityLabel={tcircle.add}
-                  disabled={!(text[id] ?? '').trim()}
+                  disabled={!typed.trim()}
                   onPress={() => {
-                    const eid = uid();
-                    void write('listItem', eid, { id: eid, listId: id, text: (text[id] ?? '').trim(), done: false, createdAt: Date.now() });
-                    setText({ ...text, [id]: '' });
+                    const now = Date.now();
+                    const id = uid();
+                    const entry: ListItem = { id, listId: l.id, ...parseEntry(typed), done: false, addedBy: me, createdAt: now, updatedAt: now, order: nextOrder(open) };
+                    void write('listItem', id, entry as unknown as Record<string, unknown>);
+                    setText({ ...text, [l.id]: '' });
                   }}
                 />
               </Row>

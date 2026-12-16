@@ -66,6 +66,6 @@ Each goes out once per person (`push_log`), and only to people who still have ac
 
 ## Deploying (by hand, in this order)
 
-1. Apply `supabase/migrations/20261217000000_circle.sql`, then run `supabase/tests/circle.sql`: it must end with `ALL_OK 73 checks`.
+1. Apply `supabase/migrations/20261217000000_circle.sql`, then run `supabase/tests/circle.sql`: it must end with `ALL_OK 75 checks`.
 2. `scripts/build-functions.sh`, then deploy `supabase/functions/circle` with JWT verification **off** (it checks the caller itself, and the sign-up from an invite has no account yet).
 3. Redeploy `supabase/functions/push`, also with JWT verification off.
