@@ -254,7 +254,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
     gap: space.sm,
   },
-  btnCompact: { minHeight: 38, paddingHorizontal: space.md },
+  btnCompact: { minHeight: size.tap, paddingHorizontal: space.md },
   btnIcon: { paddingHorizontal: 0, width: size.tap },
   btnLabel: { fontFamily: font.textMedium, fontSize: 16 },
   stepper: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.pill, padding: 4 },
