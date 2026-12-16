@@ -6,7 +6,7 @@ import { buildDetails, formChangedAt, initDetailsForm, TypeEditor, TypeSummary }
 import { Button, Card, Eyebrow, Field, Mono, Pill, Ring, Row, Screen, Stepper, Title, usePalette, type IconName } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
-import { isFr, num as fmtNum, t, tit, tName } from '@/lib/i18n';
+import { isFr, num as fmtNum, t, tit, tName, ts } from '@/lib/i18n';
 import { intakeReminders, nextSite, posologyUsage, resolveItem, sitesFor, typeOf } from '@/lib/itemTypes';
 import { fill, type Item } from '@/lib/predict';
 import { useReminders } from '@/lib/remindersStore';
@@ -29,6 +29,7 @@ export default function ItemScreen() {
   const [form, setForm] = useState<Record<string, string>>({});
   const [times, setTimes] = useState<string[]>([]);
   const [remindersMsg, setRemindersMsg] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   useEffect(() => {
     if (!item) return;
     setForm({
@@ -47,7 +48,7 @@ export default function ItemScreen() {
   if (!item) {
     return (
       <Screen>
-        <Button variant="ghost" icon="arrow-back" onPress={close} />
+        <Button variant="ghost" icon="arrow-back" accessibilityLabel={ts.back} onPress={close} />
       </Screen>
     );
   }
@@ -97,8 +98,18 @@ export default function ItemScreen() {
   return (
     <Screen>
       <Row style={{ justifyContent: 'space-between' }}>
-        <Button variant="ghost" icon="arrow-back" accessibilityLabel="back" onPress={close} />
-        <Button variant="danger" compact icon="trash-outline" label={t.delete} onPress={() => { remove(item.id); close(); }} />
+        <Button variant="ghost" icon="arrow-back" accessibilityLabel={ts.back} onPress={close} />
+        <Button
+          variant="danger"
+          compact
+          icon="trash-outline"
+          label={confirmDelete ? t.confirmDelete : t.delete}
+          onPress={() => {
+            if (!confirmDelete) return setConfirmDelete(true);
+            remove(item.id);
+            close();
+          }}
+        />
       </Row>
 
       <Row style={{ flexWrap: 'wrap', gap: space.lg }}>
