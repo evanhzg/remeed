@@ -1,0 +1,177 @@
+// Sharing circle, the pure parts: what a share lets a member see and do, chat
+// thread keys, and which notifications go to whom. Mirrors the SQL rules of
+// supabase/migrations/20261217000000_circle.sql (which are what really protect
+// the data); the push function (supabase/functions/push) uses it as is.
+
+import type { Push, PushCategory } from './pushPlan';
+
+export const SCOPES = ['diabetes', 'reminders', 'stock', 'lists'] as const;
+export type Scope = PushCategory;
+export type Role = 'viewer' | 'editor';
+
+export type Share = { owner_id: string; member_id: string; role: Role; scopes: Scope[]; notify: Scope[]; created_at?: string };
+
+/** Which scope a synced record falls under (public.store_scope); null = never shared. */
+export function storeScope(store: string, id: string): Scope | null {
+  if (store === 'entry' || store === 'cgm' || store === 'food' || store === 'meal') return 'diabetes';
+  if (store === 'settings') return id === 'diabetes' || id === 'carelink' ? 'diabetes' : null;
+  if (store === 'reminder') return 'reminders';
+  if (store === 'item' || store === 'move') return 'stock';
+  if (store === 'list' || store === 'listItem') return 'lists';
+  return null;
+}
+
+/** Stores an editor may add to or change in the owner's space. */
+export const EDITABLE_STORES = ['reminder', 'item', 'move', 'list', 'listItem'] as const;
+
+export function canWrite(share: Pick<Share, 'role' | 'scopes'> | null | undefined, store: string, id = ''): boolean {
+  if (!share || share.role !== 'editor' || !(EDITABLE_STORES as readonly string[]).includes(store)) return false;
+  const scope = storeScope(store, id);
+  return !!scope && share.scopes.includes(scope);
+}
+
+/** Keeps known scopes, once each, in the usual order. */
+export const cleanScopes = (list: readonly string[] | null | undefined): Scope[] => SCOPES.filter((s) => (list ?? []).includes(s));
+
+/** Notifications a member may choose: the granted scopes. */
+export const allowedNotify = (share: Pick<Share, 'scopes'>): Scope[] => cleanScopes(share.scopes);
+
+/* ---------- Chat threads ---------- */
+
+export type ThreadKind = 'reminder' | 'item' | 'list';
+const THREAD = /^(reminder|item|list):([A-Za-z0-9_.:-]{1,100})$/;
+const THREAD_SCOPE: Record<ThreadKind, Scope> = { reminder: 'reminders', item: 'stock', list: 'lists' };
+
+export const threadKey = (kind: ThreadKind, id: string) => `${kind}:${id}`;
+
+export function parseThread(key: string): { kind: ThreadKind; id: string } | null {
+  const m = THREAD.exec(key);
+  return m ? { kind: m[1] as ThreadKind, id: m[2] } : null;
+}
+
+export const threadScope = (key: string): Scope | null => {
+  const t = parseThread(key);
+  return t ? THREAD_SCOPE[t.kind] : null;
+};
+
+/** The owner, or a member whose scopes cover the thread. */
+export function canSeeThread(userId: string, ownerId: string, thread: string, shares: Pick<Share, 'owner_id' | 'member_id' | 'scopes'>[]): boolean {
+  if (userId === ownerId) return true;
+  const scope = threadScope(thread);
+  return !!scope && shares.some((s) => s.owner_id === ownerId && s.member_id === userId && s.scopes.includes(scope));
+}
+
+/** In-app path of a thread. */
+export const threadPath = (ownerId: string, thread: string, title?: string) =>
+  `/thread/${encodeURIComponent(thread)}?owner=${ownerId}${title ? `&title=${encodeURIComponent(title)}` : ''}`;
+
+/* ---------- Notifications for members ---------- */
+
+const BASE = '/remeed';
+
+/**
+ * The owner's notifications that a member gets: only categories both granted
+ * by the owner (scopes) and chosen by the member (notify), titled with the
+ * owner's name, opening the owner's space, logged under their own key.
+ */
+export function memberPushes(pushes: Push[], share: Pick<Share, 'owner_id' | 'scopes' | 'notify'>, ownerName: string): Push[] {
+  const wanted = share.notify.filter((n) => share.scopes.includes(n));
+  return pushes
+    .filter((p) => p.category && wanted.includes(p.category))
+    .map((p) => ({
+      ...p,
+      key: `circle:${share.owner_id}:${p.key}`,
+      title: `${ownerName} · ${p.title}`,
+      url: `${BASE}/circle/${share.owner_id}`,
+    }));
+}
+
+export type Message = { id: string; owner_id: string; thread: string; author_id: string; body: string; remind_at: string | null; created_at: string };
+export type Follow = { user_id: string; owner_id: string; thread: string };
+
+export type MessagePushInput = {
+  now: number;
+  messages: Message[];
+  follows: Follow[];
+  shares: Pick<Share, 'owner_id' | 'member_id' | 'scopes'>[];
+  /** user id → display name */
+  names: Record<string, string>;
+  /** `${owner}|${thread}` → the element's title */
+  titles: Record<string, string>;
+  /** user id → language of their devices */
+  langs: Record<string, 'fr' | 'en'>;
+};
+
+/** A new message is announced if it is at most this old when the cron runs. */
+export const NEW_MESSAGE_MS = 15 * 60_000;
+/** A note's reminder still rings up to this late (missed cron runs). */
+export const LATE_REMINDER_MS = 60 * 60_000;
+
+const TEXT = {
+  fr: { someone: "Quelqu'un", reminder: 'Rappel', element: 'Discussion' },
+  en: { someone: 'Someone', reminder: 'Reminder', element: 'Discussion' },
+};
+
+const clip = (s: string, n = 180) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+/**
+ * Chat notifications due now: a new message goes to the thread's followers
+ * except its author; a note whose reminder time has come goes to its author
+ * and the followers. Only to people who can still see the thread.
+ */
+export function messagePushes(input: MessagePushInput): { userId: string; push: Push }[] {
+  const out: { userId: string; push: Push }[] = [];
+  for (const m of input.messages) {
+    const followers = input.follows.filter((f) => f.owner_id === m.owner_id && f.thread === m.thread).map((f) => f.user_id);
+    const url = `${BASE}${threadPath(m.owner_id, m.thread)}`;
+    const title = input.titles[`${m.owner_id}|${m.thread}`];
+    const send = (userId: string, push: (tx: (typeof TEXT)['fr']) => Omit<Push, 'url'>) => {
+      if (!canSeeThread(userId, m.owner_id, m.thread, input.shares)) return;
+      if (out.some((o) => o.userId === userId && o.push.key === push(TEXT.fr).key)) return;
+      const tx = TEXT[input.langs[userId] ?? 'fr'];
+      out.push({ userId, push: { ...push(tx), url } });
+    };
+
+    const age = input.now - Date.parse(m.created_at);
+    if (age >= 0 && age <= NEW_MESSAGE_MS) {
+      for (const u of followers) {
+        if (u === m.author_id) continue;
+        send(u, (tx) => ({
+          key: `msg:${m.id}`,
+          title: `${input.names[m.author_id] ?? tx.someone} · ${title ?? tx.element}`,
+          body: clip(m.body),
+        }));
+      }
+    }
+
+    const at = m.remind_at ? Date.parse(m.remind_at) : NaN;
+    if (Number.isFinite(at) && at <= input.now && input.now - at <= LATE_REMINDER_MS) {
+      for (const u of new Set([m.author_id, ...followers])) {
+        send(u, (tx) => ({ key: `rem:${m.id}:${at}`, title: `${tx.reminder} · ${title ?? tx.element}`, body: clip(m.body) }));
+      }
+    }
+  }
+  return out;
+}
+
+/* ---------- Invites ---------- */
+
+export const PASSWORD_MIN = 10;
+export const NAME_MAX = 60;
+
+export const inviteLink = (origin: string, code: string) => `${origin.replace(/\/+$/, '')}${BASE}/join?code=${encodeURIComponent(code)}`;
+
+/** A code as the circle function makes it: 32 url-safe characters. */
+export const isInviteCode = (code: unknown): code is string => typeof code === 'string' && /^[A-Za-z0-9_-]{32}$/.test(code);
+
+export const validName = (name: string) => {
+  const n = name.trim();
+  return n.length >= 1 && n.length <= NAME_MAX;
+};
+
+export const validEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && email.trim().length <= 254;
+
+/** The join form can be sent. */
+export function canSignUp(f: { name: string; email: string; password: string }): boolean {
+  return validName(f.name) && validEmail(f.email) && f.password.length >= PASSWORD_MIN && f.password.length <= 72;
+}

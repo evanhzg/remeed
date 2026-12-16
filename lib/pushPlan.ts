@@ -10,7 +10,9 @@ import { dayKey } from './diabetes';
 import { hasAt, isRoutine, type Reminder, resolveAll } from './reminders';
 import { lowStock, openDue, rxDue } from './upcoming';
 
-export type Push = { key: string; title: string; body: string; url: string };
+/** What a push is about: a member of the owner's circle gets it only if this is shared with them and chosen. */
+export type PushCategory = 'diabetes' | 'reminders' | 'stock' | 'lists';
+export type Push = { key: string; title: string; body: string; url: string; category?: PushCategory };
 export type PushInput = {
   now: number;
   tz: string;
@@ -132,12 +134,12 @@ export function planPushes(input: PushInput): Push[] {
       // Rings once its time has passed and it isn't done; a late cron run still sends within 3 h.
       if (r.state !== 'overdue' || now - r.dueAt > 3 * HOUR) continue;
       const key = `${r.id}:${dayKey(new Date(r.dueAt))}`;
-      if (r.kind === 'basal') out.push({ key, title: tx.basal, body: tx.basalBody(r.time!), url: `${BASE}log?insulin=basal` });
-      else out.push({ key, title: r.title, body: r.kind === 'check' ? tx.check : r.time!, url: `${BASE}log` });
+      if (r.kind === 'basal') out.push({ key, title: tx.basal, body: tx.basalBody(r.time!), url: `${BASE}log?insulin=basal`, category: 'diabetes' });
+      else out.push({ key, title: r.title, body: r.kind === 'check' ? tx.check : r.time!, url: `${BASE}log`, category: r.kind === 'check' ? 'diabetes' : 'reminders' });
     } else if (r.kind === 'change') {
       const title = tx.change(r.title);
-      if (r.state === 'overdue' && now - r.dueAt <= 12 * HOUR) out.push({ key: `${r.id}:${r.dueAt}`, title, body: tx.changeNow, url: `${BASE}stock` });
-      else if (r.state === 'soon' && hour >= 20) out.push({ key: `${r.id}:eve:${r.dueAt}`, title, body: tx.changeTomorrow, url: `${BASE}stock` });
+      if (r.state === 'overdue' && now - r.dueAt <= 12 * HOUR) out.push({ key: `${r.id}:${r.dueAt}`, title, body: tx.changeNow, url: `${BASE}stock`, category: 'reminders' });
+      else if (r.state === 'soon' && hour >= 20) out.push({ key: `${r.id}:eve:${r.dueAt}`, title, body: tx.changeTomorrow, url: `${BASE}stock`, category: 'reminders' });
     } else if (hasAt(r)) {
       // A timed appointment: the evening before (from 18:00), then 2 h ahead. Once each.
       const d = new Date(r.dueAt);
@@ -146,14 +148,14 @@ export function planPushes(input: PushInput): Push[] {
       const body = r.place || tx.apptBody;
       const url = `${BASE}plan`;
       const left = Date.parse(rawAt.get(r.id) ?? '') - input.now; // real time left, DST-proof
-      if (r.state === 'soon' && hour >= 18) out.push({ key: `${r.id}:eve:${rawAt.get(r.id)}`, title: `${tx.tomorrow} ${clock} · ${who}`, body, url });
+      if (r.state === 'soon' && hour >= 18) out.push({ key: `${r.id}:eve:${rawAt.get(r.id)}`, title: `${tx.tomorrow} ${clock} · ${who}`, body, url, category: 'reminders' });
       else if (left > 0 && left <= 2 * HOUR) {
         const lead = left >= 105 * 60_000 ? tx.in2h : tx.inMin(Math.max(1, Math.round(left / 60_000)));
-        out.push({ key: `${r.id}:2h:${rawAt.get(r.id)}`, title: `${lead} · ${who}`, body, url });
+        out.push({ key: `${r.id}:2h:${rawAt.get(r.id)}`, title: `${lead} · ${who}`, body, url, category: 'reminders' });
       }
     } else if (r.state === 'today' && hour >= 9) {
       // Dated reminders (follow-ups, custom dates): once, in the morning of the day.
-      out.push({ key: `${r.id}:${r.nextDue}`, title: r.title, body: tx.dated, url: `${BASE}plan` });
+      out.push({ key: `${r.id}:${r.nextDue}`, title: r.title, body: tx.dated, url: `${BASE}plan`, category: 'reminders' });
     }
   }
 
@@ -169,18 +171,18 @@ export function planPushes(input: PushInput): Push[] {
         const restocked = Math.max(0, ...(input.moves ?? []).filter((m) => m.itemId === item.id && m.reason === 'restock').map((m) => m.at));
         const n = low.daysLeft === null ? 0 : Math.floor(low.daysLeft);
         const left = item.qty <= 0 ? tx.stockOut(name) : n >= 1 ? tx.stockDays(name, n) : tx.stockQty(name, item.qty, item.unit);
-        out.push({ key: `${item.id}:low:${restocked}`, title: tx.stock(name), body: `${left} ${tx.stockAction}`, url });
+        out.push({ key: `${item.id}:low:${restocked}`, title: tx.stock(name), body: `${left} ${tx.stockAction}`, url, category: 'stock' });
       }
 
       // An already-ended prescription is not announced: the window is what matters.
       const rx = rxDue(item, now);
       if (rx?.level === 'soon') {
         const [y, m, d] = rx.rxEnd.split('-');
-        out.push({ key: `${item.id}:rx:${rx.rxEnd}`, title: tx.rx(name), body: tx.rxBody(y, m, d), url });
+        out.push({ key: `${item.id}:rx:${rx.rxEnd}`, title: tx.rx(name), body: tx.rxBody(y, m, d), url, category: 'stock' });
       }
 
       const open = openDue(item, now);
-      if (open?.daysLeft === 0) out.push({ key: `${item.id}:open:${raw.details!.openedAt}`, title: tx.open(name), body: tx.openBody(open.openDays), url });
+      if (open?.daysLeft === 0) out.push({ key: `${item.id}:open:${raw.details!.openedAt}`, title: tx.open(name), body: tx.openBody(open.openDays), url, category: 'stock' });
     }
   }
 
@@ -194,7 +196,7 @@ export function planPushes(input: PushInput): Push[] {
     const range = classify(glucose.value, settings);
     if ((range === 'low' || range === 'veryLow') && age >= 15 * 60_000 && age <= HOUR) {
       const value = `${formatGlucose(glucose.value, settings.unit)} ${settings.unit}`;
-      out.push({ key: `recheck:${glucose.id}`, title: tx.low, body: tx.lowBody(Math.round(age / 60_000), value), url: `${BASE}log` });
+      out.push({ key: `recheck:${glucose.id}`, title: tx.low, body: tx.lowBody(Math.round(age / 60_000), value), url: `${BASE}log`, category: 'diabetes' });
     }
   }
   return out;

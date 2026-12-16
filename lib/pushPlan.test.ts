@@ -24,7 +24,7 @@ describe('time zones', () => {
 describe('basal', () => {
   it('rings after 21:00 Paris time when no basal dose is logged', () => {
     expect(planPushes(input({ reminders: [basal] }))).toEqual([
-      { key: 'b:2026-12-15', title: 'Insuline lente', body: "Pas encore notée aujourd'hui (21:00).", url: '/remeed/log?insulin=basal' },
+      { key: 'b:2026-12-15', title: 'Insuline lente', body: "Pas encore notée aujourd'hui (21:00).", url: '/remeed/log?insulin=basal', category: 'diabetes' },
     ]);
   });
 
@@ -86,7 +86,7 @@ describe('low glucose recheck', () => {
   it('asks for a recheck 15 minutes after a low reading', () => {
     expect(planPushes(input({ entries: [low(10)] }))).toEqual([]);
     expect(planPushes(input({ entries: [low(16)] }))).toEqual([
-      { key: 'recheck:g16', title: 'Glycémie basse', body: 'Il y a 16 min : 62 mg/dL. Recontrôlez maintenant.', url: '/remeed/log' },
+      { key: 'recheck:g16', title: 'Glycémie basse', body: 'Il y a 16 min : 62 mg/dL. Recontrôlez maintenant.', url: '/remeed/log', category: 'diabetes' },
     ]);
   });
 
@@ -142,7 +142,7 @@ describe('stock, prescription and open insulin', () => {
     expect(at('2026-12-15T21:05:00', { items: [strips] })).toEqual([]);
     const first = at('2026-12-15T09:00:00', { items: [strips] });
     expect(first).toEqual([
-      { key: 's:low:0', title: 'Bientôt à court : Bandelettes', body: "Plus que ~5 jours de Bandelettes. Pensez à l'ordonnance / la pharmacie.", url: '/remeed/item/s' },
+      { key: 's:low:0', title: 'Bientôt à court : Bandelettes', body: "Plus que ~5 jours de Bandelettes. Pensez à l'ordonnance / la pharmacie.", url: '/remeed/item/s', category: 'stock' },
     ]);
     expect(at('2026-12-17T14:00:00', { items: [{ ...strips, qty: 12 }] })[0].key).toBe(first[0].key);
   });
