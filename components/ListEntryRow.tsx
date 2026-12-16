@@ -2,39 +2,43 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Body, Button, Field, Mono, Row, usePalette } from '@/components/ui';
+import { Body, Button, Field, Mono, pressedState, Row, usePalette } from '@/components/ui';
 import { radius, size, space } from '@/constants/theme';
-import { num, t, tl } from '@/lib/i18n';
+import { num, t, th, tl } from '@/lib/i18n';
 import { type ListItem, qtyLabel, restockQty } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
 import { useStore } from '@/lib/store';
 
 type Props = { entry: ListItem; siblings?: ListItem[] };
 
-/** Tap ticks; long press or ⋯ edits. */
+/** Tap ticks; long press marks it "à la maison" (or back); ⋯ edits. */
 export function ListEntryRow({ entry, siblings }: Props) {
   const c = usePalette();
   const [editing, setEditing] = useState(false);
   const stock = useStore((s) => (entry.itemId ? s.items.find((i) => i.id === entry.itemId) : undefined));
   const qty = qtyLabel(entry, num);
+  const home = !!entry.home && !entry.done;
 
   return (
-    <View testID="list-entry" style={{ borderBottomWidth: 1, borderBottomColor: c.line }}>
+    <View
+      testID="list-entry"
+      style={[{ borderBottomWidth: 1, borderBottomColor: c.line }, home && { backgroundColor: c.homeSoft, borderRadius: radius.sm, paddingLeft: space.sm }]}>
       <Row style={{ gap: space.sm }}>
         <Pressable
           accessibilityRole="checkbox"
           accessibilityState={{ checked: entry.done }}
           aria-checked={entry.done}
-          accessibilityLabel={entry.text}
+          accessibilityLabel={home ? `${entry.text}, ${th.label}` : entry.text}
           onPress={() => useLists.getState().toggle(entry.id)}
-          onLongPress={() => setEditing(true)}
+          onLongPress={() => useLists.getState().toggleHome(entry.id)}
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: size.tap, paddingVertical: space.sm }}>
           <Ionicons name={entry.done ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={entry.done ? c.success : c.muted} />
           <View style={{ flex: 1, gap: 2 }}>
             <Body style={entry.done ? { color: c.muted, textDecorationLine: 'line-through' } : undefined}>{entry.text}</Body>
-            {entry.note ? <Mono style={{ color: c.muted, fontSize: 12 }}>{entry.note}</Mono> : null}
+            {entry.note ? <Mono style={{ color: home ? c.ink2 : c.muted, fontSize: 12 }}>{entry.note}</Mono> : null}
           </View>
-          {qty ? <Mono style={{ color: c.muted }}>{qty}</Mono> : null}
+          {qty ? <Mono style={{ color: home ? c.ink2 : c.muted }}>{qty}</Mono> : null}
+          {home ? <Ionicons name="home" size={18} color={c.home} /> : null}
         </Pressable>
         <Button compact variant="ghost" icon="ellipsis-horizontal" accessibilityLabel={tl.options(entry.text)} onPress={() => setEditing(!editing)} />
       </Row>
@@ -42,7 +46,7 @@ export function ListEntryRow({ entry, siblings }: Props) {
         <Row style={{ gap: space.sm, flexWrap: 'wrap', paddingLeft: 38 }}>
           <Pressable accessibilityRole="link" onPress={() => router.push(`/item/${stock.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: size.tap }}>
             <Ionicons name="cube-outline" size={16} color={c.muted} />
-            <Mono style={{ color: c.muted, fontSize: 12 }}>{tl.inStock(stock.qty, stock.unit)}</Mono>
+            <Mono style={{ color: home ? c.ink2 : c.muted, fontSize: 12 }}>{tl.inStock(stock.qty, stock.unit)}</Mono>
           </Pressable>
           {entry.done && (entry.restockedAt ? <Mono style={{ color: c.success, fontSize: 12 }}>✓ {tl.restocked}</Mono> : <Restock entry={entry} stockId={stock.id} unit={stock.unit} />)}
         </Row>
@@ -102,6 +106,16 @@ function Editor({ entry, siblings, close }: Props & { close: () => void }) {
       </Row>
       <Row>
         <Field label={tl.note} value={note} onChangeText={setNote} onSubmitEditing={save} />
+      </Row>
+      <Row>
+        <Button
+          compact
+          variant={entry.home ? 'primary' : 'soft'}
+          icon={entry.home ? 'home' : 'home-outline'}
+          label={th.toggle}
+          {...pressedState(!!entry.home)}
+          onPress={() => useLists.getState().toggleHome(entry.id)}
+        />
       </Row>
       <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
         <Button compact variant="danger" icon="trash-outline" label={t.delete} onPress={() => useLists.getState().removeEntry(entry.id)} />

@@ -61,6 +61,16 @@ describe('order', () => {
     expect(done.map((e) => e.id)).toEqual(['y', 'x']);
   });
 
+  it('puts what is at home apart from what is to buy, and ticked wins', () => {
+    const { open, home, done } = splitEntries(
+      [entry('a', { order: 1, home: true }), entry('b', { order: 2 }), entry('c', { order: 0, home: false }), entry('d', { home: true, done: true, doneAt: 1 })],
+      'a',
+    );
+    expect(open.map((e) => e.id)).toEqual(['c', 'b']);
+    expect(home.map((e) => e.id)).toEqual(['a']);
+    expect(done.map((e) => e.id)).toEqual(['d']);
+  });
+
   it('moves one entry by changing only its own order', () => {
     const s = [entry('a', { order: 1 }), entry('b', { order: 2 }), entry('c', { order: 3 })];
     expect(moveOrder(s, 'c', -1)).toBe(1.5);

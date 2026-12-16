@@ -28,6 +28,9 @@ export const light = {
   /** Warm secondary: done, taken, all good. Never a glucose colour. */
   warm: '#b0431b',
   warmSoft: '#fbe7da',
+  /** Calm sage: already owned at home. */
+  home: '#3b6652',
+  homeSoft: '#e0ece4',
   success: '#00754a',
   successSoft: '#e2f2e9',
   warn: '#975400',
@@ -69,6 +72,8 @@ export const dark: typeof light = {
   onAccent: '#ffffff',
   warm: '#ff9c6b',
   warmSoft: '#33201a',
+  home: '#8cc5ae',
+  homeSoft: '#152b27',
   success: '#3ad39a',
   successSoft: '#0d2a22',
   warn: '#f5b547',
