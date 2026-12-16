@@ -67,7 +67,7 @@ function AppointmentForm({ r }: { r?: Reminder }) {
   return (
     <Screen>
       <Row style={{ justifyContent: 'space-between' }}>
-        <Button variant="ghost" icon="close" accessibilityLabel="close" onPress={close} />
+        <Button variant="ghost" icon="close" accessibilityLabel={t.close} onPress={close} />
         <Button label={t.save} onPress={save} disabled={!canSave} />
       </Row>
       <Title>{r ? tappt.edit : tappt.add}</Title>
@@ -154,7 +154,7 @@ function Form({ r }: { r?: Reminder }) {
   return (
     <Screen>
       <Row style={{ justifyContent: 'space-between' }}>
-        <Button variant="ghost" icon="close" accessibilityLabel="close" onPress={close} />
+        <Button variant="ghost" icon="close" accessibilityLabel={t.close} onPress={close} />
         <Button label={t.save} onPress={save} disabled={!timeOk} />
       </Row>
       <Title>{r ? t.editReminder : t.addReminder}</Title>

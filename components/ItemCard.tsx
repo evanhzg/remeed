@@ -62,7 +62,7 @@ export function ItemCard({ item }: { item: Item }) {
   const type = typeOf(item);
   const replaceable = !!item.changeEveryDays || type === 'insulin';
   return (
-    <Card style={{ paddingVertical: space.md }}>
+    <Card testID="item-card" style={{ paddingVertical: space.md }}>
       <Row style={{ flexWrap: 'wrap' }}>
         <Pressable
           accessibilityRole="link"
@@ -79,7 +79,8 @@ export function ItemCard({ item }: { item: Item }) {
             </Row>
           </View>
         </Pressable>
-        <Row style={{ gap: space.sm, marginLeft: 'auto' }}>
+        {/* Wraps: a long action label and the stepper don't fit side by side on a phone. */}
+        <Row style={{ gap: space.sm, marginLeft: 'auto', flexShrink: 1, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           {replaceable ? (
             <Button
               compact

@@ -92,7 +92,7 @@ export function ReminderRow({ r, compact }: { r: Resolved; compact?: boolean }) 
   const planNext = hasAt(r) && r.state === 'overdue' && !!r.next;
   const where = hasAt(r) ? [r.practitioner, r.place].filter(Boolean).join(' · ') : '';
   return (
-    <Card style={{ paddingVertical: space.md, gap: space.sm }}>
+    <Card testID="reminder-row" style={{ paddingVertical: space.md, gap: space.sm }}>
       <Row>
         <Pressable
           accessibilityRole="button"

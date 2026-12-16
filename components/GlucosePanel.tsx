@@ -72,7 +72,7 @@ export function GlucosePanel() {
         {last ? (
           <>
             <Row style={{ alignItems: 'baseline', gap: space.sm }}>
-              <Mono style={{ fontSize: 64, lineHeight: 72, fontFamily: font.monoMedium, color }}>{num(formatGlucose(last.value, settings.unit))}</Mono>
+              <Mono testID="last-glucose" style={{ fontSize: 64, lineHeight: 72, fontFamily: font.monoMedium, color }}>{num(formatGlucose(last.value, settings.unit))}</Mono>
               {arrow ? (
                 <Mono accessibilityLabel={t.trends[arrow]} style={{ fontSize: 34, color }}>{TREND_ARROW[arrow]}</Mono>
               ) : null}

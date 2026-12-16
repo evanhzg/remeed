@@ -26,6 +26,12 @@ function exportCsv(entries: Entry[], settings: Settings) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** "Mardi 12 janvier": only the first letter is a capital in French. */
+function dayTitle(day: string) {
+  const s = new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale, { weekday: 'long', day: 'numeric', month: 'long' });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ width: '50%', gap: 2 }}>
@@ -103,9 +109,7 @@ export default function Follow() {
 
           {days.slice(0, shown).map(({ day, entries: list, summary }) => (
             <View key={day}>
-              <H2 style={{ fontSize: 18, textTransform: 'capitalize' }}>
-                {new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale, { weekday: 'long', day: 'numeric', month: 'long' })}
-              </H2>
+              <H2 style={{ fontSize: 18 }}>{dayTitle(day)}</H2>
               <Muted style={{ fontSize: 13, marginBottom: space.xs }}>
                 {[
                   summary.avg !== undefined && `${t.average} ${g(summary.avg)} (${g(summary.min!)}–${g(summary.max!)})`,
