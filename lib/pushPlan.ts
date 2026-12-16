@@ -8,6 +8,7 @@ import { classify, DEFAULT_SETTINGS, type Entry, formatGlucose, type Settings } 
 import type { Item } from './predict';
 import { dayKey } from './diabetes';
 import { hasAt, isRoutine, type Reminder, resolveAll } from './reminders';
+import { lowStock, openDue, rxDue } from './upcoming';
 
 export type Push = { key: string; title: string; body: string; url: string };
 export type PushInput = {
@@ -17,6 +18,8 @@ export type PushInput = {
   reminders: Reminder[];
   entries: Entry[];
   items: Item[];
+  /** Stock moves; only the restocks matter (a new one starts a new low-stock episode). */
+  moves?: { itemId: string; reason: string; at: number }[];
   settings?: Partial<Settings>;
 };
 
@@ -64,6 +67,16 @@ const TEXT = {
     apptBody: 'Rappel, pas un avis médical.',
     low: 'Glycémie basse',
     lowBody: (min: number, value: string) => `Il y a ${min} min : ${value}. Recontrôlez maintenant.`,
+    name: (name: string) => NAMES_FR[name] ?? name,
+    stock: (name: string) => `Bientôt à court : ${name}`,
+    stockDays: (name: string, n: number) => `Plus que ~${n} jour${n > 1 ? 's' : ''} de ${name}.`,
+    stockQty: (name: string, qty: number, unit: string) => `Stock bas : ${qty} ${unit} de ${name}.`,
+    stockOut: (name: string) => `Plus de ${name} en stock.`,
+    stockAction: "Pensez à l'ordonnance / la pharmacie.",
+    rx: (name: string) => `Fin d'ordonnance : ${name}`,
+    rxBody: (y: string, m: string, d: string) => `Valable jusqu'au ${d}/${m}/${y}. Pensez à la renouveler. Rappel, pas un avis médical.`,
+    open: (name: string) => `À jeter aujourd'hui : ${name}`,
+    openBody: (days: number) => `Ouvert depuis ${days} jours. Rappel, pas un avis médical.`,
   },
   en: {
     basal: 'Basal insulin',
@@ -79,6 +92,16 @@ const TEXT = {
     apptBody: 'Reminder, not medical advice.',
     low: 'Low glucose',
     lowBody: (min: number, value: string) => `${min} min ago: ${value}. Check again now.`,
+    name: (name: string) => name,
+    stock: (name: string) => `Running low: ${name}`,
+    stockDays: (name: string, n: number) => `Only ~${n} day${n > 1 ? 's' : ''} of ${name} left.`,
+    stockQty: (name: string, qty: number, unit: string) => `Low stock: ${qty} ${unit} of ${name}.`,
+    stockOut: (name: string) => `No ${name} left.`,
+    stockAction: 'Think about your prescription / the pharmacy.',
+    rx: (name: string) => `Prescription ending: ${name}`,
+    rxBody: (y: string, m: string, d: string) => `Valid until ${d}/${m}/${y}. Think about renewing it. Reminder, not medical advice.`,
+    open: (name: string) => `Discard today: ${name}`,
+    openBody: (days: number) => `Opened ${days} days ago. Reminder, not medical advice.`,
   },
 };
 
@@ -131,6 +154,33 @@ export function planPushes(input: PushInput): Push[] {
     } else if (r.state === 'today' && hour >= 9) {
       // Dated reminders (follow-ups, custom dates): once, in the morning of the day.
       out.push({ key: `${r.id}:${r.nextDue}`, title: r.title, body: tx.dated, url: `${BASE}plan` });
+    }
+  }
+
+  // Stock, prescriptions and open insulin: daytime only, one push per episode.
+  if (hour >= 9 && hour < 21) {
+    for (const raw of input.items) {
+      const item = { ...raw, details: raw.details?.openedAt ? { ...raw.details, openedAt: shift(raw.details.openedAt) } : raw.details };
+      const name = tx.name(item.name);
+      const url = `${BASE}item/${item.id}`;
+
+      const low = lowStock(item, entries, now);
+      if (low) {
+        const restocked = Math.max(0, ...(input.moves ?? []).filter((m) => m.itemId === item.id && m.reason === 'restock').map((m) => m.at));
+        const n = low.daysLeft === null ? 0 : Math.floor(low.daysLeft);
+        const left = item.qty <= 0 ? tx.stockOut(name) : n >= 1 ? tx.stockDays(name, n) : tx.stockQty(name, item.qty, item.unit);
+        out.push({ key: `${item.id}:low:${restocked}`, title: tx.stock(name), body: `${left} ${tx.stockAction}`, url });
+      }
+
+      // An already-ended prescription is not announced: the window is what matters.
+      const rx = rxDue(item, now);
+      if (rx?.level === 'soon') {
+        const [y, m, d] = rx.rxEnd.split('-');
+        out.push({ key: `${item.id}:rx:${rx.rxEnd}`, title: tx.rx(name), body: tx.rxBody(y, m, d), url });
+      }
+
+      const open = openDue(item, now);
+      if (open?.daysLeft === 0) out.push({ key: `${item.id}:open:${raw.details!.openedAt}`, title: tx.open(name), body: tx.openBody(open.openDays), url });
     }
   }
 

@@ -124,3 +124,83 @@ describe('appointments', () => {
     expect(planPushes(input({ reminders: [a], lang: 'en', now: paris('2026-12-15T19:00:00') }))[0].title).toBe('Tomorrow 14:30 · Psychiatre — Dr X');
   });
 });
+
+describe('stock, prescription and open insulin', () => {
+  const at = (iso: string, p: Partial<PushInput>) => planPushes(input({ now: paris(iso), ...p }));
+  const base = { icon: 'cube', unit: 'pcs', minQty: 1, leadDays: 7, createdAt: 0 };
+  const strips: Item = { ...base, id: 's', name: 'Test strips', type: 'supply', qty: 20, usagePerDay: 4 };
+  const restock = (iso: string) => ({ itemId: 's', reason: 'restock', at: paris(iso) });
+
+  it('announces low stock by day, never at night, with one key per episode', () => {
+    expect(at('2026-12-15T08:55:00', { items: [strips] })).toEqual([]);
+    expect(at('2026-12-15T21:05:00', { items: [strips] })).toEqual([]);
+    const first = at('2026-12-15T09:00:00', { items: [strips] });
+    expect(first).toEqual([
+      { key: 's:low:0', title: 'Bientôt à court : Bandelettes', body: "Plus que ~5 jours de Bandelettes. Pensez à l'ordonnance / la pharmacie.", url: '/remeed/item/s' },
+    ]);
+    expect(at('2026-12-17T14:00:00', { items: [{ ...strips, qty: 12 }] })[0].key).toBe(first[0].key);
+  });
+
+  it('starts a new episode only after a restock', () => {
+    const moves = [restock('2026-12-10T10:00:00'), { itemId: 's', reason: 'use', at: paris('2026-12-14T10:00:00') }];
+    expect(at('2026-12-15T10:00:00', { items: [strips], moves })[0].key).toBe(`s:low:${moves[0].at}`);
+  });
+
+  it('stays quiet with enough stock or once the treatment is over', () => {
+    expect(at('2026-12-15T10:00:00', { items: [{ ...strips, qty: 100 }] })).toEqual([]);
+    const done: Item = { ...base, id: 'm', name: 'X', type: 'medication', qty: 0, details: { endDate: '2026-12-01' } };
+    expect(at('2026-12-15T10:00:00', { items: [done] })).toEqual([]);
+  });
+
+  it('covers below-minimum without a usage rate, and an empty stock, in English', () => {
+    const other: Item = { ...base, id: 'o', name: 'Wipes', qty: 1 };
+    expect(at('2026-12-15T10:00:00', { items: [other], lang: 'en' })[0].body).toContain('Low stock: 1 pcs of Wipes.');
+    expect(at('2026-12-15T10:00:00', { items: [{ ...other, qty: 0 }], lang: 'en' })[0].body).toContain('No Wipes left.');
+  });
+
+  it('derives insulin usage from 14 days of the log', () => {
+    const pen: Item = { ...base, id: 'i', name: 'Fiasp', type: 'insulin', qty: 2, minQty: 0, leadDays: 10, details: { unitsPerContainer: 300, kind: 'rapid' } };
+    const doses = Array.from({ length: 14 }, (_, k) => ({ id: `d${k}`, kind: 'insulin', insulin: 'rapid', value: 80, at: new Date(paris('2026-12-15T08:00:00') - k * 24 * H).toISOString() }) as Entry);
+    expect(at('2026-12-15T10:00:00', { items: [pen] })).toEqual([]);
+    expect(at('2026-12-15T10:00:00', { items: [pen], entries: doses })[0].body).toContain('~7 jours');
+  });
+
+  const med = (rxEnd: string): Item => ({ ...base, id: 'm', name: 'Metformine', type: 'medication', qty: 500, details: { rxEnd, rxLeadDays: 14 } });
+
+  it('announces a prescription once per end date, from 9:00, inside its window', () => {
+    expect(at('2026-12-01T10:00:00', { items: [med('2026-12-20')] })).toEqual([]);
+    expect(at('2026-12-15T08:00:00', { items: [med('2026-12-20')] })).toEqual([]);
+    const p = at('2026-12-15T09:00:00', { items: [med('2026-12-20')] });
+    expect(p[0]).toMatchObject({ key: 'm:rx:2026-12-20', title: "Fin d'ordonnance : Metformine", url: '/remeed/item/m' });
+    expect(p[0].body).toContain('20/12/2026');
+    expect(at('2026-12-16T09:00:00', { items: [med('2026-12-20')] })[0].key).toBe(p[0].key);
+    expect(at('2026-12-15T09:00:00', { items: [med('2026-12-27')] })[0].key).toBe('m:rx:2026-12-27');
+    expect(at('2026-12-21T09:00:00', { items: [med('2026-12-20')] })).toEqual([]);
+  });
+
+  const open = (openedAt: number): Item => ({ ...base, id: 'i', name: 'Lantus', type: 'insulin', qty: 5, details: { openedAt, openDays: 28 } });
+
+  it('announces an open insulin on the day it expires only', () => {
+    const openedAt = paris('2026-11-17T22:00:00');
+    const items = [open(openedAt)];
+    expect(at('2026-12-14T12:00:00', { items })).toEqual([]);
+    expect(at('2026-12-15T08:00:00', { items })).toEqual([]);
+    expect(at('2026-12-15T09:00:00', { items })[0]).toMatchObject({ key: `i:open:${openedAt}`, title: "À jeter aujourd'hui : Lantus" });
+    expect(at('2026-12-16T09:00:00', { items })).toEqual([]);
+    const next = paris('2026-11-18T08:00:00');
+    expect(at('2026-12-16T09:00:00', { items: [open(next)] })[0].key).toBe(`i:open:${next}`);
+  });
+
+  it('counts calendar days and keeps the 9:00 start across a DST change', () => {
+    // Opened at local midnight before the clocks go back on 25 October 2026: 28 days later is 7 November.
+    const items = [open(Date.parse('2026-10-10T00:00:00+02:00'))];
+    const run = (iso: string) => planPushes(input({ now: Date.parse(iso), items }));
+    expect(run('2026-11-06T12:00:00+01:00')).toEqual([]);
+    expect(run('2026-11-07T08:55:00+01:00')).toEqual([]);
+    expect(run('2026-11-07T09:00:00+01:00')).toHaveLength(1);
+    // Spring forward, 28 March 2027: 9:00 local is 07:00 UTC.
+    const spring = [med('2027-04-05')];
+    expect(planPushes(input({ now: Date.parse('2027-03-28T06:55:00Z'), items: spring }))).toEqual([]);
+    expect(planPushes(input({ now: Date.parse('2027-03-28T07:00:00Z'), items: spring }))).toHaveLength(1);
+  });
+});
