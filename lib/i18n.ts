@@ -943,6 +943,7 @@ const pumpFr: typeof pumpEn = {
 };
 
 export const tpump = isFr ? pumpFr : pumpEn;
+
 /* ---------- Navigation and quick add ---------- */
 
 const navEn = {
