@@ -7,6 +7,7 @@
 import { classify, DEFAULT_SETTINGS, type Entry, formatGlucose, type Settings } from './diabetes';
 import type { Item } from './predict';
 import { dayKey } from './diabetes';
+import { type Goal, type Step, stepsToRemind } from './goals';
 import { hasAt, isRoutine, type Reminder, resolveAll } from './reminders';
 import { lowStock, openDue, rxDue } from './upcoming';
 
@@ -23,6 +24,9 @@ export type PushInput = {
   /** Stock moves; only the restocks matter (a new one starts a new low-stock episode). */
   moves?: { itemId: string; reason: string; at: number }[];
   settings?: Partial<Settings>;
+  /** Goals and their steps: a step with its reminder on rings on its due day. */
+  goals?: Goal[];
+  steps?: Step[];
 };
 
 const HOUR = 3_600_000;
@@ -79,6 +83,7 @@ const TEXT = {
     rxBody: (y: string, m: string, d: string) => `Valable jusqu'au ${d}/${m}/${y}. Pensez à la renouveler. Rappel, pas un avis médical.`,
     open: (name: string) => `À jeter aujourd'hui : ${name}`,
     openBody: (days: number) => `Ouvert depuis ${days} jours. Rappel, pas un avis médical.`,
+    step: (goal: string) => `Étape prévue aujourd'hui · ${goal}`,
   },
   en: {
     basal: 'Basal insulin',
@@ -104,6 +109,7 @@ const TEXT = {
     rxBody: (y: string, m: string, d: string) => `Valid until ${d}/${m}/${y}. Think about renewing it. Reminder, not medical advice.`,
     open: (name: string) => `Discard today: ${name}`,
     openBody: (days: number) => `Opened ${days} days ago. Reminder, not medical advice.`,
+    step: (goal: string) => `Step due today · ${goal}`,
   },
 };
 
@@ -183,6 +189,18 @@ export function planPushes(input: PushInput): Push[] {
 
       const open = openDue(item, now);
       if (open?.daysLeft === 0) out.push({ key: `${item.id}:open:${raw.details!.openedAt}`, title: tx.open(name), body: tx.openBody(open.openDays), url, category: 'stock' });
+    }
+  }
+
+  // Goal steps due today with their reminder on: once, between 9:00 and 21:00
+  // (never at night). Private to the account: no category, so the circle
+  // never gets them.
+  if (hour >= 9 && hour < 21 && input.steps?.length) {
+    const today = dayKey(new Date(now));
+    const goals = input.goals ?? [];
+    for (const st of stepsToRemind(goals, input.steps, today)) {
+      const goal = goals.find((g) => g.id === st.goalId)!;
+      out.push({ key: `step:${st.id}:${st.due}`, title: st.title, body: tx.step(goal.title), url: `${BASE}goals/${goal.id}` });
     }
   }
 

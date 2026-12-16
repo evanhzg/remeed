@@ -2,7 +2,9 @@
 process.env.TZ = 'UTC';
 
 import { describe, expect, it } from 'vitest';
+import { memberPushes } from './circle';
 import type { Entry } from './diabetes';
+import type { Step } from './goals';
 import type { Item } from './predict';
 import { offsetMs, planPushes, type PushInput } from './pushPlan';
 import type { Reminder } from './reminders';
@@ -208,5 +210,46 @@ describe('stock, prescription and open insulin', () => {
     const spring = [med('2027-04-05')];
     expect(planPushes(input({ now: Date.parse('2027-03-28T06:55:00Z'), items: spring }))).toEqual([]);
     expect(planPushes(input({ now: Date.parse('2027-03-28T07:00:00Z'), items: spring }))).toHaveLength(1);
+  });
+});
+
+describe('goal steps', () => {
+  const goal = { id: 'g1', title: 'Vacances', accent: 'blue' as const, createdAt: 1, updatedAt: 1 };
+  const step = (p: Partial<Step> = {}): Step => ({ id: 's1', goalId: 'g1', title: 'Réserver le logement', kind: 'check', due: '2026-12-16', remind: true, createdAt: 1, updatedAt: 1, ...p });
+  const at = (iso: string, p: Partial<PushInput> = {}) => planPushes(input({ now: paris(iso), goals: [goal], steps: [step()], ...p }));
+
+  it('rings once on the due day from 9:00 Paris time, linking to the goal', () => {
+    expect(at('2026-12-16T08:55:00')).toEqual([]);
+    expect(at('2026-12-16T09:00:00')).toEqual([
+      { key: 'step:s1:2026-12-16', title: 'Réserver le logement', body: "Étape prévue aujourd'hui · Vacances", url: '/remeed/goals/g1' },
+    ]);
+    // Same key all day: push_log sends it once.
+    expect(at('2026-12-16T15:00:00')[0].key).toBe('step:s1:2026-12-16');
+    expect(at('2026-12-16T21:05:00')).toEqual([]);
+  });
+
+  it('uses the person’s day and hour, not the server’s UTC ones', () => {
+    // 10:00 on the 16th in Auckland (UTC+13) is 21:00 UTC on the 15th.
+    const auckland = (p: Partial<PushInput>) => planPushes(input({ now: Date.parse('2026-12-15T21:00:00Z'), tz: 'Pacific/Auckland', goals: [goal], steps: [step()], ...p }));
+    expect(auckland({})).toHaveLength(1);
+    // 09:30 Paris is 08:30 UTC: rings, by the Paris clock.
+    expect(at('2026-12-16T09:30:00')).toHaveLength(1);
+    // 09:30 Paris on the 16th is still 03:30 on the 16th in New York: too early there.
+    expect(planPushes(input({ now: paris('2026-12-16T09:30:00'), tz: 'America/New_York', goals: [goal], steps: [step()] }))).toEqual([]);
+  });
+
+  it('stays quiet for a step without its reminder, done, not today, or of an archived goal', () => {
+    expect(at('2026-12-16T10:00:00', { steps: [step({ remind: false })] })).toEqual([]);
+    expect(at('2026-12-16T10:00:00', { steps: [step({ done: true })] })).toEqual([]);
+    expect(at('2026-12-16T10:00:00', { steps: [step({ kind: 'counter', value: 3, target: 3 })] })).toEqual([]);
+    expect(at('2026-12-16T10:00:00', { steps: [step({ due: '2026-12-15' })] })).toEqual([]);
+    expect(at('2026-12-16T10:00:00', { goals: [{ ...goal, archived: true }] })).toEqual([]);
+    expect(at('2026-12-16T10:00:00', { goals: [] })).toEqual([]);
+  });
+
+  it('speaks English when asked, and never reaches the circle', () => {
+    const pushes = at('2026-12-16T10:00:00', { lang: 'en' });
+    expect(pushes[0].body).toBe('Step due today · Vacances');
+    expect(memberPushes(pushes, { owner_id: 'o', scopes: ['diabetes', 'reminders', 'stock', 'lists'], notify: ['diabetes', 'reminders', 'stock', 'lists'] }, 'Owner')).toEqual([]);
   });
 });
