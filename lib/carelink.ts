@@ -1,3 +1,5 @@
+import { countryCode } from './carelinkParse';
+import { isFr } from './i18n';
 import { supabase } from './supabase';
 import { syncNow } from './sync';
 
@@ -12,8 +14,9 @@ async function call<T>(body: object): Promise<T> {
 
 /** The CareLink sign-in page for this account (a one-time PKCE login). */
 export async function carelinkLoginUrl(): Promise<string> {
-  return (await call<{ url: string }>({ action: 'start' })).url;
+  return (await call<{ url: string }>({ action: 'start', country: countryCode(Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.languages ?? [navigator.language]), lang: isFr ? 'fr' : 'en' })).url;
 }
+
 
 export type FinishResult = { ok?: boolean; readings?: number; error?: 'no-code' | 'not-started' | 'state' | 'token'; warning?: string };
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseReadings, parseRedirect, parseStatus, parseTime, patientData } from './carelinkParse';
+import { countryCode, parseReadings, parseRedirect, parseStatus, parseTime, patientData } from './carelinkParse';
 
 const NOW = Date.parse('2026-12-15T21:00:00Z'); // 22:00 in Paris
 const TZ = 'Europe/Paris';
@@ -84,5 +84,14 @@ describe('parseRedirect', () => {
     expect(parseRedirect('com.medtronic.carepartner:/sso?code=abc-123_X&state=s1')).toEqual({ code: 'abc-123_X', state: 's1' });
     expect(parseRedirect('location: com.medtronic.carepartner:/sso?state=s2&code=zz%2Fy ')).toEqual({ code: 'zz/y', state: 's2' });
     expect(parseRedirect('nothing here')).toBeNull();
+  });
+});
+
+describe('countryCode', () => {
+  it('prefers the time zone, then the language region, then FR', () => {
+    expect(countryCode('Europe/Paris', ['en-US'])).toBe('FR');
+    expect(countryCode('Europe/Brussels', [])).toBe('BE');
+    expect(countryCode('Asia/Tokyo', ['de-CH', 'fr'])).toBe('CH');
+    expect(countryCode(undefined, ['fr'])).toBe('FR');
   });
 });

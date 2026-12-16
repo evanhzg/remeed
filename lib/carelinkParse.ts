@@ -114,3 +114,23 @@ export function parseRedirect(text: string): { code: string; state?: string } | 
   const state = /[?&]state=([^&\s"']+)/.exec(text)?.[1];
   return { code: decodeURIComponent(code), state: state && decodeURIComponent(state) };
 }
+
+const ZONES: Record<string, string> = {
+  'Europe/Paris': 'FR', 'Europe/Brussels': 'BE', 'Europe/Luxembourg': 'LU', 'Europe/Zurich': 'CH', 'Europe/Monaco': 'MC',
+  'Europe/Berlin': 'DE', 'Europe/Madrid': 'ES', 'Europe/Rome': 'IT', 'Europe/Amsterdam': 'NL', 'Europe/Lisbon': 'PT',
+  'Europe/London': 'GB', 'Europe/Dublin': 'IE', 'Europe/Vienna': 'AT', 'America/Montreal': 'CA', 'America/Toronto': 'CA',
+  'Indian/Reunion': 'RE', 'America/Martinique': 'MQ', 'America/Guadeloupe': 'GP', 'America/Cayenne': 'GF', 'Pacific/Noumea': 'NC',
+};
+
+/**
+ * The country Medtronic's sign-in needs (its one-time-code step breaks without one):
+ * from the time zone, else the browser's languages (fr-FR → FR), else FR.
+ */
+export function countryCode(tz: string | undefined, langs: readonly string[] = []): string {
+  if (tz && ZONES[tz]) return ZONES[tz];
+  for (const l of langs) {
+    const region = /^[a-z]{2,3}[-_]([A-Za-z]{2})\b/.exec(l)?.[1];
+    if (region) return region.toUpperCase();
+  }
+  return 'FR';
+}
