@@ -3,15 +3,21 @@
 // entries never overwrite each other.
 
 import type { Chapter } from './goals';
+import { productOf, sectionFor, shelfAisle } from './groceries';
 import type { Exercise, Session } from './workout';
 
 export type ListKind = 'groceries' | 'pharmacy' | 'todo' | 'custom' | 'workout';
+
+/** A list's own category (a store, a room…), with its sub-categories (its aisles). */
+export type Cat = { name: string; subs?: string[] };
 
 export type List = {
   id: string;
   name: string;
   kind: ListKind;
   icon?: string;
+  /** Categories the person made, in their order. */
+  cats?: Cat[];
   /** Workouts: the blocks (warm-up, strength…), and the week days it is planned for (0 = Sunday). */
   chapters?: Chapter[];
   days?: number[];
@@ -41,6 +47,9 @@ export type ListItem = {
   addedBy?: string;
   /** Link to a stock item. */
   itemId?: string;
+  /** The list category and sub-category it is in (names; none = not sorted). */
+  cat?: string;
+  sub?: string;
   /** When its quantity went into the stock, so it is offered only once. */
   restockedAt?: number;
   /** Workouts: the block it is in, and what it asks for. */
@@ -138,8 +147,10 @@ const TABLE: [string, Aisle][] = (Object.entries(KEYWORDS) as [Aisle, string][])
   words.split(',').map((w): [string, Aisle] => [normalize(w), aisle]),
 );
 
-/** The keyword found first in the text wins; at the same place, the longest one. */
+/** A known product's aisle; else the keyword found first in the text wins, at the same place the longest one. */
 export function aisleOf(text: string): Aisle {
+  const product = productOf(text);
+  if (product) return shelfAisle(product.shelf);
   const s = ` ${normalize(text)} `;
   let best: { at: number; len: number; aisle: Aisle } | undefined;
   for (const [key, aisle] of TABLE) {
@@ -220,7 +231,7 @@ export function remember(history: string[], text: string): string[] {
 }
 
 /** Past entries of this list matching what is typed, minus what is already on it. */
-export function suggest(history: string[], open: ListItem[], typed: string, max = 8): string[] {
+export function suggest(history: string[], open: Pick<ListItem, 'text'>[], typed: string, max = 8): string[] {
   const q = normalize(parseEntry(typed).text);
   const taken = new Set(open.map((e) => normalize(e.text)));
   return history
@@ -292,4 +303,72 @@ export function redundantSeeds(lists: List[], entries: ListItem[]): string[] {
   const spare = groceries.filter(untouched).sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
   const inUse = groceries.length > spare.length;
   return (inUse ? spare : spare.slice(1)).map((l) => l.id);
+}
+
+/* ---------- Categories ---------- */
+
+export const CAT_MAX = 40;
+
+/** Trimmed, single spaces, at most CAT_MAX characters. */
+export const cleanCat = (name: string) => name.trim().replace(/\s+/g, ' ').slice(0, CAT_MAX);
+
+const same = (a: string, b: string) => normalize(a) === normalize(b);
+
+/** With a new category at the end; unchanged if it is empty or already there. */
+export function addCat(cats: Cat[] = [], name: string): Cat[] {
+  const n = cleanCat(name);
+  return !n || cats.some((c) => same(c.name, n)) ? cats : [...cats, { name: n }];
+}
+
+/** A new sub-category at the end of one category; unchanged if empty or already in it. */
+export function addSub(cats: Cat[] = [], cat: string, name: string): Cat[] {
+  const n = cleanCat(name);
+  return cats.map((c) => (c.name !== cat || !n || (c.subs ?? []).some((x) => same(x, n)) ? c : { ...c, subs: [...(c.subs ?? []), n] }));
+}
+
+/** The new name, or undefined when it is empty or taken by another one. */
+export function freeName(names: string[], from: string, to: string): string | undefined {
+  const n = cleanCat(to);
+  if (!n || n === from) return undefined;
+  return names.some((x) => x !== from && same(x, n)) ? undefined : n;
+}
+
+export function moveCat(cats: Cat[] = [], name: string, dir: -1 | 1): Cat[] {
+  const i = cats.findIndex((c) => c.name === name);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= cats.length) return cats;
+  const next = [...cats];
+  [next[i], next[j]] = [next[j], next[i]];
+  return next;
+}
+
+/** The sub-category an entry goes in when it is put in a category: the aisle that sells it, if one does. */
+export function subFor(text: string, cat: Cat | undefined): string | undefined {
+  return cat?.subs?.length ? sectionFor(text, cat.subs, aisleOf(text)) : undefined;
+}
+
+export type CatPart = { sub?: string; aisle?: Aisle; entries: ListItem[] };
+/** `cat` undefined: entries in no category. `other`: entries of a category in none of its sub-categories. */
+export type CatGroup = { cat?: string; parts: (CatPart & { other?: boolean })[] };
+
+/**
+ * Entries to get, by category, then sub-category, in the person's order; the
+ * ones in no category last (by aisle on groceries). With `only`, that category
+ * and the ones in none.
+ */
+export function catGroups(entries: ListItem[], cats: Cat[] | undefined, o: { aisles: boolean; only?: string }): CatGroup[] {
+  const loose = (es: ListItem[]): CatPart[] => (o.aisles ? groupByAisle(es).map((g) => ({ aisle: g.aisle, entries: g.entries })) : [{ entries: es }]);
+  if (!cats?.length) return entries.length ? [{ parts: loose(entries) }] : [];
+  const known = new Map(cats.map((c) => [c.name, c]));
+  const shown = o.only && known.has(o.only) ? [known.get(o.only)!] : cats;
+  const groups: CatGroup[] = shown.map((c) => {
+    const mine = entries.filter((e) => e.cat === c.name);
+    const subs = c.subs ?? [];
+    const parts: CatGroup['parts'] = subs.map((sub) => ({ sub, entries: mine.filter((e) => e.sub === sub) }));
+    const rest = mine.filter((e) => !e.sub || !subs.includes(e.sub));
+    if (rest.length) parts.push({ entries: rest, other: subs.length > 0 });
+    return { cat: c.name, parts: parts.filter((p) => p.entries.length) };
+  });
+  const none = entries.filter((e) => !e.cat || !known.has(e.cat));
+  return [...groups.filter((g) => g.parts.length), ...(none.length ? [{ parts: loose(none) }] : [])];
 }

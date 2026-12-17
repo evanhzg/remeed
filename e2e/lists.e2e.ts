@@ -139,3 +139,55 @@ test('holding the right side notes what was taken instead, and editing can remov
   await expect(row.getByTestId('swap-brand')).toHaveCount(0);
   await expect(tick(page, 'lait')).toBeChecked();
 });
+
+test('common things suggested with their icon, then sorted by store and aisle', async ({ page }) => {
+  await page.goto('plan?tab=lists');
+  await page.getByRole('link', { name: /Courses/ }).tap();
+
+  // Typing suggests common products; the typed quantity is kept.
+  await field(page, 'Ajouter un article').fill('car');
+  await button(page, 'Carottes').tap();
+  await expect(entry(page, 'Carottes')).toContainText('🥕');
+  await field(page, 'Ajouter un article').fill('2 lai');
+  await button(page, 'Lait').tap();
+  await expect(entry(page, 'Lait')).toContainText('× 2');
+  await expect(entry(page, 'Lait')).toContainText('🥛');
+
+  // Two stores, each with its aisles.
+  await button(page, 'Catégories').tap();
+  const sheet = page.getByTestId('cats-sheet');
+  await field(page, 'Nouvelle catégorie').fill('Lidl');
+  await field(page, 'Nouvelle catégorie').press('Enter');
+  await sheet.getByRole('button', { name: 'Ajouter Légumes' }).tap();
+  await sheet.getByRole('button', { name: 'Ajouter Viande' }).tap();
+  await expect(sheet.getByRole('button', { name: 'Retirer Viande' })).toBeVisible();
+  await field(page, 'Nouvelle catégorie').fill('Carrefour');
+  await field(page, 'Nouvelle catégorie').press('Enter');
+  await sheet.getByRole('button', { name: 'Ajouter Jouets' }).tap();
+  await expect(sheet.getByTestId('cat')).toHaveCount(2);
+  await button(page, 'Fermer').last().tap();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // In a store, new things go to it, in the aisle that sells them.
+  await button(page, 'Lidl').tap();
+  await field(page, 'Ajouter un article').fill('steak haché');
+  await field(page, 'Ajouter un article').press('Enter');
+  const groups = page.getByTestId('cat-group');
+  await expect(groups.first()).toContainText(/Viande.*steak haché/);
+
+  await button(page, 'Tout').tap();
+  await expect(groups).toHaveCount(2);
+  await expect(groups.nth(0)).toContainText('Lidl');
+  await expect(groups.nth(1)).toContainText(/Sans catégorie.*Carottes/);
+
+  // Moving one there picks its aisle.
+  await button(page, /^Modifier Carottes/).tap();
+  await page.getByTestId('entry-cat').getByRole('button', { name: 'Lidl' }).tap();
+  await expect(page.getByTestId('entry-cat').getByRole('button', { name: 'Légumes' })).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Enregistrer').tap();
+  await expect(groups.nth(0)).toContainText(/Lidl.*Légumes.*Carottes.*Viande.*steak haché/);
+
+  await page.reload();
+  await expect(groups.nth(0)).toContainText(/Lidl.*Légumes.*Carottes/);
+  await expect(button(page, 'Carrefour')).toBeVisible();
+});

@@ -1,20 +1,22 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
+import { Chip } from '@/components/diabetes';
 import { SwapSheet, SwapText, useSwapTint } from '@/components/ListSwap';
 import { Sheet } from '@/components/GoalsBits';
 import { StepperField } from '@/components/StepperField';
-import { Body, Button, Field, Icon, Mono, pressedState, Row, SaveBar, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
+import { Body, Button, Eyebrow, Field, Icon, Mono, pressedState, Row, SaveBar, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { radius, size, space } from '@/constants/theme';
 import { num, t, th, tk, tl, tst } from '@/lib/i18n';
 import type { Item } from '@/lib/predict';
-import { type ListItem, qtyLabel, restockBoxes, restockQty, type Swap, swapOf } from '@/lib/lists';
+import { iconOf } from '@/lib/groceries';
+import { type ListItem, qtyLabel, restockBoxes, restockQty, subFor, type Swap, swapOf } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
 import { qtyInc } from '@/lib/steps';
 import { useStore } from '@/lib/store';
 
-type Props = { entry: ListItem; siblings?: ListItem[]; /** Its number, in a list with an order of its own. */ n?: string };
+type Props = { entry: ListItem; siblings?: ListItem[]; /** Its number, in a list with an order of its own. */ n?: string; /** The product's icon before its name. */ icons?: boolean };
 
 const haptic = () => {
   if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -27,7 +29,7 @@ const holdable = Platform.OS === 'web' ? ({ userSelect: 'none', WebkitTouchCallo
  * To buy: the left side edits, the house marks it "à la maison", the right side
  * takes it (hold for "taken, but…"). Taken: a tap puts it back.
  */
-export function ListEntryRow({ entry, siblings, n }: Props) {
+export function ListEntryRow({ entry, siblings, n, icons }: Props) {
   const c = usePalette();
   const tint = useSwapTint();
   const [editing, setEditing] = useState(false);
@@ -90,6 +92,11 @@ export function ListEntryRow({ entry, siblings, n }: Props) {
             onPress={() => setEditing(!editing)}
             style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm }}>
             {n ? <Mono style={{ color: c.muted, fontSize: 13 }}>{n}</Mono> : null}
+            {icons && (
+              <Text aria-hidden accessibilityElementsHidden importantForAccessibility="no" style={{ width: 26, textAlign: 'center', fontSize: 20 }}>
+                {iconOf(entry.text) ?? ''}
+              </Text>
+            )}
             {label}
             {amount}
           </Pressable>
@@ -154,8 +161,16 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
   const [qty, setQty] = useState(entry.qty === undefined ? '' : num(entry.qty));
   const [unit, setUnit] = useState(entry.unit ?? '');
   const [note, setNote] = useState(entry.note ?? '');
-  const [start] = useState({ text, qty, unit, note });
-  const dirty = useDirty(start, { text, qty, unit, note });
+  const cats = useLists((s) => s.lists.find((l) => l.id === entry.listId)?.cats) ?? [];
+  const [cat, setCat] = useState(entry.cat && cats.some((x) => x.name === entry.cat) ? entry.cat : '');
+  const subs = cats.find((x) => x.name === cat)?.subs ?? [];
+  const [sub, setSub] = useState(entry.sub && subs.includes(entry.sub) ? entry.sub : '');
+  const [start] = useState({ text, qty, unit, note, cat, sub });
+  const dirty = useDirty(start, { text, qty, unit, note, cat, sub });
+  const pickCat = (name: string) => {
+    setCat(name);
+    setSub(subFor(text, cats.find((x) => x.name === name)) ?? '');
+  };
   const { leave, dialog } = useLeaveGuard(dirty);
   const save = () => {
     if (!dirty || !text.trim()) return;
@@ -165,6 +180,8 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
       qty: n > 0 ? n : undefined,
       unit: unit.trim() || undefined,
       note: note.trim() || undefined,
+      cat: cat || undefined,
+      sub: (cat && sub) || undefined,
     });
     close();
   };
@@ -184,6 +201,28 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
       <Row>
         <Field label={tl.note} value={note} onChangeText={setNote} onSubmitEditing={save} />
       </Row>
+      {cats.length > 0 && (
+        <View style={{ gap: space.xs }} testID="entry-cat">
+          <Eyebrow>{tl.cat}</Eyebrow>
+          <Row style={{ flexWrap: 'wrap', gap: space.xs }}>
+            <Chip label={tl.none} on={!cat} onPress={() => pickCat('')} />
+            {cats.map((x) => (
+              <Chip key={x.name} label={x.name} on={cat === x.name} onPress={() => pickCat(x.name)} />
+            ))}
+          </Row>
+          {subs.length > 0 && (
+            <>
+              <Eyebrow>{tl.sub}</Eyebrow>
+              <Row style={{ flexWrap: 'wrap', gap: space.xs }}>
+                <Chip label={tl.none} on={!sub} onPress={() => setSub('')} />
+                {subs.map((x) => (
+                  <Chip key={x} label={x} on={sub === x} onPress={() => setSub(x)} />
+                ))}
+              </Row>
+            </>
+          )}
+        </View>
+      )}
       <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
         {!entry.done && <Button compact variant="soft" icon="swap-horizontal" label={tk.title} onPress={askSwap} />}
         {swapOf(entry) && <Button compact variant="soft" icon="close" label={tk.clearSwap} onPress={() => useLists.getState().clearSwap(entry.id)} />}
