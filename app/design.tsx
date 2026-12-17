@@ -51,6 +51,7 @@ function State() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [slow, setSlow] = useState(false);
+  const [more, setMore] = useState(false);
   const waiting = paid === '1' && signedIn && !active;
 
   useEffect(() => {
@@ -89,14 +90,16 @@ function State() {
         active ? null : <Body>{tde.soon}</Body>
       ) : !signedIn ? (
         <SignInFirst text={tde.signIn} />
-      ) : active && !until ? null : (
+      ) : active && !until ? null : active && !more ? (
+        <Button compact variant="ghost" icon="add" label={tde.more} onPress={() => setMore(true)} style={{ alignSelf: 'flex-start' }} />
+      ) : (
         <View style={{ gap: space.sm }}>
           {test ? <Body style={{ color: c.warn }}>{tde.test}</Body> : null}
           {tde.order.map((line) => (
             <Body key={line}>{line}</Body>
           ))}
           <Button compact variant="ghost" icon="document-text-outline" label={tde.readTerms} onPress={() => router.push('/legal' as Href)} style={{ alignSelf: 'flex-start' }} />
-          <Button icon="card-outline" label={busy ? tde.paying : tde.buy} variant={active ? 'soft' : 'primary'} disabled={busy} onPress={() => void buy()} />
+          <Button label={busy ? tde.paying : tde.buy} disabled={busy} onPress={() => void buy()} />
           <Muted style={{ fontSize: 13 }}>{`${tde.terms} ${tde.stripe}`}</Muted>
         </View>
       )}

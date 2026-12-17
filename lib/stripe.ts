@@ -68,6 +68,8 @@ export function outcomeOf(event: unknown): Outcome {
 export function checkoutForm(user: string, origin: string, lang: 'fr' | 'en'): URLSearchParams {
   return new URLSearchParams({
     mode: 'payment',
+    // Cards, with Apple Pay and Google Pay. Pay-later and bank schemes make no sense at this price.
+    'allowed_payment_method_types[0]': 'card',
     client_reference_id: user,
     'metadata[product]': PRODUCT,
     'line_items[0][quantity]': '1',

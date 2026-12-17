@@ -43,6 +43,8 @@ describe('events', () => {
 it('asks for one payment of 4.99, not a subscription, and sends no email', () => {
   const f = checkoutForm(user, 'https://remeed.fr', 'fr');
   expect(f.get('mode')).toBe('payment');
+  expect(f.getAll('allowed_payment_method_types[0]')).toEqual(['card']);
+  expect(f.has('allowed_payment_method_types[1]')).toBe(false);
   expect(f.get('line_items[0][price_data][unit_amount]')).toBe('499');
   expect(f.get('line_items[0][price_data][currency]')).toBe('eur');
   expect(f.get('success_url')).toBe('https://remeed.fr/design?paid=1');

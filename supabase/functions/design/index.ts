@@ -14,10 +14,12 @@ const HOOK = Deno.env.get('STRIPE_WEBHOOK_SECRET') ?? '';
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, x-remeed-client' };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
+// Pinned: the shape of requests and answers only changes when we change this, after trying it.
+const VERSION = '2026-11-18.endive';
 const stripe = (path: string, body: URLSearchParams, headers: Record<string, string> = {}) =>
   fetch(`https://api.stripe.com/v1/${path}`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/x-www-form-urlencoded', ...headers },
+    headers: { Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/x-www-form-urlencoded', 'Stripe-Version': VERSION, ...headers },
     body,
   });
 
