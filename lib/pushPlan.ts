@@ -8,6 +8,8 @@ import { classify, DEFAULT_SETTINGS, type Entry, formatGlucose, type Settings } 
 import type { Item } from './predict';
 import { dayKey } from './diabetes';
 import { type Goal, type Step, stepsToRemind } from './goals';
+import { typeOf } from './itemTypes';
+import { listKindFor } from './lists';
 import { hasAt, isRoutine, type Reminder, resolveAll } from './reminders';
 import { lowStock, openDue, rxDue } from './upcoming';
 
@@ -177,7 +179,7 @@ export function planPushes(input: PushInput): Push[] {
         const restocked = Math.max(0, ...(input.moves ?? []).filter((m) => m.itemId === item.id && m.reason === 'restock').map((m) => m.at));
         const n = low.daysLeft === null ? 0 : Math.floor(low.daysLeft);
         const left = item.qty <= 0 ? tx.stockOut(name) : n >= 1 ? tx.stockDays(name, n) : tx.stockQty(name, item.qty, item.unit);
-        out.push({ key: `${item.id}:low:${restocked}`, title: tx.stock(name), body: `${left} ${tx.stockAction}`, url, category: 'stock' });
+        out.push({ key: `${item.id}:low:${restocked}`, title: tx.stock(name), body: `${left} ${tx.stockAction}`, url: listKindFor(typeOf(item)) === 'pharmacy' ? `${BASE}lists/pharmacy` : url, category: 'stock' });
       }
 
       // An already-ended prescription is not announced: the window is what matters.

@@ -16,8 +16,10 @@ export type Reminder = {
   everyDays?: number;
   /** Next due day (dated reminders, YYYY-MM-DD) or first day of a routine. */
   nextDue?: string;
-  /** Linked stock item for kind 'change'. */
+  /** Linked stock item: for kind 'change', or the item an intake takes from (see `uses`). */
   itemId?: string;
+  /** Stock units removed each time it is marked done (needs `itemId`). */
+  uses?: number;
   enabled: boolean;
   /** Last time it was marked done (ISO). */
   lastDone?: string;
@@ -70,6 +72,10 @@ export function parseTime(time?: string): [number, number] | null {
 /** Reminders made from a stock item (its change, its intakes): they go when the item goes. */
 export const belongsTo = (r: Pick<Reminder, 'kind' | 'itemId' | 'preset'>, itemId: string) =>
   (r.kind === 'change' && r.itemId === itemId) || (r.preset ?? '').startsWith(`med:${itemId}:`);
+
+/** Does marking it done take from the stock? */
+export const consumes = (r: Pick<Reminder, 'kind' | 'itemId' | 'uses'>): boolean =>
+  r.kind !== 'change' && !!r.itemId && !!r.uses && r.uses > 0;
 
 export const hasAt = (r: Pick<Reminder, 'kind' | 'at'>) => (r.kind === 'appointment' || r.kind === 'custom') && !!r.at && !Number.isNaN(Date.parse(r.at));
 

@@ -2002,3 +2002,96 @@ const personFr: typeof personEn = {
 };
 
 export const tpc = isFr ? personFr : personEn;
+
+/* ---------- Reminders ↔ stock ↔ lists ---------- */
+
+const consumeEn = {
+  taken: (n: string, unit: string): string => `Taken · −${n} ${oneOf(n, unit)}`,
+  pharmacyPlaceholder: '1 box of test strips, plasters…',
+  done: 'Done',
+  emptyNow: 'out of stock',
+  undo: 'Undo',
+  notYet: 'Not taken yet',
+  // Editor
+  stock: 'Stock',
+  stockHint: 'Marking it done takes this out of the stock.',
+  noItem: 'None',
+  usesEach: (unit: string): string => `Remove each time (${unit})`,
+  approx: 'Dose not in the stock unit: 1 is used. Set the strength per unit on the item, or change it here.',
+  strength: (doseUnit: string): string => `Strength per stock unit (${doseUnit})`,
+  strengthHint: 'Lets a dose in mg count pills (1000 for a 1000 mg pill).',
+  // Item screen
+  intakes: "Today's intakes",
+  taken_: 'Taken',
+  due: 'To take',
+  late: 'Late',
+  sourceReminder: (time: string): string => (time ? `Reminder ${time}` : 'Reminder'),
+  sourcePack: 'Pack',
+  sourceList: (name: string): string => (name ? `List ${name}` : 'List'),
+  outOfStock: (list: string): string => `Out of stock: add to the ${list} list?`,
+  stale: (n: number): string => `No intake ticked for ${n} days, the stock may no longer be right.`,
+  fix: 'Correct the stock',
+  count: 'Count',
+  saveCount: 'Save count',
+  // Lists
+  toList: 'Add to the list',
+  toListNamed: (name: string): string => `Add to ${name}`,
+  otherList: 'Another list',
+  pharmacy: 'Pharmacy',
+  // Pharmacy trip
+  trip: 'Go to the pharmacy',
+  tripLow: 'running low',
+  tripRx: 'prescription to renew',
+  addAll: 'Add all to the list',
+  openList: 'Open the list',
+  plan: 'Schedule',
+  planned: 'Scheduled',
+  tripTitle: 'Pharmacy',
+};
+
+const consumeFr: typeof consumeEn = {
+  pharmacyPlaceholder: '1 boîte de bandelettes, pansements…',
+  taken: (n, unit) => `Pris · −${n} ${oneOf(n, unit)}`,
+  done: 'Fait',
+  emptyNow: 'stock épuisé',
+  undo: 'Annuler',
+  notYet: 'Pas encore pris',
+  stock: 'Stock',
+  stockHint: 'Marquer comme fait retire cette quantité du stock.',
+  noItem: 'Aucun',
+  usesEach: (unit) => `Retirer à chaque fois (${unit})`,
+  approx: "La dose n'est pas dans l'unité du stock : 1 est retiré. Indiquez le dosage par unité sur l'article, ou changez-le ici.",
+  strength: (doseUnit) => `Dosage par unité de stock (${doseUnit})`,
+  strengthHint: 'Permet de compter les comprimés pour une dose en mg (1000 pour un comprimé de 1000 mg).',
+  intakes: "Prises d'aujourd'hui",
+  taken_: 'Pris',
+  due: 'À prendre',
+  late: 'En retard',
+  sourceReminder: (time) => (time ? `Rappel ${time}` : 'Rappel'),
+  sourcePack: 'Pack',
+  sourceList: (name) => (name ? `Liste ${name}` : 'Liste'),
+  outOfStock: (list) => `Stock épuisé : ajouter à la liste ${list} ?`,
+  stale: (n) => `Pas de prise cochée depuis ${n} jours, le stock n'est peut-être plus juste.`,
+  fix: 'Corriger le stock',
+  count: 'Quantité comptée',
+  saveCount: 'Enregistrer',
+  toList: 'Ajouter à la liste',
+  toListNamed: (name) => `Ajouter à ${name}`,
+  otherList: 'Autre liste',
+  pharmacy: 'Pharmacie',
+  trip: 'Passer à la pharmacie',
+  tripLow: 'bientôt à court',
+  tripRx: 'ordonnance à renouveler',
+  addAll: 'Tout ajouter à la liste',
+  openList: 'Ouvrir la liste',
+  plan: 'Planifier',
+  planned: 'Planifié',
+  tripTitle: 'Pharmacie',
+};
+
+export const tcs = isFr ? consumeFr : consumeEn;
+
+/** "1 comprimé", not "1 comprimés": a unit typed in the plural, for a count of one or less. Short codes ("pcs") stay. */
+function oneOf(n: string, unit: string): string {
+  return parseFloat(n.replace(',', '.')) <= 1 && unit.length > 4 ? unit.replace(/s$/i, '') : unit;
+}

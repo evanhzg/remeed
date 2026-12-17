@@ -4,11 +4,11 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Body, Button, Card, Empty, Field, Mono, Row, SaveBar, usePalette, type IconName } from '@/components/ui';
 import { radius, size, space } from '@/constants/theme';
-import { t, tl, tm } from '@/lib/i18n';
+import { t, tcs, tl, tm } from '@/lib/i18n';
 import { type List, type ListKind, sortLists, splitEntries } from '@/lib/lists';
 import { useLists, useListsReady } from '@/lib/listsStore';
 
-export const LIST_ICONS: Record<ListKind, IconName> = { groceries: 'cart-outline', todo: 'checkbox-outline', custom: 'list-outline' };
+export const LIST_ICONS: Record<ListKind, IconName> = { groceries: 'cart-outline', pharmacy: 'medkit-outline', todo: 'checkbox-outline', custom: 'list-outline' };
 
 /** Plan → Listes: one card per list. */
 export function ListsPanel() {
@@ -39,8 +39,8 @@ export function ListsPanel() {
             <Field label={tl.listName} value={name} onChangeText={setName} onSubmitEditing={create} autoFocus />
           </Row>
           <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-            {(['groceries', 'todo', 'custom'] as const).map((k) => (
-              <Button key={k} compact variant={k === kind ? 'primary' : 'soft'} icon={LIST_ICONS[k]} label={tl.kinds[k]} aria-pressed={k === kind} onPress={() => setKind(k)} />
+            {(['groceries', 'pharmacy', 'todo', 'custom'] as const).map((k) => (
+              <Button key={k} compact variant={k === kind ? 'primary' : 'soft'} icon={LIST_ICONS[k]} label={k === 'pharmacy' ? tcs.pharmacy : tl.kinds[k]} aria-pressed={k === kind} onPress={() => setKind(k)} />
             ))}
           </Row>
           <Row style={{ justifyContent: 'flex-end' }}>

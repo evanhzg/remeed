@@ -3,12 +3,16 @@ import { useState } from 'react';
 import { DiscussionRow } from '@/components/CircleDiscussion';
 import { Chip } from '@/components/diabetes';
 import { DateField, openUrl, TimeField } from '@/components/Reminders';
-import { Button, Field, Muted, PageHeader, Row, SaveBar, Screen, useDirty, useLeaveGuard } from '@/components/ui';
+import { View } from 'react-native';
+import { Button, Eyebrow, Field, Muted, PageHeader, Row, SaveBar, Screen, useDirty, useLeaveGuard } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { dayKey } from '@/lib/diabetes';
-import { t, tappt } from '@/lib/i18n';
+import { intakeUses } from '@/lib/consume';
+import { num as fmtNum, t, tappt, tcs, tName } from '@/lib/i18n';
 import { addDays, DEFAULT_DURATION_MIN, DOCTOLIB_BOOK_URL, DOCTOLIB_URL, hasAt, parseTime, type Reminder } from '@/lib/reminders';
 import { useReminders } from '@/lib/remindersStore';
+import { useStore } from '@/lib/store';
+import { typeOf } from '@/lib/itemTypes';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/plan' as Href));
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -139,15 +143,30 @@ function Form({ r }: { r?: Reminder }) {
     every: r?.everyDays ? String(r.everyDays) : '',
     next: r?.nextDue ?? (r ? '' : dayKey(new Date())),
     done: r?.lastDone && !r.time ? dayKey(r.lastDone) : '',
+    stock: r?.kind === 'change' ? '' : (r?.itemId ?? ''),
+    uses: r?.uses ? String(r.uses) : '',
   }));
+  const items = useStore((s) => s.items);
   const [title, setTitle] = useState(start.title);
   const [time, setTime] = useState(start.time);
   const [every, setEvery] = useState(start.every);
   const [next, setNext] = useState(start.next);
   const [done, setDone] = useState(start.done);
   const [armed, setArmed] = useState(false);
-  const dirty = useDirty(start, { title, time, every, next, done });
+  const [stock, setStock] = useState(start.stock);
+  const [uses, setUses] = useState(start.uses);
+  const dirty = useDirty(start, { title, time, every, next, done, stock, uses });
   const { leave, dialog } = useLeaveGuard(dirty);
+  const linked = items.find((i) => i.id === stock);
+  const usesN = parseFloat(uses.replace(',', '.'));
+  const pick = (id: string) => {
+    setStock(id);
+    const item = items.find((i) => i.id === id);
+    // A medication brings its dose, in stock units; else 1.
+    if (item) setUses(String(intakeUses(item.details ?? {}, item.unit).uses));
+    else setUses('');
+  };
+  const approx = !!linked && typeOf(linked) === 'medication' && !intakeUses(linked.details ?? {}, linked.unit).exact;
 
   const everyDays = Math.round(parseFloat(every.replace(',', '.'))) || undefined;
   const timed = parseTime(time) !== null;
@@ -168,6 +187,10 @@ function Form({ r }: { r?: Reminder }) {
       nextDue: isDay(next) ? next : timed ? undefined : r?.nextDue,
     };
     if (isDay(done)) patch.lastDone = new Date(`${done}T12:00:00`).toISOString();
+    if (kind !== 'change') {
+      patch.itemId = linked ? linked.id : undefined;
+      patch.uses = linked ? (usesN > 0 ? usesN : 1) : undefined;
+    }
     if (r) update(r.id, patch);
     else add({ kind, enabled: true, ...patch } as Omit<Reminder, 'id'>);
     close();
@@ -198,6 +221,24 @@ function Form({ r }: { r?: Reminder }) {
         </Row>
       )}
       {timed && <DateField label={t.nextDueLabel} value={next} onChange={setNext} />}
+
+      {kind === 'custom' && items.length > 0 && (
+        <View style={{ gap: space.sm }}>
+          <Eyebrow>{tcs.stock}</Eyebrow>
+          <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+            <Chip label={tcs.noItem} on={!stock} onPress={() => pick('')} />
+            {items.map((i) => (
+              <Chip key={i.id} label={tName(i.name)} on={stock === i.id} onPress={() => pick(i.id)} />
+            ))}
+          </Row>
+          {linked && (
+            <>
+              <Field label={tcs.usesEach(linked.unit)} value={uses} onChangeText={setUses} inputMode="decimal" keyboardType="decimal-pad" placeholder="1" />
+              <Muted style={{ fontSize: 13 }}>{approx ? tcs.approx : tcs.stockHint}</Muted>
+            </>
+          )}
+        </View>
+      )}
 
       {kind === 'appointment' && <Muted style={{ fontSize: 13 }}>{t.notAdvice}</Muted>}
       {r && <DiscussionRow kind="reminder" id={r.id} title={r.title} />}

@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 import { GlucosePanel } from '@/components/GlucosePanel';
 import { GoalsToday } from '@/components/GoalsToday';
+import { PharmacyTrip } from '@/components/PharmacyTrip';
 import { TodayReminders } from '@/components/TodayReminders';
 import { ItemCard } from '@/components/ItemCard';
 import { Upcoming, upcomingLines } from '@/components/Upcoming';
@@ -38,6 +39,7 @@ export default function Today() {
 
       <GlucosePanel />
       <TodayReminders />
+      <PharmacyTrip />
       <GoalsToday />
 
       <View style={{ gap: space.sm, marginTop: space.sm }}>

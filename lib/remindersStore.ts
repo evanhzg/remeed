@@ -4,8 +4,19 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { useDiabetes } from './diabetesStore';
 import { isFr } from './i18n';
+import { linkIntakes } from './consume';
 import { type Preset, type Reminder, resolveAll } from './reminders';
+import type { Item } from './predict';
 import { useStore } from './store';
+
+async function savedItems() {
+  try {
+    const raw = JSON.parse((await AsyncStorage.getItem('remeed-v1')) ?? 'null') as { state?: { items?: Item[] } } | null;
+    return raw?.state?.items ?? [];
+  } catch {
+    return [];
+  }
+}
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
@@ -35,7 +46,28 @@ export const useReminders = create<State>()(
       remove: (id) => set({ reminders: get().reminders.filter((r) => r.id !== id) }),
       dismiss: (preset) => set({ dismissed: [...new Set([...get().dismissed, preset])] }),
     }),
-    { name: 'remeed-reminders', storage: createJSONStorage(() => AsyncStorage) },
+    {
+      name: 'remeed-reminders',
+      storage: createJSONStorage(() => AsyncStorage),
+      // v1: intake reminders ('med:<itemId>:<HH:mm>') gain `itemId` and `uses`, from the item's details.
+      // The items are read from their own saved copy, as their store may not be loaded yet.
+      version: 1,
+      migrate: async (persisted, from) => {
+        const s = (persisted ?? { reminders: [], dismissed: [] }) as State;
+        if (from >= 1) return s;
+        return { ...s, reminders: linkIntakes(s.reminders ?? [], await savedItems()) };
+      },
+      // Reminders pulled from another phone, or made while the items were still loading.
+      onRehydrateStorage: () => () => {
+        const link = () => {
+          const { reminders } = useReminders.getState();
+          const linked = linkIntakes(reminders, useStore.getState().items);
+          if (linked.some((r, i) => r !== reminders[i])) useReminders.setState({ reminders: linked });
+        };
+        if (useStore.persist.hasHydrated()) link();
+        else useStore.persist.onFinishHydration(link);
+      },
+    },
   ),
 );
 

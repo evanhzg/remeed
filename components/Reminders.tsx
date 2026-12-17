@@ -6,8 +6,14 @@ import { Body, Button, Card, Field, Mono, Pill, Row, usePalette, type IconName }
 import { font, radius, size, space } from '@/constants/theme';
 import type { Level } from '@/lib/predict';
 import { clock } from '@/components/diabetes';
-import { dateLocale, t, tappt, tName } from '@/lib/i18n';
-import { cycleDays, doneOn, hasAt, isRoutine, type Reminder, type Resolved } from '@/lib/reminders';
+import { completeReminder, uncompleteReminder } from '@/lib/consumeActions';
+import { dateLocale, num, t, tappt, tcs, tl, tName } from '@/lib/i18n';
+import { consumes, cycleDays, hasAt, isRoutine, type Reminder, type Resolved } from '@/lib/reminders';
+import { typeOf } from '@/lib/itemTypes';
+import { listKindFor } from '@/lib/lists';
+import { useLists } from '@/lib/listsStore';
+import type { Item } from '@/lib/predict';
+import { useToast } from '@/lib/toast';
 import { exportIcs } from '@/lib/remindersExport';
 import { useReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
@@ -64,13 +70,45 @@ export function stateLevel(r: Resolved): Level {
   return 'ok';
 }
 
-/** Basal and checks are done by logging; a change by marking the stock item changed. */
+/**
+ * Basal and checks are done by logging; a change by marking the stock item changed.
+ * Anything else is done in place: a reminder linked to a stock item (an intake) also takes
+ * its dose out of the stock, once, with a toast to undo.
+ */
 export function markDone(r: Reminder) {
   if (r.kind === 'basal') return router.push('/log?insulin=basal' as Href);
   if (r.kind === 'check') return router.push('/log' as Href);
   if (r.kind === 'change' && r.itemId) return useStore.getState().markChanged(r.itemId);
-  useReminders.getState().update(r.id, doneOn(r, Date.now()));
+  const done = completeReminder(r);
+  const item = done.move && useStore.getState().items.find((i) => i.id === done.move!.itemId);
+  if (done.move && item) {
+    const empty = item.qty <= 0;
+    useToast.getState().show({
+      text: empty ? `${tcs.taken(num(r.uses ?? 1), item.unit)} · ${tcs.emptyNow}` : tcs.taken(num(r.uses ?? 1), item.unit),
+      action: tcs.undo,
+      onUndo: done.undo,
+      extra: empty
+        ? {
+            label: tcs.toListNamed(targetListName(item)),
+            onPress: () => {
+              useLists.getState().addStockItem(item.id, tName(item.name));
+            },
+          }
+        : undefined,
+    });
+  }
+  // A custom reminder with an app link (the pharmacy trip) opens it once done.
+  if (r.kind === 'custom' && r.link?.startsWith('/')) router.push(r.link as Href);
 }
+
+/** The list a stock item would go to ("Pharmacie", "Courses"), by its type. */
+export function targetListName(item: Item): string {
+  const kind = listKindFor(typeOf(item));
+  return useLists.getState().lists.find((l) => l.kind === kind)?.name ?? (kind === 'pharmacy' ? tcs.pharmacy : tl.kinds.groceries);
+}
+
+/** A routine done today and linked to the stock can go back to "not taken yet". */
+export const canUndo = (r: Resolved) => r.state === 'done' && isRoutine(r) && consumes(r);
 
 /** Export from a tap; a failure is said out loud instead of doing nothing. */
 export function runExport(list: Resolved[], name?: string) {
@@ -90,6 +128,7 @@ export function ReminderRow({ r, compact }: { r: Resolved; compact?: boolean }) 
   const update = useReminders((s) => s.update);
   const canDo = r.state !== 'done' && r.state !== 'unscheduled';
   const planNext = hasAt(r) && r.state === 'overdue' && !!r.next;
+  const undo = canUndo(r);
   const where = hasAt(r) ? [r.practitioner, r.place].filter(Boolean).join(' · ') : '';
   return (
     <Card testID="reminder-row" style={{ paddingVertical: space.md, gap: space.sm }}>
@@ -117,7 +156,11 @@ export function ReminderRow({ r, compact }: { r: Resolved; compact?: boolean }) 
           </View>
         </Pressable>
         {compact ? (
-          canDo && <Button compact variant="warm" icon="checkmark" label={planNext ? tappt.planNext : t.markDone} onPress={() => markDone(r)} />
+          canDo ? (
+            <Button compact variant="warm" icon="checkmark" label={planNext ? tappt.planNext : t.markDone} onPress={() => markDone(r)} />
+          ) : (
+            undo && <Button compact variant="ghost" icon="arrow-undo" label={tcs.notYet} onPress={() => uncompleteReminder(r)} />
+          )
         ) : (
           // The switch itself is small on the web: the whole 52×44 area toggles it.
           <Pressable
@@ -141,6 +184,7 @@ export function ReminderRow({ r, compact }: { r: Resolved; compact?: boolean }) 
             <>
               <Button compact variant="ghost" icon="calendar-outline" accessibilityLabel={t.addToCalendar} onPress={() => runExport([r], `remeed-${r.id}.ics`)} />
               {canDo && <Button compact variant="warm" icon="checkmark" label={planNext ? tappt.planNext : t.markDone} onPress={() => markDone(r)} />}
+              {undo && <Button compact variant="ghost" icon="arrow-undo" label={tcs.notYet} onPress={() => uncompleteReminder(r)} />}
             </>
           )}
         </Row>

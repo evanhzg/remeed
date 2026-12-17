@@ -28,6 +28,8 @@ export type Details = {
   // medication
   dose?: number;
   doseUnit?: string;
+  /** How much of the dose unit one stock unit holds (1000 for a 1000 mg pill): lets a dose in mg count pills. */
+  strength?: number;
   times?: string[]; // 'HH:mm'
   everyDays?: number;
   endDate?: string; // YYYY-MM-DD, end of treatment
@@ -248,6 +250,17 @@ export function normUnit(u: string | undefined): string {
 
 export const sameUnit = (a: string | undefined, b: string | undefined) => !!normUnit(a) && normUnit(a) === normUnit(b);
 
+/**
+ * A dose in stock units: 1 comprimé of a box of comprimés → 1; 500 mg of a 1000 mg pill → 0.5.
+ * Null when the units differ and the strength of one stock unit isn't known.
+ */
+export function doseToUnits(d: Pick<Details, 'dose' | 'doseUnit' | 'strength'>, stockUnit: string): number | null {
+  if (!d.dose || d.dose <= 0) return null;
+  if (sameUnit(d.doseUnit, stockUnit)) return d.dose;
+  if (d.strength && d.strength > 0) return Math.round((d.dose / d.strength) * 1000) / 1000;
+  return null;
+}
+
 export const intakesPerDay = (d: Details) => (d.times?.length ?? 0) * (1 / Math.max(1, Math.round(d.everyDays ?? 1)));
 
 /**
@@ -257,10 +270,11 @@ export const intakesPerDay = (d: Details) => (d.times?.length ?? 0) * (1 / Math.
  */
 export function posologyUsage(d: Details, stockUnit: string, now: number = Date.now()): number | undefined {
   if (!d.dose || d.dose <= 0 || !d.times?.length) return undefined;
-  if (!sameUnit(d.doseUnit, stockUnit)) return undefined;
+  const units = doseToUnits(d, stockUnit);
+  if (units === null) return undefined;
   const end = endOfDay(d.endDate);
   if (end !== null && end < now) return undefined;
-  return d.dose * intakesPerDay(d);
+  return units * intakesPerDay(d);
 }
 
 /** The next intake times after `now`, from the day the item was added (for every N days). */
@@ -297,7 +311,7 @@ export function rxState(d: Details, now: number): { daysLeft: number; level: 'ok
 
 /** One routine reminder per intake time not already created for this item. */
 export function intakeReminders(
-  item: Pick<Item, 'id' | 'name'>,
+  item: Pick<Item, 'id' | 'name'> & { unit?: string },
   d: Details,
   existing: Pick<Reminder, 'preset'>[],
   now: number,
@@ -317,6 +331,9 @@ export function intakeReminders(
       nextDue: dayOf(nextIntakes({ ...d, times: [time], endDate: undefined }, now - 1, anchor, 1)[0] ?? now),
       enabled: true,
       preset: `med:${item.id}:${time}`,
+      // Marking it done takes this much out of the stock.
+      itemId: item.id,
+      uses: (item.unit ? doseToUnits(d, item.unit) : null) ?? 1,
     }));
 }
 

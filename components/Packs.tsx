@@ -221,7 +221,7 @@ function PackConfirm({ pack, onAdded }: { pack: Pack; onAdded: (moveIds: string[
           </Row>
         );
       })}
-      <Button icon="checkmark" label={tpk.confirm(restocks.length)} disabled={!restocks.length} onPress={() => onAdded(useStore.getState().restock(restocks))} />
+      <Button icon="checkmark" label={tpk.confirm(restocks.length)} disabled={!restocks.length} onPress={() => onAdded(useStore.getState().restock(restocks.map((r) => ({ ...r, pack: true }))))} />
       <Button variant="ghost" label={tpk.cancel} onPress={() => onAdded([])} />
     </>
   );
