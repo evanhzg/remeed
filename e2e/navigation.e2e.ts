@@ -15,14 +15,21 @@ test('quick add opens a sheet whose actions land on the right form', async ({ pa
   const sheet = page.getByTestId('quick-add');
 
   await button(page, 'Ajout rapide').tap();
-  await expect(sheet.getByRole('heading', { name: 'Ajouter' })).toBeVisible();
   for (const name of ['Glycémie', 'Insuline', 'Repas · glucides', 'Rappel', 'Rendez-vous', 'Article de stock', 'Pack', 'Élément de liste']) {
     await expect(sheet.getByRole('button', { name, exact: true })).toBeVisible();
   }
-  // The × closes it without going anywhere.
-  await sheet.getByRole('button', { name: 'Fermer', exact: true }).tap();
+  // The tab bar stays in view while it is open.
+  await expect(tab(page, 'Plan')).toBeVisible();
+  // Tapping away closes it without going anywhere.
+  await page.mouse.click(195, 60);
   await expect(sheet).toHaveCount(0);
   await expect(page).toHaveURL(/\/remeed\/stock$/);
+
+  // The + again closes it too.
+  await button(page, 'Ajout rapide').tap();
+  await expect(sheet).toBeVisible();
+  await button(page, 'Ajout rapide').tap();
+  await expect(sheet).toHaveCount(0);
 
   // A meal focuses the carbs.
   await button(page, 'Ajout rapide').tap();

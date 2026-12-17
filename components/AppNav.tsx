@@ -2,9 +2,9 @@ import { router, usePathname, useRootNavigationState } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type LayoutChangeEvent, type LayoutRectangle, Platform, Pressable, StyleSheet, Text, type DimensionValue, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { GummyIcon, SlidingPill } from '@/components/Gummy';
+import { GummyIcon, PlusSpin, SlidingPill } from '@/components/Gummy';
 import { Logo } from '@/components/Logo';
-import { QuickAddSheet } from '@/components/QuickAdd';
+import { QuickAddFan, QuickAddSheet } from '@/components/QuickAdd';
 import { Icon, Mono, TabBarHeight, useIsDesktop, usePalette, type IconName } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { NAV_META } from '@/components/navMeta';
@@ -64,6 +64,7 @@ export function AppNav({ children }: { children: ReactNode }) {
   };
   // Navigate first: the animation never holds it back.
   const press = (href: TabPath) => {
+    setAdding(false);
     go(href);
     setTaps((all) => ({ ...all, [href]: (all[href] ?? 0) + 1 }));
   };
@@ -116,6 +117,7 @@ export function AppNav({ children }: { children: ReactNode }) {
       <TabBarHeight.Provider value={!desk && !isModalPath(path) ? barHeight : 0}>
         <View style={{ flex: 1 }}>{children}</View>
       </TabBarHeight.Provider>
+      {desk ? <QuickAddSheet open={adding} onClose={() => setAdding(false)} /> : <QuickAddFan open={adding && !isModalPath(path)} onClose={() => setAdding(false)} bottom={barHeight} />}
       {!desk && !isModalPath(path) && (
       <View accessibilityRole="tablist" onLayout={(e) => setBarHeight(Math.round(e.nativeEvent.layout.height))} style={[st.bar, frost, { paddingBottom: barBottom, backgroundColor: c.bar, borderTopColor: c.line }]}>
         <SlidingPill target={pill} style={{ borderRadius: radius.pill, backgroundColor: c.accentSoft }} />
@@ -128,13 +130,15 @@ export function AppNav({ children }: { children: ReactNode }) {
             accessibilityLabel={tnav.quickAdd}
             aria-haspopup="dialog"
             aria-expanded={adding}
-            onPress={() => setAdding(true)}
+            onPress={() => setAdding(!adding)}
             style={({ pressed }) => [
               st.fab,
               { backgroundColor: pressed ? c.accentPress : c.accent, borderColor: c.bg, boxShadow: c.shadowAccent },
               pressed && { transform: [{ scale: 0.96 }] },
             ]}>
-            <Icon name="add" size={30} color={c.onAccent} />
+            <PlusSpin open={adding}>
+              <Icon name="add" size={30} color={c.onAccent} />
+            </PlusSpin>
           </Pressable>
         </View>
         {TABS.slice(2).map((tab) => (
@@ -142,7 +146,6 @@ export function AppNav({ children }: { children: ReactNode }) {
         ))}
       </View>
       )}
-      <QuickAddSheet open={adding} onClose={() => setAdding(false)} />
     </View>
   );
 }
