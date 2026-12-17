@@ -82,7 +82,7 @@ test('a low stock item goes to the groceries, then back into the stock', async (
 
   await page.goto('stock');
   const card = page.getByTestId('item-card').filter({ hasText: 'Lingettes' });
-  await card.getByRole('button', { name: 'Ajouter aux courses' }).tap();
+  await card.getByRole('button', { name: 'Ajouter à Courses' }).tap();
   // Once on the list, the same button leads there instead of adding twice.
   await card.getByRole('button', { name: 'Sur la liste' }).tap();
 
