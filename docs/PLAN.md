@@ -163,6 +163,12 @@ A sober **Objectifs** view in Plan, next to Rappels and Listes: goals broken int
 
 See `docs/SECURITY.md`.
 
+## 5f. Every condition, not only diabetes
+
+1. **Conditions (shipped):** `lib/care.ts` lists the conditions and what each one suggests measuring; `useHasDiabetes()` decides whether the diabetes side shows. Check-ins and questionnaires are the private store `track`; the choices and the support plan are the optional record `settings/care`. To add a condition: one line in `CONDITIONS`, its name in `careText.ts`, and if useful a follow-up in `PRESETS` (`only`).
+2. **Widget and Today (next):** choose what the widget shows, per condition; put Today's blocks in the order you want, hide some.
+3. **"remeed design" (then):** a yearly plan (US$4.99) that funds the Apple fees: several looks for the app, a Today page laid out freely, a circle of more than one person. Never behind it: anything about health or safety, export, and the people already in someone's circle. Before selling: certified health-data hosting and terms of sale (section 6).
+
 ## 6. Risks and limits to know now
 - **iOS for free:** native widgets mean re-signing every 7 days. The Scriptable + PWA route is the zero-cost path.
 - **Proton:** no true 2-way sync until Proton offers an API.

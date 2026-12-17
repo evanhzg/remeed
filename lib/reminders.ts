@@ -225,19 +225,43 @@ export function doneOn(r: Reminder, when: number): Partial<Reminder> {
 
 /* ---------- Suggestions ---------- */
 
-export type Preset = Omit<Reminder, 'id' | 'enabled' | 'title'> & { preset: string; title: { fr: string; en: string } };
+/** The evening reminder to check in. Its title says nothing of what is followed: it shows on a locked phone. */
+export const CHECK_IN = 'check-in';
+
+export type Preset = Omit<Reminder, 'id' | 'enabled' | 'title'> & {
+  preset: string;
+  title: { fr: string; en: string };
+  /** Offered only with one of these conditions ('checks': once there is something to check in). Absent: to everyone. */
+  only?: readonly string[];
+};
+
+/** The suggestions that make sense for what someone follows. `conditions` null: they haven't said. */
+export function presetsFor(conditions: readonly string[] | null, has: { diabetes: boolean; checks: boolean }): Preset[] {
+  return PRESETS.filter(({ only }) => {
+    if (!only) return true;
+    if (only.includes('checks')) return has.checks;
+    if (only.includes('diabetes')) return has.diabetes;
+    return !!conditions?.some((c) => only.includes(c));
+  });
+}
 
 export const PRESETS: Preset[] = [
-  { preset: 'basal', kind: 'basal', time: '21:00', everyDays: 1, title: { fr: 'Insuline lente', en: 'Basal insulin' } },
-  { preset: 'check-morning', kind: 'check', time: '08:00', everyDays: 1, title: { fr: 'Glycémie du matin', en: 'Morning glucose' } },
-  { preset: 'check-bedtime', kind: 'check', time: '22:30', everyDays: 1, title: { fr: 'Glycémie du coucher', en: 'Bedtime glucose' } },
-  { preset: 'psychiatrist', kind: 'appointment', title: { fr: 'Psychiatre', en: 'Psychiatrist' } },
-  { preset: 'psychologist', kind: 'appointment', title: { fr: 'Psychologue', en: 'Psychologist' } },
-  { preset: 'endo', kind: 'appointment', everyDays: 91, title: { fr: 'Diabétologue', en: 'Endocrinologist' } },
-  { preset: 'hba1c', kind: 'appointment', everyDays: 91, title: { fr: 'Prise de sang HbA1c', en: 'HbA1c blood test' } },
-  { preset: 'eyes', kind: 'appointment', everyDays: 365, title: { fr: 'Ophtalmologue (fond d’œil)', en: 'Eye exam' } },
+  { preset: 'basal', kind: 'basal', time: '21:00', everyDays: 1, title: { fr: 'Insuline lente', en: 'Basal insulin' }, only: ['diabetes'] },
+  { preset: 'check-morning', kind: 'check', time: '08:00', everyDays: 1, title: { fr: 'Glycémie du matin', en: 'Morning glucose' }, only: ['diabetes'] },
+  { preset: 'check-bedtime', kind: 'check', time: '22:30', everyDays: 1, title: { fr: 'Glycémie du coucher', en: 'Bedtime glucose' }, only: ['diabetes'] },
+  { preset: CHECK_IN, kind: 'custom', time: '20:30', everyDays: 1, link: '/check', title: { fr: 'Faire le point', en: 'Check in' }, only: ['checks'] },
+  { preset: 'gp', kind: 'appointment', everyDays: 365, title: { fr: 'Médecin traitant', en: 'Family doctor' } },
+  { preset: 'psychiatrist', kind: 'appointment', title: { fr: 'Psychiatre', en: 'Psychiatrist' }, only: ['depression', 'anxiety', 'bipolar'] },
+  { preset: 'psychologist', kind: 'appointment', title: { fr: 'Psychologue', en: 'Psychologist' }, only: ['depression', 'anxiety', 'bipolar', 'pain', 'sleep'] },
+  { preset: 'cardiologist', kind: 'appointment', everyDays: 365, title: { fr: 'Cardiologue', en: 'Cardiologist' }, only: ['heart', 'hypertension'] },
+  { preset: 'pulmonologist', kind: 'appointment', everyDays: 365, title: { fr: 'Pneumologue', en: 'Lung specialist' }, only: ['asthma'] },
+  { preset: 'neurologist', kind: 'appointment', everyDays: 365, title: { fr: 'Neurologue', en: 'Neurologist' }, only: ['migraine', 'epilepsy'] },
+  { preset: 'gastro', kind: 'appointment', everyDays: 365, title: { fr: 'Gastro-entérologue', en: 'Gastroenterologist' }, only: ['digestive'] },
+  { preset: 'endo', kind: 'appointment', everyDays: 91, title: { fr: 'Diabétologue', en: 'Endocrinologist' }, only: ['diabetes'] },
+  { preset: 'hba1c', kind: 'appointment', everyDays: 91, title: { fr: 'Prise de sang HbA1c', en: 'HbA1c blood test' }, only: ['diabetes'] },
+  { preset: 'eyes', kind: 'appointment', everyDays: 365, title: { fr: 'Ophtalmologue (fond d’œil)', en: 'Eye exam' }, only: ['diabetes'] },
   { preset: 'dentist', kind: 'appointment', everyDays: 365, title: { fr: 'Dentiste', en: 'Dentist' } },
-  { preset: 'feet', kind: 'appointment', everyDays: 365, title: { fr: 'Podologue', en: 'Podiatrist' } },
+  { preset: 'feet', kind: 'appointment', everyDays: 365, title: { fr: 'Podologue', en: 'Podiatrist' }, only: ['diabetes'] },
 ];
 
 /* ---------- iCalendar (RFC 5545) ---------- */

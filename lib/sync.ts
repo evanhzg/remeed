@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
+import { cleanCare, type Track } from './care';
+import { useCare } from './careStore';
 import { KEEP_DAYS, mergeReadings, type Reading } from './cgm';
 import { useCgm } from './cgmStore';
 import { useDiabetes } from './diabetesStore';
@@ -25,7 +27,7 @@ const PAGE = 500;
 /** Re-read this much before the cursor, for rows committed slightly out of order. */
 const OVERLAP_MS = 2 * 60_000;
 /** Bumped when the app learns new stores: one full re-pull. */
-const META_V = 4;
+const META_V = 5;
 
 type Meta = { userId: string; cursor: string | null; known: Known; lastSync?: string; v?: number };
 
@@ -63,6 +65,10 @@ function readLocal(): LocalMap {
   const g = useGoals.getState();
   byId(g.goals, 'goal', out);
   byId(g.steps, 'step', out);
+  const ca = useCare.getState();
+  byId(ca.tracks, 'track', out);
+  // Only once something was chosen, so a new device never replaces the account's answer.
+  if (ca.care) out[keyOf('settings', 'care')] = ca.care;
   // Written by the carelink function only; listed so its updates apply.
   const cl = useCgm.getState().status;
   if (cl) out[keyOf('settings', 'carelink')] = cl;
@@ -117,6 +123,14 @@ function applyChanges(changes: Change[]) {
       const g = useGoals.getState();
       useGoals.setState({ goals: applyToList(g.goals, of('goal')), steps: applyToList(g.steps, of('step')) });
     }
+    const care = cleanCare(setting('care'));
+    if (of('track').length || care) {
+      const ca = useCare.getState();
+      useCare.setState({
+        tracks: (applyToList(ca.tracks, of('track'), true) as Track[]).sort((a, b) => b.at.localeCompare(a.at)),
+        ...(care ? { care } : {}),
+      });
+    }
     const cl = changes.find((c) => c.store === 'settings' && c.id === 'carelink');
     if (cl) useCgm.setState({ status: (cl.value as CarelinkStatus | undefined) ?? null });
   } finally {
@@ -129,14 +143,16 @@ function applyChanges(changes: Change[]) {
 async function loadMeta(userId: string): Promise<Meta> {
   try {
     const m = JSON.parse((await AsyncStorage.getItem(META_KEY)) ?? 'null') as Meta | null;
-    // v2 (lists), v3 (goals), v4 (packs): read everything once more, so a device
+    // v2 (lists), v3 (goals), v4 (packs), v5 (care): read everything once more, so a device
     // updated from an older version gets the records it pulled but could not keep.
     if (m && m.userId === userId) {
       if (m.v === META_V) return m;
-      // Settings are one record each: forget what the older app saw of the packs,
+      // Settings are one record each: forget what the older app saw of the new ones,
       // or it would look like a local change and never be applied.
-      const { [keyOf('settings', 'packs')]: _dropped, ...known } = m.known;
-      return { ...m, known: (m.v ?? 0) < 4 ? known : m.known, cursor: null, v: META_V };
+      const known = { ...m.known };
+      if ((m.v ?? 0) < 4) delete known[keyOf('settings', 'packs')];
+      delete known[keyOf('settings', 'care')];
+      return { ...m, known, cursor: null, v: META_V };
     }
   } catch {
     // A broken meta only costs a full re-sync.
@@ -145,7 +161,7 @@ async function loadMeta(userId: string): Promise<Meta> {
 }
 
 const hydrated = () =>
-  [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals].every((s) => s.persist.hasHydrated());
+  [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals, useCare].every((s) => s.persist.hasHydrated());
 
 /** Set once this device's data is being removed: the stores still hold it in memory, and must not send it anywhere before the reload. */
 let closed = false;
@@ -262,7 +278,7 @@ export function syncSoon(delay = 4000) {
 
 /** Starts syncing on changes, focus and a timer. Returns a stop function. */
 export function startSync(): () => void {
-  const offs = [useStore, useDiabetes, useReminders, useMeals, useLists, useGoals].map((s) => s.subscribe(() => syncSoon()));
+  const offs = [useStore, useDiabetes, useReminders, useMeals, useLists, useGoals, useCare].map((s) => s.subscribe(() => syncSoon()));
   const onFocus = () => {
     if (typeof document === 'undefined' || document.visibilityState === 'visible') void syncNow();
   };
@@ -273,7 +289,7 @@ export function startSync(): () => void {
     if (event === 'SIGNED_OUT') useSync.setState({ status: 'off', email: undefined });
   });
   // Stores load asynchronously: sync once they are all ready.
-  const hyd = [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals].map((s) => s.persist.onFinishHydration(() => hydrated() && void syncNow()));
+  const hyd = [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals, useCare].map((s) => s.persist.onFinishHydration(() => hydrated() && void syncNow()));
   AsyncStorage.getItem(META_KEY).then((m) => {
     const lastSync = m ? (JSON.parse(m) as Meta).lastSync : undefined;
     if (lastSync && !useSync.getState().lastSync) useSync.setState({ lastSync });

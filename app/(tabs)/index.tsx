@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { View } from 'react-native';
+import { CareToday } from '@/components/CareToday';
 import { GlucosePanel } from '@/components/GlucosePanel';
 import { GoalsToday } from '@/components/GoalsToday';
 import { Prop3D } from '@/components/Prop3D';
@@ -11,6 +12,7 @@ import { ItemCard } from '@/components/ItemCard';
 import { Upcoming, upcomingLines } from '@/components/Upcoming';
 import { Button, Empty, Eyebrow, Icon, Mark, Muted, Row, Screen, Title, TopBar, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
+import { useHasDiabetes } from '@/lib/careStore';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { isFr, t } from '@/lib/i18n';
 import { sortByUrgency, status } from '@/lib/predict';
@@ -19,6 +21,7 @@ import { useStore } from '@/lib/store';
 export default function Today() {
   const c = usePalette();
   const items = useStore((s) => s.items);
+  const diabetes = useHasDiabetes();
   const { now, soon } = useMemo(() => {
     const sorted = sortByUrgency(items);
     return {
@@ -40,7 +43,8 @@ export default function Today() {
     <Screen>
       <TopBar eyebrow={date} title={t.today} />
 
-      <GlucosePanel />
+      {diabetes ? <GlucosePanel /> : null}
+      <CareToday />
       <TodayReminders />
       <PharmacyTrip />
       <WorkoutToday />

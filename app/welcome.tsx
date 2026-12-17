@@ -6,11 +6,16 @@ import { Backdrop } from '@/components/Backdrop';
 import { rangeColor } from '@/components/diabetes';
 import { useReducedMotion } from '@/components/Gummy';
 import { BarPreview, NavPicker, TopicsPicker } from '@/components/NavPicker';
+import { Faces } from '@/components/CareInputs';
+import { ConditionPicker } from '@/components/ConditionPicker';
 import { Stage3D } from '@/components/Stage3D';
 import { ThemePicker } from '@/components/ThemePicker';
 import { Body, Button, Display, IconButton, Muted, RangeBadge, Row, Title, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { dismissBoot } from '@/lib/boot';
+import type { ConditionId } from '@/lib/care';
+import { useCare, useHasDiabetes } from '@/lib/careStore';
+import { tca } from '@/lib/careText';
 import { classify, formatGlucose } from '@/lib/diabetes';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { useGoals } from '@/lib/goalsStore';
@@ -20,9 +25,9 @@ import { useNavPrefs } from '@/lib/navPrefsStore';
 import type { SceneId } from '@/lib/scene3d';
 import { useStore } from '@/lib/store';
 
-const STEPS = ['hello', 'look', 'glucose', 'stock', 'reminders', 'circle', 'topics', 'bar', 'done'] as const;
-type Step = (typeof STEPS)[number];
-const SCENE: Record<Step, SceneId> = { hello: 'tablet', look: 'tablet', glucose: 'drop', stock: 'blister', reminders: 'bell', circle: 'circle', topics: 'tablet', bar: 'tablet', done: 'party' };
+const ALL = ['hello', 'look', 'health', 'glucose', 'feel', 'stock', 'reminders', 'circle', 'topics', 'bar', 'done'] as const;
+type Step = (typeof ALL)[number];
+const SCENE: Record<Step, SceneId> = { hello: 'tablet', look: 'tablet', health: 'tablet', glucose: 'drop', feel: 'tablet', stock: 'blister', reminders: 'bell', circle: 'circle', topics: 'tablet', bar: 'tablet', done: 'party' };
 
 const BLISTER = 8;
 const LOW = 2;
@@ -39,6 +44,13 @@ export default function Welcome() {
   const saved = useNavPrefs.getState();
   const settings = useDiabetes((s) => s.settings);
   const [at, setAt] = useState(0);
+  // What they live with decides which of the two health screens follow.
+  const knew = useHasDiabetes();
+  const [conditions, setConditions] = useState<ConditionId[]>(() => useCare.getState().care?.conditions ?? (knew ? ['diabetes'] : []));
+  const [chose, setChose] = useState(false);
+  const [mood, setMood] = useState<number | undefined>(undefined);
+  const diabetes = conditions.includes('diabetes');
+  const STEPS = ALL.filter((s) => (s === 'glucose' ? diabetes : s === 'feel' ? !diabetes || conditions.length > 1 : true));
   const step = STEPS[at];
   const [topics, setTopics] = useState(saved.topics);
   const [tabs, setTabs] = useState(saved.tabs);
@@ -62,6 +74,7 @@ export default function Welcome() {
   const next = () => {
     if (step === 'done') {
       const prefs = useNavPrefs.getState();
+      if (chose) useCare.getState().setConditions(conditions);
       prefs.setTopics(topics);
       prefs.setTabs(tabs);
       return leave();
@@ -71,11 +84,18 @@ export default function Welcome() {
     setAt(at + 1);
   };
 
-  const story = step !== 'topics' && step !== 'bar';
+  const story = step !== 'topics' && step !== 'bar' && step !== 'health';
   const range = classify(glucose, settings);
   const play: Partial<Record<Step, ReactNode>> = {
     hello: <Muted>{ttr.touch}</Muted>,
     look: <ThemePicker />,
+    health: (
+      <View style={{ gap: space.md }}>
+        <ConditionPicker value={conditions} onChange={(v) => { setConditions(v); setChose(true); }} />
+        <Muted style={{ fontSize: 13 }}>{tca.private}</Muted>
+      </View>
+    ),
+    feel: <Faces value={mood} onChange={setMood} />,
     glucose: (
       <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
         <Row>
@@ -110,13 +130,15 @@ export default function Welcome() {
         <Body testID="tour-people">{ttr.people(people)}</Body>
       </View>
     ),
-    topics: <TopicsPicker topics={topics} onChange={(t) => { setTopics(t); setTouched(true); }} />,
+    topics: <TopicsPicker diabetes={diabetes} topics={topics} onChange={(t) => { setTopics(t); setTouched(true); }} />,
     bar: <NavPicker tabs={tabs} onChange={setTabs} />,
     done: <BarPreview tabs={tabs} />,
   };
   const text: Record<Step, [title: string, body: string]> = {
     ...ttr.story,
     look: [tmenu.lookTitle, tmenu.lookBody],
+    health: [tca.pick, tca.pickHint],
+    feel: [tca.feelTitle, tca.feelBody],
     topics: [tsu.prioritiesTitle, tsu.prioritiesHint],
     bar: [tsu.navTitle, tsu.navHint],
     done: [tsu.doneTitle, tsu.doneHint],

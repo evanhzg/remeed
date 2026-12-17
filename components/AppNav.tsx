@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { router, usePathname, useRootNavigationState } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type LayoutChangeEvent, type LayoutRectangle, Platform, Pressable, StyleSheet, Text, type DimensionValue, View } from 'react-native';
@@ -116,7 +117,7 @@ export function AppNav({ children }: { children: ReactNode }) {
             <Icon name="add" size={20} color={c.onAccent} />
             <Text style={{ fontFamily: font.textMedium, color: c.onAccent, fontSize: 15 }}>{tnav.quickTitle}</Text>
           </Pressable>
-          <Mono style={{ fontSize: 11, color: c.muted, padding: space.md }}>v0.1 · local</Mono>
+          <Mono style={{ fontSize: 11, color: c.muted, padding: space.md }}>{`remeed ${Constants.expoConfig?.version ?? ''}`}</Mono>
         </View>
       )}
       <TabBarHeight.Provider value={!desk && !isModalPath(path) ? barHeight : 0}>

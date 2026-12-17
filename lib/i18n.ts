@@ -956,7 +956,7 @@ const navEn = {
   plan: 'Plan',
   quickAdd: 'Quick add',
   quickTitle: 'Add',
-  groupHealth: 'Diabetes',
+  groupHealth: 'Health',
   groupOrganise: 'Organise',
   glucose: 'Glucose',
   insulin: 'Insulin',
@@ -977,7 +977,7 @@ const navFr: typeof navEn = {
   plan: 'Plan',
   quickAdd: 'Ajout rapide',
   quickTitle: 'Ajouter',
-  groupHealth: 'Diabète',
+  groupHealth: 'Santé',
   groupOrganise: 'Organisation',
   glucose: 'Glycémie',
   insulin: 'Insuline',
@@ -1727,6 +1727,7 @@ const setupEn = {
   prioritiesHint: 'Pick the ones you use most, in order. The first ones get a place on the bar.',
   topics: {
     diabetes: 'Diabetes and glucose',
+    health: 'Mood and measures',
     stock: 'Stock and supplies',
     groceries: 'Groceries',
     goals: 'Goals',
@@ -1775,6 +1776,7 @@ const setupFr: typeof setupEn = {
   prioritiesHint: 'Choisissez ce que vous utilisez le plus, dans l\'ordre. Les premiers ont une place dans la barre.',
   topics: {
     diabetes: 'Diabète et glycémie',
+    health: 'Humeur et mesures',
     stock: 'Stock et fournitures',
     groceries: 'Courses',
     goals: 'Objectifs',
@@ -2548,7 +2550,7 @@ export const two = isFr ? workoutFr : workoutEn;
 const menuEn = {
   groups: { health: 'Health', app: 'App', people: 'Sharing and data' },
   rows: {
-    account: 'Account', diabetes: 'Diabetes', sensor: 'Sensor and pump', meals: 'Meals and foods', look: 'Appearance', nav: 'Navigation', push: 'Notifications', widget: 'iPhone widget',
+    account: 'Account', care: 'My health', diabetes: 'Diabetes', sensor: 'Sensor and pump', meals: 'Meals and foods', look: 'Appearance', nav: 'Navigation', push: 'Notifications', widget: 'iPhone widget',
     install: 'Install the app', circle: 'Circle and my colour', data: 'My data',
   },
   signedOut: 'Not signed in: your data stays on this device',
@@ -2575,7 +2577,7 @@ const menuEn = {
 const menuFr: typeof menuEn = {
   groups: { health: 'Santé', app: 'Application', people: 'Partage et données' },
   rows: {
-    account: 'Compte', diabetes: 'Diabète', sensor: 'Capteur et pompe', meals: 'Repas et aliments', look: 'Apparence', nav: 'Navigation', push: 'Notifications', widget: 'Widget iPhone',
+    account: 'Compte', care: 'Ma santé', diabetes: 'Diabète', sensor: 'Capteur et pompe', meals: 'Repas et aliments', look: 'Apparence', nav: 'Navigation', push: 'Notifications', widget: 'Widget iPhone',
     install: "Installer l'app", circle: 'Cercle et ma couleur', data: 'Mes données',
   },
   signedOut: 'Non connecté : vos données restent sur cet appareil',

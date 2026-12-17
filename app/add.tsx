@@ -6,6 +6,8 @@ import { Chip } from '@/components/diabetes';
 import { Body, Button, Eyebrow, Field, Muted, Row, SaveBar, Screen, useDirty, useLeaveGuard, usePalette, type IconName, PageHeader, goBack, pressedState } from '@/components/ui';
 import { font, radius, space } from '@/constants/theme';
 import { isFr, t, tit, tName } from '@/lib/i18n';
+import { useHasDiabetes } from '@/lib/careStore';
+import { tca } from '@/lib/careText';
 import { useBasalWords } from '@/lib/usePump';
 import {
   FORMAT_UNITS,
@@ -32,6 +34,8 @@ const ICON: Record<ItemType, IconName> = {
 };
 const TEMPLATE_KEY: Record<ItemType, string> = { sensor: 'cgm', pumpSite: 'site', insulin: 'pen', medication: 'pill', supply: 'needle', other: 'custom' };
 const SUPPLIES = ['needle', 'strip'] as const;
+/** Without diabetes: medicines first, no sensor, pump or insulin. */
+const OTHER_TYPES: ItemType[] = ['medication', 'supply', 'other'];
 
 const num = (s: string | undefined) => {
   const n = parseFloat((s ?? '').replace(',', '.'));
@@ -52,6 +56,7 @@ export default function Add() {
   const words = useBasalWords();
   const c = usePalette();
   const add = useStore((s) => s.add);
+  const diabetes = useHasDiabetes();
   const [type, setType] = useState<ItemType | null>(null);
   const [f, setF] = useState<Record<string, string>>({});
   const [times, setTimes] = useState<string[]>(['08:00']);
@@ -111,7 +116,7 @@ export default function Add() {
   const { leave, dialog } = useLeaveGuard(dirty);
   // A new item: Save is on as soon as the required fields are valid.
   const canSave =
-    type === null ? false : type === 'medication' ? !!nameOf() && !!num(f.dose) : type === 'sensor' || type === 'pumpSite' || type === 'insulin' ? !!nameOf() : type === 'other' ? !!nameOf() : true;
+    type === null ? false : type === 'medication' ? !!nameOf() && !!num(f.dose) : type === 'sensor' || type === 'pumpSite' || type === 'insulin' ? !!nameOf() : type === 'other' || !diabetes ? !!nameOf() : true;
 
   const qtyField = (unit?: string) => (
     <Field label={`${t.qty}${unit ? ` (${unit})` : ''}`} value={f.qty} onChangeText={set('qty')} keyboardType="number-pad" inputMode="numeric" placeholder="0" style={{ maxWidth: 160 }} />
@@ -123,7 +128,7 @@ export default function Add() {
       <PageHeader title={t.add} onClose={() => leave(() => goBack('/'))} />
       <Eyebrow>{tit.pickKind}</Eyebrow>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
-        {ITEM_TYPES.map((x) => {
+        {(diabetes ? ITEM_TYPES : OTHER_TYPES).map((x) => {
           const on = x === type;
           return (
             <Pressable
@@ -146,7 +151,7 @@ export default function Add() {
               }}>
               <Ionicons name={ICON[x]} size={26} color={on ? c.onAccent : c.ink} />
               <Text style={{ fontFamily: font.textMedium, fontSize: 16, color: on ? c.onAccent : c.ink }}>{tit.types[x]}</Text>
-              <Text style={{ fontFamily: font.text, fontSize: 12, color: on ? c.onAccent : c.muted }}>{tit.typeHints[x]}</Text>
+              <Text style={{ fontFamily: font.text, fontSize: 12, color: on ? c.onAccent : c.muted }}>{x === 'supply' && !diabetes ? tca.supplyHint : tit.typeHints[x]}</Text>
             </Pressable>
           );
         })}
@@ -250,7 +255,7 @@ export default function Add() {
           {type === 'supply' && (
             <>
               <Field label={tit.supplyName} value={f.name} onChangeText={set('name')} autoFocus />
-              {chips(
+              {diabetes && chips(
                 SUPPLIES.map((k) => {
                   const tpl = TEMPLATES.find((x) => x.key === k)!;
                   return <Chip key={k} label={tName(tpl.name)} on={f.supply === k} onPress={() => patch({ supply: k, name: tName(tpl.name), perDay: String(tpl.usagePerDay ?? '') })} />;

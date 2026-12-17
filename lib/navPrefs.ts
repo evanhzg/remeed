@@ -41,10 +41,10 @@ export function setSlot(tabs: NavId[], slot: number, id: NavId): NavId[] {
   return next;
 }
 
-export const PRIORITY_TOPICS = ['diabetes', 'stock', 'groceries', 'goals', 'reminders', 'meals'] as const;
+export const PRIORITY_TOPICS = ['diabetes', 'health', 'stock', 'groceries', 'goals', 'reminders', 'meals'] as const;
 export type Topic = (typeof PRIORITY_TOPICS)[number];
 
-const TOPIC_TAB: Record<Topic, NavId> = { diabetes: 'follow', stock: 'stock', groceries: 'groceries', goals: 'goals', reminders: 'plan', meals: 'follow' };
+const TOPIC_TAB: Record<Topic, NavId> = { diabetes: 'follow', health: 'follow', stock: 'stock', groceries: 'groceries', goals: 'goals', reminders: 'plan', meals: 'follow' };
 
 /**
  * A bar for the topics the person picked, in the order they picked them:

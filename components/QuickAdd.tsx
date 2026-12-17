@@ -6,14 +6,19 @@ import { useReducedMotion } from '@/components/Gummy';
 import { H2, Icon, IconButton, type IconName, useIsDesktop, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { tg, tnav, tpk } from '@/lib/i18n';
-import { QUICK_ADD, type QuickAdd } from '@/lib/quickAdd';
+import { useCare, useHasDiabetes } from '@/lib/careStore';
+import { tca } from '@/lib/careText';
+import { QUICK_ADD, type QuickAdd, quickAdds } from '@/lib/quickAdd';
 
 const native = Platform.OS !== 'web';
 const frost = Platform.OS === 'web' ? ({ backdropFilter: 'blur(14px) saturate(1.4)', WebkitBackdropFilter: 'blur(14px) saturate(1.4)' } as object) : null;
 
+const useActions = () => quickAdds({ diabetes: useHasDiabetes(), checks: useCare((s) => !!s.care?.measures.length) });
+const labelOf = (a: QuickAdd) => (a.key === 'goal' ? tg.quickAdd : a.key === 'pack' ? tpk.quickAdd : a.key === 'check' ? tca.check : tnav[a.key]);
+
 /**
- * The quick-add sheet behind the centre +: diabetes entries first (glucose,
- * insulin, a meal), then a reminder, an appointment, a stock item, a list item, a goal.
+ * The quick-add sheet behind the centre +: health first (a check-in,
+ * glucose, insulin, a meal: what the person follows), then a reminder, an appointment, a stock item, a list item, a goal.
  * Slides up from the bottom (a centred card on desktop), closes on the scrim,
  * the × or Escape.
  */
@@ -39,8 +44,9 @@ export function QuickAddSheet({ open, onClose }: { open: boolean; onClose: () =>
     router.push(href as Href);
   };
 
-  const health = QUICK_ADD.filter((a) => a.group === 'health');
-  const organise = QUICK_ADD.filter((a) => a.group === 'organise');
+  const actions = useActions();
+  const health = actions.filter((a) => a.group === 'health');
+  const organise = actions.filter((a) => a.group === 'organise');
   const bottom = Platform.OS === 'web' ? (`max(env(safe-area-inset-bottom), ${space.lg}px)` as unknown as number) : Math.max(insets.bottom, space.lg);
 
   return (
@@ -73,12 +79,16 @@ export function QuickAddSheet({ open, onClose }: { open: boolean; onClose: () =>
             <IconButton icon="close" label={tnav.close} onPress={onClose} tone="ghost" />
           </View>
 
-          <GroupLabel>{tnav.groupHealth}</GroupLabel>
-          <View style={st.grid}>
-            {health.map((a) => (
-              <Tile key={a.key} action={a} strong cols={3} onPress={() => go(a.href)} />
-            ))}
-          </View>
+          {health.length ? (
+            <>
+              <GroupLabel>{tnav.groupHealth}</GroupLabel>
+              <View style={st.grid}>
+                {health.map((a) => (
+                  <Tile key={a.key} action={a} strong cols={health.length === 3 ? 3 : 2} onPress={() => go(a.href)} />
+                ))}
+              </View>
+            </>
+          ) : null}
 
           <GroupLabel>{tnav.groupOrganise}</GroupLabel>
           <View style={st.grid}>
@@ -99,7 +109,7 @@ function GroupLabel({ children }: { children: string }) {
 
 function Tile({ action, strong, cols, onPress }: { action: QuickAdd; strong?: boolean; cols: number; onPress: () => void }) {
   const c = usePalette();
-  const label = action.key === 'goal' ? tg.quickAdd : action.key === 'pack' ? tpk.quickAdd : tnav[action.key];
+  const label = labelOf(action);
   return (
     <Pressable
       accessibilityRole="button"
@@ -158,7 +168,7 @@ export function QuickAddFan({ open, onClose, bottom }: { open: boolean; onClose:
   const pills = useRef(QUICK_ADD.map(() => new Animated.Value(0))).current;
 
   // Nearest the bar first: the health row, then the rest, the way they sit on screen.
-  const order = [...QUICK_ADD.filter((a) => a.group === 'health'), ...QUICK_ADD.filter((a) => a.group === 'organise')];
+  const order = useActions();
 
   useEffect(() => {
     if (open) {
@@ -208,7 +218,7 @@ export function QuickAddFan({ open, onClose, bottom }: { open: boolean; onClose:
           {[...order].reverse().map((a) => {
             const i = QUICK_ADD.indexOf(a);
             const v = pills[i];
-            const label = a.key === 'goal' ? tg.quickAdd : a.key === 'pack' ? tpk.quickAdd : tnav[a.key];
+            const label = labelOf(a);
             const health = a.group === 'health';
             return (
               <Animated.View

@@ -7,6 +7,7 @@ import { SignInFirst } from '@/components/SignInFirst';
 import { space } from '@/constants/theme';
 import { inviteLink, type Role, type Scope, SCOPES, validName } from '@/lib/circle';
 import { createInvite, myCircle, myName, type Person, removeShare, saveName, updateShare, useMe } from '@/lib/circleApi';
+import { useHasDiabetes } from '@/lib/careStore';
 import { t, tcircle } from '@/lib/i18n';
 
 const ORIGIN = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://remeed.fr';
@@ -57,6 +58,7 @@ function Signed({ me }: { me: string }) {
   const [savedName, setSavedName] = useState('');
   const [role, setRole] = useState<Role>('viewer');
   const [scopes, setScopes] = useState<Scope[]>(['reminders']);
+  const diabetes = useHasDiabetes();
   const [link, setLink] = useState('');
   const [people, setPeople] = useState<Person[]>([]);
   const [note, setNote] = useState('');
@@ -117,7 +119,7 @@ function Signed({ me }: { me: string }) {
       <RoleChips value={role} onChange={setRole} />
       {role === 'editor' && <Muted style={{ fontSize: 13 }}>{tcircle.editorHint}</Muted>}
       <Body>{tcircle.whatShared}</Body>
-      <ScopeChips value={scopes} onChange={setScopes} />
+      <ScopeChips value={scopes} onChange={setScopes} allowed={diabetes ? undefined : SCOPES.filter((s) => s !== 'diabetes')} />
       {!savedName && <Muted style={{ color: c.warn }}>{tcircle.needName}</Muted>}
       <Button
         icon="link-outline"

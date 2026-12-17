@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { type Href, router } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Image, Platform, Pressable, View } from 'react-native';
+import { CareSettings } from '@/components/CareSettings';
 import { CircleCard } from '@/components/CircleCard';
 import { NavPicker, TopicsPicker } from '@/components/NavPicker';
 import { NAV_META } from '@/components/navMeta';
@@ -37,6 +38,7 @@ const restart = () => window.location.reload();
 /** What each page of Réglages holds. */
 export const SECTION: Record<Section, () => ReactNode> = {
   account: () => <SyncCard />,
+  care: () => <CareSettings />,
   sensor: () => <SensorCard />,
   look: () => <Look />,
   nav: () => <Navigation />,

@@ -2,6 +2,7 @@ import { Pressable, View } from 'react-native';
 import { NAV_META } from '@/components/navMeta';
 import { Body, Eyebrow, Icon, Muted, Mono, Row, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
+import { useHasDiabetes } from '@/lib/careStore';
 import { tsu } from '@/lib/i18n';
 import { NAV_IDS, type NavId, PRIORITY_TOPICS, setSlot, type Topic } from '@/lib/navPrefs';
 
@@ -24,10 +25,12 @@ function Chip({ label, on, badge, icon, onPress }: { label: string; on: boolean;
 }
 
 /** What matters to the person, in the order they tap. */
-export function TopicsPicker({ topics, onChange }: { topics: Topic[]; onChange: (t: Topic[]) => void }) {
+export function TopicsPicker({ topics, onChange, diabetes }: { topics: Topic[]; onChange: (t: Topic[]) => void; /** Offer the diabetes topics? By default, when the person follows it. */ diabetes?: boolean }) {
+  const followed = useHasDiabetes();
+  const shown = PRIORITY_TOPICS.filter((k) => (diabetes ?? followed) || (k !== 'diabetes' && k !== 'meals') || topics.includes(k));
   return (
     <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-      {PRIORITY_TOPICS.map((k) => {
+      {shown.map((k) => {
         const at = topics.indexOf(k);
         return <Chip key={k} label={tsu.topics[k]} on={at >= 0} badge={at >= 0 ? at + 1 : undefined} onPress={() => onChange(at >= 0 ? topics.filter((x) => x !== k) : [...topics, k])} />;
       })}

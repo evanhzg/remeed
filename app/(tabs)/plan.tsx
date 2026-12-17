@@ -10,7 +10,8 @@ import { Body, Button, Card, Empty, Eyebrow, Mono, Muted, Row, Screen, TopBar, u
 import { radius, space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { isFr, t, tappt, tg, tl, tName, tnav } from '@/lib/i18n';
-import { hasAt, PRESETS, type Resolved, resolve } from '@/lib/reminders';
+import { useCare, useHasDiabetes } from '@/lib/careStore';
+import { hasAt, presetsFor, type Resolved, resolve } from '@/lib/reminders';
 import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
 import { usePump } from '@/lib/usePump';
@@ -59,6 +60,8 @@ function RemindersPanel() {
   const pump = usePump();
   const items = useStore((s) => s.items);
   const entries = useDiabetes((s) => s.entries);
+  const care = useCare((s) => s.care);
+  const diabetes = useHasDiabetes();
 
   const off = useMemo(
     () => reminders.filter((r) => !r.enabled).map((r) => resolve(r, { items, entries, pump })),
@@ -67,7 +70,7 @@ function RemindersPanel() {
 
   const suggestions = useMemo<Suggestion[]>(() => {
     const { addPreset, add } = useReminders.getState();
-    const fromPresets = PRESETS.filter((p) => !(pump && p.kind === 'basal') && !dismissed.includes(p.preset) && !reminders.some((r) => r.preset === p.preset)).map((p) => ({
+    const fromPresets = presetsFor(care?.conditions ?? null, { diabetes, checks: !!care?.measures.length }).filter((p) => !(pump && p.kind === 'basal') && !dismissed.includes(p.preset) && !reminders.some((r) => r.preset === p.preset)).map((p) => ({
       key: p.preset,
       title: isFr ? p.title.fr : p.title.en,
       hint: reminderRepeat(p),
@@ -86,7 +89,7 @@ function RemindersPanel() {
         add: () => add({ kind: 'change', title: i.name, itemId: i.id, enabled: true, preset: `change:${i.id}` }),
       }));
     return [...fromStock, ...fromPresets];
-  }, [reminders, dismissed, items, pump]);
+  }, [reminders, dismissed, items, pump, care, diabetes]);
 
   const groups: { key: string; label: string; list: Resolved[] }[] = [
     { key: 'late', label: t.overdue, list: list.filter((r) => r.state === 'overdue') },

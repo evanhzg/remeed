@@ -42,7 +42,7 @@ export const useReminders = create<State>()(
         set({ reminders: [...get().reminders, { ...r, id }] });
         return id;
       },
-      addPreset: ({ title, ...p }) => get().add({ ...p, title: isFr ? title.fr : title.en, enabled: true }),
+      addPreset: ({ title, only: _only, ...p }) => get().add({ ...p, title: isFr ? title.fr : title.en, enabled: true }),
       update: (id, patch) => set({ reminders: get().reminders.map((r) => (r.id === id ? { ...r, ...patch } : r)) }),
       remove: (id) => set({ reminders: get().reminders.filter((r) => r.id !== id) }),
       dismiss: (preset) => set({ dismissed: [...new Set([...get().dismissed, preset])] }),

@@ -5,6 +5,7 @@ Review of 17 December 2026: database rules, server functions, stored secrets, th
 ## How it holds
 
 - **Access:** every table has row-level security and nothing is readable signed out. Members of a circle read only the scopes ticked for them, and only goals marked as shared. `supabase/tests/*.sql` checks the allowed and refused cases (run them after any change to a rule; each ends with the error `ALL_OK`).
+- **Check-ins, questionnaires and the support plan** (store `track`, `settings/care`) have no scope at all: no circle member can read them, whatever is ticked (`supabase/tests/care.sql`). The evening reminder's title says nothing of what is followed, and settings show how many measures, not which.
 - **Server functions** check the caller themselves: a session, the cron secret, or a widget token of which only the SHA-256 is stored.
 - **Sensor accounts:** Dexcom, LibreLinkUp and CareLink keys are encrypted (AES-GCM, `SENSOR_KEY`, bound to their account) in tables only the service role can read.
 - **The page** runs only its own files and talks only to its Supabase project (Content-Security-Policy written by `scripts/stamp-sw.js`).

@@ -8,7 +8,7 @@ import type { Level } from '@/lib/predict';
 import { clock } from '@/components/diabetes';
 import { completeReminder, uncompleteReminder } from '@/lib/consumeActions';
 import { basalWords, dateLocale, num, t, tappt, tcs, tl, tName } from '@/lib/i18n';
-import { consumes, cycleDays, hasAt, isRoutine, type Reminder, type Resolved } from '@/lib/reminders';
+import { CHECK_IN, consumes, cycleDays, hasAt, isRoutine, type Reminder, type Resolved } from '@/lib/reminders';
 import { typeOf } from '@/lib/itemTypes';
 import { listKindFor } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
@@ -78,6 +78,8 @@ export function stateLevel(r: Resolved): Level {
 export function markDone(r: Reminder) {
   if (r.kind === 'basal') return router.push('/log?insulin=basal' as Href);
   if (r.kind === 'check') return router.push('/log' as Href);
+  // Done once the check-in is saved (careStore.ts).
+  if (r.preset === CHECK_IN) return router.push('/check' as Href);
   if (r.kind === 'change' && r.itemId) return useStore.getState().markChanged(r.itemId);
   const done = completeReminder(r);
   const item = done.move && useStore.getState().items.find((i) => i.id === done.move!.itemId);

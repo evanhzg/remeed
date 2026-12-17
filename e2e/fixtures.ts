@@ -17,6 +17,10 @@ export const test = base.extend<{ guard: void; skipSetup: boolean }>({
           if (!localStorage.getItem('remeed-nav-prefs')) {
             localStorage.setItem('remeed-nav-prefs', JSON.stringify({ state: { tabs: ['today', 'stock', 'plan', 'follow'], topics: [], seen: 2, stockList: false, stockSort: 'urgency' }, version: 0 }));
           }
+          // Someone with diabetes, unless the test says otherwise (care.e2e.ts).
+          if (!localStorage.getItem('remeed-care')) {
+            localStorage.setItem('remeed-care', JSON.stringify({ state: { care: { conditions: ['diabetes'], measures: [], custom: [] }, tracks: [] }, version: 0 }));
+          }
         });
       }
       await context.route(/supabase\.(co|in)/, (route) => {
