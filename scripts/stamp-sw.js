@@ -5,6 +5,18 @@ const path = require('node:path');
 
 const dist = path.join(__dirname, '..', 'dist');
 
+// The version, worked out from git history now: Metro's cache can keep an older one in the
+// bundle (app.config.js), so the page carries it and the app reads it from there.
+{
+  const { appVersion } = require('./version');
+  const { version, build } = appVersion();
+  const at = path.join(dist, 'index.html');
+  const page = fs.readFileSync(at, 'utf8');
+  if (!page.includes('</head>')) throw new Error('stamp-sw: index.html has no </head>');
+  fs.writeFileSync(at, page.replace(/<meta name="remeed-version"[^>]*>\n?/, '').replace('</head>', `<meta name="remeed-version" content="${version} (${build})">\n</head>`));
+  console.log(`version ${version} (${build})`);
+}
+
 // A preview build (dev.remeed.fr): PREVIEW="branch · commit" names it apart from the
 // real app, on the home screen and with a small tag on the page. Before anything is hashed.
 const preview = (process.env.PREVIEW ?? '').replace(/[^\p{L}\p{N} ·./_-]/gu, '').slice(0, 60);

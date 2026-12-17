@@ -20,10 +20,12 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/plan'
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 export default function ReminderScreen() {
-  const { id, kind } = useLocalSearchParams<{ id?: string; kind?: string }>();
+  // `day`: a new one on that day (from the calendar).
+  const { id, kind, day } = useLocalSearchParams<{ id?: string; kind?: string; day?: string }>();
+  const on = !id && day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined;
   const existing = useReminders((s) => s.reminders.find((r) => r.id === id));
-  if ((existing ?? { kind }).kind === 'appointment') return <AppointmentForm key={existing?.id ?? 'new'} r={existing} />;
-  return <Form key={existing?.id ?? 'new'} r={existing} />;
+  if ((existing ?? { kind }).kind === 'appointment') return <AppointmentForm key={existing?.id ?? 'new'} r={existing} day={on} />;
+  return <Form key={existing?.id ?? 'new'} r={existing} day={on} />;
 }
 
 const clockOf = (iso: string) => {
@@ -33,13 +35,13 @@ const clockOf = (iso: string) => {
 const toInt = (s: string) => Math.round(parseFloat(s.replace(',', '.'))) || undefined;
 
 /** An appointment: kind of visit, who, when (date + time), how long, where, and a way to Doctolib. */
-function AppointmentForm({ r }: { r?: Reminder }) {
+function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
   const { add, update, remove } = useReminders.getState();
   const timedAt = r && hasAt(r) ? r.at! : undefined;
   const [start] = useState(() => ({
     title: r?.title ?? '',
     who: r?.practitioner ?? '',
-    day: timedAt ? dayKey(new Date(timedAt)) : (r?.nextDue ?? ''),
+    day: timedAt ? dayKey(new Date(timedAt)) : (r?.nextDue ?? onDay ?? ''),
     time: timedAt ? clockOf(timedAt) : '',
     duration: r?.durationMin ? String(r.durationMin) : '',
     place: r?.place ?? '',
@@ -135,7 +137,7 @@ function AppointmentForm({ r }: { r?: Reminder }) {
   );
 }
 
-function Form({ r }: { r?: Reminder }) {
+function Form({ r, day }: { r?: Reminder; day?: string }) {
   const { add, update, remove } = useReminders.getState();
   const kind = r?.kind ?? 'custom';
   const needsTime = kind === 'basal' || kind === 'check';
@@ -143,7 +145,7 @@ function Form({ r }: { r?: Reminder }) {
     title: r?.title ?? '',
     time: r?.time ?? '',
     every: r?.everyDays ? String(r.everyDays) : '',
-    next: r?.nextDue ?? (r ? '' : dayKey(new Date())),
+    next: r?.nextDue ?? (r ? '' : (day ?? dayKey(new Date()))),
     done: r?.lastDone && !r.time ? dayKey(r.lastDone) : '',
     stock: r?.kind === 'change' ? '' : (r?.itemId ?? ''),
     uses: r?.uses ? String(r.uses) : '',

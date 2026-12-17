@@ -17,8 +17,13 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The version is worked out from the history (scripts/version.js).
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -26,6 +31,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - id: version
+        run: node scripts/version.js --log && echo "version=$(node scripts/version.js | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - run: npm run build:web
         env:
           EXPO_OFFLINE: '1'
@@ -74,6 +81,9 @@ jobs:
     needs: [build, e2e]
     runs-on: ubuntu-latest
     environment: production
+    permissions:
+      # Only to publish the release once it is online.
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -113,3 +123,15 @@ jobs:
             echo "rsync attempt $i failed, retrying in 15 s"; sleep 15
           done
           exit 1
+      - name: Publish the release
+        if: steps.check.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          case "$VERSION" in [0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::odd version '$VERSION'"; exit 1;; esac
+          case "$VERSION" in *-*) echo "::error::a release can't be '$VERSION'"; exit 1;; esac
+          # Under-the-hood changes keep the version: its release already exists.
+          if gh release view "v$VERSION" >/dev/null 2>&1; then echo "v$VERSION already published"; exit 0; fi
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "remeed $VERSION" --generate-notes
