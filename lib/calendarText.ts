@@ -21,7 +21,12 @@ const en = {
   addReminder: 'Reminder',
   addAppointment: 'Appointment',
   dayLabel: (day: string, n: number) => `${day}, ${n === 0 ? 'nothing' : n === 1 ? '1 thing' : `${n} things`}`,
-  hint: 'Reminders, appointments, stock changes and run-outs, and goal steps with a date. Tap one to open it.',
+  hint: 'Reminders, appointments, stock changes and run-outs, and goal steps with a date. Tap one to open it; hold it to move it to another day.',
+  pick: (title: string): string => `Tap the day to move “${title}” to.`,
+  cancel: 'Cancel',
+  putHere: 'Move here',
+  moved: (title: string, day: string): string => `“${title}” moved to ${day}.`,
+  undo: 'Undo',
 };
 
 const fr: typeof en = {
@@ -44,7 +49,12 @@ const fr: typeof en = {
   addReminder: 'Rappel',
   addAppointment: 'Rendez-vous',
   dayLabel: (day, n) => `${day}, ${n === 0 ? 'rien' : n === 1 ? '1 élément' : `${n} éléments`}`,
-  hint: "Rappels, rendez-vous, changements et fins de stock, et étapes d'objectifs datées. Touchez-en un pour l'ouvrir.",
+  hint: "Rappels, rendez-vous, changements et fins de stock, et étapes d'objectifs datées. Touchez-en un pour l'ouvrir, maintenez-le pour le déplacer.",
+  pick: (title) => `Touchez le jour où mettre « ${title} ».`,
+  cancel: 'Annuler',
+  putHere: 'Mettre ici',
+  moved: (title, day) => `« ${title} » déplacé au ${day}.`,
+  undo: 'Annuler',
 };
 
 export const tcal = isFr ? fr : en;
