@@ -15,6 +15,8 @@ const fonts = new Set([...theme.matchAll(/'(\w+_\d{3}\w+)'/g)].map((m) => m[1]).
 
 const precache = files
   .filter((f) => f !== 'sw.js' && f !== 'metadata.json')
+  // The welcome tour's 3D code: big, and needed once. It loads (and is then cached) when the tour opens.
+  .filter((f) => !path.basename(f).startsWith('scene3d-'))
   .filter((f) => !f.endsWith('.ttf') || fonts.has(path.basename(f).split('.')[0]))
   .sort();
 

@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { clock, GlucoseChart, rangeColor, TREND_ARROW, useNow } from '@/components/diabetes';
-import { Body, Button, Card, Display, Empty, Eyebrow, H2, Mono, Muted, RangeBadge, Row, usePalette } from '@/components/ui';
-import { font, space } from '@/constants/theme';
+import { Body, Button, Card, Display, Empty, Eyebrow, H2, Icon, Mono, Muted, RangeBadge, Row, usePalette } from '@/components/ui';
+import { font, radius, space } from '@/constants/theme';
 import { classify, dayKey, formatGlucose, latest, summarize, trend } from '@/lib/diabetes';
-import { usePumpFacts } from '@/components/CarelinkCard';
+import { usePumpFacts, useWarmup } from '@/components/CarelinkCard';
 import { cgmTrend } from '@/lib/cgm';
 import { useCgm, useGlucoseEntries } from '@/lib/cgmStore';
 import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
@@ -39,6 +39,20 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
   );
 }
 
+/** A new sensor has no readings for its first two hours: say so, instead of an empty curve. */
+function Warmup({ text }: { text: string }) {
+  const c = usePalette();
+  return (
+    <Row testID="warmup" style={{ gap: space.md, padding: space.md, borderRadius: radius.md, backgroundColor: c.accentSoft }}>
+      <Icon name="hourglass-outline" size={20} color={c.accentText} />
+      <View style={{ flex: 1 }}>
+        <Body style={{ fontFamily: font.textMedium, color: c.accentText }}>{tcl.warmup}</Body>
+        <Muted style={{ color: c.ink2 }}>{text}</Muted>
+      </View>
+    </Row>
+  );
+}
+
 /** Where I am: last reading, insulin, today's totals and the last 24 h. */
 export function GlucosePanel() {
   const c = usePalette();
@@ -46,13 +60,19 @@ export function GlucosePanel() {
   const entries = useGlucoseEntries();
   const readings = useCgm((s) => s.readings);
   const facts = usePumpFacts();
+  const warming = useWarmup();
   const settings = useDiabetes((s) => s.settings);
   const recheckAt = useDiabetes((s) => s.recheckAt);
   const now = useNow();
 
   if (!ready) return null;
   if (!entries.length) {
-    return <Empty icon="water-outline" title={t.firstLog} hint={t.firstLogHint} action={<Button icon="add" label={t.logAction} onPress={() => router.push('/log')} />} />;
+    return (
+      <View style={{ gap: space.sm }}>
+        {warming ? <Warmup text={warming} /> : null}
+        <Empty icon="water-outline" title={t.firstLog} hint={t.firstLogHint} action={<Button icon="add" label={t.logAction} onPress={() => router.push('/log')} />} />
+      </View>
+    );
   }
 
   const minutes = (at: string) => Math.max(0, Math.floor((now.getTime() - Date.parse(at)) / 60_000));
@@ -87,6 +107,7 @@ export function GlucosePanel() {
         ) : (
           <Mono style={{ fontSize: 48, lineHeight: 56, color }}>—</Mono>
         )}
+        {warming ? <Warmup text={warming} /> : null}
         <GlucoseChart entries={entries} settings={settings} now={now} />
         {facts.length ? (
           <Muted style={{ fontSize: 13 }}>{facts.map(([k, v]) => `${k} ${v}`).join(' · ')}</Muted>

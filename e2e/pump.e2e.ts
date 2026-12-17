@@ -40,3 +40,22 @@ test('typing a dose or carbs the pump already logged says so, and still saves', 
   await expect(page.getByText('Déjà importé de la pompe : 45 g à 13:40')).toBeVisible();
   await expect(button(page, 'Enregistrer')).toBeEnabled();
 });
+
+test('a new sensor says it is warming up until its first reading', async ({ page }) => {
+  await page.addInitScript(() => {
+    const status = { status: 'connected', lastFetch: '2027-01-12T12:55:00.000Z', warmupSince: '2027-01-12T11:50:00.000Z', sensorHoursLeft: 168 };
+    if (!localStorage.getItem('remeed-cgm')) localStorage.setItem('remeed-cgm', JSON.stringify({ state: { cursor: null, readings: [], status }, version: 0 }));
+  });
+  await page.goto('./');
+  await expect(page.getByTestId('warmup')).toContainText('Capteur en mise en route');
+  await expect(page.getByTestId('warmup')).toContainText('Depuis 12:50. Premières mesures vers 14:50.');
+  // The first reading takes its place.
+  await page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('remeed-cgm')!);
+    saved.state.readings = [{ id: 'cl-1', at: '2027-01-12T12:58:00.000Z', value: 120 }];
+    localStorage.setItem('remeed-cgm', JSON.stringify(saved));
+  });
+  await page.reload();
+  await expect(page.getByTestId('last-glucose')).toHaveText('120');
+  await expect(page.getByTestId('warmup')).toHaveCount(0);
+});
