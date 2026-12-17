@@ -4,7 +4,7 @@ import { Chip } from '@/components/diabetes';
 import { Body, Button, Field, Mono, Muted, usePalette } from '@/components/ui';
 import { font, radius, space } from '@/constants/theme';
 import type { Entry } from '@/lib/diabetes';
-import { dateLocale, isFr, num, t, tit } from '@/lib/i18n';
+import { dateLocale, isFr, num, t, tcs, tit } from '@/lib/i18n';
 import {
   DEFAULT_OPEN_DAYS,
   DEFAULT_RX_LEAD_DAYS,
@@ -85,6 +85,7 @@ export function initDetailsForm(item: Item): Form {
     openDays: d.openDays?.toString() ?? '',
     dose: d.dose?.toString() ?? '',
     doseUnit: d.doseUnit ?? '',
+    strength: d.strength?.toString() ?? '',
     everyDays: d.everyDays?.toString() ?? '',
     endDate: d.endDate ?? '',
     prescriber: d.prescriber ?? '',
@@ -113,6 +114,7 @@ export function buildDetails(type: ItemType, prev: Details | undefined, f: Form,
   } else if (type === 'medication') {
     d.dose = toNum(f.dose);
     d.doseUnit = txt(f.doseUnit);
+    d.strength = toNum(f.strength);
     d.times = times;
     d.everyDays = toNum(f.everyDays);
     d.endDate = txt(f.endDate);
@@ -171,7 +173,7 @@ export function TypeSummary({ item, type, resolved, entries, now }: { item: Item
     const rx = rxState(d, now);
     if (rx) lines.push({ text: tit.rxIn(rx.daysLeft) });
     if (d.prescriber) lines.push({ text: d.prescriber });
-    if (p && !sameUnit(d.doseUnit, item.unit)) lines.push({ text: tit.unitMismatch });
+    if (p && !sameUnit(d.doseUnit, item.unit) && !d.strength) lines.push({ text: tit.unitMismatch });
     lines.push({ text: tit.disclaimer });
   }
   if (!lines.length) return null;
@@ -335,6 +337,12 @@ export function TypeEditor({
             <Chip key={u} label={u} on={form.doseUnit === u} onPress={() => set('doseUnit')(u)} />
           ))}
         </Chips>
+        {form.doseUnit && !sameUnit(form.doseUnit, form.unit ?? '') ? (
+          <View style={{ gap: 4 }}>
+            <Field label={tcs.strength(form.doseUnit)} value={form.strength} onChangeText={set('strength')} keyboardType="decimal-pad" placeholder="1000" style={{ maxWidth: 220 }} />
+            <Muted style={{ fontSize: 13 }}>{tcs.strengthHint}</Muted>
+          </View>
+        ) : null}
         <View style={{ gap: 6 }}>
           <Label>{tit.times}</Label>
           <Chips>

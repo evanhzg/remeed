@@ -4,7 +4,10 @@
 
 import { dayKey } from './diabetes';
 import { doseToUnits, type Details, typeOf } from './itemTypes';
+import type { Entry } from './diabetes';
+import { listKindFor } from './lists';
 import type { Item } from './predict';
+import { lowStock, rxDue } from './upcoming';
 import { consumes, hasAt, isRoutine, nextRoutine, parseTime, type Reminder, startOfDay } from './reminders';
 import type { Move } from './store';
 
@@ -143,3 +146,20 @@ export function moveSource(m: Move, reminders: Reminder[], listName: (id: string
   if (m.pack) return { kind: 'pack' };
   return null;
 }
+
+/* ---------- Pharmacy trip ---------- */
+
+export type TripLine = { item: Item; why: 'low' | 'rx' };
+
+/** Pharmacy items to buy: low on stock, or with a prescription to renew. One line per item (low first). */
+export function tripItems(items: Item[], entries: Entry[], now: number): TripLine[] {
+  const out: TripLine[] = [];
+  for (const item of items) {
+    if (listKindFor(typeOf(item)) !== 'pharmacy') continue;
+    if (lowStock(item, entries, now)) out.push({ item, why: 'low' });
+    else if (rxDue(item, now)) out.push({ item, why: 'rx' });
+  }
+  return out;
+}
+
+export const TRIP_PRESET = 'pharmacy-trip';

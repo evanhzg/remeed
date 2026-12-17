@@ -2017,7 +2017,7 @@ const consumeEn = {
   noItem: 'None',
   usesEach: (unit: string): string => `Remove each time (${unit})`,
   approx: 'Dose not in the stock unit: 1 is used. Set the strength per unit on the item, or change it here.',
-  strength: (unit: string, dose: string): string => `${dose || 'Dose'} per ${unit}`,
+  strength: (doseUnit: string): string => `Strength per stock unit (${doseUnit})`,
   strengthHint: 'Lets a dose in mg count pills (1000 for a 1000 mg pill).',
   // Item screen
   intakes: "Today's intakes",
@@ -2059,7 +2059,7 @@ const consumeFr: typeof consumeEn = {
   noItem: 'Aucun',
   usesEach: (unit) => `Retirer à chaque fois (${unit})`,
   approx: "La dose n'est pas dans l'unité du stock : 1 est retiré. Indiquez le dosage par unité sur l'article, ou changez-le ici.",
-  strength: (unit, dose) => `${dose || 'Dose'} par ${unit}`,
+  strength: (doseUnit) => `Dosage par unité de stock (${doseUnit})`,
   strengthHint: 'Permet de compter les comprimés pour une dose en mg (1000 pour un comprimé de 1000 mg).',
   intakes: "Prises d'aujourd'hui",
   taken_: 'Pris',

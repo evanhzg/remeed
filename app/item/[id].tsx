@@ -8,7 +8,11 @@ import { buildDetails, formChangedAt, initDetailsForm, TypeEditor, TypeSummary }
 import { Button, Card, Eyebrow, Field, Mono, Muted, Pill, Ring, Row, Screen, SaveBar, Stepper, Title, useDirty, useLeaveGuard, usePalette, type IconName, PageHeader } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
-import { isFr, num as fmtNum, t, tit, tName, tpk, ts, tsv } from '@/lib/i18n';
+import { intakeUses, moveSource, staleIntakeDays, todaysIntakes } from '@/lib/consume';
+import { ListSendButton } from '@/components/ListSendButton';
+import { useLists } from '@/lib/listsStore';
+import { listKindFor } from '@/lib/lists';
+import { isFr, num as fmtNum, t, tcs, tit, tName, tpk, ts, tsv } from '@/lib/i18n';
 import { categoriesOf, cleanCategory, MAX_CATEGORY } from '@/lib/stockView';
 import { boxSuggestion, intakeReminders, nextSite, posologyUsage, resolveItem, sitesFor, typeOf } from '@/lib/itemTypes';
 import { boxWord } from '@/lib/packs';
@@ -30,6 +34,9 @@ export default function ItemScreen() {
   const allItems = useStore((s) => s.items);
   const moves = useMemo(() => allMoves.filter((m) => m.itemId === id).slice(0, 12), [allMoves, id]);
   const entries = useDiabetes((st) => st.entries);
+  const reminders = useReminders((st) => st.reminders);
+  const lists = useLists((st) => st.lists);
+  const [counting, setCounting] = useState<string | null>(null);
   const { update, remove, bump, markChanged } = useStore.getState();
 
   const [form, setForm] = useState<Record<string, string>>({});
@@ -73,6 +80,9 @@ export default function ItemScreen() {
   const now = Date.now();
   const resolved = resolveItem(item, entries, now);
   const info = cardInfo(item, entries, now);
+  const intakes = todaysIntakes(reminders, allMoves, item.id, now);
+  const stale = staleIntakeDays(item, reminders, allMoves, now);
+  const listName = (lid: string) => lists.find((l) => l.id === lid)?.name;
   const timed = type === 'sensor' || type === 'pumpSite';
   // Stock use per day is typed by hand unless the posologie or the dose log gives it.
   const derivedUsage = type === 'insulin' ? resolved.usagePerDay !== item.usagePerDay || !!resolved.usagePerDay : type === 'medication' ? posologyUsage(buildDetails(type, item.details, form, times), form.unit || item.unit, now) !== undefined : false;
@@ -111,6 +121,9 @@ export default function ItemScreen() {
     const store = useReminders.getState();
     const made = intakeReminders({ id: item.id, name: form.name?.trim() || item.name }, details, store.reminders, Date.now(), item.createdAt, fmtNum);
     made.forEach((r) => store.add(r));
+    // Existing intake reminders follow the dose (and strength) now saved.
+    const uses = intakeUses(details, form.unit?.trim() || item.unit).uses;
+    for (const r of store.reminders) if (r.preset?.startsWith(`med:${item.id}:`) && r.uses !== uses) store.update(r.id, { itemId: item.id, uses });
     setRemindersMsg(made.length ? tit.remindersDone(made.length) : tit.remindersUpToDate);
   };
   const fmt = (ts: number) =>
@@ -172,6 +185,55 @@ export default function ItemScreen() {
 
       <BoxRestock item={item} />
 
+      {item.qty <= 0 && (
+        <View style={{ gap: space.sm }}>
+          <Muted>{tcs.outOfStock(lists.find((l) => l.kind === listKindFor(type))?.name ?? tcs.pharmacy)}</Muted>
+          <Row>
+            <ListSendButton item={item} />
+          </Row>
+        </View>
+      )}
+
+      {intakes.length > 0 && (
+        <View style={{ gap: space.sm }}>
+          <Eyebrow>{tcs.intakes}</Eyebrow>
+          <Card style={{ gap: space.sm }}>
+            {intakes.map((k) => (
+              <Row key={k.reminder.id} testID="intake" style={{ justifyContent: 'space-between' }}>
+                <Mono>{k.time}</Mono>
+                <Pill text={k.state === 'taken' ? tcs.taken_ : k.state === 'late' ? tcs.late : tcs.due} level={k.state === 'taken' ? 'ok' : k.state === 'late' ? 'now' : 'soon'} />
+              </Row>
+            ))}
+          </Card>
+        </View>
+      )}
+
+      {stale !== null && (
+        <Card style={{ gap: space.sm }}>
+          <Muted>{tcs.stale(stale)}</Muted>
+          {counting === null ? (
+            <Row>
+              <Button compact variant="soft" icon="create-outline" label={tcs.fix} onPress={() => setCounting(String(item.qty))} />
+            </Row>
+          ) : (
+            <Row style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              <Field label={tcs.count} value={counting} onChangeText={setCounting} keyboardType="decimal-pad" inputMode="decimal" style={{ maxWidth: 160 }} />
+              <Button
+                compact
+                icon="checkmark"
+                label={tcs.saveCount}
+                disabled={!(parseFloat(counting.replace(',', '.')) >= 0)}
+                onPress={() => {
+                  const n = parseFloat(counting.replace(',', '.'));
+                  if (n !== item.qty) bump(item.id, Math.round((n - item.qty) * 1000) / 1000, 'correct');
+                  setCounting(null);
+                }}
+              />
+            </Row>
+          )}
+        </Card>
+      )}
+
       <DiscussionRow kind="item" id={item.id} title={tName(item.name)} />
 
       <Card style={{ gap: space.lg }}>
@@ -223,6 +285,12 @@ export default function ItemScreen() {
             {moves.map((m) => (
               <Row key={m.id} style={{ justifyContent: 'space-between' }}>
                 <Mono style={{ color: c.muted, fontSize: 13 }}>{fmt(m.at)}</Mono>
+                <Mono style={{ color: c.muted, fontSize: 12, flex: 1, paddingHorizontal: space.sm }} numberOfLines={1}>
+                  {(() => {
+                    const src = moveSource(m, reminders, listName);
+                    return !src ? '' : src.kind === 'reminder' ? tcs.sourceReminder(src.time ?? '') : src.kind === 'pack' ? tcs.sourcePack : tcs.sourceList(src.name ?? '');
+                  })()}
+                </Mono>
                 <Mono style={{ color: m.delta < 0 ? c.ink : c.success }}>
                   {m.reason === 'change' ? '↻ ' : ''}
                   {m.delta > 0 ? `+${m.delta}` : m.delta}
