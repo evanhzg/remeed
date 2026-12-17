@@ -1,12 +1,10 @@
 import { type Href, useLocalSearchParams } from 'expo-router';
 import { createElement, useState } from 'react';
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Platform, View } from 'react-native';
 import { BolusSuggestion } from '@/components/BolusSuggestion';
 import { Chip, clock } from '@/components/diabetes';
 import { MealsRow } from '@/components/Meals';
-import { Body, Button, Card, Eyebrow, Field, goBack, H2, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
-import { useKeyboardInset } from '@/components/useKeyboardInset';
+import { Body, Button, Card, Eyebrow, Field, goBack, H2, Muted, PageHeader, Row, SaveBar, Screen, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import {
   classify,
@@ -51,8 +49,6 @@ function LogForm({ entry, preset, focus }: { entry?: Entry; preset?: InsulinType
   const settings = useDiabetes((s) => s.settings);
   const bolusOn = useDiabetes((s) => s.bolus.enabled);
   const entries = useDiabetes((s) => s.entries);
-  const insets = useSafeAreaInsets();
-  const keyboard = useKeyboardInset();
   const { add, update, remove } = useDiabetes.getState();
   const initial = (kind: Kind) => {
     if (entry?.kind !== kind) return '';
@@ -70,6 +66,10 @@ function LogForm({ entry, preset, focus }: { entry?: Entry; preset?: InsulinType
   const [confirm, setConfirm] = useState(false);
   const [hypo, setHypo] = useState(false);
   const [picks, setPicks] = useState<Pick[]>([]);
+  const form = { glucose, carbs, units, insulin, tag, note, offset, custom, picks: picks.map((p) => p.id) };
+  const [start] = useState(form);
+  const dirty = useDirty(start, form);
+  const { leave, dialog } = useLeaveGuard(dirty);
 
   // Emptying the field by hand also forgets what was picked.
   const typeCarbs = (text: string) => {
@@ -101,7 +101,9 @@ function LogForm({ entry, preset, focus }: { entry?: Entry; preset?: InsulinType
   });
   const invalid = parsed.some((p) => !isPlausible(p.kind, p.value));
   const future = !!custom && custom.getTime() > Date.now() + 5 * 60_000;
-  const canSave = parsed.length > 0 && !invalid && !future;
+  const valid = parsed.length > 0 && !invalid && !future;
+  // An edit also needs a change; a new entry only needs valid values.
+  const canSave = valid && (!entry || dirty);
 
   const save = () => {
     if (!canSave) return;
@@ -156,9 +158,9 @@ function LogForm({ entry, preset, focus }: { entry?: Entry; preset?: InsulinType
   const big = { fontSize: 32, minHeight: 68, fontFamily: font.monoMedium };
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={{ flex: 1, backgroundColor: c.bg }}>
+    <>
       <Screen>
-        <PageHeader title={entry ? t.editLog : t.newLog} onClose={close} />
+        <PageHeader title={entry ? t.editLog : t.newLog} onClose={() => leave(close)} />
 
         {show('glucose') && (
           <Row>
@@ -237,23 +239,10 @@ function LogForm({ entry, preset, focus }: { entry?: Entry; preset?: InsulinType
             }}
           />
         )}
+        <SaveBar icon="checkmark" onSave={save} disabled={!canSave} />
       </Screen>
-      {/* Pinned outside the scroll view so it stays above the keyboard. */}
-      <View
-        style={{
-          paddingHorizontal: space.lg,
-          paddingTop: space.sm,
-          paddingBottom: keyboard ? space.sm : Math.max(insets.bottom, space.md),
-          marginBottom: keyboard,
-          borderTopWidth: 1,
-          borderTopColor: c.line,
-          backgroundColor: c.bar,
-        }}>
-        <View style={{ width: '100%', maxWidth: size.maxContent, alignSelf: 'center' }}>
-          <Button icon="checkmark" label={t.save} onPress={save} disabled={!canSave} style={{ opacity: canSave ? 1 : 0.4 }} />
-        </View>
-      </View>
-    </KeyboardAvoidingView>
+      {dialog}
+    </>
   );
 }
 

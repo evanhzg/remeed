@@ -2,7 +2,7 @@ import { type Href, router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
-import { Body, Button, Card, Eyebrow, Field, Mono, Muted, Row, usePalette } from '@/components/ui';
+import { Body, Button, Card, Eyebrow, Field, Mono, Muted, Row, SaveBar, useDirty, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { inviteLink, type Role, type Scope, SCOPES, validName } from '@/lib/circle';
 import { createInvite, myCircle, myName, type Person, removeShare, saveName, updateShare, useMe } from '@/lib/circleApi';
@@ -60,6 +60,7 @@ function Signed({ me }: { me: string }) {
   const [people, setPeople] = useState<Person[]>([]);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const dirty = useDirty(savedName, name);
 
   const refresh = useCallback(() => myCircle(me).then(setPeople), [me]);
   useEffect(() => {
@@ -100,20 +101,15 @@ function Signed({ me }: { me: string }) {
 
       <Field label={tcircle.yourName} value={name} onChangeText={setName} maxLength={60} autoComplete="name" />
       <Muted style={{ fontSize: 13 }}>{tcircle.nameHint}</Muted>
-      {name.trim() !== savedName && (
-        <Row>
-          <Button
-            compact
-            label={t.save}
-            disabled={busy || !validName(name)}
-            onPress={run(async () => {
-              await saveName(me, name);
-              setSavedName(name.trim());
-              setName(name.trim());
-            })}
-          />
-        </Row>
-      )}
+      <SaveBar
+        inline
+        onSave={run(async () => {
+          await saveName(me, name);
+          setSavedName(name.trim());
+          setName(name.trim());
+        })}
+        disabled={busy || !validName(name) || !dirty}
+      />
 
       <Eyebrow>{tcircle.invite}</Eyebrow>
       <Body>{tcircle.role}</Body>

@@ -1,7 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Href, router } from 'expo-router';
-import { Children, type ComponentProps, type ComponentRef, createContext, isValidElement, type ReactNode, type Ref, useContext, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { Children, type ComponentProps, type ComponentRef, createContext, isValidElement, type ReactNode, type Ref, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import {
+  Keyboard,
+  Modal,
   Platform,
   Pressable,
   type PressableProps,
@@ -18,10 +20,12 @@ import {
 import Svg, { Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Backdrop } from '@/components/Backdrop';
+import { useKeyboardInset } from '@/components/useKeyboardInset';
 import { useColorScheme } from '@/components/useColorScheme';
 import { DESKTOP_BREAKPOINT, dark, font, light, radius, size, space, type Palette } from '@/constants/theme';
 import type { Range } from '@/lib/diabetes';
-import { tnav } from '@/lib/i18n';
+import { isDirty } from '@/lib/dirty';
+import { tnav, tsb } from '@/lib/i18n';
 import type { Level } from '@/lib/predict';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -134,15 +138,17 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
   const [scrolled, setScrolled] = useState(false);
   const all = Children.toArray(children);
   const header = all.find((x) => isValidElement(x) && (x.type === TopBar || x.type === PageHeader));
+  // A SaveBar given as a direct child is pinned to the bottom, above the keyboard and the tab bar.
+  const footer = all.find((x) => isValidElement<SaveBarProps>(x) && x.type === SaveBar && !x.props.inline);
   const side = desk ? space.xxl : space.lg;
   const headerTop = insets.top + (desk ? space.lg : 0);
   const pad = {
     paddingTop: header ? headerTop + size.bar + space.sm : insets.top + (desk ? space.xxl : space.md),
     paddingHorizontal: side,
-    paddingBottom: desk ? space.xxl : 128,
+    paddingBottom: footer ? 168 : desk ? space.xxl : 128,
   };
   const column = { width: '100%', maxWidth: size.maxContent, alignSelf: 'center' } as const;
-  const inner = <View style={[column, { gap: space.lg }]}>{header ? all.filter((x) => x !== header) : all}</View>;
+  const inner = <View style={[column, { gap: space.lg }]}>{all.filter((x) => x !== header && x !== footer)}</View>;
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Backdrop />
@@ -158,6 +164,7 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
       ) : (
         <View style={[{ flex: 1 }, pad]}>{inner}</View>
       )}
+      {footer ? <SaveFooter>{footer}</SaveFooter> : null}
       {header ? (
         <View
           testID="screen-header"
@@ -167,6 +174,151 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
           </View>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/* ---------- Editing: dirty state, save bar, leaving ---------- */
+
+/** True once the form's values differ from where they started (trimmed, "5" = 5). */
+export function useDirty(initial: unknown, current: unknown): boolean {
+  return isDirty(initial, current);
+}
+
+/**
+ * Leaving a form: `leave(go)` goes straight when nothing changed, else asks
+ * "Abandonner les modifications ?" first. Render `dialog` anywhere in the screen.
+ */
+export function useLeaveGuard(dirty: boolean) {
+  const [pending, setPending] = useState<(() => void) | null>(null);
+  const leave = useCallback(
+    (go: () => void) => {
+      if (dirty) setPending(() => go);
+      else go();
+    },
+    [dirty],
+  );
+  const dialog = pending ? (
+    <DiscardDialog
+      onDiscard={() => {
+        const go = pending;
+        setPending(null);
+        go();
+      }}
+      onKeep={() => setPending(null)}
+    />
+  ) : null;
+  return { leave, dialog };
+}
+
+function DiscardDialog({ onDiscard, onKeep }: { onDiscard: () => void; onKeep: () => void }) {
+  const c = usePalette();
+  return (
+    <Modal visible transparent animationType="none" onRequestClose={onKeep} statusBarTranslucent>
+      <View testID="discard-dialog" style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim, alignItems: 'center', justifyContent: 'center', padding: space.lg }]}>
+        <View accessibilityViewIsModal role="alertdialog" aria-label={tsb.discardTitle} style={{ width: '100%', maxWidth: 380, borderRadius: radius.lg, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, padding: space.lg, gap: space.lg }}>
+          <H2>{tsb.discardTitle}</H2>
+          <View style={{ gap: space.sm }}>
+            <Button variant="danger" label={tsb.discard} onPress={onDiscard} />
+            <Button variant="soft" label={tsb.keepEditing} onPress={onKeep} />
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/** Height of the on-screen keyboard: from the visual viewport on the web, from keyboard events on native. */
+function useKeyboardHeight() {
+  const web = useKeyboardInset();
+  const [native, setNative] = useState(0);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const ios = Platform.OS === 'ios';
+    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => setNative(e.endCoordinates.height));
+    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setNative(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return Platform.OS === 'web' ? web : native;
+}
+
+type SaveBarProps = {
+  onSave: () => void;
+  /** Greyed and inert: nothing changed yet (edit) or a required field is missing (create). */
+  disabled?: boolean;
+  label?: string;
+  /** Adds the secondary "Annuler". */
+  onCancel?: () => void;
+  cancelLabel?: string;
+  /** In a sheet or a card: a plain row, not pinned to the screen. */
+  inline?: boolean;
+  icon?: IconName;
+};
+
+/** The disabled look: a flat grey button, not a faded accent one. */
+function SaveButton({ label, icon, onPress, disabled }: { label: string; icon?: IconName; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Button
+      icon={icon}
+      label={label}
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityState={{ disabled: !!disabled }}
+      style={{ flex: 1 }}
+      {...(disabled ? { 'aria-disabled': true } : null)}
+    />
+  );
+}
+
+/**
+ * Always-visible save for an edit screen: greyed until something changed
+ * (or, on a create form, until the required fields are valid). As a direct
+ * child of <Screen> it is pinned to the bottom; `inline` makes it a plain row.
+ */
+export function SaveBar({ onSave, disabled, label = tsb.save, onCancel, cancelLabel = tsb.cancel, inline, icon }: SaveBarProps) {
+  const row = (
+    <Row style={{ gap: space.sm }}>
+      {onCancel ? <Button variant="soft" label={cancelLabel} onPress={onCancel} style={{ flex: 1 }} /> : null}
+      <SaveButton label={label} icon={icon} onPress={onSave} disabled={disabled} />
+    </Row>
+  );
+  return inline ? <View testID="save-bar">{row}</View> : row;
+}
+
+/** Height of the bottom tab bar that floats over the screens (0 where there is none): AppNav sets it. */
+export const TabBarHeight = createContext(0);
+
+/** The quick-add button rises this far above the tab bar: the pinned bar leaves room for it. */
+const FAB_RISE = 26;
+
+/** Where a pinned SaveBar sits: above the keyboard, the tab bar (when it shows) and the home indicator. */
+function SaveFooter({ children }: { children: ReactNode }) {
+  const c = usePalette();
+  const insets = useSafeAreaInsets();
+  const desk = useIsDesktop();
+  const bar = useContext(TabBarHeight);
+  const keyboard = useKeyboardHeight();
+  // The keyboard covers the tab bar, so the footer sits right on it.
+  const lift = keyboard || bar;
+  const bottomPad = keyboard
+    ? space.sm
+    : bar
+      ? space.sm + FAB_RISE
+      : Platform.OS === 'web'
+        ? (`max(env(safe-area-inset-bottom), ${space.md}px)` as unknown as number)
+        : Math.max(insets.bottom, space.md);
+  return (
+    <View
+      testID="save-footer"
+      style={[
+        s.footer,
+        frost,
+        { bottom: lift, paddingBottom: bottomPad, paddingHorizontal: desk ? space.xxl : space.lg, backgroundColor: c.bar, borderTopColor: c.line },
+      ]}>
+      <View style={{ width: '100%', maxWidth: size.maxContent, alignSelf: 'center' }}>{children}</View>
     </View>
   );
 }
@@ -200,6 +352,8 @@ export function Button({ label, icon, variant = 'primary', compact, style, ...p 
     danger: { bg: c.dangerSoft, press: c.dangerSoft, fg: c.danger, border: c.dangerSoft },
     warm: { bg: c.warmSoft, press: c.warmSoft, fg: c.warm, border: c.warmSoft },
   }[variant];
+  // Inert: a flat grey button with muted text, not just a faded accent one.
+  if (p.disabled && variant === 'primary') Object.assign(v, { bg: c.bgMuted, press: c.bgMuted, fg: c.muted, border: c.line });
   return (
     <Pressable
       accessibilityRole="button"
@@ -455,6 +609,7 @@ export function PageHeader({ title, scrollTitle, onClose, back, right }: { title
 }
 
 const s = StyleSheet.create({
+  footer: { position: 'absolute', left: 0, right: 0, zIndex: 10, paddingTop: space.sm, borderTopWidth: 1 },
   header: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, borderBottomWidth: 1, borderBottomColor: 'transparent' },
   title: { fontFamily: font.displayHeavy, letterSpacing: -1.2 },
   h2: { fontFamily: font.display, fontSize: 22, letterSpacing: -0.6 },

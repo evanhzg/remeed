@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Chip } from '@/components/diabetes';
-import { Body, Button, Field, H2, IconButton, Mono, Muted, Row, useIsDesktop, usePalette } from '@/components/ui';
+import { Body, Button, Field, H2, IconButton, Mono, Muted, Row, SaveBar, useDirty, useIsDesktop, useLeaveGuard, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
 import { tName, tnav, tpk } from '@/lib/i18n';
 import { boxWord, lineUnits, type Pack, type PackLine, packRestocks, resolvePack, type ResolvedLine } from '@/lib/packs';
@@ -19,16 +19,20 @@ export function PacksSheet({ open, onClose, onAdded }: { open: boolean; onClose:
   const desk = useIsDesktop();
   const insets = useSafeAreaInsets();
   const [view, setView] = useState<View_>({ at: 'list' });
+  // The open editor reports unsaved changes, so leaving the sheet asks first.
+  const [dirty, setDirty] = useState(false);
+  const { leave, dialog } = useLeaveGuard(dirty);
   useEffect(() => {
     if (!open) setView({ at: 'list' });
   }, [open]);
   if (!open) return null;
   const back = () => setView({ at: 'list' });
+  const close = () => leave(onClose);
 
   return (
-    <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible transparent animationType="none" onRequestClose={close} statusBarTranslucent>
       <View style={{ flex: 1, justifyContent: desk ? 'center' : 'flex-end' }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={tnav.close} onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} />
+        <Pressable accessibilityRole="button" accessibilityLabel={tnav.close} onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} />
         <View
           accessibilityViewIsModal
           aria-modal
@@ -37,29 +41,33 @@ export function PacksSheet({ open, onClose, onAdded }: { open: boolean; onClose:
           testID="packs"
           style={[st.sheet, desk ? st.desk : st.phone, { backgroundColor: c.surface, borderColor: c.line, boxShadow: c.shadowRaised }]}>
           <Row style={st.head}>
-            {view.at === 'list' ? null : <IconButton icon="chevron-back" label={tpk.back} onPress={back} tone="ghost" />}
+            {view.at === 'list' ? null : <IconButton icon="chevron-back" label={tpk.back} onPress={() => leave(back)} tone="ghost" />}
             <H2 accessibilityRole="header" style={{ flex: 1 }} numberOfLines={1}>
               {view.at === 'apply' ? view.pack.name : tpk.title}
             </H2>
-            <IconButton icon="close" label={tnav.close} onPress={onClose} tone="ghost" />
+            <IconButton icon="close" label={tnav.close} onPress={close} tone="ghost" />
           </Row>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.md, padding: space.lg, paddingBottom: Math.max(insets.bottom, space.lg) }}>
-            {view.at === 'list' ? (
-              <PackList onApply={(pack) => setView({ at: 'apply', pack })} onEdit={(pack) => setView({ at: 'edit', pack })} />
-            ) : view.at === 'edit' ? (
-              <PackEditor pack={view.pack} onDone={back} />
-            ) : (
-              <PackConfirm
-                pack={view.pack}
-                onAdded={(ids) => {
-                  onAdded(view.pack.name, ids);
-                  onClose();
-                }}
-              />
-            )}
-          </ScrollView>
+          {view.at === 'edit' ? (
+            // Its own scroll area, with Save pinned under it.
+            <PackEditor pack={view.pack} onDone={back} onDirty={setDirty} bottom={Math.max(insets.bottom, space.lg)} />
+          ) : (
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.md, padding: space.lg, paddingBottom: Math.max(insets.bottom, space.lg) }}>
+              {view.at === 'list' ? (
+                <PackList onApply={(pack) => setView({ at: 'apply', pack })} onEdit={(pack) => setView({ at: 'edit', pack })} />
+              ) : (
+                <PackConfirm
+                  pack={view.pack}
+                  onAdded={(ids) => {
+                    onAdded(view.pack.name, ids);
+                    onClose();
+                  }}
+                />
+              )}
+            </ScrollView>
+          )}
         </View>
       </View>
+      {dialog}
     </Modal>
   );
 }
@@ -103,7 +111,7 @@ function Skipped({ row }: { row: ResolvedLine }) {
   return <Muted style={{ opacity: 0.6 }}>{row.problem === 'deleted' ? tpk.deleted(name) : tpk.noBox(name)}</Muted>;
 }
 
-function PackEditor({ pack, onDone }: { pack?: Pack; onDone: () => void }) {
+function PackEditor({ pack, onDone, onDirty, bottom }: { pack?: Pack; onDone: () => void; onDirty: (dirty: boolean) => void; bottom: number }) {
   const c = usePalette();
   const items = useStore((s) => s.items);
   const { savePack, removePack } = useStore.getState();
@@ -113,66 +121,79 @@ function PackEditor({ pack, onDone }: { pack?: Pack; onDone: () => void }) {
   const rows = resolvePack(lines.map(toLine), items);
   const others = items.filter((i) => !lines.some((l) => l.itemId === i.id));
   const patch = (itemId: string, p: Partial<Draft>) => setLines((ls) => ls.map((l) => (l.itemId === itemId ? { ...l, ...p } : l)));
-  const canSave = !!name.trim() && lines.some((l) => count(l.qty) > 0);
+  const valid = !!name.trim() && lines.some((l) => count(l.qty) > 0);
+  const [start] = useState(() => ({ name, lines }));
+  const dirty = useDirty(start, { name, lines });
+  useEffect(() => {
+    onDirty(dirty);
+    return () => onDirty(false);
+  }, [dirty, onDirty]);
+  // A new pack: Save once it is valid. A saved one: once it changed too.
+  const canSave = valid && (!pack || dirty);
 
   return (
     <>
-      <Field label={tpk.name} value={name} onChangeText={setName} placeholder={tpk.namePlaceholder} maxLength={60} />
-      {rows.map((row, i) => {
-        const draft = lines[i];
-        const label = tName(row.item?.name ?? draft.name);
-        return (
-          <View key={draft.itemId} style={{ gap: space.sm }}>
-            <Row style={{ alignItems: 'flex-end' }}>
-              {row.problem ? (
-                <View style={{ flex: 1 }}>
-                  <Skipped row={row} />
-                </View>
-              ) : (
-                <Field label={tpk.qtyOf(label, unitWord(draft, row.item))} value={draft.qty} onChangeText={(qty) => patch(draft.itemId, { qty })} keyboardType="number-pad" inputMode="numeric" />
-              )}
-              <IconButton icon="trash-outline" label={tpk.removeLine(label)} onPress={() => setLines(lines.filter((l) => l.itemId !== draft.itemId))} />
-            </Row>
-            {row.item?.box ? (
-              <Row style={{ gap: space.sm }}>
-                <Chip label={tpk.inBoxes} on={draft.unit === 'box'} onPress={() => patch(draft.itemId, { unit: 'box' })} />
-                <Chip label={tpk.inUnits} on={draft.unit === 'unit'} onPress={() => patch(draft.itemId, { unit: 'unit' })} />
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.md, padding: space.lg }}>
+        <Field label={tpk.name} value={name} onChangeText={setName} placeholder={tpk.namePlaceholder} maxLength={60} />
+        {rows.map((row, i) => {
+          const draft = lines[i];
+          const label = tName(row.item?.name ?? draft.name);
+          return (
+            <View key={draft.itemId} style={{ gap: space.sm }}>
+              <Row style={{ alignItems: 'flex-end' }}>
+                {row.problem ? (
+                  <View style={{ flex: 1 }}>
+                    <Skipped row={row} />
+                  </View>
+                ) : (
+                  <Field label={tpk.qtyOf(label, unitWord(draft, row.item))} value={draft.qty} onChangeText={(qty) => patch(draft.itemId, { qty })} keyboardType="number-pad" inputMode="numeric" />
+                )}
+                <IconButton icon="trash-outline" label={tpk.removeLine(label)} onPress={() => setLines(lines.filter((l) => l.itemId !== draft.itemId))} />
               </Row>
-            ) : null}
+              {row.item?.box ? (
+                <Row style={{ gap: space.sm }}>
+                  <Chip label={tpk.inBoxes} on={draft.unit === 'box'} onPress={() => patch(draft.itemId, { unit: 'box' })} />
+                  <Chip label={tpk.inUnits} on={draft.unit === 'unit'} onPress={() => patch(draft.itemId, { unit: 'unit' })} />
+                </Row>
+              ) : null}
+            </View>
+          );
+        })}
+        {others.length > 0 ? (
+          <View style={{ gap: space.sm }}>
+            <Mono style={{ fontSize: 11, color: c.muted, textTransform: 'uppercase', letterSpacing: 1 }}>{tpk.addLine}</Mono>
+            <View style={st.chips}>
+              {others.map((i) => (
+                <Chip key={i.id} label={tName(i.name)} on={false} onPress={() => setLines([...lines, { itemId: i.id, name: i.name, qty: '1', unit: i.box ? 'box' : 'unit' }])} />
+              ))}
+            </View>
           </View>
-        );
-      })}
-      {others.length > 0 ? (
-        <View style={{ gap: space.sm }}>
-          <Mono style={{ fontSize: 11, color: c.muted, textTransform: 'uppercase', letterSpacing: 1 }}>{tpk.addLine}</Mono>
-          <View style={st.chips}>
-            {others.map((i) => (
-              <Chip key={i.id} label={tName(i.name)} on={false} onPress={() => setLines([...lines, { itemId: i.id, name: i.name, qty: '1', unit: i.box ? 'box' : 'unit' }])} />
-            ))}
-          </View>
-        </View>
-      ) : null}
-      <Button
-        icon="checkmark"
-        label={tpk.save}
-        disabled={!canSave}
-        onPress={() => {
-          savePack({ id: pack?.id, name: name.trim(), lines: lines.map(toLine).filter((l) => l.qty > 0) });
-          onDone();
-        }}
-      />
-      {pack ? (
-        <Button
-          variant="danger"
-          icon="trash-outline"
-          label={confirmDelete ? tpk.removeConfirm : tpk.remove}
-          onPress={() => {
-            if (!confirmDelete) return setConfirmDelete(true);
-            removePack(pack.id);
+        ) : null}
+        {pack ? (
+          <Button
+            variant="danger"
+            icon="trash-outline"
+            label={confirmDelete ? tpk.removeConfirm : tpk.remove}
+            onPress={() => {
+              if (!confirmDelete) return setConfirmDelete(true);
+              removePack(pack.id);
+              onDone();
+            }}
+          />
+        ) : null}
+      </ScrollView>
+      <View style={{ paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: bottom }}>
+        <SaveBar
+          inline
+          icon="checkmark"
+          label={tpk.save}
+          disabled={!canSave}
+          onSave={() => {
+            savePack({ id: pack?.id, name: name.trim(), lines: lines.map(toLine).filter((l) => l.qty > 0) });
             onDone();
           }}
         />
-      ) : null}
+      </View>
     </>
   );
 }

@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GummyIcon, SlidingPill } from '@/components/Gummy';
 import { Logo } from '@/components/Logo';
 import { QuickAddSheet } from '@/components/QuickAdd';
-import { Icon, Mono, useIsDesktop, usePalette, type IconName } from '@/components/ui';
+import { Icon, Mono, TabBarHeight, useIsDesktop, usePalette, type IconName } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { NAV_META } from '@/components/navMeta';
 import { tnav } from '@/lib/i18n';
@@ -39,6 +39,8 @@ export function AppNav({ children }: { children: ReactNode }) {
   }, [prefsReady, navKey, seen, path]);
   const bare = path === '/welcome';
   const [adding, setAdding] = useState(false);
+  // Screens pin their Save bar above the tab bar.
+  const [barHeight, setBarHeight] = useState(0);
   // The tab last visited: screens of no section (settings, circle) keep it lit.
   const last = useRef<TabPath>('/');
   if (isTabPath(path)) last.current = path;
@@ -111,9 +113,11 @@ export function AppNav({ children }: { children: ReactNode }) {
           <Mono style={{ fontSize: 11, color: c.muted, padding: space.md }}>v0.1 · local</Mono>
         </View>
       )}
-      <View style={{ flex: 1 }}>{children}</View>
+      <TabBarHeight.Provider value={!desk && !isModalPath(path) ? barHeight : 0}>
+        <View style={{ flex: 1 }}>{children}</View>
+      </TabBarHeight.Provider>
       {!desk && !isModalPath(path) && (
-      <View accessibilityRole="tablist" style={[st.bar, frost, { paddingBottom: barBottom, backgroundColor: c.bar, borderTopColor: c.line }]}>
+      <View accessibilityRole="tablist" onLayout={(e) => setBarHeight(Math.round(e.nativeEvent.layout.height))} style={[st.bar, frost, { paddingBottom: barBottom, backgroundColor: c.bar, borderTopColor: c.line }]}>
         <SlidingPill target={pill} style={{ borderRadius: radius.pill, backgroundColor: c.accentSoft }} />
         {TABS.slice(0, 2).map((tab) => (
           <TabBtn key={tab.href} {...tab} on={tab.href === section} tap={taps[tab.href] ?? 0} onPress={() => press(tab.href)} onLayout={keep(setTabs, tab.href)} onIconLayout={setIcon} />

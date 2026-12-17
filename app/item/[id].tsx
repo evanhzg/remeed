@@ -5,7 +5,7 @@ import { BoxRestock } from '@/components/BoxRestock';
 import { DiscussionRow } from '@/components/CircleDiscussion';
 import { cardInfo } from '@/components/ItemCard';
 import { buildDetails, formChangedAt, initDetailsForm, TypeEditor, TypeSummary } from '@/components/ItemDetails';
-import { Button, Card, Eyebrow, Field, Mono, Muted, Pill, Ring, Row, Screen, Stepper, Title, usePalette, type IconName, PageHeader } from '@/components/ui';
+import { Button, Card, Eyebrow, Field, Mono, Muted, Pill, Ring, Row, Screen, SaveBar, Stepper, Title, useDirty, useLeaveGuard, usePalette, type IconName, PageHeader } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { isFr, num as fmtNum, t, tit, tName, tpk, ts, tsv } from '@/lib/i18n';
@@ -36,9 +36,11 @@ export default function ItemScreen() {
   const [times, setTimes] = useState<string[]>([]);
   const [remindersMsg, setRemindersMsg] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // The form as last loaded or saved: Save stays grey while the form matches it.
+  const [base, setBase] = useState<{ form: Record<string, string>; times: string[] } | null>(null);
   useEffect(() => {
     if (!item) return;
-    setForm({
+    const loaded: Record<string, string> = {
       name: tName(item.name),
       unit: item.unit,
       usagePerDay: item.usagePerDay?.toString() ?? '',
@@ -49,11 +51,15 @@ export default function ItemScreen() {
       boxLabel: item.box?.label ?? '',
       category: item.category ?? '',
       ...initDetailsForm(item),
-    });
+    };
+    setForm(loaded);
     setTimes(item.details?.times ?? []);
+    setBase({ form: loaded, times: item.details?.times ?? [] });
   }, [item?.id]);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/stock'));
+  const dirty = useDirty(base, { form, times }) && !!base;
+  const { leave, dialog } = useLeaveGuard(dirty);
   if (!item) {
     return (
       <Screen>
@@ -96,7 +102,8 @@ export default function ItemScreen() {
     if (typed) patch.lastChangedAt = typed;
     else if (patch.changeEveryDays && !item.lastChangedAt) patch.lastChangedAt = Date.now();
     update(item.id, patch);
-    close();
+    // Stay on the item: the form is now what is saved, so Save greys out again.
+    setBase({ form, times });
   };
   const createReminders = () => {
     const details = buildDetails(type, item.details, form, times);
@@ -113,7 +120,7 @@ export default function ItemScreen() {
     <Screen>
       <PageHeader
         back
-        onClose={close}
+        onClose={() => leave(close)}
         right={
           <Button
             variant="danger"
@@ -153,7 +160,11 @@ export default function ItemScreen() {
             onPress={() => {
               markChanged(item.id, { site: nextSite(item.details?.sites, sitesFor(type)) });
               const fresh = useStore.getState().items.find((i) => i.id === item.id);
-              if (fresh) setForm((f) => ({ ...f, ...initDetailsForm(fresh) }));
+              if (fresh) {
+                const sync = (f: Record<string, string>) => ({ ...f, ...initDetailsForm(fresh) });
+                setForm(sync);
+                setBase((b) => (b ? { ...b, form: sync(b.form) } : b));
+              }
             }}
           />
         ) : null}
@@ -200,8 +211,10 @@ export default function ItemScreen() {
           </Row>
           {suggested && !form.boxSize ? <Button compact variant="soft" label={tpk.suggest(suggested)} onPress={() => set('boxSize')(String(suggested))} /> : null}
         </View>
-        <Button icon="checkmark" label={t.save} onPress={save} />
       </Card>
+
+      <SaveBar disabled={!dirty} onSave={save} />
+      {dialog}
 
       {moves.length > 0 && (
         <View style={{ gap: space.sm }}>

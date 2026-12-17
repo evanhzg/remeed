@@ -1805,3 +1805,22 @@ const setupFr: typeof setupEn = {
 };
 
 export const tsu = isFr ? setupFr : setupEn;
+
+/* ---------- Save bar ---------- */
+
+const saveBarEn = {
+  save: 'Save',
+  cancel: 'Cancel',
+  discardTitle: 'Discard changes?',
+  discard: 'Discard',
+  keepEditing: 'Keep editing',
+};
+const saveBarFr: typeof saveBarEn = {
+  save: 'Enregistrer',
+  cancel: 'Annuler',
+  discardTitle: 'Abandonner les modifications ?',
+  discard: 'Abandonner',
+  keepEditing: 'Continuer',
+};
+
+export const tsb = isFr ? saveBarFr : saveBarEn;

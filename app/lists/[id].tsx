@@ -1,11 +1,11 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { DiscussionRow } from '@/components/CircleDiscussion';
 import { ListEntryRow } from '@/components/ListEntryRow';
-import { Body, Button, Eyebrow, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
+import { Body, Button, Eyebrow, goBack, Muted, PageHeader, Row, Screen, Title, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
-import { t, tk, tl, ts } from '@/lib/i18n';
+import { t, tk, tl } from '@/lib/i18n';
 import { groupByAisle, sections, suggest } from '@/lib/lists';
 import { useLists, useListsReady } from '@/lib/listsStore';
 import { useLiveSync } from '@/lib/liveSync';
@@ -23,8 +23,7 @@ export default function ListScreen() {
   const { toBuy, taken } = useMemo(() => sections(all, id), [all, id]);
   const chips = suggest(history ?? [], [...toBuy, ...taken.filter((e) => !e.done)], typed);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/plan?tab=lists'));
-  const header = <Button variant="ghost" icon="arrow-back" accessibilityLabel={ts.back} onPress={back} style={{ alignSelf: 'flex-start' }} />;
+  const header = <PageHeader back onClose={() => goBack('/plan?tab=lists')} />;
   if (!ready) return null;
   if (!list) {
     return (

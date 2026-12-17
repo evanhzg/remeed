@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Body, Button, Card, Empty, Field, Mono, Row, usePalette, type IconName } from '@/components/ui';
+import { Body, Button, Card, Empty, Field, Mono, Row, SaveBar, usePalette, type IconName } from '@/components/ui';
 import { radius, size, space } from '@/constants/theme';
 import { t, tl, tm } from '@/lib/i18n';
 import { type List, type ListKind, sortLists, splitEntries } from '@/lib/lists';
@@ -64,6 +64,7 @@ function ListCard({ list }: { list: List }) {
   const { open, home, done } = splitEntries(entries, list.id);
   const total = open.length + home.length + done.length;
   const rename = () => {
+    if (!name.trim() || name.trim() === list.name.trim()) return;
     useLists.getState().renameList(list.id, name);
     setEditing(false);
   };
@@ -107,7 +108,8 @@ function ListCard({ list }: { list: List }) {
           <Row>
             <Field label={tl.listName} value={name} onChangeText={setName} onSubmitEditing={rename} />
           </Row>
-          <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+          <SaveBar inline icon="checkmark" label={tl.rename} onSave={rename} disabled={!name.trim() || name.trim() === list.name.trim()} />
+          <Row>
             <Button
               compact
               variant="danger"
@@ -115,7 +117,6 @@ function ListCard({ list }: { list: List }) {
               label={confirm ? t.confirmDelete : tl.deleteList}
               onPress={() => (confirm ? useLists.getState().removeList(list.id) : setConfirm(true))}
             />
-            <Button compact icon="checkmark" label={tl.rename} disabled={!name.trim()} onPress={rename} />
           </Row>
         </View>
       )}
