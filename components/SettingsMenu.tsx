@@ -9,7 +9,7 @@ import { font, radius, size, space } from '@/constants/theme';
 import { needsBackup } from '@/lib/backup-format';
 import { useCgm } from '@/lib/cgmStore';
 import { useDiabetes } from '@/lib/diabetesStore';
-import { isFr, tmenu, ts, tsen, tsync } from '@/lib/i18n';
+import { isFr, tmenu, ts, tsafe, tsen, tsync } from '@/lib/i18n';
 import { useMyColor } from '@/lib/myColor';
 import { useNavPrefs } from '@/lib/navPrefsStore';
 import { usePrefs } from '@/lib/prefs';
@@ -33,6 +33,7 @@ function useValues(): Partial<Record<RowKey, Value>> {
   const sensor = useCgm((s) => s.status);
   const theme = usePrefs((s) => s.theme);
   const tabs = useNavPrefs((s) => s.tabs);
+  const signedIn = useSync((s) => s.status !== 'off');
   const [push, setPush] = useState<boolean | undefined>(undefined);
   const [last] = useLastExport();
   useEffect(() => {
@@ -44,7 +45,7 @@ function useValues(): Partial<Record<RowKey, Value>> {
     look: { text: `${{ auto: ts.auto, light: ts.light, dark: ts.dark }[theme]} · ${isFr ? 'Français' : 'English'}` },
     nav: { text: tabs.map((id) => NAV_META[id].label).join(', ') },
     push: push === undefined ? undefined : { text: push ? tmenu.on : tmenu.off },
-    data: last === undefined ? undefined : { text: last ? day(last) : tmenu.neverSaved, warn: needsBackup(last, Date.now()) },
+    data: last === undefined ? undefined : { text: last ? day(last) : tmenu.neverSaved, warn: !signedIn && needsBackup(last, Date.now()) },
   };
 }
 
@@ -74,8 +75,8 @@ export function SettingsMenu({ current }: { current?: RowKey }) {
             </View>
             <View style={{ flex: 1, gap: 2 }}>
               <Body numberOfLines={1} style={{ fontFamily: font.textMedium }}>{signedIn ? email : tmenu.signIn}</Body>
-              <Muted numberOfLines={2} style={{ fontSize: 13, color: status === 'error' ? c.danger : c.muted }}>
-                {!signedIn ? tmenu.signedOut : status === 'error' ? tmenu.syncError : status === 'syncing' ? tmenu.syncing : tmenu.sync}
+              <Muted numberOfLines={2} style={{ fontSize: 13, color: status === 'error' || status === 'other' ? c.danger : c.muted }}>
+                {!signedIn ? tmenu.signedOut : status === 'other' ? tsafe.otherTitle : status === 'error' ? tmenu.syncError : status === 'syncing' ? tmenu.syncing : tmenu.sync}
               </Muted>
             </View>
             <Icon name="chevron-forward" size={18} color={c.muted} />

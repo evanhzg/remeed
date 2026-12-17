@@ -59,7 +59,8 @@ The app syncs with the Supabase project `remeed` (eu-central-1). Merging to `mai
   - In Vault, `push_cron_secret` must equal `PUSH_CRON_SECRET`.
   - `lib/push.ts` holds the VAPID public key. Changing the key pair means every device has to turn notifications on again.
 - **Sign-ups:** they stay open until the owner's account exists, then get turned off (`disable_signup`) in the auth settings.
-- **CareLink function:** deploy `supabase/functions/carelink` the same way, JWT verification off. It uses `PUSH_CRON_SECRET` for its cron job (`remeed-carelink`, every 5 minutes). Its tokens live in `carelink_links`, which only the service role can read.
+- **CareLink function:** deploy `supabase/functions/carelink` the same way, JWT verification off. It uses `PUSH_CRON_SECRET` for its cron job (`remeed-carelink`, every 5 minutes). Its tokens live in `carelink_links`, which only the service role can read, encrypted with `SENSOR_KEY` (changing it means signing in to CareLink again).
 - **Sensor function** (Dexcom, FreeStyle Libre): deploy `supabase/functions/sensor` the same way, JWT verification off, after `20261221000000_sensor.sql` (its cron job is `remeed-sensor`, every 5 minutes). Function secret `SENSOR_KEY`: 32 random bytes in base64, the key that encrypts `sensor_links.secret`. Changing it means everyone signs in to their sensor again. If LibreLinkUp answers "outdated", raise the `LLU_VERSION` secret (default 4.16.0) to the current app version.
 - **Widget function:** deploy `supabase/functions/widget` the same way, JWT verification off: it checks the `x-widget-token` header against `widget_tokens` (SHA-256 only).
+- **Hardening:** apply `20261222000000_hardening.sql` after deploying the carelink function that goes with it.
 - **Account function:** deploy `supabase/functions/account` the same way. It deletes the signed-in user; every table cascades from `auth.users`.

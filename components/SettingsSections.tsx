@@ -15,11 +15,12 @@ import { WidgetCard } from '@/components/WidgetCard';
 import { space } from '@/constants/theme';
 import { eraseData, exportData, isIos, pickFile, restoreData } from '@/lib/backup';
 import { LAST_EXPORT_KEY, needsBackup, parseBackup } from '@/lib/backup-format';
-import { isFr, tmenu, tpc, ts, tsu, ttr } from '@/lib/i18n';
+import { isFr, tmenu, tpc, ts, tsafe, tsu, ttr } from '@/lib/i18n';
 import { useMyColor } from '@/lib/myColor';
 import { hiddenTabs } from '@/lib/navPrefs';
 import { useNavPrefs } from '@/lib/navPrefsStore';
 import { LANG_KEY } from '@/lib/prefs';
+import { clearPersonalData, signOut, useSync } from '@/lib/sync';
 import type { Section } from '@/lib/settingsMenu';
 
 const web = Platform.OS === 'web';
@@ -118,6 +119,8 @@ export function useLastExport() {
 function Data() {
   const c = usePalette();
   const [lastExport, setLastExport] = useLastExport();
+  // With an account, the data doesn't exist only here.
+  const signedIn = useSync((s) => s.status !== 'off');
   const [error, setError] = useState('');
 
   const run = (action: () => Promise<void>) => () => {
@@ -140,6 +143,9 @@ function Data() {
 
   const doErase = run(async () => {
     if (!window.confirm(ts.confirmErase)) return;
+    // Signed in, the next sync would bring everything back.
+    await signOut();
+    await clearPersonalData();
     await eraseData();
     restart();
   });
@@ -151,7 +157,7 @@ function Data() {
         {lastExport !== undefined && (
           <>
             <Body>{lastExport ? ts.lastExport(day(lastExport)) : ts.neverExported}</Body>
-            {needsBackup(lastExport, Date.now()) && <Muted style={{ color: c.warn }}>{ts.nudge}</Muted>}
+            {!signedIn && needsBackup(lastExport, Date.now()) && <Muted style={{ color: c.warn }}>{ts.nudge}</Muted>}
           </>
         )}
         <Button icon="download-outline" label={ts.exportData} onPress={doExport} />
@@ -165,6 +171,12 @@ function Data() {
           <Button variant="danger" icon="trash-outline" label={ts.erase} onPress={doErase} />
         </Card>
       )}
+      <Card style={{ gap: space.sm }} testID="privacy">
+        <Eyebrow>{tsafe.privacyTitle}</Eyebrow>
+        {tsafe.privacyLines.map((line) => (
+          <Muted key={line}>{line}</Muted>
+        ))}
+      </Card>
     </>
   );
 }

@@ -10,6 +10,8 @@ import type { Pack } from './packs';
 import { useReminders } from './remindersStore';
 import { useStore } from './store';
 import type { CarelinkStatus } from './carelinkParse';
+import { heldByOther, personalKeys } from './localData';
+import { disablePush } from './push';
 import { supabase } from './supabase';
 import { applyToList, type Change, type Known, keyOf, type LocalMap, planPull, planPush, type Row, type Store } from './syncCore';
 
@@ -27,7 +29,8 @@ const META_V = 4;
 
 type Meta = { userId: string; cursor: string | null; known: Known; lastSync?: string; v?: number };
 
-export type SyncState = { status: 'off' | 'idle' | 'syncing' | 'error'; email?: string; lastSync?: string; error?: string };
+/** 'other': signed in, but the device holds another account's data. Nothing is sent or read until the person chooses. */
+export type SyncState = { status: 'off' | 'idle' | 'syncing' | 'error' | 'other'; email?: string; lastSync?: string; error?: string };
 export const useSync = create<SyncState>(() => ({ status: 'off' }));
 
 /* ---------- Local stores <-> records ---------- */
@@ -144,7 +147,11 @@ async function loadMeta(userId: string): Promise<Meta> {
 const hydrated = () =>
   [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals].every((s) => s.persist.hasHydrated());
 
+/** Set once this device's data is being removed: the stores still hold it in memory, and must not send it anywhere before the reload. */
+let closed = false;
+
 async function run() {
+  if (closed) return;
   const { data } = await supabase.auth.getSession();
   const session = data.session;
   if (!session) {
@@ -152,6 +159,10 @@ async function run() {
     return;
   }
   if (!hydrated()) return;
+  if (heldByOther(await AsyncStorage.getItem(META_KEY), session.user.id)) {
+    useSync.setState({ status: 'other', email: session.user.email, error: undefined });
+    return;
+  }
   useSync.setState({ status: 'syncing', email: session.user.email });
   const meta = await loadMeta(session.user.id);
   let known = meta.known;
@@ -294,13 +305,6 @@ export async function signUp(email: string, password: string) {
 export async function deleteAccount() {
   const { data } = await supabase.auth.getUser();
   if (!data.user) return;
-  // This device's notifications stop with the account.
-  try {
-    const reg = await navigator.serviceWorker?.ready;
-    await (await reg?.pushManager.getSubscription())?.unsubscribe();
-  } catch {
-    // Nothing to unsubscribe.
-  }
   const { error } = await supabase.functions.invoke('account', { body: { action: 'delete', confirm: data.user.id } });
   if (error) throw error;
   await AsyncStorage.multiRemove([META_KEY, 'remeed-cgm']);
@@ -308,7 +312,57 @@ export async function deleteAccount() {
   await signOut();
 }
 
+/** Signs out of this device: its notifications stop too, or they would go on showing this account's health data. */
 export async function signOut() {
-  await supabase.auth.signOut();
+  // First, while the account may still remove them. Offline, the phone's own side is enough.
+  await disablePush().catch(() => undefined);
+  await supabase.auth.signOut({ scope: 'local' });
   useSync.setState({ status: 'off', email: undefined, error: undefined });
+}
+
+/** A lost phone: every device is signed out, and their notifications and widgets stop. What they hold stays on them. */
+export async function signOutEverywhere() {
+  const subs = await supabase.from('push_subscriptions').delete().neq('endpoint', '');
+  if (subs.error) throw subs.error;
+  const widgets = await supabase.from('widget_tokens').delete().neq('hash', '');
+  if (widgets.error) throw widgets.error;
+  const { error } = await supabase.auth.signOut({ scope: 'global' });
+  if (error) throw error;
+  await signOut();
+}
+
+/** Changes made here that the account doesn't have yet, after one more try to send them (a short one: offline, it would go on for a while). */
+export async function unsentChanges(): Promise<number> {
+  await Promise.race([syncNow(), new Promise((r) => setTimeout(r, 3000))]);
+  const { data } = await supabase.auth.getSession();
+  const raw = await AsyncStorage.getItem(META_KEY);
+  if (!data.session || heldByOther(raw, data.session.user.id)) return 0;
+  return planPush(readLocal(), (await loadMeta(data.session.user.id)).known, '').rows.length;
+}
+
+/** Removes the person's data from this device, keeping its theme, language and bar. Reload right after: the stores still hold it in memory. */
+export async function clearPersonalData() {
+  closed = true;
+  clearTimeout(timer);
+  // A run under way writes its state when it ends; offline, it isn't worth the wait.
+  await Promise.race([running, new Promise((r) => setTimeout(r, 3000))]);
+  for (const k of personalKeys(await AsyncStorage.getAllKeys())) await AsyncStorage.removeItem(k);
+}
+
+/** A new password, once the current one is confirmed. The other devices are signed out. */
+export async function changePassword(current: string, next: string): Promise<'ok' | 'wrong' | 'refused'> {
+  const { data } = await supabase.auth.getUser();
+  if (!data.user?.email) throw new Error('signed out');
+  const check = await supabase.auth.signInWithPassword({ email: data.user.email, password: current });
+  if (check.error) {
+    if (check.error.code === 'invalid_credentials') return 'wrong';
+    throw check.error;
+  }
+  const { error } = await supabase.auth.updateUser({ password: next });
+  if (error) {
+    if (error.code === 'weak_password' || error.code === 'same_password') return 'refused';
+    throw error;
+  }
+  await supabase.auth.signOut({ scope: 'others' });
+  return 'ok';
 }

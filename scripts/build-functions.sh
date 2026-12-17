@@ -12,7 +12,7 @@ copy() {
   done
 }
 copy push pump pushPlan upcoming itemTypes reminders diabetes predict circle goals lists
-copy carelink carelinkParse diabetes
+copy carelink carelinkParse diabetes seal
 copy sensor sensorParse carelinkParse diabetes
 copy widget pump widgetFeed carelinkParse cgm diabetes itemTypes predict pushPlan reminders upcoming goals lists
 copy circle pump circle pushPlan upcoming itemTypes reminders diabetes predict goals lists

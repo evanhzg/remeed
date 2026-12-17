@@ -1,0 +1,37 @@
+# Security and privacy
+
+Review of 17 December 2026: database rules, server functions, stored secrets, the web page, the deploy, and what happens to data on sign-out, export and deletion.
+
+## How it holds
+
+- **Access:** every table has row-level security and nothing is readable signed out. Members of a circle read only the scopes ticked for them, and only goals marked as shared. `supabase/tests/*.sql` checks the allowed and refused cases (run them after any change to a rule; each ends with the error `ALL_OK`).
+- **Server functions** check the caller themselves: a session, the cron secret, or a widget token of which only the SHA-256 is stored.
+- **Sensor accounts:** Dexcom, LibreLinkUp and CareLink keys are encrypted (AES-GCM, `SENSOR_KEY`, bound to their account) in tables only the service role can read.
+- **The page** runs only its own files and talks only to its Supabase project (Content-Security-Policy written by `scripts/stamp-sw.js`).
+- **One device, one person:** a device that holds data synced with one account never syncs it with another (`lib/localData.ts`). Signing out stops its notifications and offers to erase it.
+- **Retention:** nightly clean-up of used invitations, invitation attempts, and cron and notification logs. Deleted records keep no content. Sensor readings are kept until the account is deleted.
+
+## Found and fixed
+
+| Severity | Problem | Fix |
+|---|---|---|
+| High | Signing in with a second account on the same device copied the first person's health data into it | Sync refuses until the person chooses |
+| High | After signing out, a device kept receiving that account's health notifications | Sign-out removes the subscription |
+| Medium | CareLink tokens were stored unencrypted | Encrypted like the other sensors |
+| Medium | Medtronic's whole answer was stored (name, pump serial number) | Column dropped, errors no longer quote the answer |
+| Medium | No Content-Security-Policy, while the session lives in browser storage | Strict policy |
+| Medium | No way to change a password, or to sign out a lost phone | Both in Réglages → Compte |
+| Low | Signing out left the data on the device without saying so; "erase" left it signed in | Choice at sign-out; erasing signs out |
+| Low | The push function would post to any address a signed-in user registered | Browser push services only |
+| Low | Error details returned to the caller | Generic errors |
+| Low | The app said only you could read your data, which sharing made untrue | Text corrected, Confidentialité card added |
+
+## Accepted or open
+
+- **nginx:** `deploy/nginx-remeed.conf` also forbids framing and forces HTTPS. It is applied by hand on the server.
+- **Shared address:** the app shares `tools.evanhz.fr` with other tools, so they share browser storage. An address of its own would separate them.
+- **No end-to-end encryption:** whoever runs the Supabase project can technically read the data.
+- **Forgotten password:** no reset by e-mail, since no mail server is set up.
+- **Leaked-password check** needs a paid Supabase plan.
+- **npm audit:** 6 moderate reports, in build tools and in an SVG feature the app does not use.
+- **Opening remeed to the public** would need certified health-data hosting (HDS) in France and a data-protection review.

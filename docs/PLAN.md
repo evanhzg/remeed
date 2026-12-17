@@ -159,6 +159,10 @@ A sober **Objectifs** view in Plan, next to Rappels and Listes: goals broken int
 - **Theme:** light by default, chosen in the welcome screens or in Apparence; Auto follows the phone.
 - **Save** stays at the bottom of every edit sheet (`SaveBar inline` inside `Sheet`).
 
+## 5e. Security and privacy review (done 17 December 2026)
+
+See `docs/SECURITY.md`.
+
 ## 6. Risks and limits to know now
 - **iOS for free:** native widgets mean re-signing every 7 days. The Scriptable + PWA route is the zero-cost path.
 - **Proton:** no true 2-way sync until Proton offers an API.

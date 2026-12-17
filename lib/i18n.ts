@@ -494,7 +494,7 @@ const syncEn = {
   failed: 'Sync failed, it will retry. Offline?',
   badLogin: 'Wrong email or password.',
   error: 'Something went wrong. Check the email and the password (10+ characters).',
-  privacy: 'Only your account can read your data. It stays on this phone too, and works offline.',
+  privacy: 'Read by you, and by the people you invite for what you choose to share. It stays on this phone too, and works offline.',
   deleteAccount: 'Delete my account',
   deleteConfirm: 'Delete your account and everything stored online (synced data, notifications, widgets, sensor account)? This cannot be undone. The data on this phone stays.',
   deleteFailed: 'Could not delete the account. Try again.',
@@ -516,7 +516,7 @@ const syncFr: typeof syncEn = {
   failed: 'La synchro a échoué, nouvel essai bientôt. Hors connexion ?',
   badLogin: 'E-mail ou mot de passe incorrect.',
   error: "Ça n'a pas marché. Vérifiez l'e-mail et le mot de passe (10 caractères ou plus).",
-  privacy: 'Seul votre compte peut lire vos données. Elles restent aussi sur ce téléphone et marchent hors connexion.',
+  privacy: 'Lues par vous, et par les personnes que vous invitez pour ce que vous choisissez de partager. Elles restent aussi sur ce téléphone et marchent hors connexion.',
   deleteAccount: 'Supprimer mon compte',
   deleteConfirm: 'Supprimer votre compte et tout ce qui est stocké en ligne (données synchronisées, notifications, widgets, compte du capteur) ? Impossible à annuler. Les données de ce téléphone restent.',
   deleteFailed: "Impossible de supprimer le compte. Réessayez.",
@@ -2568,7 +2568,7 @@ const menuEn = {
   lookBody: 'Pick what is easiest on your eyes. You can change it any time in Settings.',
   missing: 'This page of the settings does not exist.',
   eraseTitle: 'Erase',
-  eraseHint: 'On this device. With an account, sign out first or the data comes back at the next sync.',
+  eraseHint: 'On this device, which is signed out too. What your account holds online stays there: to erase it, delete the account in Account.',
   order: 'What goes on the bar',
 };
 
@@ -2595,8 +2595,76 @@ const menuFr: typeof menuEn = {
   lookBody: 'Choisissez le plus confortable pour vos yeux. Vous pourrez changer à tout moment dans Réglages.',
   missing: "Cette page des réglages n'existe pas.",
   eraseTitle: 'Effacer',
-  eraseHint: "Sur cet appareil. Avec un compte, déconnectez-vous d'abord, sinon les données reviennent à la prochaine synchronisation.",
+  eraseHint: "Sur cet appareil, qui est aussi déconnecté. Ce que votre compte garde en ligne y reste : pour l'effacer, supprimez le compte dans Compte.",
   order: 'Ce qui va dans la barre',
 };
 
 export const tmenu = isFr ? menuFr : menuEn;
+
+/* ---------- Compte : sécurité et confidentialité ---------- */
+
+const safeEn = {
+  signOutTitle: 'Sign out of this device?',
+  signOutBody: 'Your data stays in your account. On a shared or borrowed device, erase it from here too.',
+  unsent: (n: number): string => (n === 1 ? '1 change has not reached your account yet: erasing would lose it.' : `${n} changes have not reached your account yet: erasing would lose them.`),
+  outErase: 'Sign out and erase here',
+  outKeep: 'Sign out without erasing',
+  cancel: 'Cancel',
+  everywhere: 'Sign out all devices',
+  everywhereConfirm: 'Sign out every device, this one included? Their notifications and widgets stop, for a lost phone for example. A device can keep reading for up to an hour, and the data already on it stays.',
+  otherTitle: "This device holds another account's data",
+  otherBody: 'Nothing is synced, so the two are never mixed. Replace what is here with the data of this account, or sign out.',
+  otherUse: "Use this account's data",
+  otherConfirm: "Erase what is on this device and load this account's data? Changes of the other account that were not synced are lost.",
+  password: 'Change my password',
+  current: 'Current password',
+  next: 'New password (10+ characters)',
+  save: 'Change',
+  changed: 'Password changed. Your other devices are signed out.',
+  wrong: 'The current password is not right.',
+  refused: 'This password is refused: pick a different, stronger one.',
+  byInvite: 'Accounts are created from an invitation: ask someone who uses remeed for a link.',
+  privacyTitle: 'Privacy',
+  privacyLines: [
+    'Without an account, everything stays on this device.',
+    'With an account, a copy is kept by Supabase in the European Union. You can read it, and so can the people you invite, for what you tick. It is not end-to-end encrypted: whoever runs the remeed server could technically access it.',
+    'The keys of your sensor account are encrypted, and erased when you disconnect it.',
+    'No ads, no tracking, no data sold.',
+    'An exported file is not protected: keep it somewhere safe.',
+    'Account → Delete my account erases everything stored online.',
+  ],
+};
+
+const safeFr: typeof safeEn = {
+  signOutTitle: 'Se déconnecter de cet appareil ?',
+  signOutBody: "Vos données restent dans votre compte. Sur un appareil partagé ou prêté, effacez-les aussi d'ici.",
+  unsent: (n) => (n === 1 ? "1 modification n'est pas encore dans votre compte : effacer la ferait perdre." : `${n} modifications ne sont pas encore dans votre compte : effacer les ferait perdre.`),
+  outErase: 'Se déconnecter et effacer ici',
+  outKeep: 'Se déconnecter sans effacer',
+  cancel: 'Annuler',
+  everywhere: 'Déconnecter tous les appareils',
+  everywhereConfirm: "Déconnecter tous les appareils, celui-ci compris ? Leurs notifications et widgets s'arrêtent, par exemple pour un téléphone perdu. Un appareil peut encore lire pendant une heure au plus, et les données déjà dessus y restent.",
+  otherTitle: "Cet appareil contient les données d'un autre compte",
+  otherBody: "Rien n'est synchronisé, pour ne jamais mélanger les deux. Remplacez ce qui est ici par les données de ce compte, ou déconnectez-vous.",
+  otherUse: 'Utiliser les données de ce compte',
+  otherConfirm: "Effacer ce qui est sur cet appareil et charger les données de ce compte ? Les modifications de l'autre compte non synchronisées seront perdues.",
+  password: 'Changer mon mot de passe',
+  current: 'Mot de passe actuel',
+  next: 'Nouveau mot de passe (10 caractères ou plus)',
+  save: 'Changer',
+  changed: 'Mot de passe changé. Vos autres appareils sont déconnectés.',
+  wrong: "Le mot de passe actuel n'est pas le bon.",
+  refused: 'Ce mot de passe est refusé : choisissez-en un autre, plus solide.',
+  byInvite: "Les comptes se créent à partir d'une invitation : demandez un lien à quelqu'un qui utilise remeed.",
+  privacyTitle: 'Confidentialité',
+  privacyLines: [
+    'Sans compte, tout reste sur cet appareil.',
+    "Avec un compte, une copie est gardée chez Supabase, dans l'Union européenne. Vous pouvez la lire, ainsi que les personnes que vous invitez, pour ce que vous cochez. Elle n'est pas chiffrée de bout en bout : la personne qui gère le serveur de remeed pourrait techniquement y accéder.",
+    'Les clés de votre compte capteur sont chiffrées, et effacées quand vous le déconnectez.',
+    'Pas de publicité, pas de pistage, aucune donnée vendue.',
+    "Un fichier exporté n'est pas protégé : gardez-le en lieu sûr.",
+    'Compte → Supprimer mon compte efface tout ce qui est en ligne.',
+  ],
+};
+
+export const tsafe = isFr ? safeFr : safeEn;
