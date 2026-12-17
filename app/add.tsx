@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
-import { Body, Button, Eyebrow, Field, Muted, Row, Screen, usePalette, type IconName, PageHeader, goBack, pressedState } from '@/components/ui';
+import { Body, Button, Eyebrow, Field, Muted, Row, SaveBar, Screen, useDirty, useLeaveGuard, usePalette, type IconName, PageHeader, goBack, pressedState } from '@/components/ui';
 import { font, radius, space } from '@/constants/theme';
 import { isFr, t, tit, tName } from '@/lib/i18n';
 import {
@@ -39,6 +39,14 @@ const num = (s: string | undefined) => {
 /** "comprimé" → "comprimés" for the stock unit; mg and ml stay as they are. */
 const plural = (u: string) => (/^(mg|ml|g|µg|mcg)$/i.test(u.trim()) || u.trim().endsWith('s') ? u.trim() : `${u.trim()}s`);
 
+/** What the form holds right after choosing a kind. */
+const defaults = (x: ItemType): Record<string, string> =>
+  x === 'insulin'
+    ? { format: 'pen', unitsPerContainer: '300', kind: 'rapid', qty: '' }
+    : x === 'medication'
+      ? { doseUnit: tit.doseUnits[0], dose: '1', unit: plural(tit.doseUnits[0]), qty: '' }
+      : { qty: '' };
+
 export default function Add() {
   const c = usePalette();
   const add = useStore((s) => s.add);
@@ -51,13 +59,7 @@ export default function Add() {
   const pick = (x: ItemType) => {
     setType(x);
     setTimes(['08:00']);
-    setF(
-      x === 'insulin'
-        ? { format: 'pen', unitsPerContainer: '300', kind: 'rapid', qty: '' }
-        : x === 'medication'
-          ? { doseUnit: tit.doseUnits[0], dose: '1', unit: plural(tit.doseUnits[0]), qty: '' }
-          : { qty: '' },
-    );
+    setF(defaults(x));
   };
 
   const nameOf = () => {
@@ -102,8 +104,12 @@ export default function Add() {
     router.replace(`/item/${id}`);
   };
 
+  // Leaving asks only once something was chosen or typed beyond the defaults.
+  const dirty = useDirty(type ? { f: defaults(type), times: ['08:00'] } : {}, type ? { f, times } : {});
+  const { leave, dialog } = useLeaveGuard(dirty);
+  // A new item: Save is on as soon as the required fields are valid.
   const canSave =
-    type === 'medication' ? !!nameOf() && !!num(f.dose) : type === 'sensor' || type === 'pumpSite' || type === 'insulin' ? !!nameOf() : type === 'other' ? !!nameOf() : true;
+    type === null ? false : type === 'medication' ? !!nameOf() && !!num(f.dose) : type === 'sensor' || type === 'pumpSite' || type === 'insulin' ? !!nameOf() : type === 'other' ? !!nameOf() : true;
 
   const qtyField = (unit?: string) => (
     <Field label={`${t.qty}${unit ? ` (${unit})` : ''}`} value={f.qty} onChangeText={set('qty')} keyboardType="number-pad" inputMode="numeric" placeholder="0" style={{ maxWidth: 160 }} />
@@ -112,7 +118,7 @@ export default function Add() {
 
   return (
     <Screen>
-      <PageHeader title={t.add} onClose={() => goBack('/')} />
+      <PageHeader title={t.add} onClose={() => leave(() => goBack('/'))} />
       <Eyebrow>{tit.pickKind}</Eyebrow>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
         {ITEM_TYPES.map((x) => {
@@ -262,10 +268,11 @@ export default function Add() {
             </Row>
           )}
 
-          <Button icon="checkmark" label={t.save} onPress={save} disabled={!canSave} />
           <Muted>{isFr ? 'Le reste se règle ensuite sur la fiche.' : 'You can fine-tune the rest on the item screen.'}</Muted>
         </View>
       )}
+      <SaveBar icon="checkmark" onSave={save} disabled={!canSave} />
+      {dialog}
     </Screen>
   );
 }

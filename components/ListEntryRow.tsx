@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { SwapSheet, SwapText, useSwapTint } from '@/components/ListSwap';
-import { Body, Button, Field, Icon, Mono, pressedState, Row, usePalette } from '@/components/ui';
+import { Body, Button, Field, Icon, Mono, pressedState, Row, SaveBar, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { radius, size, space } from '@/constants/theme';
 import { num, t, th, tk, tl } from '@/lib/i18n';
 import { type ListItem, qtyLabel, restockQty, type Swap, swapOf } from '@/lib/lists';
@@ -146,7 +146,11 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
   const [qty, setQty] = useState(entry.qty === undefined ? '' : num(entry.qty));
   const [unit, setUnit] = useState(entry.unit ?? '');
   const [note, setNote] = useState(entry.note ?? '');
+  const [start] = useState({ text, qty, unit, note });
+  const dirty = useDirty(start, { text, qty, unit, note });
+  const { leave, dialog } = useLeaveGuard(dirty);
   const save = () => {
+    if (!dirty || !text.trim()) return;
     const n = parseFloat(qty.replace(',', '.'));
     useLists.getState().edit(entry.id, {
       text: text.trim() || entry.text,
@@ -191,9 +195,9 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
             <Button compact variant="ghost" icon="arrow-down" accessibilityLabel={tl.down} disabled={at >= siblings.length - 1} onPress={() => move(1)} />
           </>
         )}
-        <View style={{ flex: 1 }} />
-        <Button compact icon="checkmark" label={t.save} onPress={save} />
       </Row>
+      <SaveBar inline icon="checkmark" onSave={save} disabled={!dirty || !text.trim()} onCancel={() => leave(close)} />
+      {dialog}
     </View>
   );
 }

@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
-import { Body, Button, Card, Eyebrow, Field, H2, Muted, Row, Screen, usePalette } from '@/components/ui';
+import { Body, Button, Card, Eyebrow, Field, H2, Muted, Row, SaveBar, Screen, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
 import { isPlausible, parseNumber } from '@/lib/diabetes';
 import { num, tm } from '@/lib/i18n';
@@ -23,15 +23,20 @@ export function FoodForm({
   name: startName = '',
   submitLabel,
   onSubmit,
+  onCancel,
 }: {
   initial?: FoodInput;
   name?: string;
   submitLabel: string;
   onSubmit: (f: FoodInput) => void;
+  onCancel?: () => void;
 }) {
   const [name, setName] = useState(initial?.name ?? startName);
   const [carbs, setCarbs] = useState(initial ? num(initial.carbs) : '');
   const [portion, setPortion] = useState(initial?.portionLabel ?? '');
+  const [start] = useState({ name, carbs, portion });
+  const dirty = useDirty(start, { name, carbs, portion });
+  const { leave, dialog } = useLeaveGuard(dirty);
   const value = parseNumber(carbs);
   const ok = !!name.trim() && value !== undefined && isPlausible('carbs', value);
   const submit = () => {
@@ -46,7 +51,9 @@ export function FoodForm({
         <Field label={tm.carbsPerPortion} value={carbs} onChangeText={setCarbs} inputMode="decimal" onSubmitEditing={submit} />
         <Field label={tm.portion} placeholder={tm.portionHint} value={portion} onChangeText={setPortion} onSubmitEditing={submit} />
       </Row>
-      <Button icon="checkmark" label={submitLabel} onPress={submit} disabled={!ok} style={{ opacity: ok ? 1 : 0.4 }} />
+      {/* Editing a saved food: grey until something changes. A new one: on once valid. */}
+      <SaveBar inline icon="checkmark" label={submitLabel} onSave={submit} disabled={!ok || (!!initial && !dirty)} onCancel={onCancel && (() => leave(onCancel))} cancelLabel={tm.cancel} />
+      {dialog}
     </View>
   );
 }

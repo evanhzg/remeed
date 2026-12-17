@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { FoodForm, optionDetail } from '@/components/Meals';
-import { Body, Button, Card, Empty, Eyebrow, Field, Muted, Row, Screen, Stepper, usePalette, PageHeader, goBack } from '@/components/ui';
+import { Body, Button, Card, Empty, Eyebrow, Field, Muted, Row, SaveBar, Screen, Stepper, useDirty, useLeaveGuard, usePalette, PageHeader, goBack } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { num, t, tm } from '@/lib/i18n';
 import { byUse, type Food, type Meal, totalCarbs } from '@/lib/meals';
@@ -33,12 +33,13 @@ export default function Meals() {
                 <FoodForm
                   initial={f}
                   submitLabel={t.save}
+                  onCancel={done}
                   onSubmit={(v) => {
                     updateFood(f.id, v);
                     done();
                   }}
                 />
-                <Actions onCancel={done} onDelete={() => removeFood(f.id)} />
+                <Actions onDelete={() => removeFood(f.id)} />
               </Card>
             ) : (
               <Line key={f.id} name={f.name} detail={optionDetail(f)} onPress={() => setEditing(f.id)} />
@@ -51,12 +52,12 @@ export default function Meals() {
           <Eyebrow>{tm.newFood}</Eyebrow>
           <FoodForm
             submitLabel={t.save}
+            onCancel={done}
             onSubmit={(v) => {
               addFood(v);
               done();
             }}
           />
-          <Actions onCancel={done} />
         </Card>
       ) : (
         <Button icon="add" label={tm.newFood} onPress={() => setEditing('new-food')} />
@@ -125,21 +126,16 @@ function Line({ name, detail, onPress }: { name: string; detail: string; onPress
   );
 }
 
-function Actions({ onCancel, onDelete }: { onCancel: () => void; onDelete?: () => void }) {
+function Actions({ onDelete }: { onDelete?: () => void }) {
   const [confirm, setConfirm] = useState(false);
+  if (!onDelete) return null;
   return (
-    <Row style={{ gap: space.sm }}>
-      <Button variant="ghost" label={tm.cancel} onPress={onCancel} style={{ flex: 1 }} />
-      {onDelete && (
-        <Button
-          variant="danger"
-          icon="trash-outline"
-          label={confirm ? tm.confirm : t.delete}
-          onPress={() => (confirm ? onDelete() : setConfirm(true))}
-          style={{ flex: 1 }}
-        />
-      )}
-    </Row>
+    <Button
+      variant="danger"
+      icon="trash-outline"
+      label={confirm ? tm.confirm : t.delete}
+      onPress={() => (confirm ? onDelete() : setConfirm(true))}
+    />
   );
 }
 
@@ -162,6 +158,9 @@ function MealForm({
   );
   const items = foods.flatMap((f) => (portions[f.id] ? [{ foodId: f.id, portions: portions[f.id] }] : []));
   const ok = !!name.trim() && items.length > 0;
+  const [start] = useState(() => ({ name, items: items.map((i) => [i.foodId, i.portions]) }));
+  const dirty = useDirty(start, { name, items: items.map((i) => [i.foodId, i.portions]) });
+  const { leave, dialog } = useLeaveGuard(dirty);
   const step = (id: string, by: number) => setPortions((p) => ({ ...p, [id]: Math.max(0, (p[id] ?? 0) + by) }));
 
   return (
@@ -180,14 +179,9 @@ function MealForm({
         </Row>
       ))}
       <Body>{tm.total(num(totalCarbs(items, foods)))}</Body>
-      <Button
-        icon="checkmark"
-        label={t.save}
-        onPress={() => ok && onSubmit({ name: name.trim(), items })}
-        disabled={!ok}
-        style={{ opacity: ok ? 1 : 0.4 }}
-      />
-      <Actions onCancel={onCancel} onDelete={onDelete} />
+      <SaveBar inline icon="checkmark" onSave={() => ok && onSubmit({ name: name.trim(), items })} disabled={!ok || (!!meal && !dirty)} onCancel={() => leave(onCancel)} cancelLabel={tm.cancel} />
+      <Actions onDelete={onDelete} />
+      {dialog}
     </Card>
   );
 }

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { DiscussionRow } from '@/components/CircleDiscussion';
 import { Chip } from '@/components/diabetes';
 import { DateField, openUrl, TimeField } from '@/components/Reminders';
-import { Button, Field, Muted, Row, Screen, PageHeader } from '@/components/ui';
+import { Button, Field, Muted, PageHeader, Row, SaveBar, Screen, useDirty, useLeaveGuard } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { dayKey } from '@/lib/diabetes';
 import { t, tappt } from '@/lib/i18n';
@@ -30,16 +30,29 @@ const toInt = (s: string) => Math.round(parseFloat(s.replace(',', '.'))) || unde
 function AppointmentForm({ r }: { r?: Reminder }) {
   const { add, update, remove } = useReminders.getState();
   const timedAt = r && hasAt(r) ? r.at! : undefined;
-  const [title, setTitle] = useState(r?.title ?? '');
-  const [who, setWho] = useState(r?.practitioner ?? '');
-  const [day, setDay] = useState(timedAt ? dayKey(new Date(timedAt)) : (r?.nextDue ?? ''));
-  const [time, setTime] = useState(timedAt ? clockOf(timedAt) : '');
-  const [duration, setDuration] = useState(r?.durationMin ? String(r.durationMin) : '');
-  const [place, setPlace] = useState(r?.place ?? '');
-  const [notes, setNotes] = useState(r?.notes ?? '');
-  const [link, setLink] = useState(r?.link ?? '');
-  const [weeks, setWeeks] = useState(r?.everyWeeks ? String(r.everyWeeks) : r?.everyDays ? String(Math.max(1, Math.round(r.everyDays / 7))) : '');
+  const [start] = useState(() => ({
+    title: r?.title ?? '',
+    who: r?.practitioner ?? '',
+    day: timedAt ? dayKey(new Date(timedAt)) : (r?.nextDue ?? ''),
+    time: timedAt ? clockOf(timedAt) : '',
+    duration: r?.durationMin ? String(r.durationMin) : '',
+    place: r?.place ?? '',
+    notes: r?.notes ?? '',
+    link: r?.link ?? '',
+    weeks: r?.everyWeeks ? String(r.everyWeeks) : r?.everyDays ? String(Math.max(1, Math.round(r.everyDays / 7))) : '',
+  }));
+  const [title, setTitle] = useState(start.title);
+  const [who, setWho] = useState(start.who);
+  const [day, setDay] = useState(start.day);
+  const [time, setTime] = useState(start.time);
+  const [duration, setDuration] = useState(start.duration);
+  const [place, setPlace] = useState(start.place);
+  const [notes, setNotes] = useState(start.notes);
+  const [link, setLink] = useState(start.link);
+  const [weeks, setWeeks] = useState(start.weeks);
   const [armed, setArmed] = useState(false);
+  const dirty = useDirty(start, { title, who, day, time, duration, place, notes, link, weeks });
+  const { leave, dialog } = useLeaveGuard(dirty);
 
   const timed = isDay(day) && parseTime(time) !== null;
   const timeOk = time.trim() === '' || parseTime(time) !== null;
@@ -67,7 +80,7 @@ function AppointmentForm({ r }: { r?: Reminder }) {
 
   return (
     <Screen>
-      <PageHeader title={r ? tappt.edit : tappt.add} onClose={close} right={<Button label={t.save} onPress={save} disabled={!canSave} />} />
+      <PageHeader title={r ? tappt.edit : tappt.add} onClose={() => leave(close)} />
 
       <Field label={tappt.kindLabel} value={title} onChangeText={setTitle} autoFocus={!r} />
       <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
@@ -110,6 +123,8 @@ function AppointmentForm({ r }: { r?: Reminder }) {
           }}
         />
       )}
+      <SaveBar onSave={save} disabled={!canSave || (!!r && !dirty)} />
+      {dialog}
     </Screen>
   );
 }
@@ -118,12 +133,21 @@ function Form({ r }: { r?: Reminder }) {
   const { add, update, remove } = useReminders.getState();
   const kind = r?.kind ?? 'custom';
   const needsTime = kind === 'basal' || kind === 'check';
-  const [title, setTitle] = useState(r?.title ?? '');
-  const [time, setTime] = useState(r?.time ?? '');
-  const [every, setEvery] = useState(r?.everyDays ? String(r.everyDays) : '');
-  const [next, setNext] = useState(r?.nextDue ?? (r ? '' : dayKey(new Date())));
-  const [done, setDone] = useState(r?.lastDone && !r.time ? dayKey(r.lastDone) : '');
+  const [start] = useState(() => ({
+    title: r?.title ?? '',
+    time: r?.time ?? '',
+    every: r?.everyDays ? String(r.everyDays) : '',
+    next: r?.nextDue ?? (r ? '' : dayKey(new Date())),
+    done: r?.lastDone && !r.time ? dayKey(r.lastDone) : '',
+  }));
+  const [title, setTitle] = useState(start.title);
+  const [time, setTime] = useState(start.time);
+  const [every, setEvery] = useState(start.every);
+  const [next, setNext] = useState(start.next);
+  const [done, setDone] = useState(start.done);
   const [armed, setArmed] = useState(false);
+  const dirty = useDirty(start, { title, time, every, next, done });
+  const { leave, dialog } = useLeaveGuard(dirty);
 
   const everyDays = Math.round(parseFloat(every.replace(',', '.'))) || undefined;
   const timed = parseTime(time) !== null;
@@ -151,7 +175,7 @@ function Form({ r }: { r?: Reminder }) {
 
   return (
     <Screen>
-      <PageHeader title={r ? t.editReminder : t.addReminder} onClose={close} right={<Button label={t.save} onPress={save} disabled={!timeOk} />} />
+      <PageHeader title={r ? t.editReminder : t.addReminder} onClose={() => leave(close)} />
 
       <Field label={t.reminderTitle} value={title} onChangeText={setTitle} autoFocus={!r} onSubmitEditing={save} />
       <Row style={{ flexWrap: 'wrap', gap: space.md }}>
@@ -190,6 +214,8 @@ function Form({ r }: { r?: Reminder }) {
           }}
         />
       )}
+      <SaveBar onSave={save} disabled={!timeOk || (!title.trim() && kind !== 'change') || (!!r && !dirty)} />
+      {dialog}
     </Screen>
   );
 }

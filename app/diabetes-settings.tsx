@@ -1,7 +1,7 @@
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Chip } from '@/components/diabetes';
-import { Body, Button, Eyebrow, Field, Muted, Row, Screen, usePalette, PageHeader } from '@/components/ui';
+import { Body, Eyebrow, Field, Muted, PageHeader, Row, SaveBar, Screen, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { BLOCKS, type Block, type BolusSettings, isComplete } from '@/lib/bolus';
 import { formatGlucose, fromUnit, isPlausible, parseNumber, type Settings, type Unit } from '@/lib/diabetes';
@@ -69,6 +69,10 @@ function Form() {
 
   const bolus = useDiabetes((s) => s.bolus);
   const [draft, setDraft] = useState(() => bolusTexts(bolus, settings.unit));
+  // What the screen opened with, to grey Save until something changes.
+  const [start] = useState(() => ({ unit, targets, rapidName, basalName, draft }));
+  const dirty = useDirty(start, { unit, targets, rapidName, basalName, draft });
+  const { leave, dialog } = useLeaveGuard(dirty);
   const set = (patch: Partial<typeof draft>) => setDraft({ ...draft, ...patch });
   // Like the targets: an untouched glucose-unit value keeps its exact stored number.
   const glucoseValue = (k: 'isf' | 'target') => {
@@ -106,7 +110,7 @@ function Form() {
 
   return (
     <Screen>
-      <PageHeader back title={t.diabetesSettings} onClose={close} />
+      <PageHeader back title={t.diabetesSettings} onClose={() => leave(close)} />
       <Eyebrow>{t.glucoseUnit}</Eyebrow>
       <Row style={{ gap: space.sm }}>
         {(['mg/dL', 'mmol/L'] as const).map((u) => (
@@ -172,7 +176,8 @@ function Form() {
           {!bolusOk && <Muted style={{ color: c.danger }}>{t.bolus.incomplete}</Muted>}
         </>
       )}
-      <Button icon="checkmark" label={t.save} onPress={save} disabled={!canSave} style={{ opacity: canSave ? 1 : 0.4 }} />
+      <SaveBar onSave={save} disabled={!canSave || !dirty} />
+      {dialog}
     </Screen>
   );
 }
