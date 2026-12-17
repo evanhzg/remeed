@@ -2,9 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { isFr } from './i18n';
+import { isFr, tpk } from './i18n';
+import { typeOf } from './itemTypes';
+import { boxWord } from './packs';
+import { useStore } from './store';
 import {
-  type List, type ListItem, type ListKind, moveOrder, nextOrder, type Parsed, parseEntry, pendingFor, PUT_BACK, redundantSeeds, remember, SEED_PREFIX, sortLists, type Swap, takenPatch,
+  type List, type ListItem, type ListKind, listKindFor, moveOrder, needsPharmacy, PHARMACY_SEED_ID, nextOrder, type Parsed, parseEntry, pendingFor, PUT_BACK, redundantSeeds, remember, SEED_PREFIX, sortLists, type Swap, takenPatch,
 } from './lists';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -15,7 +18,13 @@ type State = {
   /** Past entry texts per list, for suggestions. This device only. */
   history: Record<string, string[]>;
   seeded: boolean;
+  /** The pharmacy list was offered once (never again, even if deleted). Missing on older saves. */
+  pharmacySeeded?: boolean;
   seed: () => void;
+  /** Creates the Pharmacie list once, when there is a medication, insulin, sensor, site or supply item. */
+  ensurePharmacy: () => void;
+  /** The first list of this kind, created if there is none. */
+  listIdOf: (kind: 'groceries' | 'pharmacy') => string;
   dropRedundantSeeds: () => void;
   addList: (name: string, kind: ListKind) => string;
   renameList: (id: string, name: string) => void;
@@ -36,8 +45,8 @@ type State = {
   move: (id: string, dir: -1 | 1, siblings: ListItem[]) => void;
   removeEntry: (id: string) => void;
   clearDone: (listId: string) => void;
-  /** Puts a stock item on the groceries list, once. */
-  addStockItem: (itemId: string, name: string) => void;
+  /** Puts a stock item on the list its type belongs to (pharmacy or groceries), once; returns that list's id. */
+  addStockItem: (itemId: string, name: string) => string | undefined;
 };
 
 export const useLists = create<State>()(
@@ -58,6 +67,18 @@ export const useLists = create<State>()(
           if (get().seeded) return;
           const list = newList(SEED_PREFIX + uid(), isFr ? 'Courses' : 'Groceries', 'groceries');
           set({ lists: [...get().lists, list], seeded: true });
+        },
+        ensurePharmacy: () => {
+          const { lists, pharmacySeeded } = get();
+          if (lists.some((l) => l.kind === 'pharmacy')) return void (pharmacySeeded || set({ pharmacySeeded: true }));
+          if (pharmacySeeded || !needsPharmacy(useStore.getState().items.map(typeOf))) return;
+          const list: List = { ...newList(PHARMACY_SEED_ID, isFr ? 'Pharmacie' : 'Pharmacy', 'pharmacy'), icon: 'medkit-outline' };
+          set({ lists: [...lists, list], pharmacySeeded: true });
+        },
+        listIdOf: (kind) => {
+          const found = sortLists(get().lists).find((l) => l.kind === kind);
+          if (found) return found.id;
+          return kind === 'groceries' ? get().groceriesId() : get().addList(isFr ? 'Pharmacie' : 'Pharmacy', 'pharmacy');
         },
         dropRedundantSeeds: () => {
           const drop = redundantSeeds(get().lists, get().entries);
@@ -118,19 +139,28 @@ export const useLists = create<State>()(
         removeEntry: (id) => set({ entries: get().entries.filter((e) => e.id !== id) }),
         clearDone: (listId) => set({ entries: get().entries.filter((e) => !(e.listId === listId && e.done)) }),
         addStockItem: (itemId, name) => {
-          const groceries = get().lists.filter((l) => l.kind === 'groceries').map((l) => l.id);
-          if (pendingFor(get().entries, groceries, itemId)) return;
-          const listId = get().groceriesId();
-          // The name is taken as it is: "Capteur 2 jours" is not a quantity.
+          const item = useStore.getState().items.find((i) => i.id === itemId);
+          const kind = listKindFor(item ? typeOf(item) : 'other');
+          const ids = get().lists.filter((l) => l.kind === kind).map((l) => l.id);
+          const there = pendingFor(get().entries, ids, itemId);
+          if (there) return there.listId;
+          const listId = get().listIdOf(kind);
+          // The name is taken as it is: "Capteur 2 jours" is not a quantity. An item bought by the box asks for one box.
           const id = get().add(listId, name, { itemId });
-          if (id) patch(id, { text: name, qty: undefined, unit: undefined });
+          if (id) patch(id, item?.box ? { text: name, qty: 1, unit: boxWord(item.box.label, 1, tpk.words) } : { text: name, qty: undefined, unit: undefined });
+          return listId;
         },
       };
     },
     {
       name: 'remeed-lists',
       storage: createJSONStorage(() => AsyncStorage),
-      onRehydrateStorage: () => (state) => state?.seed(),
+      onRehydrateStorage: () => (state) => {
+        state?.seed();
+        // Items may load a moment after the lists: look again once they are there.
+        if (useStore.persist.hasHydrated()) state?.ensurePharmacy();
+        else useStore.persist.onFinishHydration(() => useLists.getState().ensurePharmacy());
+      },
     },
   ),
 );

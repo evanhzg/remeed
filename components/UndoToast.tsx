@@ -7,14 +7,14 @@ import { radius, space } from '@/constants/theme';
 const SHOW_MS = 10_000;
 
 /** One message with one "undo", above the tab bar, gone after a few seconds. */
-export function UndoToast({ text, action, onUndo, onDone }: { text: string; action: string; onUndo: () => void; onDone: () => void }) {
+export function UndoToast({ text, action, onUndo, onDone, extra, ms = SHOW_MS }: { text: string; action: string; onUndo: () => void; onDone: () => void; extra?: { label: string; onPress: () => void }; ms?: number }) {
   const c = usePalette();
   const desk = useIsDesktop();
   const insets = useSafeAreaInsets();
   useEffect(() => {
-    const timer = setTimeout(onDone, SHOW_MS);
+    const timer = setTimeout(onDone, ms);
     return () => clearTimeout(timer);
-  }, [text, onDone]);
+  }, [text, onDone, ms]);
   const base = desk ? space.xxl : 104;
   const bottom = Platform.OS === 'web' ? (`calc(${base}px + env(safe-area-inset-bottom))` as unknown as number) : base + insets.bottom;
   return (
@@ -23,8 +23,19 @@ export function UndoToast({ text, action, onUndo, onDone }: { text: string; acti
         role="status"
         aria-live="polite"
         testID="undo-toast"
-        style={{ width: '100%', maxWidth: 480, padding: space.sm, paddingLeft: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, boxShadow: c.shadowRaised }}>
+        style={{ width: '100%', maxWidth: 480, flexWrap: 'wrap', padding: space.sm, paddingLeft: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface, boxShadow: c.shadowRaised }}>
         <Body style={{ flex: 1 }}>{text}</Body>
+        {extra ? (
+          <Button
+            compact
+            variant="ghost"
+            label={extra.label}
+            onPress={() => {
+              extra.onPress();
+              onDone();
+            }}
+          />
+        ) : null}
         <Button
           compact
           variant="soft"

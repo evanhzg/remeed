@@ -8,7 +8,7 @@ export type PackUnit = 'box' | 'unit';
 export type PackLine = { itemId: string; name: string; qty: number; unit: PackUnit };
 export type Pack = { id: string; name: string; lines: PackLine[] };
 
-export type Restock = { itemId: string; delta: number; boxes?: number };
+export type Restock = { itemId: string; delta: number; boxes?: number; /** Where it came from (history): a list or a pack. */ listId?: string; pack?: boolean };
 
 /** Why a line adds nothing: its item is gone, or it counts boxes the item no longer has. */
 export type LineProblem = 'deleted' | 'noBox';

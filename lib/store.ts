@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { planUndo, planUse, type Planned } from './consume';
 import { migrateItems, pushSite, typeOf } from './itemTypes';
 import type { Pack, Restock } from './packs';
 import type { Item } from './predict';
@@ -9,7 +10,23 @@ import type { Item } from './predict';
 // behind these same actions in milestone M2.
 
 export type MoveReason = 'use' | 'restock' | 'change' | 'correct';
-export type Move = { id: string; itemId: string; delta: number; reason: MoveReason; at: number; /** Restocked as this many boxes (display only). */ boxes?: number };
+export type Move = {
+  id: string;
+  itemId: string;
+  delta: number;
+  reason: MoveReason;
+  at: number;
+  /** Restocked as this many boxes (display only). */
+  boxes?: number;
+  /** A `use` made by marking a reminder done: which one and which occurrence ('YYYY-MM-DD HH:mm'), so it counts once. */
+  reminderId?: string;
+  occurrence?: string;
+  /** What the stock could not give (it was at 0): undoing puts back only what was taken. */
+  short?: number;
+  /** A restock from ticking an entry of this list, or from a pack. */
+  listId?: string;
+  pack?: boolean;
+};
 
 export type Template = Omit<Item, 'id' | 'createdAt' | 'qty' | 'lastChangedAt'> & { key: string };
 
@@ -35,6 +52,13 @@ type State = {
   /** Several restocks as one action; returns the move ids for `undoMoves`. */
   restock: (rows: Restock[]) => string[];
   undoMoves: (ids: string[]) => void;
+  /**
+   * An intake (or any use tied to a reminder): takes `uses` out of the item and records the move,
+   * both in one update. Nothing happens, and null comes back, when that reminder occurrence is already counted.
+   */
+  consume: (u: { itemId: string; uses: number; reminderId?: string; occurrence?: string; at?: number }) => Planned['move'] | null;
+  /** Reverses a `consume`: deletes its move and gives back what it took. */
+  unconsume: (match: { id: string } | { reminderId: string; occurrence: string }) => boolean;
   add: (t: Template, name: string, qty: number, extra?: Partial<Item>) => string;
   update: (id: string, patch: Partial<Item>) => void;
   remove: (id: string) => void;
@@ -58,7 +82,16 @@ export const useStore = create<State>()(
         const at = Date.now();
         const added: Move[] = rows
           .filter((r) => r.delta > 0 && get().items.some((i) => i.id === r.itemId))
-          .map((r) => ({ id: uid(), itemId: r.itemId, delta: r.delta, reason: 'restock', at, ...(r.boxes ? { boxes: r.boxes } : {}) }));
+          .map((r) => ({
+            id: uid(),
+            itemId: r.itemId,
+            delta: r.delta,
+            reason: 'restock' as const,
+            at,
+            ...(r.boxes ? { boxes: r.boxes } : {}),
+            ...(r.listId ? { listId: r.listId } : {}),
+            ...(r.pack ? { pack: true } : {}),
+          }));
         set({
           items: get().items.map((i) => {
             const plus = added.reduce((n, m) => (m.itemId === i.id ? n + m.delta : n), 0);
@@ -77,6 +110,18 @@ export const useStore = create<State>()(
           }),
           moves: get().moves.filter((m) => !ids.includes(m.id)),
         });
+      },
+      consume: (u) => {
+        const plan = planUse(get().items, get().moves, { ...u, id: uid(), at: u.at ?? Date.now() });
+        if (!plan) return null;
+        set({ items: plan.items, moves: plan.moves });
+        return plan.move;
+      },
+      unconsume: (match) => {
+        const plan = planUndo(get().items, get().moves, match);
+        if (!plan) return false;
+        set({ items: plan.items, moves: plan.moves });
+        return true;
       },
       add: (t, name, qty, extra) => {
         const id = uid();

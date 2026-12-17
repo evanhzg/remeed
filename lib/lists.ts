@@ -2,7 +2,7 @@
 // Every entry is its own synced record, so two people editing different
 // entries never overwrite each other.
 
-export type ListKind = 'groceries' | 'todo' | 'custom';
+export type ListKind = 'groceries' | 'pharmacy' | 'todo' | 'custom';
 
 export type List = {
   id: string;
@@ -226,11 +226,45 @@ export function suggest(history: string[], open: ListItem[], typed: string, max 
 export const pendingFor = (all: ListItem[], listIds: string[], itemId: string) =>
   all.find((e) => !e.done && e.itemId === itemId && listIds.includes(e.listId));
 
-/** How many to add to the stock: the entry's count, unless it is a weight or volume. */
-export function restockQty(e: Pick<ListItem, 'qty' | 'unit'>, stockUnit: string): number {
-  if (e.qty === undefined || (e.unit && e.unit !== stockUnit)) return 1;
+/**
+ * How many to add to the stock: the entry's count, unless it is a weight or volume.
+ * With a box size on the item, an entry counted in boxes ("2 boîtes", or the item's own word for its box)
+ * stands for that many boxes' worth of units: 2 × size.
+ */
+export function restockQty(e: Pick<ListItem, 'qty' | 'unit'>, stockUnit: string, box?: { size: number; label?: string }): number {
+  if (e.qty === undefined) return 1;
+  if (box && box.size > 0 && e.unit && isBoxUnit(e.unit, box.label)) return Math.max(1, Math.round(e.qty)) * box.size;
+  if (e.unit && e.unit !== stockUnit) return 1;
   return Math.max(1, Math.round(e.qty));
 }
+
+const BOX_WORDS = ['boite', 'boites', 'box', 'boxes'];
+const flat = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
+/** Is this entry unit a box ("boîte(s)", "box(es)", or the item's own box word)? */
+export function isBoxUnit(unit: string, label?: string): boolean {
+  const u = flat(unit);
+  if (BOX_WORDS.includes(u)) return true;
+  const l = label ? flat(label) : '';
+  return !!l && (u === l || u === `${l}s` || `${u}s` === l);
+}
+
+/** The whole boxes an entry stands for, to record on the restock move. */
+export const restockBoxes = (e: Pick<ListItem, 'qty' | 'unit'>, box?: { size: number; label?: string }): number | undefined =>
+  box && box.size > 0 && e.qty !== undefined && e.unit && isBoxUnit(e.unit, box.label) ? Math.max(1, Math.round(e.qty)) : undefined;
+
+/* ---------- Which list a stock item goes to ---------- */
+
+/** Medical items go to the pharmacy list, everything else to the groceries. */
+export function listKindFor(type: string): Extract<ListKind, 'pharmacy' | 'groceries'> {
+  return type === 'medication' || type === 'insulin' || type === 'sensor' || type === 'pumpSite' || type === 'supply' ? 'pharmacy' : 'groceries';
+}
+
+/** Does the person have anything that is bought at the pharmacy? */
+export const needsPharmacy = (types: string[]) => types.some((t) => listKindFor(t) === 'pharmacy');
+
+/** One fixed id: two devices that each create it make the same record, never two lists. */
+export const PHARMACY_SEED_ID = 'seed-pharmacy';
 
 /* ---------- First run ---------- */
 
