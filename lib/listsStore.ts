@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { isFr } from './i18n';
 import {
-  type List, type ListItem, type ListKind, moveOrder, nextOrder, type Parsed, parseEntry, pendingFor, redundantSeeds, remember, SEED_PREFIX, sortLists,
+  type List, type ListItem, type ListKind, moveOrder, nextOrder, type Parsed, parseEntry, pendingFor, PUT_BACK, redundantSeeds, remember, SEED_PREFIX, sortLists, type Swap, takenPatch,
 } from './lists';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -25,7 +25,11 @@ type State = {
   /** Adds what was typed ("2 lait"); returns the new entry's id. */
   add: (listId: string, input: string, extra?: Partial<Pick<ListItem, 'itemId' | 'qty'>>) => string | undefined;
   edit: (id: string, patch: Partial<Pick<ListItem, 'text' | 'qty' | 'unit' | 'note'>>) => void;
-  toggle: (id: string) => void;
+  /** Ticks an entry, optionally noting what was taken instead. */
+  tick: (id: string, swap?: Swap) => void;
+  /** A taken entry (ticked or at home) goes back to buy. */
+  putBack: (id: string) => void;
+  clearSwap: (id: string) => void;
   /** Marks an entry as already owned at home, or back to buy. */
   toggleHome: (id: string) => void;
   restocked: (id: string) => void;
@@ -99,10 +103,9 @@ export const useLists = create<State>()(
           return id;
         },
         edit: (id, p) => patch(id, p),
-        toggle: (id) => {
-          const e = get().entries.find((x) => x.id === id);
-          if (e) patch(id, { done: !e.done, doneAt: e.done ? undefined : Date.now() });
-        },
+        tick: (id, swap) => patch(id, takenPatch(Date.now(), swap)),
+        putBack: (id) => patch(id, PUT_BACK),
+        clearSwap: (id) => patch(id, { swap: undefined }),
         toggleHome: (id) => {
           const e = get().entries.find((x) => x.id === id);
           if (e) patch(id, { home: !e.home });

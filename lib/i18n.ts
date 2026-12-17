@@ -1589,3 +1589,39 @@ const pkFr: typeof pkEn = {
 };
 
 export const tpk = isFr ? pkFr : pkEn;
+
+/* ---------- Lists: already taken, and "taken, but…" ---------- */
+
+const takeEn = {
+  usual: 'Usual',
+  taken: 'Already taken',
+  takenHint: 'What you take, or have at home, moves up here.',
+  toGet: 'To get',
+  nothingLeft: 'Nothing left to get.',
+  edit: (name: string): string => `Edit ${name}`,
+  home: (name: string): string => `At home: ${name}`,
+  title: 'Taken, but…',
+  kinds: { brand: 'Another brand', qty: 'Another quantity', type: 'Another type' },
+  prompts: { brand: 'Brand taken', qty: 'Quantity taken', type: 'Type taken' },
+  plain: 'Nothing special',
+  confirm: 'Confirm',
+  clearSwap: 'Remove the replacement',
+};
+
+const takeFr: typeof takeEn = {
+  usual: 'Habituels',
+  taken: 'Déjà pris',
+  takenHint: 'Ce que vous prenez, ou avez à la maison, monte ici.',
+  toGet: 'À prendre',
+  nothingLeft: 'Plus rien à prendre.',
+  edit: (name) => `Modifier ${name}`,
+  home: (name) => `À la maison : ${name}`,
+  title: 'Pris, mais…',
+  kinds: { brand: 'Autre marque', qty: 'Autre quantité', type: 'Autre type' },
+  prompts: { brand: 'Marque prise', qty: 'Quantité prise', type: 'Type pris' },
+  plain: 'Rien de spécial',
+  confirm: 'Valider',
+  clearSwap: 'Retirer le remplacement',
+};
+
+export const tk = isFr ? takeFr : takeEn;

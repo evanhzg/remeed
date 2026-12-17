@@ -5,8 +5,8 @@ import { DiscussionRow } from '@/components/CircleDiscussion';
 import { ListEntryRow } from '@/components/ListEntryRow';
 import { Body, Button, Eyebrow, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
-import { t, th, tl, ts } from '@/lib/i18n';
-import { groupByAisle, splitEntries, suggest } from '@/lib/lists';
+import { t, tk, tl, ts } from '@/lib/i18n';
+import { groupByAisle, sections, suggest } from '@/lib/lists';
 import { useLists, useListsReady } from '@/lib/listsStore';
 import { useLiveSync } from '@/lib/liveSync';
 
@@ -20,8 +20,8 @@ export default function ListScreen() {
   const history = useLists((s) => s.history[id]);
   const [typed, setTyped] = useState('');
   const input = useRef<ComponentRef<typeof TextInput>>(null);
-  const { open, home, done } = useMemo(() => splitEntries(all, id), [all, id]);
-  const chips = suggest(history ?? [], [...open, ...home], typed);
+  const { toBuy, taken } = useMemo(() => sections(all, id), [all, id]);
+  const chips = suggest(history ?? [], [...toBuy, ...taken.filter((e) => !e.done)], typed);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/plan?tab=lists'));
   const header = <Button variant="ghost" icon="arrow-back" accessibilityLabel={ts.back} onPress={back} style={{ alignSelf: 'flex-start' }} />;
@@ -41,7 +41,7 @@ export default function ListScreen() {
     input.current?.focus();
   };
   // Groceries are walked aisle by aisle; other lists keep one manual order.
-  const groups = list.kind === 'groceries' ? groupByAisle(open) : [{ aisle: undefined, entries: open }];
+  const groups = list.kind === 'groceries' ? groupByAisle(toBuy) : [{ aisle: undefined, entries: toBuy }];
 
   return (
     <Screen>
@@ -67,11 +67,9 @@ export default function ListScreen() {
         <Button icon="add" accessibilityLabel={t.add} disabled={!typed.trim()} onPress={() => submit(typed)} />
       </Row>
 
-      <View style={{ gap: space.sm }}>
-        <Eyebrow>{tl.suggestions}</Eyebrow>
-        {chips.length === 0 ? (
-          <Muted style={{ fontSize: 13 }}>{th.historyHint}</Muted>
-        ) : (
+      {chips.length > 0 && (
+        <View style={{ gap: space.sm }}>
+          <Eyebrow>{tk.usual}</Eyebrow>
           <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
             {chips.map((text) => (
               <Pressable
@@ -83,40 +81,33 @@ export default function ListScreen() {
               </Pressable>
             ))}
           </Row>
-        )}
+        </View>
+      )}
+
+      <View testID="taken">
+        <Row style={{ justifyContent: 'space-between', minHeight: size.tap }}>
+          <Eyebrow>{tk.taken}</Eyebrow>
+          {taken.some((e) => e.done) && <Button compact variant="ghost" icon="trash-outline" label={tl.clearDone} onPress={() => useLists.getState().clearDone(list.id)} />}
+        </Row>
+        {taken.length === 0 && <Muted style={{ fontSize: 13 }}>{tk.takenHint}</Muted>}
+        {taken.map((e) => (
+          <ListEntryRow key={e.id} entry={e} />
+        ))}
       </View>
 
-      {open.length === 0 && home.length === 0 && <Muted>{tl.nothing}</Muted>}
-      {open.length > 0 &&
-        groups.map((g) => (
-          <View key={g.aisle ?? 'all'}>
-            {g.aisle && <Eyebrow>{tl.aisles[g.aisle]}</Eyebrow>}
-            {g.entries.map((e) => (
-              <ListEntryRow key={e.id} entry={e} siblings={g.entries} />
-            ))}
-          </View>
-        ))}
-
-      {home.length > 0 && (
-        <View style={{ gap: space.xs }}>
-          <Eyebrow>{th.title}</Eyebrow>
-          {home.map((e) => (
-            <ListEntryRow key={e.id} entry={e} siblings={home} />
+      <View testID="to-buy" style={{ gap: space.sm }}>
+        <Eyebrow>{tk.toGet}</Eyebrow>
+        {toBuy.length === 0 && <Muted>{taken.length ? tk.nothingLeft : tl.nothing}</Muted>}
+        {toBuy.length > 0 &&
+          groups.map((g) => (
+            <View key={g.aisle ?? 'all'}>
+              {g.aisle && <Eyebrow>{tl.aisles[g.aisle]}</Eyebrow>}
+              {g.entries.map((e) => (
+                <ListEntryRow key={e.id} entry={e} siblings={g.entries} />
+              ))}
+            </View>
           ))}
-        </View>
-      )}
-
-      {done.length > 0 && (
-        <View>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Eyebrow>{tl.done}</Eyebrow>
-            <Button compact variant="ghost" icon="trash-outline" label={tl.clearDone} onPress={() => useLists.getState().clearDone(list.id)} />
-          </Row>
-          {done.map((e) => (
-            <ListEntryRow key={e.id} entry={e} />
-          ))}
-        </View>
-      )}
+      </View>
       <DiscussionRow kind="list" id={list.id} title={list.name} />
     </Screen>
   );

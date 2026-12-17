@@ -14,6 +14,10 @@ export type List = {
   order?: number;
 };
 
+export const SWAP_KINDS = ['brand', 'qty', 'type'] as const;
+export type SwapKind = (typeof SWAP_KINDS)[number];
+export type Swap = { kind: SwapKind; text: string };
+
 export type ListItem = {
   id: string;
   listId: string;
@@ -25,6 +29,8 @@ export type ListItem = {
   doneAt?: number;
   /** Already owned at home: no need to buy it. */
   home?: boolean;
+  /** Taken, but not quite what was written. Only meaningful while ticked. */
+  swap?: Swap;
   /** User id of who added it (set once lists are shared). */
   addedBy?: string;
   /** Link to a stock item. */
@@ -173,6 +179,24 @@ export function moveOrder(siblings: Ordered[], id: string, dir: -1 | 1): number 
   const beyond = siblings[j + dir];
   return beyond ? (near + at(beyond)) / 2 : near + dir;
 }
+
+/** What was taken instead, if anything (an older app may untick and leave it behind). */
+export const swapOf = (e: ListItem): Swap | undefined => (e.done ? e.swap : undefined);
+
+/** The two parts of a list screen: still to get, then already taken (ticked, then at home). */
+export function sections(all: ListItem[], listId: string): { toBuy: ListItem[]; taken: ListItem[] } {
+  const { open, home, done } = splitEntries(all, listId);
+  return { toBuy: open, taken: [...done, ...home] };
+}
+
+/** Ticks an entry, with what was taken instead if it differs. */
+export function takenPatch(now: number, swap?: Swap): Partial<ListItem> {
+  const text = swap?.text.trim();
+  return { done: true, doneAt: now, swap: swap && text ? { kind: swap.kind, text } : undefined };
+}
+
+/** Back to buy, from ticked or from at home. */
+export const PUT_BACK: Partial<ListItem> = { done: false, doneAt: undefined, home: false, swap: undefined };
 
 /* ---------- Suggestions ---------- */
 

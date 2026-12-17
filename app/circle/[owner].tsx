@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { SharedGoals } from '@/components/GoalsShared';
 import { DateField } from '@/components/Reminders';
+import { SwapText, useSwapTint } from '@/components/ListSwap';
 import { Body, Button, Card, Eyebrow, Field, Mono, Muted, pressedState, Row, Screen, Stepper, Title, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
 import { canWrite, type Share, threadKey, threadPath } from '@/lib/circle';
@@ -10,8 +11,8 @@ import { myShareIn, names, ownerRecords, type Rec, useMe, watchOwner, writeRecor
 import { withReadings, type Reading } from '@/lib/cgm';
 import { DEFAULT_SETTINGS, dayKey, type Entry, formatGlucose, latest, type Settings } from '@/lib/diabetes';
 import type { Goal, Step } from '@/lib/goals';
-import { dateLocale, num, tcircle, th, tName, tpk, ts } from '@/lib/i18n';
-import { type List, type ListItem, nextOrder, parseEntry, qtyLabel, sortLists, splitEntries } from '@/lib/lists';
+import { dateLocale, num, tcircle, th, tk, tName, tpk, ts } from '@/lib/i18n';
+import { type List, type ListItem, nextOrder, parseEntry, PUT_BACK, qtyLabel, sortLists, splitEntries, swapOf, takenPatch } from '@/lib/lists';
 import { boxWord } from '@/lib/packs';
 import { type Item, status } from '@/lib/predict';
 import { type Reminder, resolveAll } from '@/lib/reminders';
@@ -260,6 +261,7 @@ function Stock({ owner, share, items, write }: { owner: string; share: Share; it
 function Lists({ owner, me, share, lists, entries, write }: { owner: string; me: string; share: Share; lists: List[]; entries: ListItem[]; write: Write }) {
   const c = usePalette();
   const editor = canWrite(share, 'listItem');
+  const tint = useSwapTint();
   const [text, setText] = useState<Record<string, string>>({});
   return (
     <Card style={{ gap: space.sm }}>
@@ -278,22 +280,30 @@ function Lists({ owner, me, share, lists, entries, write }: { owner: string; me:
               const qty = qtyLabel(e, num);
               const text = qty ? `${e.text} · ${qty}` : e.text;
               const atHome = !!e.home && !e.done;
+              const swap = swapOf(e);
               return (
-                <Row key={e.id} testID="owner-entry" style={[{ gap: space.xs }, atHome && { backgroundColor: c.homeSoft, borderRadius: radius.md }]}>
+                <View key={e.id} testID="owner-entry" style={[atHome && { backgroundColor: c.homeSoft, borderRadius: radius.md }, swap && { backgroundColor: tint(swap.kind).bg, borderRadius: radius.md }]}>
+                <Row style={{ gap: space.xs }}>
                   <Button
                     variant="ghost"
                     compact
                     icon={e.done ? 'checkbox' : atHome ? 'home' : 'square-outline'}
-                    label={text}
-                    accessibilityLabel={atHome ? `${text}, ${th.label}` : text}
+                    // A replaced entry shows its two lines beside the box instead.
+                    label={swap ? undefined : text}
+                    accessibilityLabel={atHome ? `${text}, ${th.label}` : swap ? `${text}, ${tk.kinds[swap.kind]} : ${swap.text}` : text}
                     disabled={!editor}
                     accessibilityState={{ checked: e.done }}
                     onPress={() => {
                       const now = Date.now();
-                      void write('listItem', e.id, { ...e, done: !e.done, doneAt: e.done ? undefined : now, updatedAt: now });
+                      void write('listItem', e.id, { ...e, ...(e.done ? PUT_BACK : takenPatch(now)), home: e.home, updatedAt: now });
                     }}
-                    style={{ flex: 1, justifyContent: 'flex-start' }}
+                    style={swap ? undefined : { flex: 1, justifyContent: 'flex-start' }}
                   />
+                  {swap && (
+                    <View style={{ flex: 1, paddingTop: space.sm }}>
+                      <SwapText swap={swap} original={text} />
+                    </View>
+                  )}
                   {editor && !e.done && (
                     <Button
                       variant="ghost"
@@ -305,6 +315,7 @@ function Lists({ owner, me, share, lists, entries, write }: { owner: string; me:
                     />
                   )}
                 </Row>
+                </View>
               );
             })}
             {editor && (

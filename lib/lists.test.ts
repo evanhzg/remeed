@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aisleOf, groupByAisle, type List, type ListItem, moveOrder, nextOrder, parseEntry, pendingFor, redundantSeeds, remember, restockQty, splitEntries, suggest,
+  aisleOf, groupByAisle, type List, type ListItem, moveOrder, nextOrder, parseEntry, pendingFor, PUT_BACK, redundantSeeds, remember, restockQty, sections, splitEntries, suggest, swapOf, takenPatch,
 } from './lists';
 import { keyOf, planPull, planPush, type Row } from './syncCore';
 
@@ -134,4 +134,25 @@ it('two devices ticking different entries keep both ticks', () => {
   expect(pulled.changes.map((c) => c.id)).toEqual(['2']);
   const after = { ...local, [keyOf('listItem', '2')]: pulled.changes[0].value };
   expect(planPush(after, pulled.known, 'now').rows.map((r) => r.id)).toEqual(['1']);
+});
+
+describe('already taken', () => {
+  it('puts ticked (latest first) then at-home entries apart from what is to get', () => {
+    const { toBuy, taken } = sections(
+      [entry('a'), entry('h', { home: true }), entry('d1', { done: true, doneAt: 1 }), entry('d2', { done: true, doneAt: 2, home: true }), entry('x', { listId: 'b' })],
+      'a',
+    );
+    expect(toBuy.map((e) => e.id)).toEqual(['a']);
+    expect(taken.map((e) => e.id)).toEqual(['d2', 'd1', 'h']);
+  });
+
+  it('keeps what was taken instead, trimmed, and only while ticked', () => {
+    const e = entry('lait', takenPatch(5, { kind: 'brand', text: ' Lactel ' }));
+    expect(e).toMatchObject({ done: true, doneAt: 5, swap: { kind: 'brand', text: 'Lactel' } });
+    expect(swapOf(e)?.text).toBe('Lactel');
+    // An older app unticks without knowing about the swap.
+    expect(swapOf({ ...e, done: false })).toBeUndefined();
+    expect(takenPatch(5, { kind: 'qty', text: '  ' }).swap).toBeUndefined();
+    expect({ ...e, ...PUT_BACK }).toMatchObject({ done: false, home: false, swap: undefined });
+  });
 });
