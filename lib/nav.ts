@@ -7,7 +7,7 @@ export type TabPath = (typeof TAB_PATHS)[number];
 export const isTabPath = (path: string): path is TabPath => (TAB_PATHS as readonly string[]).includes(path);
 
 /** True modals (quick-add forms, editors, the set-up) and a workout under way: they cover the tab bar. */
-export const isModalPath = (path: string) => ['/add', '/log', '/reminder', '/welcome'].includes(path) || path.startsWith('/lists/play/');
+export const isModalPath = (path: string) => ['/add', '/log', '/check', '/reminder', '/welcome'].includes(path) || path.startsWith('/lists/play/');
 
 /** The bar before the person chooses. */
 export const DEFAULT_BAR: readonly TabPath[] = ['/', '/stock', '/plan', '/follow'];
@@ -25,7 +25,7 @@ export function sectionOf(path: string, last: TabPath = '/', bar: readonly TabPa
   if (first === 'item') return pick('/stock');
   if (first === 'lists') return pick('/groceries', '/plan');
   if (first === 'goals') return pick('/objectives', '/plan');
-  if (first === 'meals' || first === 'diabetes-settings') return pick('/follow');
+  if (first === 'meals' || first === 'diabetes-settings' || first === 'questionnaire' || first === 'support' || first === 'report') return pick('/follow');
   // /thread/<kind:id>: the discussed element's section.
   if (first === 'thread') {
     if (/^item(:|%3a)/i.test(second)) return pick('/stock');

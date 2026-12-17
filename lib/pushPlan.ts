@@ -11,7 +11,7 @@ import { type Goal, type Step, stepsToRemind } from './goals';
 import { typeOf } from './itemTypes';
 import { listKindFor } from './lists';
 import { usesPump } from './pump';
-import { hasAt, isRoutine, type Reminder, resolveAll } from './reminders';
+import { CHECK_IN, hasAt, isRoutine, type Reminder, resolveAll } from './reminders';
 import { lowStock, openDue, rxDue } from './upcoming';
 
 /** What a push is about: a member of the owner's circle gets it only if this is shared with them and chosen. */
@@ -146,7 +146,10 @@ export function planPushes(input: PushInput): Push[] {
       if (r.state !== 'overdue' || now - r.dueAt > 3 * HOUR) continue;
       const key = `${r.id}:${dayKey(new Date(r.dueAt))}`;
       if (r.kind === 'basal') out.push({ key, title: tx.basal(usesPump(input)), body: tx.basalBody(r.time!), url: `${BASE}log?insulin=basal`, category: 'diabetes' });
-      else out.push({ key, title: r.title, body: r.kind === 'check' ? tx.check : r.time!, url: `${BASE}log`, category: r.kind === 'check' ? 'diabetes' : 'reminders' });
+      else if (r.kind === 'check') out.push({ key, title: r.title, body: tx.check, url: `${BASE}log`, category: 'diabetes' });
+      // The check-in is the person's own affair: no category, so the circle never gets it.
+      else if (r.preset === CHECK_IN) out.push({ key, title: r.title, body: r.time!, url: `${BASE}check` });
+      else out.push({ key, title: r.title, body: r.time!, url: BASE, category: 'reminders' });
     } else if (r.kind === 'change') {
       const title = tx.change(r.title);
       if (r.state === 'overdue' && now - r.dueAt <= 12 * HOUR) out.push({ key: `${r.id}:${r.dueAt}`, title, body: tx.changeNow, url: `${BASE}stock`, category: 'reminders' });

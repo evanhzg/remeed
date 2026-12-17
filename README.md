@@ -10,6 +10,7 @@ It is a web app you install from the browser (iPhone: Safari → Share → Add t
 
 ## What it does
 - **Stock:** medicines, sensors, sets and strips, with run-out, change and expiry dates. Taking a reminder's medicine takes it out of the stock.
+- **Your conditions:** say what you live with (diabetes, depression, migraine, high blood pressure…) and the app shows what is useful for it. A ten-second check-in (mood, sleep, pain, blood pressure, your own measures), trends, the PHQ-9 and GAD-7 questionnaires, a support plan with helplines, and a summary for your doctor. Never shared with the circle.
 - **Diabetes:** glucose, insulin, carbs and meals; pens or pump. Readings from CareLink, Dexcom or FreeStyle Libre (unofficial connections).
 - **Plan:** reminders and appointments, shopping and pharmacy lists, goals with steps and timers, workout routines.
 - **Circle:** share what you choose with people you trust, with a conversation on each item.

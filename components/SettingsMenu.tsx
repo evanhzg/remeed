@@ -7,6 +7,8 @@ import { day, installed, useLastExport } from '@/components/SettingsSections';
 import { Body, Card, Eyebrow, Icon, type IconName, Mono, Muted, Row, useIsDesktop, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { needsBackup } from '@/lib/backup-format';
+import { useCare, useHasDiabetes } from '@/lib/careStore';
+import { tca } from '@/lib/careText';
 import { useCgm } from '@/lib/cgmStore';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { isFr, tmenu, ts, tsafe, tsen, tsync } from '@/lib/i18n';
@@ -14,13 +16,13 @@ import { useMyColor } from '@/lib/myColor';
 import { useNavPrefs } from '@/lib/navPrefsStore';
 import { usePrefs } from '@/lib/prefs';
 import { isSubscribed } from '@/lib/push';
-import { hrefOf, MENU, type RowKey } from '@/lib/settingsMenu';
+import { DIABETES_ROWS, hrefOf, MENU, type RowKey } from '@/lib/settingsMenu';
 import { useSync } from '@/lib/sync';
 import { usePump } from '@/lib/usePump';
 
 const web = Platform.OS === 'web';
 const ICONS: Record<RowKey, IconName> = {
-  account: 'person-circle-outline', diabetes: 'water-outline', sensor: 'pulse-outline', meals: 'restaurant-outline', look: 'contrast-outline', nav: 'apps-outline', push: 'notifications-outline',
+  account: 'person-circle-outline', care: 'heart-outline', diabetes: 'water-outline', sensor: 'pulse-outline', meals: 'restaurant-outline', look: 'contrast-outline', nav: 'apps-outline', push: 'notifications-outline',
   widget: 'phone-portrait-outline', install: 'download-outline', circle: 'people-outline', data: 'archive-outline',
 };
 
@@ -34,12 +36,15 @@ function useValues(): Partial<Record<RowKey, Value>> {
   const theme = usePrefs((s) => s.theme);
   const tabs = useNavPrefs((s) => s.tabs);
   const signedIn = useSync((s) => s.status !== 'off');
+  const follows = useCare((s) => s.care?.measures.length ?? 0);
   const [push, setPush] = useState<boolean | undefined>(undefined);
   const [last] = useLastExport();
   useEffect(() => {
     isSubscribed().then(setPush, () => setPush(false));
   }, []);
   return {
+    // How many, not which: this list is easily seen over a shoulder.
+    care: { text: follows ? tca.measuresN(follows) : tca.rowNone },
     diabetes: { text: `${unit} · ${pump ? tmenu.pump : tmenu.pens}` },
     sensor: sensor?.status === 'connected' ? { text: tsen.names[sensor.provider ?? 'carelink'] } : sensor ? { text: tmenu.toFix, warn: true } : { text: tmenu.notConnected },
     look: { text: `${{ auto: ts.auto, light: ts.light, dark: ts.dark }[theme]} · ${isFr ? 'Français' : 'English'}` },
@@ -59,7 +64,8 @@ export function SettingsMenu({ current }: { current?: RowKey }) {
   const signedIn = status !== 'off' && !!email;
   // Beside its page, a row swaps the page; alone, it opens it.
   const open = (k: RowKey) => (desk && hrefOf(k).startsWith('/settings/') ? router.replace(hrefOf(k) as Href) : router.push(hrefOf(k) as Href));
-  const shown = (k: RowKey) => (k === 'install' ? web && !installed() : k === 'push' || k === 'widget' || k === 'sensor' ? web : true);
+  const diabetes = useHasDiabetes();
+  const shown = (k: RowKey) => (!diabetes && DIABETES_ROWS.includes(k) ? false : k === 'install' ? web && !installed() : k === 'push' || k === 'widget' || k === 'sensor' ? web : true);
 
   return (
     <View testID="settings-menu" style={{ gap: space.md }}>

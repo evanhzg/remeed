@@ -8,7 +8,7 @@ test.use({ skipSetup: false, contextOptions: { reducedMotion: 'reduce' } });
 /** From the first screen to "what matters to you", without playing. */
 async function skimTour(page: Page) {
   await button(page, "C'est parti").tap();
-  for (let i = 0; i < 5; i++) await button(page, 'Suivant').tap();
+  for (let i = 0; i < 6; i++) await button(page, 'Suivant').tap();
 }
 
 test('first start: the loader gives way to the tour, and its buttons work', async ({ page }) => {
@@ -25,6 +25,11 @@ test('first start: the loader gives way to the tour, and its buttons work', asyn
   await expect(button(page, 'Clair')).toHaveAttribute('aria-pressed', 'true');
   await button(page, 'Sombre').tap();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await button(page, 'Suivant').tap();
+  // What they live with decides what comes next: the glucose screen for diabetes.
+  await expect(page.getByText('Avec quoi vivez-vous ?')).toBeVisible();
+  await button(page, 'Diabète').tap();
+  await expect(button(page, 'Diabète')).toHaveAttribute('aria-pressed', 'true');
   await button(page, 'Suivant').tap();
   const glucose = page.getByTestId('tour-glucose');
   await expect(glucose).toHaveText('110');
@@ -49,7 +54,8 @@ test('first start: the loader gives way to the tour, and its buttons work', asyn
   // Skipping lands in the app, with nothing of the demo saved, and the tour stays away.
   await button(page, 'Passer').tap();
   for (const name of ["Aujourd'hui", 'Stock', 'Plan', 'Suivi']) await expect(tab(page, name)).toBeVisible();
-  await expect(page.getByText('Saisir une première mesure')).toBeVisible();
+  await expect(page.getByTestId('care-ask')).toBeVisible();
+  await expect(page.getByText('Saisir une première mesure')).toHaveCount(0);
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(tab(page, 'Stock')).toBeVisible();
