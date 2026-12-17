@@ -45,6 +45,36 @@ test('quick add opens a sheet whose actions land on the right form', async ({ pa
   await expect(page.getByRole('heading', { name: 'Ajouter un rendez-vous' })).toBeVisible();
 });
 
+test('the header keeps its shade while quick add is open, to match the status bar of the phone', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByTestId('screen-header')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const strip = () => page.screenshot({ clip: { x: 0, y: 0, width: 390, height: 60 }, animations: 'disabled' });
+  const before = await strip();
+  await button(page, 'Ajout rapide').tap();
+  await expect(page.getByTestId('quick-add')).toBeVisible();
+  await page.waitForTimeout(600);
+  const after = await strip();
+  // Average change per colour channel (0-255): text may be smoothed a little differently, the shade may not move.
+  const shade = await page.evaluate(
+    async (shots) => {
+      const [a, b] = await Promise.all(
+        shots.map(async (src) => {
+          const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${src}`)).blob());
+          const g = new OffscreenCanvas(img.width, img.height).getContext('2d')!;
+          g.drawImage(img, 0, 0);
+          return g.getImageData(0, 0, img.width, img.height).data;
+        }),
+      );
+      let sum = 0;
+      for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i]);
+      return sum / a.length;
+    },
+    [before.toString('base64'), after.toString('base64')],
+  );
+  expect(shade).toBeLessThan(0.5);
+});
+
 test('the basal deep link of notifications still focuses the units', async ({ page }) => {
   await page.goto('log?insulin=basal');
   await expect(field(page, 'Insuline (U)')).toBeFocused();

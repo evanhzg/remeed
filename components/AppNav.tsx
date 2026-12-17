@@ -133,12 +133,16 @@ export function AppNav({ children }: { children: ReactNode }) {
             onPress={() => setAdding(!adding)}
             style={({ pressed }) => [
               st.fab,
-              { backgroundColor: pressed ? c.accentPress : c.accent, borderColor: c.bg, boxShadow: c.shadowAccent },
+              { backgroundColor: c.bg, boxShadow: c.shadowAccent },
               pressed && { transform: [{ scale: 0.96 }] },
             ]}>
-            <PlusSpin open={adding}>
-              <Icon name="add" size={30} color={c.onAccent} />
-            </PlusSpin>
+            {({ pressed }) => (
+              <View style={[st.fabDisc, { backgroundColor: pressed ? c.accentPress : c.accent }]}>
+                <PlusSpin open={adding}>
+                  <Icon name="add" size={30} color={c.onAccent} />
+                </PlusSpin>
+              </View>
+            )}
           </Pressable>
         </View>
         {TABS.slice(2).map((tab) => (
@@ -200,6 +204,8 @@ const st = StyleSheet.create({
   tab: { flex: 1, alignItems: 'center', gap: 3, minHeight: 52, justifyContent: 'center' },
   indicator: { width: 56, height: 30, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   fabSlot: { width: 76, alignItems: 'center' },
-  // Raised above the bar, ringed with the page colour so it reads as one shape.
-  fab: { width: 60, height: 60, marginTop: -22, borderRadius: radius.pill, borderWidth: 4, alignItems: 'center', justifyContent: 'center' },
+  // Raised above the bar, ringed with the page colour so it reads as one shape. The ring is the button's own
+  // background and the disc a view of its own: as a border, iOS left a blue square over it once the + had turned.
+  fab: { width: 60, height: 60, marginTop: -22, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  fabDisc: { width: 52, height: 52, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
 });

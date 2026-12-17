@@ -5,6 +5,8 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, type LayoutRectangle, Platform, type StyleProp, type ViewStyle } from 'react-native';
 
 const native = Platform.OS !== 'web';
+/** Web: the view keeps a layer of its own, so turning it never repaints what is behind. */
+const ownLayer = Platform.OS === 'web' ? ({ willChange: 'transform' } as object) : null;
 
 /** Whether the person asked for less motion (prefers-reduced-motion on the web). */
 export function useReducedMotion() {
@@ -92,5 +94,5 @@ export function PlusSpin({ open, children }: { open: boolean; children: ReactNod
     if (reduced) return turn.setValue(open ? 1 : 0);
     Animated.spring(turn, { toValue: open ? 1 : 0, stiffness: 260, damping: 11, mass: 1, useNativeDriver: native }).start();
   }, [open, reduced]);
-  return <Animated.View style={{ transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '135deg'] }) }] }}>{children}</Animated.View>;
+  return <Animated.View style={[ownLayer, { transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '135deg'] }) }] }]}>{children}</Animated.View>;
 }

@@ -139,6 +139,13 @@ const st = StyleSheet.create({
 });
 
 /**
+ * Web: the phone draws its status bar itself and the page can't dim it. The scrim
+ * starts under the header, so the two keep the same shade while the fan is open.
+ */
+const fade = `linear-gradient(to bottom, transparent ${size.bar}px, #000 45%)`;
+const fadeTop = Platform.OS === 'web' ? ({ maskImage: fade, WebkitMaskImage: fade } as object) : null;
+
+/**
  * Phones: the + fans its actions out above the tab bar, which stays visible and usable.
  * Each action is a pill like the bar's own (frosted, icon in a soft bubble) that springs out of the +
  * in turn; tapping anywhere else, Escape or the back button puts them away.
@@ -193,7 +200,7 @@ export function QuickAddFan({ open, onClose, bottom }: { open: boolean; onClose:
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
       {/* Everything above the bar is "away": a tap there dismisses. */}
-      <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom, backgroundColor: c.scrim, opacity: scrim.interpolate({ inputRange: [0, 1], outputRange: [0, 0.7] }) }, frost]}>
+      <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom, backgroundColor: c.scrim, opacity: scrim.interpolate({ inputRange: [0, 1], outputRange: [0, 0.7] }) }, frost, fadeTop]}>
         <Pressable accessibilityRole="button" accessibilityLabel={tnav.close} onPress={onClose} style={{ flex: 1 }} />
       </Animated.View>
       <View testID="quick-add" role="dialog" aria-label={tnav.quickTitle} pointerEvents="box-none" style={[fan.wrap, { bottom: bottom + 34 }]}>
