@@ -85,7 +85,9 @@ self.addEventListener('push', (event) => {
 // Tapping one opens the screen it is about, in the open app if there is one.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = new URL(event.notification.data?.url || BASE, self.location.origin).href;
+  const asked = new URL(event.notification.data?.url || BASE, self.location.origin);
+  // Only ever one of our own pages.
+  const url = asked.origin === self.location.origin && asked.pathname.startsWith(BASE) ? asked.href : self.location.origin + BASE;
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       const open = list.find((c) => c.url.startsWith(self.location.origin + BASE));

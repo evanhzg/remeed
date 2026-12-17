@@ -307,6 +307,6 @@ Deno.serve(async (req) => {
     return json({ sent, devices: subs.length });
   } catch (e) {
     console.error(e);
-    return json({ error: (e as Error).message }, 500);
+    return json({ error: 'server' }, 500);
   }
 });

@@ -4,6 +4,34 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const dist = path.join(__dirname, '..', 'dist');
+
+// The page's Content-Security-Policy: only our own files run, plus the page's own
+// inline scripts (by hash), and only Supabase is talked to. Sign-in keys live in the
+// browser's storage, so a script from elsewhere must never run here.
+// nginx adds what a page can't say for itself (frame-ancestors).
+const index = path.join(dist, 'index.html');
+const html = fs.readFileSync(index, 'utf8');
+const api = fs.readFileSync(path.join(__dirname, '..', 'lib', 'supabase.ts'), 'utf8').match(/https:\/\/([a-z0-9]+\.supabase\.co)/)[1];
+const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
+const policy = [
+  "default-src 'self'",
+  `script-src 'self' ${inline.join(' ')}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "media-src 'self' data: blob:",
+  `connect-src 'self' https://${api} wss://${api}`,
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "frame-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ');
+const CHARSET = '<meta charset="utf-8" />';
+if (!html.includes(CHARSET) || inline.length !== 2) throw new Error('stamp-sw: index.html has changed, check the Content-Security-Policy');
+// First in the page: it only covers what comes after it.
+fs.writeFileSync(index, html.replace(CHARSET, `${CHARSET}\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`));
+
 const files = fs
   .readdirSync(dist, { recursive: true })
   .map((f) => String(f).split(path.sep).join('/'))

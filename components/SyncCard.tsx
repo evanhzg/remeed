@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { OtherAccount, PasswordChange, SignOut } from '@/components/AccountSafety';
 import { Body, Button, Card, Eyebrow, Field, Muted, Row, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
-import { dateLocale, tsync } from '@/lib/i18n';
-import { deleteAccount, signIn, signOut, signUp, syncNow, useSync } from '@/lib/sync';
+import { dateLocale, tsafe, tsync } from '@/lib/i18n';
+import { deleteAccount, signIn, signUp, syncNow, useSync } from '@/lib/sync';
 
 const when = (iso: string) => new Date(iso).toLocaleString(dateLocale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -21,14 +22,15 @@ export function SyncCard() {
     try {
       await fn();
       setPassword('');
-    } catch {
-      setError(bad);
+    } catch (e) {
+      setError((e as { code?: string }).code === 'signup_disabled' ? tsafe.byInvite : bad);
     } finally {
       setBusy(false);
     }
   };
   const ready = mail.includes('@') && password.length >= 10 && !busy;
 
+  if (status === 'other') return <OtherAccount email={email} />;
   if (status !== 'off' && email) {
     return (
       <Card style={{ gap: space.md }}>
@@ -39,9 +41,10 @@ export function SyncCard() {
         </Muted>
         <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
           <Button icon="sync-outline" label={tsync.syncNow} onPress={() => void syncNow()} disabled={status === 'syncing'} />
-          <Button variant="soft" icon="log-out-outline" label={tsync.signOut} onPress={() => void signOut()} />
         </Row>
+        <SignOut />
         <Muted style={{ fontSize: 13 }}>{tsync.privacy}</Muted>
+        <PasswordChange />
         <Row>
           <Button
             variant="ghost"

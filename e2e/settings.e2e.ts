@@ -57,6 +57,8 @@ test('erasing asks first, and only erases once confirmed', async ({ page }) => {
 });
 
 test('Réglages is a short menu that fits the screen, and each row opens its page', async ({ page }) => {
+  // The installed app on an iPhone 15: no browser bars.
+  await page.setViewportSize({ width: 393, height: 852 });
   await page.goto('settings');
   const menu = page.getByTestId('settings-menu');
   // Every row is in view without scrolling.

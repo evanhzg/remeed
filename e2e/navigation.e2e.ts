@@ -60,7 +60,10 @@ test('the header keeps its shade while quick add is open, to match the status ba
     async (shots) => {
       const [a, b] = await Promise.all(
         shots.map(async (src) => {
-          const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${src}`)).blob());
+          // Not fetch: the page's policy only lets it talk to its server.
+          const img = new Image();
+          img.src = `data:image/png;base64,${src}`;
+          await img.decode();
           const g = new OffscreenCanvas(img.width, img.height).getContext('2d')!;
           g.drawImage(img, 0, 0);
           return g.getImageData(0, 0, img.width, img.height).data;

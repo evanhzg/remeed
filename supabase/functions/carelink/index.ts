@@ -4,10 +4,12 @@
 //   {action:'disconnect'} forgets them.
 // - Every 5 minutes (pg_cron, x-cron-secret): refreshes tokens, reads the pump
 //   and sensor, and writes readings as 'cgm' records, the pump's meals, doses
-//   and fingersticks as 'entry' records, plus a 'settings/carelink' status record. Tokens stay in carelink_links (service only).
+//   and fingersticks as 'entry' records, plus a 'settings/carelink' status record. Tokens stay in carelink_links (service only),
+//   encrypted with SENSOR_KEY. Medtronic's answers hold names and serial numbers: never stored, logged or sent back.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { type CarelinkStatus, hourlyToWrite, isHourly, parseEvents, parseReadings, parseRedirect, parseStatus, withoutManual } from './_shared/carelinkParse.ts';
 import type { Entry } from './_shared/diabetes.ts';
+import { isSealed, seal, sealKey, unseal } from './_shared/seal.ts';
 
 const DISCOVERY = 'https://clcloud.minimed.eu/connect/carepartner/v13/discover/android/3.6';
 const UA = 'Dalvik/2.1.0 (Linux; U; Android 10; Nexus 5X Build/QQ3A.200805.001)';
@@ -52,7 +54,7 @@ function jwtClaims(token: string): Record<string, unknown> {
 async function getJson(url: string, init?: RequestInit) {
   const res = await fetch(url, init);
   const text = await res.text();
-  if (!res.ok) throw new Error(`${res.status} ${url.split('?')[0]}: ${text.slice(0, 200)}`);
+  if (!res.ok) throw new Error(`${res.status} ${url.split('?')[0]}`);
   return text ? JSON.parse(text) : {};
 }
 
@@ -77,6 +79,30 @@ async function discover() {
   };
 }
 
+/* ---------- Tokens at rest ---------- */
+
+const key = () => sealKey(Deno.env.get('SENSOR_KEY'));
+const owner = (userId: string) => `carelink:${userId}`;
+
+/** The link with its tokens readable. Ones stored before encryption are encrypted on the way. */
+async function unlock(link: Link): Promise<Link> {
+  const k = await key();
+  const read = (v: string | null) => (v && isSealed(v) ? unseal(k, owner(link.user_id), v) : v);
+  const open = { ...link, access_token: await read(link.access_token), refresh_token: await read(link.refresh_token) };
+  const plain = [link.access_token, link.refresh_token].some((v) => v && !isSealed(v));
+  if (plain) {
+    const { error } = await db.from('carelink_links').update(await locked(link.user_id, open)).eq('user_id', link.user_id);
+    if (error) throw error;
+  }
+  return open;
+}
+
+async function locked(userId: string, t: { access_token: string | null; refresh_token: string | null }) {
+  const k = await key();
+  const write = (v: string | null) => (v ? seal(k, owner(userId), v) : null);
+  return { access_token: await write(t.access_token), refresh_token: await write(t.refresh_token) };
+}
+
 async function saveTokens(userId: string, t: Record<string, unknown>, keepRefresh: string | null) {
   const access = t.access_token as string;
   const exp = Number(jwtClaims(access).exp) || Math.floor(Date.now() / 1000) + Number(t.expires_in ?? 3600);
@@ -87,20 +113,22 @@ async function saveTokens(userId: string, t: Record<string, unknown>, keepRefres
     access_expires_at: new Date(exp * 1000).toISOString(),
     updated_at: new Date().toISOString(),
   };
-  const { error } = await db.from('carelink_links').update(patch).eq('user_id', userId);
+  const { error } = await db.from('carelink_links').update({ ...patch, ...(await locked(userId, patch)) }).eq('user_id', userId);
   if (error) throw error;
   return patch;
 }
 
 async function refresh(link: Link): Promise<Link> {
   if (!link.refresh_token) throw new Error('reconnect');
+  // A refresh token works once: make sure the next one can be stored before using it.
+  await key();
   const res = await fetch(link.token_url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA },
     body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: link.refresh_token, client_id: link.client_id }),
   });
   const text = await res.text();
-  if (!res.ok) throw new Error(res.status === 400 || res.status === 401 || res.status === 403 ? 'reconnect' : `refresh ${res.status}: ${text.slice(0, 120)}`);
+  if (!res.ok) throw new Error(res.status === 400 || res.status === 401 || res.status === 403 ? 'reconnect' : `refresh ${res.status}`);
   return { ...link, ...(await saveTokens(link.user_id, JSON.parse(text), link.refresh_token)) };
 }
 
@@ -129,7 +157,7 @@ async function readPump(link: Link): Promise<unknown> {
   }
   if (res.status === 204) return {};
   const text = await res.text();
-  if (!res.ok) throw new Error(`display ${res.status}: ${text.slice(0, 160)}`);
+  if (!res.ok) throw new Error(`display ${res.status}`);
   return JSON.parse(text);
 }
 
@@ -196,7 +224,7 @@ async function poll(link: Link) {
   const last = readings[readings.length - 1]?.at ?? link.last_reading_at;
   await db
     .from('carelink_links')
-    .update({ status: 'connected', last_error: null, last_fetch_at: status.lastFetch, last_reading_at: last, last_payload: body, updated_at: stamp })
+    .update({ status: 'connected', last_error: null, last_fetch_at: status.lastFetch, last_reading_at: last, updated_at: stamp })
     .eq('user_id', link.user_id);
   return fresh.length;
 }
@@ -215,7 +243,7 @@ async function pollAll() {
   let added = 0;
   for (const link of data as Link[]) {
     try {
-      added += await poll(link);
+      added += await poll(await unlock(link));
     } catch (e) {
       await fail(link, e);
     }
@@ -294,7 +322,7 @@ async function finish(userId: string, redirect: string) {
     }),
   });
   const text = await res.text();
-  if (!res.ok) return { error: 'token', detail: text.slice(0, 200) };
+  if (!res.ok) return { error: 'token' };
   const tokens = await saveTokens(userId, JSON.parse(text), null);
   const claims = jwtClaims(tokens.access_token);
   const details = (claims.token_details ?? {}) as Record<string, string>;
@@ -313,7 +341,7 @@ async function finish(userId: string, redirect: string) {
   if (error) throw error;
   const { data: after } = await db.from('carelink_links').select('*').eq('user_id', userId).single();
   try {
-    return { ok: true, readings: await poll(after as Link), role };
+    return { ok: true, readings: await poll(await unlock(after as Link)), role };
   } catch (e) {
     await fail(after as Link, e);
     return { ok: true, readings: 0, role, warning: (e as Error).message.slice(0, 200) };
@@ -344,6 +372,6 @@ Deno.serve(async (req) => {
     return json({ error: 'unknown action' }, 400);
   } catch (e) {
     console.error(e);
-    return json({ error: (e as Error).message }, 500);
+    return json({ error: 'server' }, 500);
   }
 });

@@ -50,10 +50,13 @@ export async function enablePush(): Promise<'on' | 'denied'> {
 }
 
 export async function disablePush() {
-  const sub = await (await registration()).pushManager.getSubscription();
+  // Not `ready`: without a service worker it would wait for ever.
+  const reg = Platform.OS === 'web' && 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration('/remeed/') : undefined;
+  const sub = await reg?.pushManager?.getSubscription();
   if (!sub) return;
-  await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
+  // The phone's side first: it works offline, and the server drops a dead address by itself.
   await sub.unsubscribe();
+  await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
 }
 
 /** Sends a notification to this account's devices; resolves with how many got it. */

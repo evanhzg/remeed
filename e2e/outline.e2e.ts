@@ -67,6 +67,8 @@ test.describe('goal steps', () => {
   });
 
   test('steps and chapters move by drag and by arrows, and stay put after a reload', async ({ page }) => {
+    // Tall enough that no drop falls near the bottom edge, where the page scrolls along.
+    await page.setViewportSize({ width: 393, height: 852 });
     const groups = page.getByTestId('step-group');
     await button(page, 'Réorganiser').tap();
     // "Marcher" goes under "Lire", so into the second chapter.
