@@ -29,7 +29,7 @@ export type Goal = {
   order?: number;
 };
 
-export const STEP_KINDS = ['check', 'slider', 'counter', 'number'] as const;
+export const STEP_KINDS = ['check', 'slider', 'counter', 'number', 'timer'] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 
 export type Step = {
@@ -48,6 +48,10 @@ export type Step = {
   target?: number;
   /** number only: "km", "€"… */
   unit?: string;
+  /** timer: its length, then while running when it ends (epoch ms) or, paused, what is left. */
+  durationSec?: number;
+  endsAt?: number;
+  leftSec?: number;
   /** Due day, 'YYYY-MM-DD'. */
   due?: string;
   priority?: Priority;
@@ -73,6 +77,8 @@ export const MAX_STOPS = 10;
 export function stepProgress(s: Step): number {
   switch (s.kind) {
     case 'check':
+    case 'timer':
+      // A timer counts 0 until it is done (finished or quick-ended), then 1.
       return s.done ? 1 : 0;
     case 'slider': {
       const n = s.stops?.length ?? 0;
@@ -327,6 +333,7 @@ export function parseAmount(text: string): number | undefined {
 /** Fields for a new step of a kind, with sensible starting values. */
 export function kindDefaults(kind: StepKind, stops: string[]): Partial<Step> {
   if (kind === 'check') return { done: false };
+  if (kind === 'timer') return { done: false, durationSec: 300 };
   if (kind === 'slider') return { stops, stop: 0 };
   if (kind === 'counter') return { value: 0, target: 5 };
   return { value: 0, target: 10 };
@@ -334,12 +341,16 @@ export function kindDefaults(kind: StepKind, stops: string[]): Partial<Step> {
 
 /** The fields a kind does not use, cleared when a step changes kind. */
 export function clearOtherKinds(kind: StepKind): Partial<Step> {
-  const all: Partial<Step> = { done: undefined, stops: undefined, stop: undefined, value: undefined, target: undefined, unit: undefined };
+  const all: Partial<Step> = {
+    done: undefined, stops: undefined, stop: undefined, value: undefined, target: undefined, unit: undefined,
+    durationSec: undefined, endsAt: undefined, leftSec: undefined,
+  };
   const keep: Record<StepKind, (keyof Step)[]> = {
     check: ['done'],
     slider: ['stops', 'stop'],
     counter: ['value', 'target'],
     number: ['value', 'target', 'unit'],
+    timer: ['done', 'durationSec', 'endsAt', 'leftSec'],
   };
   for (const k of keep[kind]) delete all[k];
   return all;

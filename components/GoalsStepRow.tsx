@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
 import { accentOf, PriorityMark, whenLabel } from '@/components/GoalsBits';
 import { PostponeSheet, StepSheet } from '@/components/GoalsSheets';
+import { TimerControl } from '@/components/GoalsTimer';
 import { Body, Button, Icon, inputLook, Mono, Row, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { num, tg } from '@/lib/i18n';
@@ -91,6 +92,7 @@ export function StepControl(p: Act) {
   if (p.step.kind === 'slider') return <Stops {...p} />;
   if (p.step.kind === 'counter') return <Counter {...p} />;
   if (p.step.kind === 'number') return <NumberInput {...p} />;
+  if (p.step.kind === 'timer') return <TimerControl {...p} />;
   return null;
 }
 

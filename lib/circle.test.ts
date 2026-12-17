@@ -10,6 +10,7 @@ import {
   inviteLink,
   isInviteCode,
   memberPushes,
+  timerPushes,
   type Message,
   messagePushes,
   parseThread,
@@ -242,5 +243,35 @@ describe('shared goals', () => {
     const told = (hidden?: Set<string>) => [...new Set(messagePushes({ ...input, hidden }).map((p) => p.userId))].sort();
     expect(told()).toEqual([M, O, V].sort());
     expect(told(new Set([`${O}|goal:g1`]))).toEqual([O]);
+  });
+});
+
+describe('timerPushes', () => {
+  const NOW = 1_000_000_000_000;
+  const step = (p: Record<string, unknown> = {}) => ({ owner: 'o', id: 's1', goalId: 'g1', title: 'Pâtes', kind: 'timer', endsAt: NOW - 30_000, ...p });
+  const goals = { 'o|g1': { title: 'Dîner', shared: true } };
+  const follows = [{ user_id: 'm', owner_id: 'o', thread: 'goal:g1' }];
+  const shares = [{ owner_id: 'o', member_id: 'm', scopes: ['goals' as const] }];
+  const run = (over: Record<string, unknown> = {}) => timerPushes({ now: NOW, steps: [step()], goals, follows, shares, langs: { o: 'fr', m: 'en' }, ...over });
+
+  it('tells the owner and the followers who see the goal, once per timer', () => {
+    const out = run();
+    expect(out.map((o) => o.userId).sort()).toEqual(['m', 'o']);
+    const owner = out.find((o) => o.userId === 'o')!.push;
+    expect(owner).toMatchObject({ key: `timer:s1:${NOW - 30_000}`, title: '⏱ Pâtes terminé', body: 'Dîner', url: '/remeed/goals/g1' });
+    const member = out.find((o) => o.userId === 'm')!.push;
+    expect(member.title).toBe('⏱ Pâtes finished');
+    expect(member.url).toBe('/remeed/circle/o?goal=g1');
+  });
+  it('skips done, not yet ended, too old and non-timer steps', () => {
+    expect(run({ steps: [step({ done: true })] })).toEqual([]);
+    expect(run({ steps: [step({ endsAt: NOW + 1000 })] })).toEqual([]);
+    expect(run({ steps: [step({ endsAt: NOW - 200_000 })] })).toEqual([]);
+    expect(run({ steps: [step({ kind: 'check' })] })).toEqual([]);
+    expect(run({ steps: [step({ endsAt: undefined })] })).toEqual([]);
+  });
+  it('keeps members out when the goal is not shared or their scope is gone', () => {
+    expect(run({ goals: { 'o|g1': { title: 'Dîner' } } }).map((o) => o.userId)).toEqual(['o']);
+    expect(run({ shares: [] }).map((o) => o.userId)).toEqual(['o']);
   });
 });

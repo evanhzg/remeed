@@ -7,6 +7,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { AppNav } from '@/components/AppNav';
+import { AlarmBanner, TimerWatcher } from '@/components/GoalsTimer';
 import { useColorScheme } from '@/components/useColorScheme';
 import { dark, light } from '@/constants/theme';
 import { startSync } from '@/lib/sync';
@@ -54,6 +55,8 @@ export default function RootLayout() {
           <Stack.Screen name="meals" />
         </Stack>
       </AppNav>
+      <TimerWatcher />
+      <AlarmBanner />
     </ThemeProvider>
   );
 }

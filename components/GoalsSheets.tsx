@@ -4,7 +4,8 @@ import { fmtDay, PriorityPicker, Segments, Sheet } from '@/components/GoalsBits'
 import { DateField } from '@/components/Reminders';
 import { Body, Button, Field, Icon, Mono, Muted, Row, usePalette } from '@/components/ui';
 import { size, space } from '@/constants/theme';
-import { num, tg, tgc } from '@/lib/i18n';
+import { num, tg, tgc, tgt } from '@/lib/i18n';
+import { durationText, parseDuration } from '@/lib/timers';
 import {
   chapterNames, clearOtherKinds, cleanChapter, isDay, isStepDone, kindDefaults, localDay, MAX_CHAPTER, MAX_STOPS, MIN_STOPS, parseAmount, parseStops, postponeDay, type PostponeChoice, type Priority,
   type Step, type StepKind, STEP_KINDS,
@@ -87,6 +88,7 @@ type Form = {
   priority: Priority;
   chapter: string;
   remind: boolean;
+  duration: string;
 };
 
 const formOf = (s: Step): Form => ({
@@ -101,6 +103,7 @@ const formOf = (s: Step): Form => ({
   priority: s.priority ?? 'none',
   chapter: s.chapter ?? '',
   remind: !!s.remind,
+  duration: durationText(s.durationSec ?? 300),
 });
 
 /** Everything about a step: edit, reorder, postpone, delete (second tap). */
@@ -121,7 +124,8 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
   const stops = parseStops(f.stops);
   const target = parseAmount(f.target);
   const needsTarget = f.kind === 'counter' || f.kind === 'number';
-  const valid = !!f.title.trim() && (f.kind !== 'slider' || !!stops) && (!needsTarget || (target !== undefined && target > 0));
+  const duration = parseDuration(f.duration);
+  const valid = !!f.title.trim() && (f.kind !== 'slider' || !!stops) && (!needsTarget || (target !== undefined && target > 0)) && (f.kind !== 'timer' || duration !== undefined);
   const at = siblings.findIndex((s) => s.id === step.id);
   const { editStep, moveStep, removeStep } = useGoals.getState();
 
@@ -136,6 +140,11 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
     const kindFields: Partial<Step> =
       f.kind === 'check'
         ? { done: step.kind === 'check' ? !!step.done : false }
+        : f.kind === 'timer'
+          ? // A new length starts it over; the same length keeps it running or done.
+            step.kind === 'timer' && step.durationSec === duration
+            ? { done: !!step.done, durationSec: duration, endsAt: step.endsAt, leftSec: step.leftSec }
+            : { done: false, durationSec: duration, endsAt: undefined, leftSec: undefined }
         : f.kind === 'slider'
           ? { stops, stop: step.kind === 'slider' ? Math.min(step.stop ?? 0, stops!.length - 1) : 0 }
           : { value: f.kind === 'counter' ? Math.round(value) : value, target: f.kind === 'counter' ? Math.max(1, Math.round(target!)) : target, unit: f.kind === 'number' ? f.unit.trim() || undefined : undefined };
@@ -165,6 +174,14 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
             <Field label={tg.stops} value={f.stops} onChangeText={set('stops')} multiline style={{ minHeight: 112, paddingTop: space.md, textAlignVertical: 'top' }} />
           </Row>
           <Muted style={{ fontSize: 13, color: stops ? c.muted : c.warn }}>{tg.stopsHint(MIN_STOPS, MAX_STOPS)}</Muted>
+        </View>
+      )}
+      {f.kind === 'timer' && (
+        <View style={{ gap: 6 }}>
+          <Row>
+            <Field label={tgt.duration} value={f.duration} onChangeText={set('duration')} />
+          </Row>
+          <Muted style={{ fontSize: 13, color: duration ? c.muted : c.warn }}>{tgt.durationHint}</Muted>
         </View>
       )}
       {needsTarget && (

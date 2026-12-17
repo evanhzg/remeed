@@ -1322,7 +1322,7 @@ const goalsEn = {
   noDate: 'No date',
   addStep: 'New step',
   addStepPlaceholder: 'Call, book, run…',
-  kinds: { check: 'Checkbox', slider: 'Stops', counter: 'Counter', number: 'Number' },
+  kinds: { check: 'Checkbox', slider: 'Stops', counter: 'Counter', number: 'Number', timer: 'Timer' },
   stops: 'Stops, one per line',
   defaultStops: ['To do', 'Started', 'Done'],
   stopsHint: (min: number, max: number): string => `From ${min} to ${max} stops.`,
@@ -1396,7 +1396,7 @@ const goalsFr: typeof goalsEn = {
   noDate: 'Sans date',
   addStep: 'Nouvelle étape',
   addStepPlaceholder: 'Appeler, réserver, courir…',
-  kinds: { check: 'Case', slider: 'Paliers', counter: 'Compteur', number: 'Nombre' },
+  kinds: { check: 'Case', slider: 'Paliers', counter: 'Compteur', number: 'Nombre', timer: 'Minuteur' },
   stops: 'Paliers, un par ligne',
   defaultStops: ['À faire', 'Commencé', 'Fait'],
   stopsHint: (min, max) => `De ${min} à ${max} paliers.`,
@@ -1824,3 +1824,35 @@ const saveBarFr: typeof saveBarEn = {
 };
 
 export const tsb = isFr ? saveBarFr : saveBarEn;
+
+/* ---------- Goal timers ---------- */
+
+const timersEn = {
+  duration: 'Duration (minutes, or mm:ss)',
+  durationHint: '25 = 25 minutes, 1:30 = one minute thirty, 1:00:00 = one hour.',
+  start: 'Start',
+  pause: 'Pause',
+  resume: 'Resume',
+  finish: 'Finish',
+  reset: 'Reset',
+  stop: 'Stop',
+  left: (title: string, clock: string): string => `${title}: ${clock} left`,
+  ended: (title: string): string => `⏱ ${title} finished`,
+  pushBody: (goal: string): string => goal,
+};
+
+const timersFr: typeof timersEn = {
+  duration: 'Durée (minutes, ou mm:ss)',
+  durationHint: '25 = 25 minutes, 1:30 = une minute trente, 1:00:00 = une heure.',
+  start: 'Démarrer',
+  pause: 'Pause',
+  resume: 'Reprendre',
+  finish: 'Terminer',
+  reset: 'Remettre à zéro',
+  stop: 'Arrêter',
+  left: (title, clock) => `${title} : ${clock} restant`,
+  ended: (title) => `⏱ ${title} terminé`,
+  pushBody: (goal) => goal,
+};
+
+export const tgt = isFr ? timersFr : timersEn;
