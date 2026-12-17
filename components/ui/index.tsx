@@ -21,6 +21,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Backdrop } from '@/components/Backdrop';
 import { useKeyboardInset } from '@/components/useKeyboardInset';
+import { footerLift } from '@/lib/keyboard';
 import { useColorScheme } from '@/components/useColorScheme';
 import { DESKTOP_BREAKPOINT, dark, font, light, radius, size, space, type Palette } from '@/constants/theme';
 import type { Range } from '@/lib/diabetes';
@@ -302,8 +303,8 @@ function SaveFooter({ children }: { children: ReactNode }) {
   const bar = useContext(TabBarHeight);
   const keyboard = useKeyboardHeight();
   // The keyboard covers the tab bar, so the footer sits right on it.
-  const lift = keyboard || bar;
-  const bottomPad = keyboard
+  const lift = footerLift(keyboard, bar);
+  const bottomPad = keyboard > bar
     ? space.sm
     : bar
       ? space.sm + FAB_RISE

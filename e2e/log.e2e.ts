@@ -8,7 +8,12 @@ const save = (page: Page) => button(page, 'Enregistrer').tap();
 // The centre + opens the quick-add sheet; Glycémie opens a new entry.
 async function openLog(page: Page) {
   await button(page, 'Ajout rapide').tap();
-  await page.getByTestId('quick-add').getByRole('button', { name: 'Glycémie', exact: true }).tap();
+  // The sheet slides up: a tap that lands while it still moves is lost, like a real one. Tap again then.
+  const tile = page.getByTestId('quick-add').getByRole('button', { name: 'Glycémie', exact: true });
+  await expect(async () => {
+    if (await tile.isVisible()) await tile.tap({ timeout: 2000 });
+    await expect(field(page, 'Glycémie (mg/dL)')).toBeVisible({ timeout: 2000 });
+  }).toPass();
 }
 
 async function logThree(page: Page) {
