@@ -17,7 +17,7 @@ sudo install -d -o deploy -g deploy /var/www/remeed.fr
 sudo apt-get install -y rsync
 ```
 DNS (IONOS): `A` records for `remeed.fr` and `www.remeed.fr` to the VPS, and no `AAAA` record.
-Install `deploy/nginx-remeed.conf` as its first comment says; certbot renews the certificate by itself and reloads nginx.
+Then `deploy/setup-remeed-fr.sh prepare`, and `https` once the DNS answers: they install `deploy/nginx-remeed.conf` and get the certificate. certbot renews it by itself and reloads nginx.
 
 ### The old address
 `https://tools.evanhz.fr/remeed` was the app's address until December 2026. It still serves the last build made for it (branch `old-address`), because a browser keeps an app's data per address: that build tells people to move, and sends everyone without data there straight to remeed.fr. Its nginx block is `deploy/nginx-old-address.conf`. Once nobody uses it, replace the block with a redirect to `https://remeed.fr/`.
