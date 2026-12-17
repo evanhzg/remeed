@@ -1625,3 +1625,15 @@ const takeFr: typeof takeEn = {
 };
 
 export const tk = isFr ? takeFr : takeEn;
+
+/* ---------- Goals shared with me ---------- */
+
+const sharedGoalsEn = {
+  title: 'Shared with me',
+};
+
+const sharedGoalsFr: typeof sharedGoalsEn = {
+  title: 'Partagés avec moi',
+};
+
+export const tsg = isFr ? sharedGoalsFr : sharedGoalsEn;
