@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { H2, IconButton, Mono, pressedState, Row, useIsDesktop, usePalette } from '@/components/ui';
+import { H2, IconButton, InSheet, Mono, pressedState, Row, useIsDesktop, usePalette } from '@/components/ui';
 import { useKeyboardInset } from '@/components/useKeyboardInset';
 import { font, type Palette, radius, size, space } from '@/constants/theme';
 import { dateLocale, tg, tnav } from '@/lib/i18n';
@@ -121,6 +121,8 @@ export function PriorityPicker({ value, onChange }: { value: Priority; onChange:
 /** A compact segmented choice, quiet colours. */
 export function Segments<K extends string>({ options, value, onChange }: { options: { key: K; label: string }[]; value: K; onChange: (k: K) => void }) {
   const c = usePalette();
+  // Five labels don't fit in equal parts on a phone: each then takes the room it needs.
+  const many = options.length > 4;
   return (
     <View style={{ flexDirection: 'row', padding: 3, borderRadius: radius.md, backgroundColor: c.bgMuted, gap: 2 }}>
       {options.map((o) => {
@@ -131,8 +133,8 @@ export function Segments<K extends string>({ options, value, onChange }: { optio
             accessibilityRole="button"
             {...pressedState(on)}
             onPress={() => onChange(o.key)}
-            style={{ flex: 1, minHeight: size.icon, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md - 3, backgroundColor: on ? c.surface : 'transparent', paddingHorizontal: 4 }}>
-            <Text numberOfLines={1} style={{ fontFamily: on ? font.textMedium : font.text, fontSize: 14, color: on ? c.ink : c.muted }}>
+            style={{ flexGrow: 1, flexShrink: 1, flexBasis: many ? 'auto' : 0, minHeight: size.icon, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md - 3, backgroundColor: on ? c.surface : 'transparent', paddingHorizontal: 4 }}>
+            <Text numberOfLines={1} style={{ fontFamily: on ? font.textMedium : font.text, fontSize: many ? 13 : 14, color: on ? c.ink : c.muted }}>
               {o.label}
             </Text>
           </Pressable>
@@ -180,7 +182,7 @@ export function Sheet({ open, title, onClose, children, testID }: { open: boolea
             <IconButton icon="close" label={tnav.close} onPress={onClose} tone="ghost" />
           </Row>
           <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.lg, paddingBottom: space.xs }} keyboardShouldPersistTaps="handled">
-            {children}
+            <InSheet.Provider value>{children}</InSheet.Provider>
           </ScrollView>
         </View>
       </View>

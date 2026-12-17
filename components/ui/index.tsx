@@ -279,7 +279,8 @@ function SaveButton({ label, icon, onPress, disabled }: { label: string; icon?: 
 /**
  * Always-visible save for an edit screen: greyed until something changed
  * (or, on a create form, until the required fields are valid). As a direct
- * child of <Screen> it is pinned to the bottom; `inline` makes it a plain row.
+ * child of <Screen> it is pinned to the bottom; `inline` makes it a plain row,
+ * which stays at the bottom of its sheet while the form scrolls behind it.
  */
 export function SaveBar({ onSave, disabled, label = tsb.save, onCancel, cancelLabel = tsb.cancel, inline, icon }: SaveBarProps) {
   const row = (
@@ -288,8 +289,18 @@ export function SaveBar({ onSave, disabled, label = tsb.save, onCancel, cancelLa
       <SaveButton label={label} icon={icon} onPress={onSave} disabled={disabled} />
     </Row>
   );
-  return inline ? <View testID="save-bar">{row}</View> : row;
+  const sheet = useContext(InSheet);
+  const c = usePalette();
+  if (!inline) return row;
+  return (
+    <View testID="save-bar" style={sheet && Platform.OS === 'web' ? ({ position: 'sticky', bottom: 0, zIndex: 5, paddingVertical: space.sm, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.line } as object) : undefined}>
+      {row}
+    </View>
+  );
 }
+
+/** True inside a sheet, where a SaveBar sticks to the bottom. */
+export const InSheet = createContext(false);
 
 /** Height of the bottom tab bar that floats over the screens (0 where there is none): AppNav sets it. */
 export const TabBarHeight = createContext(0);

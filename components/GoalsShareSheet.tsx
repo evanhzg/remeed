@@ -38,7 +38,7 @@ function SignedOut({ onClose }: { onClose: () => void }) {
         label={tgsh.manage}
         onPress={() => {
           onClose();
-          router.push('/settings' as Href);
+          router.push('/settings/circle' as Href);
         }}
         style={{ alignSelf: 'flex-start' }}
       />

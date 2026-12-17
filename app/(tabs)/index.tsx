@@ -5,6 +5,7 @@ import { GlucosePanel } from '@/components/GlucosePanel';
 import { GoalsToday } from '@/components/GoalsToday';
 import { Prop3D } from '@/components/Prop3D';
 import { PharmacyTrip } from '@/components/PharmacyTrip';
+import { WorkoutToday } from '@/components/WorkoutToday';
 import { TodayReminders } from '@/components/TodayReminders';
 import { ItemCard } from '@/components/ItemCard';
 import { Upcoming, upcomingLines } from '@/components/Upcoming';
@@ -42,6 +43,7 @@ export default function Today() {
       <GlucosePanel />
       <TodayReminders />
       <PharmacyTrip />
+      <WorkoutToday />
       <GoalsToday />
 
       <View style={{ gap: space.sm, marginTop: space.sm }}>

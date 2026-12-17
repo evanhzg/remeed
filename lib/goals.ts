@@ -122,6 +122,18 @@ export function withDone(step: Step, patch: Partial<Step>, now: number): Partial
   return patch;
 }
 
+/**
+ * The same step, to do again: its title, kind, target and look, at zero. The
+ * date and its reminder stay with the original.
+ */
+export function copyStep(s: Step): Omit<Step, 'id' | 'goalId' | 'createdAt' | 'updatedAt' | 'order' | 'chapter'> {
+  const { title, note, kind, stops, target, unit, durationSec, priority } = s;
+  const fresh = kind === 'check' || kind === 'timer' ? { done: false } : kind === 'slider' ? { stop: 0 } : { value: 0 };
+  const kept = { title, note, kind, stops, target, unit, durationSec, priority, ...fresh };
+  for (const k of Object.keys(kept) as (keyof typeof kept)[]) if (kept[k] === undefined) delete kept[k];
+  return kept;
+}
+
 /* ---------- Order ---------- */
 
 type Ordered = { id: string; order?: number; createdAt: number };
@@ -155,7 +167,7 @@ export const GROUP_MODES = ['all', 'chapter', 'time', 'priority'] as const;
 export type GroupMode = (typeof GROUP_MODES)[number];
 
 /** A chapter's own data; its steps carry its name in `chapter`. */
-export type Chapter = { name: string; /** 'YYYY-MM-DD' */ due?: string; /** Explicit position; chapters without one follow, by their first step. */ order?: number };
+export type Chapter = { name: string; /** 'YYYY-MM-DD' */ due?: string; /** Explicit position; chapters without one follow, by their first step. */ order?: number; /** Workouts: how many times the block is done in a row. */ rounds?: number };
 
 export const MAX_CHAPTER = 40;
 /** A chapter name as stored: trimmed, one line, bounded. Empty means no chapter. */
@@ -184,14 +196,16 @@ export function chapterList(chapters: Chapter[] | undefined, steps: Step[]): Cha
 }
 
 /** Sets or creates a chapter's data (name, due day, position); empty fields are dropped. */
-export function saveChapter(chapters: Chapter[] | undefined, name: string, patch: { due?: string; order?: number }): Chapter[] {
+export function saveChapter(chapters: Chapter[] | undefined, name: string, patch: { due?: string; order?: number; rounds?: number }): Chapter[] {
   const rest = (chapters ?? []).filter((c) => c.name !== name);
   const old = (chapters ?? []).find((c) => c.name === name);
   const next: Chapter = { name };
   const due = 'due' in patch ? patch.due : old?.due;
   const order = 'order' in patch ? patch.order : old?.order;
   if (isDay(due)) next.due = due;
+  const rounds = 'rounds' in patch ? patch.rounds : old?.rounds;
   if (order !== undefined) next.order = order;
+  if (rounds && rounds > 1) next.rounds = rounds;
   return [...rest, next];
 }
 

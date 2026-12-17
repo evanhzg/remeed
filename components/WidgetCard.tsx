@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Linking } from 'react-native';
 import { Button, Card, Eyebrow, Field, Muted, Row } from '@/components/ui';
+import { SignInFirst } from '@/components/SignInFirst';
 import { space } from '@/constants/theme';
 import { t, twidget, twidgetSizes } from '@/lib/i18n';
 import { useSync } from '@/lib/sync';
@@ -66,7 +67,7 @@ export function WidgetCard() {
       <Eyebrow>{twidget.title}</Eyebrow>
       <Muted>{twidget.intro}</Muted>
       {!signedIn ? (
-        <Muted>{twidget.signInFirst}</Muted>
+        <SignInFirst text={twidget.signInFirst} />
       ) : (
         <>
           {list.length ? <Muted>{`${twidget.active(list.length)}${minutes !== null ? ` · ${twidget.lastUsed(t.ago(minutes))}` : ''}`}</Muted> : null}

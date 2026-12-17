@@ -1,22 +1,25 @@
-import { useEffect, useState } from 'react';
-import { Platform, Pressable, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
 import { accentOf, PriorityMark, ProgressBar, whenLabel } from '@/components/GoalsBits';
 import { usePersonColorsContext } from '@/components/PersonColors';
 import { PostponeSheet, StepSheet } from '@/components/GoalsSheets';
 import { TimerControl } from '@/components/GoalsTimer';
-import { Body, Button, Icon, inputLook, Mono, Row, usePalette } from '@/components/ui';
+import { StepperField } from '@/components/StepperField';
+import { Body, Button, Icon, Mono, Row, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
-import { num, tg } from '@/lib/i18n';
-import { type Accent, dueState, isStepDone, parseAmount, POSTPONED_SHOWN, type Step } from '@/lib/goals';
+import { num, tg, tst } from '@/lib/i18n';
+import { type Accent, dueState, isStepDone, POSTPONED_SHOWN, type Step } from '@/lib/goals';
 import { useGoals } from '@/lib/goalsStore';
+import { amountInc } from '@/lib/steps';
 
-type Props = { step: Step; accent?: Accent; today: string; siblings: Step[] };
+/** `n`: its number in the list or in its chapter ("2.1"). `siblings`: the steps shown together with it. */
+type Props = { step: Step; n?: string; accent?: Accent; today: string; siblings: Step[] };
 
 /**
  * One step: the control acts in place (tick, pick a stop, −/+, type the
  * number); the text opens the details sheet; a dated step gets a postpone button.
  */
-export function StepRow({ step, accent, today, siblings }: Props) {
+export function StepRow({ step, n, accent, today, siblings }: Props) {
   const c = usePalette();
   const [sheet, setSheet] = useState<'details' | 'postpone' | null>(null);
   const done = isStepDone(step);
@@ -37,6 +40,7 @@ export function StepRow({ step, accent, today, siblings }: Props) {
           onPress={() => setSheet('details')}
           style={{ flex: 1, minHeight: size.icon, justifyContent: 'center', gap: 2, paddingLeft: step.kind === 'check' ? 0 : space.xs }}>
           <Row style={{ gap: 6, alignItems: 'baseline' }}>
+            {n ? <Mono style={{ fontSize: 13, color: c.muted }}>{n}</Mono> : null}
             <Body style={[{ flexShrink: 1 }, done && { color: c.muted, textDecorationLine: 'line-through' }]}>{step.title}</Body>
             <PriorityMark priority={step.priority} />
           </Row>
@@ -200,48 +204,23 @@ function ContribBar({ step, accent }: { step: Step; accent?: Accent }) {
   );
 }
 
-/** [ 4,5 ] / 10 km: saved on Enter or leaving the field. */
+/** −  4,5 / 10 km  + : tap to step, or tap the number to type it. */
 function NumberInput({ step, accent, readOnly, onPatch }: Act) {
-  const c = usePalette();
-  const shown = num(step.value ?? 0);
-  const [text, setText] = useState(shown);
-  const [focused, setFocused] = useState(false);
-  // Follows changes from elsewhere (sync, the sheet) while not typing.
-  useEffect(() => {
-    if (!focused) setText(shown);
-  }, [shown, focused]);
-  const commit = () => {
-    const n = parseAmount(text);
-    if (n === undefined) setText(shown);
-    else if (n !== step.value) onPatch({ value: n });
-  };
+  const target = step.target ?? 0;
   return (
-    <View style={{ gap: space.xs }}>
-    <Row style={{ gap: space.sm, paddingLeft: space.xs }}>
-      <TextInput
-        value={text}
-        onChangeText={setText}
-        editable={!readOnly}
-        onFocus={() => setFocused(true)}
-        onBlur={() => {
-          setFocused(false);
-          commit();
-        }}
-        onSubmitEditing={commit}
-        accessibilityLabel={tg.valueOf(step.title)}
-        keyboardType="decimal-pad"
-        inputMode="decimal"
-        enterKeyHint="done"
-        selectTextOnFocus
-        style={[
-          { width: 96, minHeight: size.icon, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.md, fontFamily: font.mono, fontSize: 16, textAlign: 'right' },
-          inputLook(c, focused),
-          Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-        ]}
+    <View style={{ gap: space.xs, paddingLeft: space.xs }}>
+      <StepperField
+        lazy
+        name={tg.valueOf(step.title)}
+        less={tst.less(step.title)}
+        more={tst.more(step.title)}
+        value={step.value ?? 0}
+        onChange={(value) => onPatch({ value })}
+        inc={amountInc(target, step.unit)}
+        suffix={`/ ${num(target)}${step.unit ? ` ${step.unit}` : ''}`}
+        readOnly={readOnly}
       />
-      <Mono style={{ color: c.muted, fontSize: 15 }}>{`/ ${num(step.target ?? 0)}${step.unit ? ` ${step.unit}` : ''}`}</Mono>
-    </Row>
-    <ContribBar step={step} accent={accent} />
+      <ContribBar step={step} accent={accent} />
     </View>
   );
 }

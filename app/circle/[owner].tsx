@@ -5,20 +5,23 @@ import { SharedGoals } from '@/components/GoalsShared';
 import { DateField } from '@/components/Reminders';
 import { SwapText, useSwapTint } from '@/components/ListSwap';
 import { Body, Button, Card, Eyebrow, Field, goBack, Mono, Muted, PageHeader, pressedState, Row, Screen, Stepper, usePalette } from '@/components/ui';
-import { radius, space } from '@/constants/theme';
+import { font, radius, space } from '@/constants/theme';
 import { canWrite, type Share, threadKey, threadPath } from '@/lib/circle';
 import { myShareIn, names, ownerRecords, type Rec, useMe, watchOwner, writeRecord } from '@/lib/circleApi';
 import { withReadings, type Reading } from '@/lib/cgm';
 import { DEFAULT_SETTINGS, dayKey, type Entry, formatGlucose, latest, type Settings } from '@/lib/diabetes';
 import type { Goal, Step } from '@/lib/goals';
-import { basalWords, dateLocale, num, t, tcircle, th, tk, tName, tpk, ts } from '@/lib/i18n';
+import { basalWords, dateLocale, num, t, tcircle, th, tk, tName, tpk, ts, two } from '@/lib/i18n';
 import { usesPump } from '@/lib/pump';
 import { type List, type ListItem, nextOrder, parseEntry, PUT_BACK, qtyLabel, sortLists, splitEntries, swapOf, takenPatch } from '@/lib/lists';
+import { numberOf } from '@/lib/outline';
 import { boxWord } from '@/lib/packs';
 import { type Item, status } from '@/lib/predict';
 import { consumes, doneOn, type Reminder, resolveAll } from '@/lib/reminders';
 import { occurrenceKey, occurrenceOf, planUse } from '@/lib/consume';
 import type { Move } from '@/lib/store';
+import { blocksOf, exerciseOf, exercisesOf, sessionsOf } from '@/lib/workout';
+import { dayText, exerciseText } from '@/lib/workoutText';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 const clock = (at: string | number) => new Date(at).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' });
@@ -272,6 +275,32 @@ function Stock({ owner, share, items, write }: { owner: string; share: Share; it
   );
 }
 
+function SharedRoutine({ owner, list, entries }: { owner: string; list: List; entries: ListItem[] }) {
+  const c = usePalette();
+  const last = sessionsOf(entries, list.id)[0];
+  return (
+    <View style={{ gap: space.xs }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Body style={{ flex: 1, fontSize: 17 }}>{list.name}</Body>
+        <Discuss owner={owner} thread={threadKey('list', list.id)} title={list.name} />
+      </Row>
+      {last ? <Mono style={{ color: c.muted, fontSize: 12 }}>{two.lastDone(dayText(last.session.startedAt))}</Mono> : null}
+      {blocksOf(list.chapters, exercisesOf(entries, list.id)).map((b, bi) => (
+        <View key={b.name || '_'}>
+          {b.name ? <Body style={{ fontFamily: font.textMedium }}>{`${bi + 1}  ${b.name}${b.rounds > 1 ? ` · ${two.roundsOf(b.rounds)}` : ''}`}</Body> : null}
+          {b.exercises.map((e, i) => (
+            <Row key={e.id} testID="owner-entry" style={{ minHeight: 36, gap: space.sm }}>
+              <Mono style={{ color: c.muted, fontSize: 13 }}>{numberOf(b.name ? bi : undefined, i)}</Mono>
+              <Body style={{ flex: 1 }}>{e.text}</Body>
+              <Mono style={{ color: c.muted, fontSize: 13 }}>{exerciseText(exerciseOf(e))}</Mono>
+            </Row>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /** Lists (lib/lists.ts): open entries first; editors tick and add, like on the owner's phone. */
 function Lists({ owner, me, share, lists, entries, write }: { owner: string; me: string; share: Share; lists: List[]; entries: ListItem[]; write: Write }) {
   const c = usePalette();
@@ -283,6 +312,8 @@ function Lists({ owner, me, share, lists, entries, write }: { owner: string; me:
       <Eyebrow>{tcircle.lists}</Eyebrow>
       {lists.length === 0 && <Muted>{tcircle.noLists}</Muted>}
       {sortLists(lists).map((l) => {
+        // A workout is read here, done by its owner.
+        if (l.kind === 'workout') return <SharedRoutine key={l.id} owner={owner} list={l} entries={entries} />;
         const { open, home, done } = splitEntries(entries, l.id);
         const typed = text[l.id] ?? '';
         return (

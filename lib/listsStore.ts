@@ -2,13 +2,17 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { fromTemplate, TEMPLATES } from './exercises';
+import { type Chapter, cleanChapter, removeChapter, renameChapter, saveChapter } from './goals';
 import { isFr, tpk } from './i18n';
 import { typeOf } from './itemTypes';
+import { copyName, placesOf, type Section } from './outline';
 import { boxWord } from './packs';
 import { useStore } from './store';
 import {
   type List, type ListItem, type ListKind, listKindFor, moveOrder, needsPharmacy, PHARMACY_SEED_ID, nextOrder, type Parsed, parseEntry, pendingFor, PUT_BACK, redundantSeeds, remember, SEED_PREFIX, sortLists, type Swap, takenPatch,
 } from './lists';
+import { blockList, type Exercise, exercisesOf, newWeights, type Session } from './workout';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
@@ -33,7 +37,7 @@ type State = {
   groceriesId: () => string;
   /** Adds what was typed ("2 lait"); returns the new entry's id. */
   add: (listId: string, input: string, extra?: Partial<Pick<ListItem, 'itemId' | 'qty'>>) => string | undefined;
-  edit: (id: string, patch: Partial<Pick<ListItem, 'text' | 'qty' | 'unit' | 'note'>>) => void;
+  edit: (id: string, patch: Partial<Pick<ListItem, 'text' | 'qty' | 'unit' | 'note' | 'ex' | 'chapter'>>) => void;
   /** Ticks an entry, optionally noting what was taken instead. */
   tick: (id: string, swap?: Swap) => void;
   /** A taken entry (ticked or at home) goes back to buy. */
@@ -44,6 +48,23 @@ type State = {
   restocked: (id: string) => void;
   move: (id: string, dir: -1 | 1, siblings: ListItem[]) => void;
   removeEntry: (id: string) => void;
+  /** The same entry again, still to do: right after it ('here'), or at the end of each of these blocks. */
+  duplicateEntry: (id: string, to?: 'here' | string[]) => void;
+  /** The entries put in this order, in these blocks. */
+  arrange: (listId: string, sections: Section[]) => void;
+  /** A workout routine, empty or from a template (lib/exercises.ts). */
+  addRoutine: (name: string, template?: string) => string;
+  /** The routine again, without its past sessions. Returns the new id. */
+  duplicateRoutine: (id: string) => string | undefined;
+  addExercise: (listId: string, text: string, ex: Exercise, chapter?: string) => void;
+  setDays: (listId: string, days: number[]) => void;
+  /** Creates or edits a block: a new name renames it on its exercises too. Returns the stored name ('' if refused). */
+  saveBlock: (listId: string, original: string | null, f: { name: string; rounds?: number }) => string;
+  /** With its exercises. */
+  deleteBlock: (listId: string, name: string) => void;
+  duplicateBlock: (listId: string, name: string) => void;
+  /** Keeps a finished session, and its last weights for next time. Returns its id. */
+  saveSession: (listId: string, session: Session) => string;
   clearDone: (listId: string) => void;
   /** Puts a stock item on the list its type belongs to (pharmacy or groceries), once; returns that list's id. */
   addStockItem: (itemId: string, name: string, listId?: string) => string | undefined;
@@ -54,6 +75,8 @@ export const useLists = create<State>()(
     (set, get) => {
       const patch = (id: string, p: Partial<ListItem>) =>
         set({ entries: get().entries.map((e) => (e.id === id ? { ...e, ...p, updatedAt: Date.now() } : e)) });
+      const patchList = (id: string, p: (l: List) => Partial<List>) =>
+        set({ lists: get().lists.map((l) => (l.id === id ? { ...l, ...p(l), updatedAt: Date.now() } : l)) });
       const newList = (id: string, name: string, kind: ListKind): List => {
         const now = Date.now();
         return { id, name, kind, createdAt: now, updatedAt: now, order: nextOrder(get().lists) };
@@ -137,7 +160,105 @@ export const useLists = create<State>()(
           if (order !== undefined) patch(id, { order });
         },
         removeEntry: (id) => set({ entries: get().entries.filter((e) => e.id !== id) }),
-        clearDone: (listId) => set({ entries: get().entries.filter((e) => !(e.listId === listId && e.done)) }),
+        duplicateEntry: (id, to = 'here') => {
+          const e = get().entries.find((x) => x.id === id);
+          if (!e) return;
+          const now = Date.now();
+          const at = (x: ListItem) => x.order ?? x.createdAt;
+          const mine = exercisesOf(get().entries, e.listId);
+          const next = mine[mine.findIndex((x) => x.id === id) + 1];
+          const { done: _d, doneAt: _a, home: _h, swap: _s, restockedAt: _r, ...kept } = e;
+          const copy = (order: number, chapter = kept.chapter): ListItem => ({ ...kept, id: uid(), chapter, done: false, createdAt: now, updatedAt: now, order });
+          const last = Math.max(...mine.map(at));
+          const copies = to === 'here' ? [copy(next ? (at(e) + at(next)) / 2 : at(e) + 1)] : to.map((chapter, i) => copy(last + 1 + i, chapter));
+          set({ entries: [...get().entries, ...copies] });
+        },
+        arrange: (listId, sections) => {
+          const now = Date.now();
+          const places = placesOf(sections);
+          const entries = get().entries.map((e) => {
+            const p = places.get(e.id);
+            return !p || (e.order === p.order && e.chapter === p.chapter) ? e : { ...e, order: p.order, chapter: p.chapter, updatedAt: now };
+          });
+          const names = sections.map((x) => x.key).filter(Boolean);
+          set({ entries });
+          if (names.length) patchList(listId, (l) => ({ chapters: names.map((name, order) => ({ ...l.chapters?.find((c) => c.name === name), name, order })) }));
+        },
+        addRoutine: (name, template) => {
+          const id = uid();
+          const now = Date.now();
+          const t = TEMPLATES.find((x) => x.id === template);
+          const { chapters, items } = t ? fromTemplate(t, isFr) : { chapters: undefined, items: [] };
+          const entries = items.map((i, k): ListItem => ({ ...i, id: uid(), listId: id, done: false, createdAt: now, updatedAt: now, order: k + 1 }));
+          set({ lists: [...get().lists, { ...newList(id, name.trim(), 'workout'), ...(chapters ? { chapters } : {}) }], entries: [...get().entries, ...entries] });
+          return id;
+        },
+        duplicateRoutine: (from) => {
+          const { lists, entries } = get();
+          const list = lists.find((l) => l.id === from);
+          if (!list) return undefined;
+          const id = uid();
+          const now = Date.now();
+          const copies = exercisesOf(entries, from).map((e, k): ListItem => ({ ...e, id: uid(), listId: id, createdAt: now, updatedAt: now, order: k + 1 }));
+          const copy: List = { ...newList(id, copyName(list.name, lists.map((l) => l.name), 80), 'workout'), chapters: list.chapters };
+          set({ lists: [...lists, copy], entries: [...entries, ...copies] });
+          return id;
+        },
+        addExercise: (listId, text, ex, chapter) => {
+          if (!text.trim()) return;
+          const now = Date.now();
+          const order = nextOrder(get().entries.filter((e) => e.listId === listId));
+          const entry: ListItem = { id: uid(), listId, text: text.trim(), done: false, createdAt: now, updatedAt: now, order, ex, ...(chapter ? { chapter } : {}) };
+          set({ entries: [...get().entries, entry] });
+        },
+        setDays: (listId, days) => patchList(listId, () => ({ days: days.length ? [...days].sort() : undefined })),
+        saveBlock: (listId, original, f) => {
+          const list = get().lists.find((l) => l.id === listId);
+          const name = cleanChapter(f.name);
+          if (!list || !name) return '';
+          const now = Date.now();
+          const items = exercisesOf(get().entries, listId);
+          // Every block gets its place, so a new one goes last and the others stay put.
+          let chapters: Chapter[] | undefined = blockList(list.chapters, items).map((c, order) => ({ ...c, order }));
+          let moved: string[] = [];
+          if (original && original !== name) {
+            const r = renameChapter(chapters, items as unknown as Parameters<typeof renameChapter>[1], original, name);
+            chapters = r.chapters;
+            moved = r.stepIds;
+          }
+          const order = chapters?.find((c) => c.name === name)?.order ?? chapters?.length ?? 0;
+          chapters = saveChapter(chapters, name, { order, rounds: f.rounds });
+          patchList(listId, () => ({ chapters }));
+          if (moved.length) set({ entries: get().entries.map((e) => (moved.includes(e.id) ? { ...e, chapter: name, updatedAt: now } : e)) });
+          return name;
+        },
+        deleteBlock: (listId, name) => {
+          patchList(listId, (l) => ({ chapters: removeChapter(l.chapters, name) }));
+          set({ entries: get().entries.filter((e) => !(e.listId === listId && !e.session && e.chapter === name)) });
+        },
+        duplicateBlock: (listId, name) => {
+          const list = get().lists.find((l) => l.id === listId);
+          if (!list) return;
+          const items = exercisesOf(get().entries, listId);
+          const blocks = blockList(list.chapters, items);
+          const i = blocks.findIndex((b) => b.name === name);
+          if (i < 0) return;
+          const now = Date.now();
+          const to = copyName(name, blocks.map((b) => b.name));
+          const first = nextOrder(get().entries.filter((e) => e.listId === listId));
+          const copies = items.filter((e) => e.chapter === name).map((e, k): ListItem => ({ ...e, id: uid(), chapter: to, createdAt: now, updatedAt: now, order: first + k }));
+          patchList(listId, () => ({ chapters: [...blocks.slice(0, i + 1), { ...blocks[i], name: to }, ...blocks.slice(i + 1)].map((c, order) => ({ ...c, order })) }));
+          set({ entries: [...get().entries, ...copies] });
+        },
+        saveSession: (listId, session) => {
+          const id = uid();
+          const now = Date.now();
+          const weights = new Map(newWeights(session, exercisesOf(get().entries, listId)).map((w) => [w.id, w.ex]));
+          const entry: ListItem = { id, listId, text: '', done: true, doneAt: now, createdAt: now, updatedAt: now, session };
+          set({ entries: [...get().entries.map((e) => (weights.has(e.id) ? { ...e, ex: weights.get(e.id), updatedAt: now } : e)), entry] });
+          return id;
+        },
+        clearDone: (listId) => set({ entries: get().entries.filter((e) => !(e.listId === listId && e.done && !e.session)) }),
         addStockItem: (itemId, name, chosen) => {
           const item = useStore.getState().items.find((i) => i.id === itemId);
           const kind = listKindFor(item ? typeOf(item) : 'other');

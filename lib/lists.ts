@@ -2,13 +2,19 @@
 // Every entry is its own synced record, so two people editing different
 // entries never overwrite each other.
 
-export type ListKind = 'groceries' | 'pharmacy' | 'todo' | 'custom';
+import type { Chapter } from './goals';
+import type { Exercise, Session } from './workout';
+
+export type ListKind = 'groceries' | 'pharmacy' | 'todo' | 'custom' | 'workout';
 
 export type List = {
   id: string;
   name: string;
   kind: ListKind;
   icon?: string;
+  /** Workouts: the blocks (warm-up, strength…), and the week days it is planned for (0 = Sunday). */
+  chapters?: Chapter[];
+  days?: number[];
   createdAt: number;
   updatedAt: number;
   order?: number;
@@ -37,6 +43,11 @@ export type ListItem = {
   itemId?: string;
   /** When its quantity went into the stock, so it is offered only once. */
   restockedAt?: number;
+  /** Workouts: the block it is in, and what it asks for. */
+  chapter?: string;
+  ex?: Exercise;
+  /** Workouts: not an exercise but a finished session. */
+  session?: Session;
   createdAt: number;
   updatedAt: number;
   order?: number;
@@ -152,7 +163,7 @@ export const nextOrder = (all: Ordered[]) => all.reduce((max, x) => Math.max(max
 
 /** Entries of one list: to buy and at home, in manual order, then the ticked ones, latest first. */
 export function splitEntries(all: ListItem[], listId: string): { open: ListItem[]; home: ListItem[]; done: ListItem[] } {
-  const mine = all.filter((e) => e.listId === listId);
+  const mine = all.filter((e) => e.listId === listId && !e.session);
   return {
     open: mine.filter((e) => !e.done && !e.home).sort(byOrder),
     home: mine.filter((e) => !e.done && e.home).sort(byOrder),

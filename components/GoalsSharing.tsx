@@ -8,7 +8,7 @@ import type { Goal } from '@/lib/goals';
 import { useGoals } from '@/lib/goalsStore';
 import { tcircle, tgs } from '@/lib/i18n';
 
-const manage = () => router.push('/settings' as Href);
+const manage = () => router.push('/settings/circle' as Href);
 
 /** In a goal's ⋯ card (my own goals only): share it, and who then sees it. Saved at once. */
 export function GoalSharing({ goal }: { goal: Goal }) {

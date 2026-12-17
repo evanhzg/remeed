@@ -6,7 +6,7 @@ import { AddSteps } from '@/components/GoalsAddSteps';
 import { GoalSharing } from '@/components/GoalsSharing';
 import { GoalShareSheet } from '@/components/GoalsShareSheet';
 import { Prop3D } from '@/components/Prop3D';
-import { AccentDot, AccentPicker, fmtDay, PriorityMark, PriorityPicker, ProgressBar } from '@/components/GoalsBits';
+import { AccentDot, AccentPicker, fmtDay, PriorityMark, PriorityPicker, ProgressBar, Sheet } from '@/components/GoalsBits';
 import { GroupedSteps } from '@/components/GoalsGroups';
 import { PeopleLegend, PersonColorsProvider, useOwnPersonColors } from '@/components/PersonColors';
 import { DateField } from '@/components/Reminders';
@@ -73,7 +73,9 @@ export default function GoalScreen() {
 
       <GoalShareSheet goal={goal} open={sharing} onClose={() => setSharing(false)} />
 
-      {editing && <GoalEditor goal={goal} onClose={() => setEditing(false)} />}
+      <Sheet open={editing} title={goal.title} onClose={() => setEditing(false)} testID="goal-sheet">
+        {editing && <GoalEditor goal={goal} onClose={() => setEditing(false)} />}
+      </Sheet>
 
       {goal.archived ? (
         <Button variant="soft" icon="refresh" label={tg.unarchive} onPress={() => useGoals.getState().archiveGoal(goal.id, false)} style={{ alignSelf: 'flex-start' }} />
@@ -119,7 +121,7 @@ function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void }) {
     onClose();
   };
   return (
-    <Card style={{ gap: space.lg }}>
+    <View style={{ gap: space.lg }}>
       <Row>
         <Field label={tg.title} value={title} onChangeText={setTitle} />
       </Row>
@@ -160,6 +162,6 @@ function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void }) {
         />
       </Row>
       <SaveBar inline icon="checkmark" onSave={save} disabled={!title.trim() || !dirty} />
-    </Card>
+    </View>
   );
 }

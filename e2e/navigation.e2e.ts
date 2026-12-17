@@ -99,7 +99,7 @@ test('a gear opens the settings, which keep the tab bar', async ({ page }) => {
   // The header stays put while the page scrolls.
   const back = button(page, 'Retour');
   const before = await back.boundingBox();
-  await page.getByText('Effacer toutes les données').scrollIntoViewIfNeeded();
+  await page.getByTestId('settings-about').scrollIntoViewIfNeeded();
   expect((await back.boundingBox())?.y).toBe(before?.y);
 
   // A tab closes the pushed screen.

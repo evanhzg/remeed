@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { fmtDay, ProgressBar, Sheet } from '@/components/GoalsBits';
 import { DateField } from '@/components/Reminders';
 import { Body, Button, Field, Icon, Mono, Muted, Row, SaveBar, usePalette } from '@/components/ui';
@@ -7,10 +7,10 @@ import { font, size, space } from '@/constants/theme';
 import { foldKey, useChapterFold } from '@/lib/chapterFold';
 import { type Accent, cleanChapter, type Goal, isDay, MAX_CHAPTER, type StepGroup } from '@/lib/goals';
 import { useGoals } from '@/lib/goalsStore';
-import { tgc, tgd } from '@/lib/i18n';
+import { tgc, tgd, tst } from '@/lib/i18n';
 
 /** A chapter's collapsible header: chevron, name, due day (tinted when late), progress, n/m. */
-export function ChapterHeader({ group, folded, onToggle, onEdit, accent, today }: { group: StepGroup; folded: boolean; onToggle: () => void; onEdit?: () => void; accent?: Accent; today: string }) {
+export function ChapterHeader({ group, n, folded, onToggle, onEdit, accent, today }: { group: StepGroup; n?: number; folded: boolean; onToggle: () => void; onEdit?: () => void; accent?: Accent; today: string }) {
   const c = usePalette();
   const name = group.key || tgc.noChapter;
   const late = !!group.due && group.due < today && group.progress < 1;
@@ -27,6 +27,7 @@ export function ChapterHeader({ group, folded, onToggle, onEdit, accent, today }
           <Icon name={folded ? 'chevron-forward' : 'chevron-down'} size={18} color={c.muted} />
           <View style={{ flex: 1, gap: 2 }}>
             <Body numberOfLines={1} style={{ fontFamily: font.textMedium }}>
+              {n ? <Text style={{ color: c.accentText, fontFamily: font.monoMedium, fontSize: 15 }}>{`${n}  `}</Text> : null}
               {name}
             </Body>
             {group.due ? (
@@ -60,7 +61,7 @@ function ChapterForm({ goal, name, siblings, onClose }: { goal: Goal; name: stri
   const taken = !!clean && clean !== name && siblings.includes(clean);
   const changed = clean !== name || (due || undefined) !== meta?.due;
   const at = name ? siblings.indexOf(name) : -1;
-  const { saveChapter, deleteChapter, moveChapter } = useGoals.getState();
+  const { saveChapter, deleteChapter, duplicateChapter, moveChapter } = useGoals.getState();
   const save = () => {
     if (!clean || taken || !changed) return;
     saveChapter(goal.id, name, { name: clean, due: isDay(due) ? due : undefined });
@@ -81,6 +82,19 @@ function ChapterForm({ goal, name, siblings, onClose }: { goal: Goal; name: stri
           <Button compact variant="soft" icon="arrow-up" label={tgd.up} disabled={at <= 0} onPress={() => moveChapter(goal.id, name, -1)} />
           <Button compact variant="soft" icon="arrow-down" label={tgd.down} disabled={at >= siblings.length - 1} onPress={() => moveChapter(goal.id, name, 1)} />
         </Row>
+      )}
+      {name && (
+        <Button
+          compact
+          variant="soft"
+          icon="copy-outline"
+          label={tst.duplicateChapter}
+          onPress={() => {
+            onClose();
+            duplicateChapter(goal.id, name);
+          }}
+          style={{ alignSelf: 'flex-start' }}
+        />
       )}
       <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm }}>
         {name ? (

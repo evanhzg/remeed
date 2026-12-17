@@ -4,11 +4,12 @@ import { AccentDot, PriorityMark, ProgressBar, whenLabel } from '@/components/Go
 import { CheckBox, StepControl } from '@/components/GoalsStepRow';
 import { PeopleLegend, PersonColorsProvider, usePersonColors } from '@/components/PersonColors';
 import { Body, Button, Card, Eyebrow, Mono, Muted, Row, usePalette } from '@/components/ui';
-import { space } from '@/constants/theme';
+import { font, space } from '@/constants/theme';
 import { attribute } from '@/lib/attribution';
 import { canWrite, type Share, threadKey, threadPath } from '@/lib/circle';
-import { type Goal, goalProgress, isStepDone, localDay, sortGoals, type Step, stepsOf, withDone } from '@/lib/goals';
-import { tcircle, tgs } from '@/lib/i18n';
+import { type Goal, goalProgress, groupSteps, isStepDone, localDay, sortGoals, type Step, stepsOf, withDone } from '@/lib/goals';
+import { tcircle, tgc, tgs } from '@/lib/i18n';
+import { numberOf } from '@/lib/outline';
 
 type Props = { owner: string; me: string; share: Share; goals: Goal[]; steps: Step[]; write: (store: string, id: string, value: Record<string, unknown>) => Promise<void> };
 
@@ -57,18 +58,23 @@ function SharedGoal({ owner, me, goal: g, steps: own, editor, today, act }: { ow
       <ProgressBar value={goalProgress(own)} accent={g.accent} segments={colors.bar(own)} />
       <PeopleLegend value={colors} />
       <PersonColorsProvider value={colors}>
-        {own.map((s) => (
+        {groupSteps(own, g.groupBy === 'chapter' ? 'chapter' : 'all', today, g.chapters).map((group, gi) => (
+        <View key={group.key || '_'}>
+        {g.groupBy === 'chapter' && <Body style={{ fontFamily: font.textMedium, paddingTop: space.sm }}>{group.key ? `${gi + 1}  ${group.key}` : tgc.noChapter}</Body>}
+        {group.steps.map((s, i) => (
           <View key={s.id} style={{ gap: space.xs, paddingVertical: space.xs, borderBottomWidth: 1, borderBottomColor: c.line }}>
             <Row style={{ gap: space.sm }}>
               {s.kind === 'check' && <CheckBox step={s} accent={g.accent} readOnly={!editor} onPatch={(p) => act(s, p)} />}
               <View style={{ flex: 1 }}>
-                <Body style={isStepDone(s) && { color: c.muted, textDecorationLine: 'line-through' }}>{s.title}</Body>
+                <Body style={isStepDone(s) && { color: c.muted, textDecorationLine: 'line-through' }}>{`${numberOf(g.groupBy === 'chapter' && group.key ? gi : undefined, i)}  ${s.title}`}</Body>
                 {s.due && !isStepDone(s) ? <Mono style={{ fontSize: 12, color: c.muted }}>{whenLabel(s, today)}</Mono> : null}
                 {s.kind === 'slider' && s.stops ? <Mono style={{ fontSize: 12, color: c.muted }}>{s.stops[Math.min(s.stop ?? 0, s.stops.length - 1)]}</Mono> : null}
               </View>
             </Row>
             <StepControl step={s} accent={g.accent} readOnly={!editor} onPatch={(p) => act(s, p)} />
           </View>
+        ))}
+        </View>
         ))}
       </PersonColorsProvider>
     </View>
