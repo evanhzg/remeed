@@ -129,6 +129,9 @@ test.describe('doing it', () => {
     // Left and come back to: the rest went on meanwhile.
     await button(page, 'Retour').tap();
     await button(page, 'Reprendre plus tard').tap();
+    // Back on the routine first: a page opened while the browser still goes back would be undone by it.
+    await expect(page.getByRole('heading', { name: 'Jambes' })).toBeVisible();
+    await expect(page).toHaveURL(/\/lists\/w$/);
     await page.goto('./');
     await expect(page.getByTestId('today-workouts')).toContainText('Séance en cours');
     await page.clock.fastForward(30_000);
