@@ -9,11 +9,10 @@ const seed = (page: Page, care: Care, tracks: object[] = []) =>
       localStorage.setItem('remeed-care', JSON.stringify({ state: { care: c, tracks: t }, version: 0 }));
     }
   }, [care, tracks] as const);
-const daysAgo = (n: number, h = 9) => {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  d.setHours(h, 0, 0, 0);
-  return d.toISOString();
+// The page runs in Paris: count days there, not in the runner's zone (UTC on CI, a day behind after 23:00).
+const daysAgo = (n: number) => {
+  const [y, m, d] = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }).split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d - n, 8)).toISOString(); // 9:00 or 10:00 in Paris
 };
 const check = (n: number, values: Record<string, number>, note?: string) => ({ id: `k${n}`, kind: 'check', at: daysAgo(n), values, note });
 const MIND: Care = { conditions: ['depression'], measures: ['mood', 'energy', 'sleep'], custom: [] };
