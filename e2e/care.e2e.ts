@@ -58,6 +58,7 @@ test('choosing conditions shapes the app: no diabetes, nothing about glucose', a
   await field(page, 'Un mot sur la journée').fill('Orage');
   await button(page, 'Enregistrer').tap();
   await expect(page.getByTestId('care-today')).toContainText('Mal de tête 6 / 10');
+  await expect(page).toHaveURL(/\/$/); // going back, unfinished, would cancel the next address
   // The evening reminder has nothing left to ask.
   await page.goto('plan');
   await expect(page.getByTestId('reminder-row').filter({ hasText: 'Faire le point' })).toContainText("Fait aujourd'hui");

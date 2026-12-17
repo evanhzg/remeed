@@ -9,6 +9,7 @@ import { NavPicker, TopicsPicker } from '@/components/NavPicker';
 import { NAV_META } from '@/components/navMeta';
 import { ColorSwatches } from '@/components/PersonColors';
 import { PushCard } from '@/components/PushCard';
+import { QuietHours } from '@/components/QuietHours';
 import { SensorCard } from '@/components/SensorCard';
 import { SyncCard } from '@/components/SyncCard';
 import { TodaySettings } from '@/components/TodaySettings';
@@ -51,7 +52,12 @@ export const SECTION: Record<Section, () => ReactNode> = {
   look: () => <Look />,
   today: () => <TodaySettings />,
   nav: () => <Navigation />,
-  push: () => <PushCard />,
+  push: () => (
+    <>
+      <PushCard />
+      <QuietHours />
+    </>
+  ),
   widget: () => <WidgetCard />,
   install: () => <Install />,
   circle: () => (

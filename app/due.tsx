@@ -1,0 +1,123 @@
+import { type Href, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { markDone, reminderIcon, reminderTitle } from '@/components/Reminders';
+import { Body, Button, Card, Display, Eyebrow, Icon, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
+import { radius, space } from '@/constants/theme';
+import { useDiabetes } from '@/lib/diabetesStore';
+import { dayKey } from '@/lib/diabetes';
+import { t } from '@/lib/i18n';
+import { LATER, notThisTime, ringLater, waiting } from '@/lib/insist';
+import { tin } from '@/lib/insistText';
+import { isSubscribed } from '@/lib/push';
+import { resolve } from '@/lib/reminders';
+import { useReminders } from '@/lib/remindersStore';
+import { useStore } from '@/lib/store';
+import { syncNow, useSync } from '@/lib/sync';
+import { useToast } from '@/lib/toast';
+import { usePump } from '@/lib/usePump';
+
+const close = () => (router.canGoBack() ? router.back() : router.replace('/' as Href));
+
+/** Opened by a reminder that rings: done, later, or not this time. */
+export default function Due() {
+  const c = usePalette();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const r = useReminders((s) => s.reminders.find((x) => x.id === id));
+  const items = useStore((s) => s.items);
+  const entries = useDiabetes((s) => s.entries);
+  const pump = usePump();
+  const signedIn = useSync((s) => s.status !== 'off');
+  const [rings, setRings] = useState(true);
+  useEffect(() => {
+    isSubscribed().then(setRings, () => setRings(false));
+  }, []);
+
+  const now = Date.now();
+  const o = r ? waiting(r, now, entries) : null;
+  if (!r || !o) {
+    return (
+      <Screen>
+        <PageHeader title={tin.heading} onClose={close} />
+        <Card style={{ gap: space.md }}>
+          <Body>{r ? tin.answered : tin.gone}</Body>
+          <Button icon="sunny-outline" label={tin.back} onPress={() => router.replace('/' as Href)} />
+        </Card>
+      </Screen>
+    );
+  }
+
+  const late = o.day !== dayKey(new Date(now));
+  const shown = resolve(r, { now: o.at, items, entries, pump });
+  const { update } = useReminders.getState();
+  const answer = (patch: ReturnType<typeof notThisTime>) => {
+    update(r.id, patch);
+    // The server rings it: it must know before this screen is put away.
+    void syncNow();
+  };
+  const done = () => {
+    // Past midnight it answers yesterday's ring, not tonight's.
+    if (r.kind === 'basal') return router.replace('/log?insulin=basal' as Href);
+    if (r.kind === 'check') return router.replace('/log' as Href);
+    close();
+    markDone(r, late ? o.at : undefined);
+    void syncNow();
+  };
+
+  return (
+    <Screen>
+      <PageHeader title={tin.heading} onClose={close} />
+      <Card testID="due" style={{ gap: space.lg }}>
+        <Row style={{ gap: space.md }}>
+          <View style={{ width: 52, height: 52, borderRadius: radius.pill, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name={reminderIcon(r)} size={26} color={c.accentText} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Display style={{ fontSize: 24, lineHeight: 30 }}>{reminderTitle({ ...shown, state: 'done' })}</Display>
+            <Muted>{late ? tin.yesterday(r.time!) : tin.due(r.time!)}</Muted>
+          </View>
+        </Row>
+        <Button icon="checkmark" label={r.kind === 'basal' ? tin.logDose : r.kind === 'check' ? tin.logGlucose : t.markDone} onPress={done} />
+      </Card>
+
+      <Card style={{ gap: space.md }}>
+        <Eyebrow>{tin.late}</Eyebrow>
+        <Row style={{ gap: space.sm }}>
+          {LATER.map((m) => (
+            <Button
+              key={m}
+              variant="soft"
+              label={tin.minutes(m)}
+              style={{ flex: 1 }}
+              onPress={() => {
+                const at = new Date(now + m * 60_000);
+                answer(ringLater(o, m, now));
+                useToast.getState().show({ text: tin.ringsAt(`${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`), action: tin.undo, onUndo: () => answer({ later: r.later }) });
+                close();
+              }}
+            />
+          ))}
+        </Row>
+        {!signedIn || !rings ? (
+          <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+            <Muted style={{ fontSize: 13, flexShrink: 1 }}>{tin.noPush}</Muted>
+            <Button compact variant="ghost" label={tin.turnOn} onPress={() => router.push('/settings/push' as Href)} />
+          </Row>
+        ) : null}
+      </Card>
+
+      <View style={{ gap: space.xs, alignItems: 'center' }}>
+        <Button
+          variant="ghost"
+          label={tin.skip}
+          onPress={() => {
+            answer(notThisTime(o));
+            useToast.getState().show({ text: tin.skippedToast, action: tin.undo, onUndo: () => answer({ later: r.later }) });
+            close();
+          }}
+        />
+        <Muted style={{ fontSize: 13, textAlign: 'center' }}>{tin.skipHint}</Muted>
+      </View>
+    </Screen>
+  );
+}

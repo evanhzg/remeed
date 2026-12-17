@@ -33,10 +33,10 @@ export function completeReminder(r: Reminder, now = Date.now()): Completed {
   };
 }
 
-/** "Pas encore pris": a routine done today goes back to due, and its stock move is deleted. */
+/** "Pas encore pris": a routine done (or skipped) today goes back to due, and its stock move is deleted. */
 export function uncompleteReminder(r: Reminder, now = Date.now()): boolean {
   const at = consumes(r) ? occurrenceOf(r, now) : null;
   if (at !== null) useStore.getState().unconsume({ reminderId: r.id, occurrence: occurrenceKey(at) });
-  useReminders.getState().update(r.id, { lastDone: undefined });
+  useReminders.getState().update(r.id, { lastDone: undefined, later: undefined });
   return true;
 }

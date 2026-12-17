@@ -185,6 +185,21 @@ describe('messagePushes', () => {
     expect(out).toEqual([]);
   });
 
+  it('holds messages during quiet hours, then gives them together', () => {
+    const follows = [{ user_id: O, owner_id: O, thread: 'reminder:r1' }];
+    const t = (iso: string) => Date.parse(`2026-12-16T${iso}Z`);
+    const quiet = (on: boolean) => ({ [O]: { on, start: t('00:00:00'), end: t('07:00:00') } });
+    const night = [msg({ id: 'a', created_at: '2026-12-16T01:00:00Z' }), msg({ id: 'b', created_at: '2026-12-16T06:55:00Z' })];
+    expect(messagePushes({ ...base, now: t('06:56:00'), messages: night, follows, quiet: quiet(true) })).toEqual([]);
+    const morning = messagePushes({ ...base, now: t('07:01:00'), messages: [...night, msg({ id: 'c', created_at: '2026-12-16T07:00:30Z' })], follows, quiet: quiet(false) });
+    expect(morning.map((m) => [m.push.key, m.push.title])).toEqual([
+      ['msg:c', 'Ana · Dentiste'],
+      [`msgs:${t('07:00:00')}`, '2 nouveaux messages'],
+    ]);
+    expect(messagePushes({ ...base, now: t('07:01:00'), messages: night.slice(0, 1), follows, quiet: quiet(false) }).map((m) => m.push.key)).toEqual(['msg:a']);
+    expect(messagePushes({ ...base, now: t('07:16:00'), messages: night, follows, quiet: quiet(false) })).toEqual([]);
+  });
+
   it('rings a note at its time for the author, even alone, and for followers', () => {
     const note = msg({ id: 'n1', author_id: O, created_at: '2026-12-15T08:00:00Z', remind_at: '2026-12-16T09:55:00Z' });
     const alone = messagePushes({ ...base, messages: [note], follows: [] });

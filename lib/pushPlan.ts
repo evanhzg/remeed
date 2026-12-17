@@ -11,6 +11,8 @@ import { type Goal, type Step, stepsToRemind } from './goals';
 import { typeOf } from './itemTypes';
 import { listKindFor } from './lists';
 import { usesPump } from './pump';
+import { alerting, ringing, scopeOf, waiting } from './insist';
+import { type AlertPrefs, quietAt } from './quiet';
 import { CHECK_IN, hasAt, isRoutine, type Reminder, resolveAll } from './reminders';
 import { lowStock, openDue, rxDue } from './upcoming';
 
@@ -32,6 +34,8 @@ export type PushInput = {
   /** Goals and their steps: a step with its reminder on rings on its due day. */
   goals?: Goal[];
   steps?: Step[];
+  /** The account's own quiet hours (settings/alerts). What can wait is left out until they end. */
+  alerts?: AlertPrefs | null;
 };
 
 const HOUR = 3_600_000;
@@ -67,6 +71,9 @@ const TEXT = {
   fr: {
     basal: (pump: boolean) => (pump ? 'Insuline basale' : 'Insuline lente'),
     basalBody: (time: string) => `Pas encore notée aujourd'hui (${time}).`,
+    again: (time: string) => `Toujours pas noté (prévu à ${time}).`,
+    late: (name: string) => `${name} : toujours pas noté`,
+    lateBody: (title: string, time: string) => `${title}, prévu à ${time}. Un message ou un appel ?`,
     check: 'Pensez à mesurer votre glycémie.',
     dated: "Prévu aujourd'hui. Rappel, pas un avis médical.",
     change: (name: string) => `Changer : ${NAMES_FR[name] ?? name}`,
@@ -93,6 +100,9 @@ const TEXT = {
   en: {
     basal: (_pump: boolean) => 'Basal insulin',
     basalBody: (time: string) => `Not logged yet today (${time}).`,
+    again: (time: string) => `Still not marked done (due at ${time}).`,
+    late: (name: string) => `${name}: still not marked done`,
+    lateBody: (title: string, time: string) => `${title}, due at ${time}. A message or a call?`,
     check: 'Time to check your glucose.',
     dated: 'Due today. Reminder, not medical advice.',
     change: (name: string) => `Change: ${name}`,
@@ -118,11 +128,48 @@ const TEXT = {
   },
 };
 
+/** Timestamps moved to the wall clock of `tz`, where the shared reminder logic reads its hours. */
+const wallClock = (tz: string) => {
+  const shift = (t: number) => t + offsetMs(tz, t);
+  const shiftIso = (iso?: string) => (iso ? new Date(shift(Date.parse(iso))).toISOString() : iso);
+  const reminder = (r: Reminder): Reminder => ({
+    ...r,
+    lastDone: shiftIso(r.lastDone),
+    at: shiftIso(r.at),
+    ...(r.later ? { later: { ...r.later, until: shiftIso(r.later.until) } } : {}),
+  });
+  return { shift, shiftIso, reminder };
+};
+
+/**
+ * Who to tell that a reminder stays undone, and of which one: the relatives chosen on it, once the
+ * follow-ups went unanswered. Once per ring. The push function checks that each is still in the
+ * circle and that this is shared with them (`scope`).
+ */
+export function planAlerts(input: Pick<PushInput, 'now' | 'tz' | 'reminders' | 'entries' | 'carelink'>): { to: string[]; scope: PushCategory; reminder: Reminder; key: string }[] {
+  const { shift, shiftIso, reminder } = wallClock(input.tz);
+  const now = shift(input.now);
+  const entries = input.entries.map((e) => ({ ...e, at: shiftIso(e.at)! }));
+  const out: ReturnType<typeof planAlerts> = [];
+  for (const raw of input.reminders) {
+    const r = reminder(raw);
+    const o = waiting(r, now, entries);
+    if (o && alerting(r, o, now)) out.push({ to: [...new Set(r.alert)], scope: scopeOf(r), reminder: raw, key: `undone:${r.id}:${o.day}` });
+  }
+  return out;
+}
+
+/** The alert as a relative reads it. */
+export function alertPush(a: ReturnType<typeof planAlerts>[number], owner: { id: string; name: string }, lang: 'fr' | 'en', pump: boolean): Push {
+  const tx = TEXT[lang] ?? TEXT.fr;
+  const title = a.reminder.kind === 'basal' ? tx.basal(pump) : a.reminder.title;
+  return { key: `circle:${owner.id}:${a.key}`, title: tx.late(owner.name), body: tx.lateBody(title, a.reminder.time!), url: `${BASE}circle/${owner.id}` };
+}
+
 export function planPushes(input: PushInput): Push[] {
   const { tz } = input;
   const tx = TEXT[input.lang] ?? TEXT.fr;
-  const shift = (t: number) => t + offsetMs(tz, t);
-  const shiftIso = (iso?: string) => (iso ? new Date(shift(Date.parse(iso))).toISOString() : iso);
+  const { shift, shiftIso, reminder } = wallClock(tz);
   const now = shift(input.now);
 
   const entries = input.entries.map((e) => ({ ...e, at: shiftIso(e.at)! }));
@@ -133,26 +180,35 @@ export function planPushes(input: PushInput): Push[] {
   }));
   const reminders = input.reminders
     .filter((r) => r.kind !== 'change' || items.some((i) => i.id === r.itemId))
-    .map((r) => ({ ...r, lastDone: shiftIso(r.lastDone), at: shiftIso(r.at) }));
+    .map(reminder);
   const rawAt = new Map(input.reminders.map((r) => [r.id, r.at ?? '']));
 
   const out: Push[] = [];
   const hour = new Date(now).getHours();
+  const calm = !!quietAt(input.alerts, now)?.on;
 
   for (const r of resolveAll(reminders, { now, items, entries })) {
     if (r.dueAt === null) continue;
     if (isRoutine(r)) {
-      // Rings once its time has passed and it isn't done; a late cron run still sends within 3 h.
-      if (r.state !== 'overdue' || now - r.dueAt > 3 * HOUR) continue;
-      const key = `${r.id}:${dayKey(new Date(r.dueAt))}`;
-      if (r.kind === 'basal') out.push({ key, title: tx.basal(usesPump(input)), body: tx.basalBody(r.time!), url: `${BASE}log?insulin=basal`, category: 'diabetes' });
-      else if (r.kind === 'check') out.push({ key, title: r.title, body: tx.check, url: `${BASE}log`, category: 'diabetes' });
-      // The check-in is the person's own affair: no category, so the circle never gets it.
-      else if (r.preset === CHECK_IN) out.push({ key, title: r.title, body: r.time!, url: `${BASE}check` });
-      else out.push({ key, title: r.title, body: r.time!, url: BASE, category: 'reminders' });
+      // Rings once its time has passed and it isn't done (a late cron run still sends within 3 h),
+      // then again if it insists or was put off.
+      const o = waiting(r, now, entries);
+      const ring = o && ringing(r, o, now);
+      if (!ring) continue;
+      const { key, again } = ring;
+      const title = r.kind === 'basal' ? tx.basal(usesPump(input)) : r.title;
+      // The question "done, or later?" comes with the reminders that insist.
+      const ask = (url: string) => (r.insist || again ? `${BASE}?due=${encodeURIComponent(r.id)}&day=${o.day}` : url);
+      // Asking again is between the app and the person: no category, so the circle never gets it.
+      if (again) out.push({ key, title, body: tx.again(r.time!), url: r.preset === CHECK_IN ? `${BASE}check` : ask('') });
+      else if (r.kind === 'basal') out.push({ key, title, body: tx.basalBody(r.time!), url: ask(`${BASE}log?insulin=basal`), category: 'diabetes' });
+      else if (r.kind === 'check') out.push({ key, title, body: tx.check, url: ask(`${BASE}log`), category: 'diabetes' });
+      // The check-in is the person's own affair: no category either.
+      else if (r.preset === CHECK_IN) out.push({ key, title, body: r.time!, url: `${BASE}check` });
+      else out.push({ key, title, body: r.time!, url: ask(BASE), category: 'reminders' });
     } else if (r.kind === 'change') {
       const title = tx.change(r.title);
-      if (r.state === 'overdue' && now - r.dueAt <= 12 * HOUR) out.push({ key: `${r.id}:${r.dueAt}`, title, body: tx.changeNow, url: `${BASE}stock`, category: 'reminders' });
+      if (r.state === 'overdue' && now - r.dueAt <= 12 * HOUR && !calm) out.push({ key: `${r.id}:${r.dueAt}`, title, body: tx.changeNow, url: `${BASE}stock`, category: 'reminders' });
       else if (r.state === 'soon' && hour >= 20) out.push({ key: `${r.id}:eve:${r.dueAt}`, title, body: tx.changeTomorrow, url: `${BASE}stock`, category: 'reminders' });
     } else if (hasAt(r)) {
       // A timed appointment: the evening before (from 18:00), then 2 h ahead. Once each.
@@ -167,14 +223,14 @@ export function planPushes(input: PushInput): Push[] {
         const lead = left >= 105 * 60_000 ? tx.in2h : tx.inMin(Math.max(1, Math.round(left / 60_000)));
         out.push({ key: `${r.id}:2h:${rawAt.get(r.id)}`, title: `${lead} · ${who}`, body, url, category: 'reminders' });
       }
-    } else if (r.state === 'today' && hour >= 9) {
+    } else if (r.state === 'today' && hour >= 9 && !calm) {
       // Dated reminders (follow-ups, custom dates): once, in the morning of the day.
       out.push({ key: `${r.id}:${r.nextDue}`, title: r.title, body: tx.dated, url: `${BASE}plan`, category: 'reminders' });
     }
   }
 
   // Stock, prescriptions and open insulin: daytime only, one push per episode.
-  if (hour >= 9 && hour < 21) {
+  if (hour >= 9 && hour < 21 && !calm) {
     for (const raw of input.items) {
       const item = { ...raw, details: raw.details?.openedAt ? { ...raw.details, openedAt: shift(raw.details.openedAt) } : raw.details };
       const name = tx.name(item.name);
@@ -203,7 +259,7 @@ export function planPushes(input: PushInput): Push[] {
   // Goal steps due today with their reminder on: once, between 9:00 and 21:00
   // (never at night). Private to the account: no category, so the circle
   // never gets them.
-  if (hour >= 9 && hour < 21 && input.steps?.length) {
+  if (hour >= 9 && hour < 21 && !calm && input.steps?.length) {
     const today = dayKey(new Date(now));
     const goals = input.goals ?? [];
     for (const st of stepsToRemind(goals, input.steps, today)) {

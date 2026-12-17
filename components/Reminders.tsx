@@ -8,6 +8,7 @@ import type { Level } from '@/lib/predict';
 import { clock } from '@/components/diabetes';
 import { completeReminder, uncompleteReminder } from '@/lib/consumeActions';
 import { basalWords, dateLocale, num, t, tappt, tcs, tl, tName } from '@/lib/i18n';
+import { tin } from '@/lib/insistText';
 import { CHECK_IN, consumes, cycleDays, hasAt, isRoutine, type Reminder, type Resolved } from '@/lib/reminders';
 import { typeOf } from '@/lib/itemTypes';
 import { listKindFor } from '@/lib/lists';
@@ -51,7 +52,9 @@ export function appointmentWhen(r: Resolved): string {
 export function reminderLabel(r: Resolved): string {
   if (hasAt(r)) return appointmentWhen(r);
   if (r.state === 'unscheduled') return t.setLastDate;
+  if (r.skipped) return tin.skipped;
   if (r.state === 'done') return t.doneToday;
+  if (r.laterAt) return tin.again(clock(new Date(r.laterAt).toISOString()));
   if (r.kind === 'change') return t.changeIn(r.days ?? 0);
   if (isRoutine(r) && r.days === 0) return r.time!;
   return t.dueIn(r.days ?? 0);
@@ -73,15 +76,15 @@ export function stateLevel(r: Resolved): Level {
 /**
  * Basal and checks are done by logging; a change by marking the stock item changed.
  * Anything else is done in place: a reminder linked to a stock item (an intake) also takes
- * its dose out of the stock, once, with a toast to undo.
+ * its dose out of the stock, once, with a toast to undo. `at`: the ring it answers, when that isn't today's.
  */
-export function markDone(r: Reminder) {
+export function markDone(r: Reminder, at?: number) {
   if (r.kind === 'basal') return router.push('/log?insulin=basal' as Href);
   if (r.kind === 'check') return router.push('/log' as Href);
   // Done once the check-in is saved (careStore.ts).
   if (r.preset === CHECK_IN) return router.push('/check' as Href);
   if (r.kind === 'change' && r.itemId) return useStore.getState().markChanged(r.itemId);
-  const done = completeReminder(r);
+  const done = completeReminder(r, at);
   const item = done.move && useStore.getState().items.find((i) => i.id === done.move!.itemId);
   if (done.move && item) {
     const empty = item.qty <= 0;
@@ -110,7 +113,11 @@ export function targetListName(item: Item): string {
 }
 
 /** A routine done today and linked to the stock can go back to "not taken yet". */
-export const canUndo = (r: Resolved) => r.state === 'done' && isRoutine(r) && consumes(r);
+export const canUndo = (r: Resolved) => r.state === 'done' && isRoutine(r) && (consumes(r) || !!r.skipped);
+
+/** Its time has come and it waits for an answer. */
+const canLater = (r: Resolved) => isRoutine(r) && r.state === 'overdue' && r.preset !== CHECK_IN;
+const openDue = (id: string) => router.push(`/due?id=${encodeURIComponent(id)}` as Href);
 
 /** Export from a tap; a failure is said out loud instead of doing nothing. */
 export function runExport(list: Resolved[], name?: string) {
@@ -157,6 +164,15 @@ export function ReminderRow({ r, compact }: { r: Resolved; compact?: boolean }) 
             </Row>
           </View>
         </Pressable>
+        {compact && canLater(r) ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={tin.laterButton}
+            onPress={() => openDue(r.id)}
+            style={{ width: size.tap, minHeight: size.tap, marginHorizontal: -space.sm, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons aria-hidden name="time-outline" size={20} color={c.ink} />
+          </Pressable>
+        ) : null}
         {compact ? (
           canDo ? (
             <Button compact variant="warm" icon="checkmark" label={planNext ? tappt.planNext : t.markDone} onPress={() => markDone(r)} />
@@ -185,6 +201,7 @@ export function ReminderRow({ r, compact }: { r: Resolved; compact?: boolean }) 
           ) : (
             <>
               <Button compact variant="ghost" icon="calendar-outline" accessibilityLabel={t.addToCalendar} onPress={() => runExport([r], `remeed-${r.id}.ics`)} />
+              {canLater(r) && <Button compact variant="ghost" icon="time-outline" label={tin.laterButton} onPress={() => openDue(r.id)} />}
               {canDo && <Button compact variant="warm" icon="checkmark" label={planNext ? tappt.planNext : t.markDone} onPress={() => markDone(r)} />}
               {undo && <Button compact variant="ghost" icon="arrow-undo" label={tcs.notYet} onPress={() => uncompleteReminder(r)} />}
             </>

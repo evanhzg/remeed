@@ -4,6 +4,7 @@
 // the data); the push function (supabase/functions/push) uses it as is.
 
 import type { Push, PushCategory } from './pushPlan';
+import type { Quiet } from './quiet';
 
 export const SCOPES = ['diabetes', 'reminders', 'stock', 'lists', 'goals'] as const;
 /** 'goals' has no push category: the owner's step reminders stay their own. */
@@ -108,6 +109,8 @@ export type MessagePushInput = {
   langs: Record<string, 'fr' | 'en'>;
   /** See canSeeThread. */
   hidden?: ReadonlySet<string>;
+  /** user id → their quiet hours, in real time (epoch ms). */
+  quiet?: Record<string, Quiet>;
 };
 
 /** A new message is announced if it is at most this old when the cron runs. */
@@ -118,8 +121,8 @@ const CLOCK_SKEW_MS = 60_000;
 export const LATE_REMINDER_MS = 60 * 60_000;
 
 const TEXT = {
-  fr: { someone: "Quelqu'un", reminder: 'Rappel', element: 'Discussion' },
-  en: { someone: 'Someone', reminder: 'Reminder', element: 'Discussion' },
+  fr: { someone: "Quelqu'un", reminder: 'Rappel', element: 'Discussion', several: (n: number) => `${n} nouveaux messages`, overnight: 'Pendant vos heures calmes.' },
+  en: { someone: 'Someone', reminder: 'Reminder', element: 'Discussion', several: (n: number) => `${n} new messages`, overnight: 'During your quiet hours.' },
 };
 
 const clip = (s: string, n = 180) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -131,27 +134,39 @@ const clip = (s: string, n = 180) => (s.length > n ? `${s.slice(0, n - 1)}…` :
  */
 export function messagePushes(input: MessagePushInput): { userId: string; push: Push }[] {
   const out: { userId: string; push: Push }[] = [];
+  const held = new Map<string, Push[]>();
+  // Messages of someone's quiet hours wait for their end, then come as one.
+  const heldFor = (userId: string, at: number): 'send' | 'wait' | 'together' => {
+    const q = input.quiet?.[userId];
+    if (!q || at < q.start) return 'send';
+    if (q.on) return 'wait';
+    return at < q.end ? 'together' : 'send';
+  };
   for (const m of input.messages) {
     const followers = input.follows.filter((f) => f.owner_id === m.owner_id && f.thread === m.thread).map((f) => f.user_id);
     const url = `${BASE}${threadPath(m.owner_id, m.thread)}`;
     const title = input.titles[`${m.owner_id}|${m.thread}`];
-    const send = (userId: string, push: (tx: (typeof TEXT)['fr']) => Omit<Push, 'url'>) => {
+    const send = (userId: string, push: (tx: (typeof TEXT)['fr']) => Omit<Push, 'url'>, together = false) => {
       if (!canSeeThread(userId, m.owner_id, m.thread, input.shares, input.hidden)) return;
       if (out.some((o) => o.userId === userId && o.push.key === push(TEXT.fr).key)) return;
       const tx = TEXT[input.langs[userId] ?? 'fr'];
-      out.push({ userId, push: { ...push(tx), url } });
+      if (together) held.set(userId, [...(held.get(userId) ?? []), { ...push(tx), url }]);
+      else out.push({ userId, push: { ...push(tx), url } });
     };
 
     const age = input.now - Date.parse(m.created_at);
     // Sent right after the insert, the database's clock can be a little ahead of ours.
-    if (age >= -CLOCK_SKEW_MS && age <= NEW_MESSAGE_MS) {
+    if (age >= -CLOCK_SKEW_MS) {
       for (const u of followers) {
         if (u === m.author_id) continue;
+        const how = heldFor(u, Date.parse(m.created_at));
+        if (how === 'wait' || (how === 'send' && age > NEW_MESSAGE_MS)) continue;
+        if (how === 'together' && input.now - input.quiet![u].end > NEW_MESSAGE_MS) continue;
         send(u, (tx) => ({
           key: `msg:${m.id}`,
           title: `${input.names[m.author_id] ?? tx.someone} · ${title ?? tx.element}`,
           body: clip(m.body),
-        }));
+        }), how === 'together');
       }
     }
 
@@ -161,6 +176,11 @@ export function messagePushes(input: MessagePushInput): { userId: string; push: 
         send(u, (tx) => ({ key: `rem:${m.id}:${at}`, title: `${tx.reminder} · ${title ?? tx.element}`, body: clip(m.body) }));
       }
     }
+  }
+  for (const [userId, list] of held) {
+    const tx = TEXT[input.langs[userId] ?? 'fr'];
+    if (list.length === 1) out.push({ userId, push: list[0] });
+    else out.push({ userId, push: { key: `msgs:${input.quiet![userId].end}`, title: tx.several(list.length), body: tx.overnight, url: `${BASE}/circle` } });
   }
   return out;
 }
@@ -184,6 +204,8 @@ export type TimerPushInput = {
   follows: Follow[];
   shares: Pick<Share, 'owner_id' | 'member_id' | 'scopes'>[];
   langs: Record<string, 'fr' | 'en'>;
+  /** See MessagePushInput. Holds someone else's timer, never one's own. */
+  quiet?: Record<string, Quiet>;
 };
 
 /**
@@ -204,6 +226,7 @@ export function timerPushes(input: TimerPushInput): { userId: string; push: Push
     const users = new Set([st.owner, ...input.follows.filter((f) => f.owner_id === st.owner && f.thread === thread).map((f) => f.user_id)]);
     for (const userId of users) {
       if (!canSeeThread(userId, st.owner, thread, input.shares, hidden)) continue;
+      if (userId !== st.owner && input.quiet?.[userId]?.on) continue;
       const tx = TIMER_TEXT[input.langs[userId] ?? 'fr'];
       out.push({
         userId,

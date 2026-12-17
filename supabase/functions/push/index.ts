@@ -5,10 +5,14 @@
 // Besides each account's own notifications it sends: the owner's notifications
 // to members of their circle who chose them (within what the owner shares),
 // new chat messages to a thread's followers, and notes whose reminder time came.
+// Relatives chosen on a reminder that insists are told when it stays undone, and what can wait is
+// held during each person's quiet hours.
 // With {"message": id} (and the secret) it sends that one message's pushes at once.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
-import { planPushes, type Push } from './_shared/pushPlan.ts';
+import { alertPush, offsetMs, planAlerts, planPushes, type Push } from './_shared/pushPlan.ts';
+import { cleanAlerts, type Quiet, quietAt } from './_shared/quiet.ts';
+import { usesPump } from './_shared/pump.ts';
 import { memberPushes, type Message, messagePushes, LATE_REMINDER_MS, NEW_MESSAGE_MS, parseThread, type Share, TIMER_PUSH_MS, type TimerPushInput, timerPushes } from './_shared/circle.ts';
 
 type Sub = { endpoint: string; user_id: string; p256dh: string; auth: string; tz: string; lang: 'fr' | 'en' };
@@ -69,6 +73,7 @@ async function load(userId: string) {
     steps: of('step'),
     settings: all.find((r) => r.store === 'settings' && r.id === 'diabetes')?.data,
     carelink: all.find((r) => r.store === 'settings' && r.id === 'carelink')?.data,
+    alerts: cleanAlerts(all.find((r) => r.store === 'settings' && r.id === 'alerts')?.data),
   };
 }
 
@@ -88,6 +93,23 @@ async function names(ids: string[]): Promise<Record<string, string>> {
   const { data, error } = await db.from('profiles').select('user_id,name').in('user_id', [...new Set(ids)]);
   if (error) throw error;
   return Object.fromEntries((data as { user_id: string; name: string }[]).map((p) => [p.user_id, p.name]));
+}
+
+/** Each person's quiet hours, now, in real time. Unreadable: none, so nothing is held by mistake. */
+async function quietOf(byUser: Map<string, Sub[]>): Promise<Record<string, Quiet>> {
+  const { data, error } = await db.from('records').select('user_id,data').eq('store', 'settings').eq('id', 'alerts').eq('deleted', false).in('user_id', [...byUser.keys()]);
+  if (error) {
+    console.error('quiet hours unreadable', error.message);
+    return {};
+  }
+  const out: Record<string, Quiet> = {};
+  for (const r of data as { user_id: string; data: unknown }[]) {
+    const now = Date.now();
+    const ahead = offsetMs(byUser.get(r.user_id)![0].tz, now);
+    const q = quietAt(cleanAlerts(r.data), now + ahead);
+    if (q) out[r.user_id] = { on: q.on, start: q.start - ahead, end: q.end - ahead };
+  }
+  return out;
 }
 
 function bySubscriber(subs: Sub[]) {
@@ -112,27 +134,63 @@ async function scan() {
     const pushes = planPushes({ now: Date.now(), tz: subs[0].tz, lang: subs[0].lang, ...(d as any) });
     for (const p of pushes) sent += await sendOnce(userId, subs, p);
   }
+  const quiet = await quietOf(byUser);
   // The circle never stops an account's own notifications.
   try {
-    sent += await scanCircle(byUser, dataOf);
+    sent += await scanAlerts(byUser, dataOf);
+  } catch (e) {
+    console.error('alerts failed', e);
+  }
+  try {
+    sent += await scanCircle(byUser, dataOf, quiet);
   } catch (e) {
     console.error('circle pushes failed', e);
   }
   try {
-    sent += await scanMessages();
+    sent += await scanMessages(quiet);
   } catch (e) {
     console.error('message pushes failed', e);
   }
   try {
-    sent += await scanTimers(byUser);
+    sent += await scanTimers(byUser, quiet);
   } catch (e) {
     console.error('timer pushes failed', e);
   }
   return sent;
 }
 
+/** Reminders left undone, to the relatives their owner chose, who must still be in the circle with this shared. Never held. */
+async function scanAlerts(byUser: Map<string, Sub[]>, dataOf: (id: string) => Promise<Loaded>) {
+  // Not only among people with notifications on: a phone lost or switched off is when this matters.
+  const { data: rows, error } = await db.from('records').select('user_id').eq('store', 'reminder').eq('deleted', false).eq('data->>insist', 'true').not('data->alert', 'is', null);
+  if (error) throw error;
+  const owners = [...new Set((rows as { user_id: string }[]).map((r) => r.user_id))];
+  if (!owners.length) return 0;
+  const { data, error: e2 } = await db.from('shares').select('owner_id,member_id,role,scopes,notify').in('owner_id', owners);
+  if (e2) throw e2;
+  const shares = (data as Share[]).filter((s) => byUser.has(s.member_id));
+  if (!shares.length) return 0;
+  const who = await names(shares.map((s) => s.owner_id));
+  let sent = 0;
+  for (const owner of new Set(shares.map((s) => s.owner_id))) {
+    const mine = shares.filter((s) => s.owner_id === owner);
+    const d = await dataOf(owner);
+    const tz = byUser.get(owner)?.[0].tz ?? byUser.get(mine[0].member_id)![0].tz;
+    // deno-lint-ignore no-explicit-any
+    const input = { now: Date.now(), tz, ...(d as any) };
+    for (const a of planAlerts(input)) {
+      for (const s of mine) {
+        if (!a.to.includes(s.member_id) || !s.scopes.includes(a.scope)) continue;
+        const subs = byUser.get(s.member_id)!;
+        sent += await sendOnce(s.member_id, subs, alertPush(a, { id: owner, name: who[owner] ?? 'remeed' }, subs[0].lang, usesPump(input)));
+      }
+    }
+  }
+  return sent;
+}
+
 /** Timer steps that ran out in the last minutes, to their owner and the followers of the goal's chat. */
-async function scanTimers(byUser: Map<string, Sub[]>) {
+async function scanTimers(byUser: Map<string, Sub[]>, quiet: Record<string, Quiet>) {
   const now = Date.now();
   // endsAt is epoch ms, always 13 digits: text order is numeric order.
   const { data, error } = await db
@@ -165,7 +223,7 @@ async function scanTimers(byUser: Map<string, Sub[]>) {
   // Members' subscriptions are not in `byUser` unless they have devices there: it holds every subscriber.
   const langs: Record<string, 'fr' | 'en'> = {};
   for (const [u, subs] of byUser) langs[u] = subs[0].lang;
-  const out = timerPushes({ now, steps, goals, follows: follows.data as TimerPushInput['follows'], shares: shares.data as TimerPushInput['shares'], langs });
+  const out = timerPushes({ now, steps, goals, follows: follows.data as TimerPushInput['follows'], shares: shares.data as TimerPushInput['shares'], langs, quiet });
   let sent = 0;
   for (const { userId, push } of out) {
     const subs = byUser.get(userId);
@@ -175,7 +233,7 @@ async function scanTimers(byUser: Map<string, Sub[]>) {
 }
 
 /** The owner's notifications, for members who chose them, in the member's time zone and language. */
-async function scanCircle(byUser: Map<string, Sub[]>, dataOf: (id: string) => Promise<Loaded>) {
+async function scanCircle(byUser: Map<string, Sub[]>, dataOf: (id: string) => Promise<Loaded>, quiet: Record<string, Quiet>) {
   const { data, error } = await db.from('shares').select('owner_id,member_id,role,scopes,notify').neq('notify', '{}');
   if (error) throw error;
   const shares = (data as Share[]).filter((s) => byUser.has(s.member_id) && s.notify.some((n) => s.scopes.includes(n)));
@@ -186,7 +244,9 @@ async function scanCircle(byUser: Map<string, Sub[]>, dataOf: (id: string) => Pr
     const subs = byUser.get(share.member_id)!;
     const d = await dataOf(share.owner_id);
     // deno-lint-ignore no-explicit-any
-    const pushes = planPushes({ now: Date.now(), tz: subs[0].tz, lang: subs[0].lang, ...(d as any) });
+    const all = planPushes({ now: Date.now(), tz: subs[0].tz, lang: subs[0].lang, ...(d as any), alerts: null });
+    // In the member's quiet hours only a low to recheck gets through; the rest comes after, if it still matters.
+    const pushes = quiet[share.member_id]?.on ? all.filter((p) => p.key.startsWith('recheck:')) : all;
     for (const p of memberPushes(pushes, share, who[share.owner_id] ?? 'remeed')) sent += await sendOnce(share.member_id, subs, p);
   }
   return sent;
@@ -210,10 +270,12 @@ async function unsharedGoalThreads(messages: Message[]): Promise<Set<string>> {
 const MESSAGE_COLS = 'id,owner_id,thread,author_id,body,remind_at,created_at';
 
 /** New chat messages to followers, and notes whose reminder time came. */
-async function scanMessages() {
+async function scanMessages(quiet: Record<string, Quiet>) {
   const now = Date.now();
+  // Quiet hours that just ended: their messages too.
+  const since = Math.min(now, ...Object.values(quiet).filter((q) => !q.on && now - q.end <= NEW_MESSAGE_MS).map((q) => q.start)) - NEW_MESSAGE_MS;
   const [fresh, due] = await Promise.all([
-    db.from('messages').select(MESSAGE_COLS).gte('created_at', new Date(now - NEW_MESSAGE_MS).toISOString()),
+    db.from('messages').select(MESSAGE_COLS).gte('created_at', new Date(since).toISOString()),
     db.from('messages').select(MESSAGE_COLS).lte('remind_at', new Date(now).toISOString()).gte('remind_at', new Date(now - LATE_REMINDER_MS).toISOString()),
   ]);
   if (fresh.error) throw fresh.error;
@@ -268,6 +330,7 @@ async function deliver(messages: Message[]) {
     titles,
     langs,
     hidden: await unsharedGoalThreads(messages),
+    quiet: await quietOf(byUser),
   });
   let sent = 0;
   for (const { userId, push } of out) {
