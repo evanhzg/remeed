@@ -24,7 +24,11 @@ export type Item = {
   type?: ItemType;
   /** Per-type details (model, posologie, units per pen…), plain JSON. */
   details?: Details;
+  /** How it is bought: units per box. `label` replaces the word "box". */
+  box?: Box;
 };
+
+export type Box = { size: number; label?: string };
 
 export type Level = 'ok' | 'soon' | 'now';
 export type Reason = 'low' | 'runout' | 'change' | 'expiry';

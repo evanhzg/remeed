@@ -198,6 +198,27 @@ export function openExpiry(d: Details): number | null {
 export const unitsLeft = (qty: number, d: Details): number | null =>
   d.unitsPerContainer && d.unitsPerContainer > 0 ? Math.round(Math.max(0, qty) * d.unitsPerContainer) : null;
 
+/* ---------- Boxes ---------- */
+
+/** A usual number of units per box, offered as a suggestion only. */
+export function boxSuggestion(item: Pick<Item, 'type' | 'name' | 'icon'> & { details?: Details }): number | undefined {
+  switch (typeOf(item)) {
+    case 'sensor':
+      return 1;
+    case 'pumpSite':
+      return 10;
+    case 'insulin':
+      return item.details?.format === 'vial' ? 1 : 5;
+    case 'medication':
+      return 30;
+    case 'supply':
+      if (/strip|bandelette/i.test(item.name)) return 50;
+      return /needle|aiguille|lancet/i.test(item.name) ? 100 : undefined;
+    default:
+      return undefined;
+  }
+}
+
 /* ---------- Medication ---------- */
 
 const UNIT_ALIASES: Record<string, string> = {

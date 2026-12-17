@@ -2,13 +2,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { migrateItems, pushSite, typeOf } from './itemTypes';
+import type { Pack, Restock } from './packs';
 import type { Item } from './predict';
 
 // Local-first store. Supabase sync (shared inventories, family alerts) plugs in
 // behind these same actions in milestone M2.
 
 export type MoveReason = 'use' | 'restock' | 'change' | 'correct';
-export type Move = { id: string; itemId: string; delta: number; reason: MoveReason; at: number };
+export type Move = { id: string; itemId: string; delta: number; reason: MoveReason; at: number; /** Restocked as this many boxes (display only). */ boxes?: number };
 
 export type Template = Omit<Item, 'id' | 'createdAt' | 'qty' | 'lastChangedAt'> & { key: string };
 
@@ -27,6 +28,13 @@ const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(
 type State = {
   items: Item[];
   moves: Move[];
+  /** Kits of several items. Missing until the first one is saved (see lib/sync). */
+  packs?: Pack[];
+  savePack: (pack: Omit<Pack, 'id'> & { id?: string }) => void;
+  removePack: (id: string) => void;
+  /** Several restocks as one action; returns the move ids for `undoMoves`. */
+  restock: (rows: Restock[]) => string[];
+  undoMoves: (ids: string[]) => void;
   add: (t: Template, name: string, qty: number, extra?: Partial<Item>) => string;
   update: (id: string, patch: Partial<Item>) => void;
   remove: (id: string) => void;
@@ -40,6 +48,36 @@ export const useStore = create<State>()(
     (set, get) => ({
       items: [],
       moves: [],
+      savePack: (pack) => {
+        const packs = get().packs ?? [];
+        const saved: Pack = { ...pack, id: pack.id ?? uid() };
+        set({ packs: packs.some((p) => p.id === saved.id) ? packs.map((p) => (p.id === saved.id ? saved : p)) : [...packs, saved] });
+      },
+      removePack: (id) => set({ packs: (get().packs ?? []).filter((p) => p.id !== id) }),
+      restock: (rows) => {
+        const at = Date.now();
+        const added: Move[] = rows
+          .filter((r) => r.delta > 0 && get().items.some((i) => i.id === r.itemId))
+          .map((r) => ({ id: uid(), itemId: r.itemId, delta: r.delta, reason: 'restock', at, ...(r.boxes ? { boxes: r.boxes } : {}) }));
+        set({
+          items: get().items.map((i) => {
+            const plus = added.reduce((n, m) => (m.itemId === i.id ? n + m.delta : n), 0);
+            return plus ? { ...i, qty: i.qty + plus } : i;
+          }),
+          moves: [...added, ...get().moves].slice(0, 2000),
+        });
+        return added.map((m) => m.id);
+      },
+      undoMoves: (ids) => {
+        const gone = get().moves.filter((m) => ids.includes(m.id));
+        set({
+          items: get().items.map((i) => {
+            const delta = gone.reduce((n, m) => (m.itemId === i.id ? n + m.delta : n), 0);
+            return delta ? { ...i, qty: Math.max(0, i.qty - delta) } : i;
+          }),
+          moves: get().moves.filter((m) => !ids.includes(m.id)),
+        });
+      },
       add: (t, name, qty, extra) => {
         const id = uid();
         const { key: _k, ...rest } = t;
@@ -89,7 +127,8 @@ export const useStore = create<State>()(
       name: 'remeed-v1',
       storage: createJSONStorage(() => AsyncStorage),
       // v1: items got a `type` (inferred from their name/icon). Ids and other fields are kept.
-      version: 1,
+      // v2: optional `items[].box`, `moves[].boxes` and `packs`; nothing to convert.
+      version: 2,
       migrate: (persisted) => {
         const s = (persisted ?? {}) as Partial<State>;
         return { ...s, items: migrateItems(s.items), moves: s.moves ?? [] } as State;

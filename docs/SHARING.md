@@ -26,7 +26,7 @@ The data is health data (GDPR art. 9). Every rule below is enforced by the datab
 | `stock` | stock items and their discussions | −1 / +1 (with a stock move), add items | running low, prescription ending, open insulin to discard |
 | `lists` | lists and their entries, and their discussions | tick and add entries | (none yet) |
 
-Never shared: other settings (bolus calculator, dismissed suggestions). A member never deletes a row; a deletion would be a tombstone.
+Never shared: other settings (bolus calculator, dismissed suggestions, stock packs: the `settings` record `packs`). Members see an item's box size with the item, never the packs. A member never deletes a row; a deletion would be a tombstone.
 
 A member's write is stamped with the server's clock, so it always lands and can't push the owner's later edits out with a future date. The owner's phone picks it up at its next sync.
 

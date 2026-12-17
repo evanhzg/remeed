@@ -3,7 +3,7 @@
 
 import type { InsulinType } from './diabetes';
 
-export type QuickAddKey = 'glucose' | 'insulin' | 'meal' | 'reminder' | 'appointment' | 'stockItem' | 'listItem' | 'goal';
+export type QuickAddKey = 'glucose' | 'insulin' | 'meal' | 'reminder' | 'appointment' | 'stockItem' | 'pack' | 'listItem' | 'goal';
 export type QuickAdd = { key: QuickAddKey; group: 'health' | 'organise'; icon: string; href: string };
 
 export const QUICK_ADD: QuickAdd[] = [
@@ -13,6 +13,7 @@ export const QUICK_ADD: QuickAdd[] = [
   { key: 'reminder', group: 'organise', icon: 'notifications', href: '/reminder' },
   { key: 'appointment', group: 'organise', icon: 'medkit', href: '/reminder?kind=appointment' },
   { key: 'stockItem', group: 'organise', icon: 'cube', href: '/add' },
+  { key: 'pack', group: 'organise', icon: 'gift', href: '/stock?pack=1' },
   { key: 'listItem', group: 'organise', icon: 'list', href: '/lists?add=1' },
   { key: 'goal', group: 'organise', icon: 'flag', href: '/goals?add=1' },
 ];
