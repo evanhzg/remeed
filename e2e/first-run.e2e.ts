@@ -26,16 +26,19 @@ test('a deep link loads the app directly', async ({ page }) => {
 
 test('an empty screen shows its 3D object where there is a graphics chip, its icon elsewhere', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  // What the browser says it draws with differs per engine: say it here.
+  const drawWith = (chip: string) =>
+    page.addInitScript((chip) => {
+      const real = WebGL2RenderingContext.prototype.getParameter;
+      WebGL2RenderingContext.prototype.getParameter = function (this: WebGL2RenderingContext, name: number) {
+        return name === 0x9246 ? chip : real.call(this, name);
+      };
+    }, chip);
+  await drawWith('SwiftShader');
   await page.goto('stock');
   await expect(page.getByText('Aucun article.')).toBeVisible();
   await expect(page.getByTestId('stage')).toHaveCount(0);
-  // The test browser draws in software: pretend otherwise.
-  await page.addInitScript(() => {
-    const real = WebGL2RenderingContext.prototype.getParameter;
-    WebGL2RenderingContext.prototype.getParameter = function (this: WebGL2RenderingContext, name: number) {
-      return name === 0x9246 ? 'A chip' : real.call(this, name);
-    };
-  });
+  await drawWith('A chip');
   await page.reload();
   await expect(page.getByTestId('stage')).toBeVisible({ timeout: 15_000 });
 });

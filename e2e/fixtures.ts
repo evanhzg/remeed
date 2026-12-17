@@ -8,8 +8,10 @@ export const test = base.extend<{ guard: void; skipSetup: boolean }>({
   // The first-launch set-up would stand in front of every test: mark it as seen, unless a test is about it.
   skipSetup: [true, { option: true }],
   guard: [
-    async ({ context, page, skipSetup }, use) => {
+    async ({ context, page, skipSetup, browserName }, use) => {
       const problems: string[] = [];
+      // WebKit reports a file still loading when the test leaves the page. Chromium would tell a really missing one.
+      const leaving = (text: string) => browserName === 'webkit' && /^AsyncRequireError: Loading module|^NetworkError:\s+A network error occurred/.test(text);
       if (skipSetup) {
         await context.addInitScript(() => {
           if (!localStorage.getItem('remeed-nav-prefs')) {
@@ -26,7 +28,7 @@ export const test = base.extend<{ guard: void; skipSetup: boolean }>({
         ws.close();
       });
       page.on('pageerror', (e) => problems.push(`uncaught: ${e.message}`));
-      page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
+      page.on('console', (m) => m.type() === 'error' && !leaving(m.text()) && problems.push(`console: ${m.text()}`));
       await use();
       expect(problems).toEqual([]);
     },

@@ -36,6 +36,9 @@ test('quick add opens a sheet whose actions land on the right form', async ({ pa
   await sheet.getByRole('button', { name: 'Repas · glucides', exact: true }).tap();
   await expect(page).toHaveURL(/\/log\?focus=carbs$/);
   await expect(field(page, 'Glucides (g)')).toBeFocused();
+  // The sheet has its own "Fermer" until it is gone.
+  await expect(sheet).toHaveCount(0);
+  await expect(button(page, 'Fermer')).toHaveCount(1);
   await button(page, 'Fermer').tap();
   await expect(page).toHaveURL(/\/stock$/);
 

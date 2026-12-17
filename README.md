@@ -1,27 +1,33 @@
 # remeed ✱
 
-Stock, care, plans and family, in one daily app. Built with widgets and alerts in mind.
+Stock, care, plans and family, in one daily app: **[remeed.fr](https://remeed.fr)**
 
 *re* + *remed(y)* + *meed* (old word for an earned reward).
 
-## Status: v0.1, local only (M1 slice)
-- Today / Stock / Agenda / Discu tabs. Bottom bar on mobile, sidebar on desktop (≥ 900 px)
-- Items from templates (CGM sensor, pump site, insulin pen, needles, strips, pills, other)
-- −1 / +1, "Changed" for items swapped on a cycle, history
-- Run-out, change-cycle and expiry prediction (`lib/predict.ts`, unit-tested)
-- FR / EN, light / dark
-- Data stays on the device (AsyncStorage). Supabase sync arrives in M2
+It is a web app you install from the browser (iPhone: Safari → Share → Add to Home Screen). It works offline, in French and English, light or dark. Accounts are by invitation; without one, everything stays on the device.
+
+> remeed is a personal project and a reminder tool. It is not a medical device and gives no medical advice. Glucose readings can be late or missing: always rely on your own devices for treatment decisions and alarms.
+
+## What it does
+- **Stock:** medicines, sensors, sets and strips, with run-out, change and expiry dates. Taking a reminder's medicine takes it out of the stock.
+- **Diabetes:** glucose, insulin, carbs and meals; pens or pump. Readings from CareLink, Dexcom or FreeStyle Libre (unofficial connections).
+- **Plan:** reminders and appointments, shopping and pharmacy lists, goals with steps and timers, workout routines.
+- **Circle:** share what you choose with people you trust, with a conversation on each item.
+- **Notifications** on the phone, and a home screen widget through Scriptable.
 
 ## Develop
 ```bash
 npm install
 npm run web        # or: npx expo start
-npm test           # prediction unit tests
 npm run typecheck
+npm test           # unit tests
+npm run build:web  # static site in dist/
 npm run e2e        # Playwright on phone screens (npx playwright install chromium webkit once)
-npm run build:web  # static SPA in dist/, for remeed.fr
 ```
 
-The design follows monid.ai: white canvas, ink `#1e1e1e`, accent `#0016d7`, Outfit / Inter / JetBrains Mono. Tokens are in `constants/theme.ts`.
+Expo (React Native for web) and Supabase. Design tokens are in `constants/theme.ts`.
 
-See `docs/PLAN.md` for the full roadmap.
+- `docs/PLAN.md`: what is built and what comes next
+- `docs/DEPLOY.md`: server, database and functions
+- `docs/SECURITY.md`: how data is protected, and the known limits
+- `docs/SHARING.md`: how the circle works
