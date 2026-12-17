@@ -21,10 +21,7 @@ export async function exportData(): Promise<string | null> {
       const res = await Share.share({ title: name, message: json });
       if (res.action === Share.dismissedAction) return null;
     } else {
-      const file = new File([json], name, { type: 'application/json' });
-      // Downloads are unreliable in an installed iOS app; the share sheet can "Save to Files".
-      if (isIos() && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
-      else download(file);
+      await saveFile(new File([json], name, { type: 'application/json' }));
     }
   } catch (e) {
     if ((e as Error).name === 'AbortError') return null;
@@ -32,6 +29,12 @@ export async function exportData(): Promise<string | null> {
   }
   await AsyncStorage.setItem(LAST_EXPORT_KEY, now.toISOString());
   return now.toISOString();
+}
+
+/** Web only. Downloads are unreliable in an installed iOS app; the share sheet can "Save to Files". */
+export async function saveFile(file: File) {
+  if (isIos() && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+  else download(file);
 }
 
 function download(file: File) {

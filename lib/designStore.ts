@@ -8,11 +8,20 @@ import { supabase } from './supabase';
 // from the server. One plain key, read synchronously on the web so the first
 // frame has the right look.
 
-type State = Saved & { /** Being tried on the design page: drawn, never kept. */ preview: Look | null };
+type State = Saved & {
+  /** Being tried on the design page: drawn, never kept. */
+  preview: Look | null;
+  /** May order with test cards, before the sale. */
+  test: boolean;
+  /** The last order can be taken back until then. */
+  withdrawUntil: string | null;
+};
 
 export const useDesignStore = create<State>()(() => ({
   ...parseSaved(Platform.OS === 'web' ? globalThis.localStorage?.getItem(DESIGN_KEY) : null),
   preview: null,
+  test: false,
+  withdrawUntil: null,
 }));
 if (Platform.OS !== 'web') AsyncStorage.getItem(DESIGN_KEY).then((v) => useDesignStore.setState(parseSaved(v)));
 
@@ -39,7 +48,8 @@ export async function refreshDesign(force = false): Promise<void> {
   asked = Date.now();
   const { data, error } = await supabase.rpc('design_state');
   if (error || !data) return;
-  const d = data as { active: boolean; until: string | null; selling: boolean };
+  const d = data as { active: boolean; until: string | null; selling: boolean; test?: boolean; withdraw_until?: string | null };
+  useDesignStore.setState({ test: d.test === true, withdrawUntil: d.withdraw_until ?? null });
   await save({ plan: { active: d.active === true, until: d.until ?? null }, selling: d.selling === true });
 }
 
@@ -50,4 +60,13 @@ export async function checkoutUrl(lang: 'fr' | 'en'): Promise<string> {
   // Only ever sends the person to Stripe.
   if (error || !url?.startsWith('https://checkout.stripe.com/')) throw error ?? new Error('checkout');
   return url;
+}
+
+/** Takes the last order back: refunded in full, its year removed. Answers when it was recorded. */
+export async function withdraw(): Promise<string> {
+  const { data, error } = await supabase.functions.invoke('design', { body: { action: 'withdraw' } });
+  const at = (data as { at?: string } | null)?.at;
+  if (error || !at) throw error ?? new Error('withdraw');
+  await refreshDesign(true);
+  return at;
 }

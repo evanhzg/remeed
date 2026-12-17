@@ -188,6 +188,7 @@ function Data() {
         {tsafe.privacyLines.map((line) => (
           <Muted key={line}>{line}</Muted>
         ))}
+        <Button compact variant="ghost" icon="document-text-outline" label={tde.legal} onPress={() => router.push('/legal?part=donnees' as Href)} style={{ alignSelf: 'flex-start' }} />
       </Card>
     </>
   );
