@@ -1,7 +1,7 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { DiscussionRow } from '@/components/CircleDiscussion';
+import { DiscussionButton } from '@/components/CircleDiscussion';
 import { AddSteps } from '@/components/GoalsAddSteps';
 import { GoalSharing } from '@/components/GoalsSharing';
 import { GoalShareSheet } from '@/components/GoalsShareSheet';
@@ -57,16 +57,18 @@ export default function GoalScreen() {
 
       <View style={{ gap: space.sm }}>
         <Row style={{ gap: space.sm, alignItems: 'center' }}>
-          <AccentDot accent={goal.accent} size={12} />
-          <Title numberOfLines={3} style={{ flexShrink: 1, fontSize: 30, lineHeight: 36 }}>
+          <AccentDot accent={goal.accent} size={10} />
+          <Title numberOfLines={3} style={{ flex: 1, fontSize: 28, lineHeight: 34 }}>
             {goal.title}
+            {goal.priority && goal.priority !== 'none' ? ' ' : ''}
+            <PriorityMark priority={goal.priority} />
           </Title>
-          <PriorityMark priority={goal.priority} />
+          <DiscussionButton kind="goal" id={goal.id} title={goal.title} />
         </Row>
         {goal.note ? <Muted>{goal.note}</Muted> : null}
-        <ProgressBar value={goalProgress(steps)} accent={goal.accent} segments={colors.bar(steps)} />
+        <ProgressBar value={goalProgress(steps)} accent={goal.accent} segments={colors.bar(steps)} height={3} />
         <PeopleLegend value={colors} />
-        <Mono style={{ color: c.muted, fontSize: 13 }}>
+        <Mono style={{ color: c.muted, fontSize: 12, opacity: 0.85 }}>
           {[tg.steps(done, steps.length), goal.target ? tg.by(fmtDay(goal.target, today)) : '', goal.shared ? tgs.sharedTag : ''].filter(Boolean).join(' · ')}
         </Mono>
       </View>
@@ -95,7 +97,6 @@ export default function GoalScreen() {
       </PersonColorsProvider>
 
       {!goal.archived && <AddSteps goalId={goal.id} autoOpen={add === '1'} chapters={chapterList(goal.chapters, steps).map((c) => c.name)} />}
-      <DiscussionRow kind="goal" id={goal.id} title={goal.title} />
     </Screen>
   );
 }

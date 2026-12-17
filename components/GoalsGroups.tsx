@@ -37,31 +37,30 @@ export function GroupedSteps({ goal, steps, mode, onMode, today, canEdit = true 
   const named = groups.filter((g) => g.key).map((g) => g.key);
   const keys = groups.map((g) => foldKey(goal.id, g.key));
   const allFolded = keys.length > 0 && keys.every((k) => folded[k]);
+  const tools = canOrder || (mode === 'chapter' && !reordering);
   return (
-    <View style={{ gap: space.md }}>
-      {steps.length > 1 && (
+    <View style={{ gap: space.lg }}>
+      {/* How the steps are shown, and what to do with them: one quiet line of icons. */}
+      {(steps.length > 1 || tools) && (
         <View style={{ gap: space.xs }}>
-          <Eyebrow>{tgc.group}</Eyebrow>
-          <Segments options={GROUP_MODES.map((k) => ({ key: k, label: tgc.modes[k] }))} value={mode} onChange={onMode} />
+          {steps.length > 1 && <Segments options={GROUP_MODES.map((k) => ({ key: k, label: tgc.modes[k] }))} value={mode} onChange={onMode} />}
+          {tools && (
+            <Row style={{ justifyContent: 'flex-end', gap: 2 }}>
+              {mode === 'chapter' && !reordering && canEdit && <Button compact variant="ghost" icon="add" accessibilityLabel={tgd.addChapter} onPress={() => setEditing(null)} />}
+              {mode === 'chapter' && !reordering && (
+                <Button compact variant="ghost" icon={allFolded ? 'chevron-expand' : 'chevron-collapse'} accessibilityLabel={allFolded ? tgd.unfoldAll : tgd.foldAll} disabled={!groups.length} onPress={() => useChapterFold.getState().setAll(keys, !allFolded)} />
+              )}
+              {canOrder &&
+                (reordering ? (
+                  <Button compact icon="checkmark" label={tst.reorderDone} onPress={() => setOrdering(false)} />
+                ) : (
+                  <Button compact variant="ghost" icon="swap-vertical" accessibilityLabel={tst.reorder} onPress={() => setOrdering(true)} />
+                ))}
+            </Row>
+          )}
         </View>
       )}
       {mode === 'chapter' && !steps.some((s) => s.chapter) && !goal.chapters?.length && steps.length > 0 && <Mono style={{ color: c.muted, fontSize: 13 }}>{tgc.emptyChapters}</Mono>}
-      {canOrder && (
-        <Button
-          compact
-          variant={reordering ? 'primary' : 'ghost'}
-          icon={reordering ? 'checkmark' : 'swap-vertical'}
-          label={reordering ? tst.reorderDone : tst.reorder}
-          onPress={() => setOrdering(!ordering)}
-          style={{ alignSelf: 'flex-start' }}
-        />
-      )}
-      {mode === 'chapter' && !reordering && (
-        <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-          <Button compact variant="soft" icon={allFolded ? 'chevron-expand' : 'chevron-collapse'} label={allFolded ? tgd.unfoldAll : tgd.foldAll} disabled={!groups.length} onPress={() => useChapterFold.getState().setAll(keys, !allFolded)} />
-          {canEdit && <Button compact variant="ghost" icon="add" label={tgd.addChapter} onPress={() => setEditing(null)} />}
-        </Row>
-      )}
       {reordering && (
         <View style={{ gap: space.sm }}>
           <Muted style={{ fontSize: 13 }}>{tst.reorderHint}</Muted>
@@ -94,7 +93,7 @@ export function GroupedSteps({ goal, steps, mode, onMode, today, canEdit = true 
                 <Eyebrow>{groupLabel(g, mode)}</Eyebrow>
                 <Mono style={{ color: c.muted, fontSize: 13 }}>{`${tgc.groupDone(g.done, g.steps.length)} · ${Math.round(g.progress * 100)} %`}</Mono>
               </Row>
-              <ProgressBar value={g.progress} accent={accent} />
+              <ProgressBar value={g.progress} accent={accent} height={3} />
             </View>
           )}
           {g.marks?.map((m) => (
