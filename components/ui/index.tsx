@@ -24,7 +24,8 @@ import { Prop3D } from '@/components/Prop3D';
 import { useKeyboardInset } from '@/components/useKeyboardInset';
 import { footerLift } from '@/lib/keyboard';
 import { useColorScheme } from '@/components/useColorScheme';
-import { DESKTOP_BREAKPOINT, dark, font, light, radius, size, space, type Palette } from '@/constants/theme';
+import { DESKTOP_BREAKPOINT, font, PALETTES, radius, size, space, type Palette } from '@/constants/theme';
+import { useLook } from '@/lib/designStore';
 import type { Range } from '@/lib/diabetes';
 import { isDirty } from '@/lib/dirty';
 import { tnav, tsb } from '@/lib/i18n';
@@ -34,7 +35,7 @@ import type { SceneId } from '@/lib/scene3d';
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
 export function usePalette(): Palette {
-  return useColorScheme() === 'dark' ? dark : light;
+  return PALETTES[useLook().colors][useColorScheme()];
 }
 
 export function useIsDesktop() {

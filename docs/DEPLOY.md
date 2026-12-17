@@ -49,6 +49,20 @@ npm run build:web
 rsync -az --delete dist/ deploy@YOUR_VPS_IP:/var/www/remeed.fr/
 ```
 
+## The preview: dev.remeed.fr
+
+Changes are tried there before they go to remeed.fr. Every push to any branch but `main` (and `old-address`) builds the app and puts it on https://dev.remeed.fr, **without** typecheck or tests (`.github/workflows/preview.yml`). The last push wins; the tag at the top of the page names the branch and commit. Merging to `main` is still what updates remeed.fr, after all the tests.
+
+Quicker still, from a computer holding the deploy key: `npm run preview` builds the folder as it is, uncommitted changes included, and uploads it.
+
+- **Same database as remeed.fr:** signing in there shows your real data, and what you change or delete is changed for good. Migrations and functions are shared too: they must work with the version on remeed.fr.
+- **The lock:** one password, checked by nginx before any file is sent. The server only holds a SHA-256 fingerprint of it (`/etc/nginx/remeed-dev.key`), so choose a long one. Each device keeps it a year in a cookie. Wrong passwords are limited to about ten a minute. The icons and the manifest are readable without it, as phones need them to install the app.
+- **Set up the server:** DNS `A` record `dev`, then as root, with `deploy/nginx-dev.conf` and `deploy/dev-lock.html` next to it, `deploy/setup-dev.sh prepare`, `key`, then `https`.
+- **Change the password:** send the new fingerprint to `setup-dev.sh key`; every device is asked again.
+  ```bash
+  printf 'remeed-dev:%s' "$PASSWORD" | sha256sum | cut -d' ' -f1 | ssh root@YOUR_VPS_IP 'sh setup-dev.sh key'
+  ```
+
 ## Supabase (sync and notifications)
 
 The app syncs with the Supabase project `remeed` (eu-central-1). Merging to `main` deploys only the web app: the database and the push function are deployed by hand.
@@ -65,4 +79,5 @@ The app syncs with the Supabase project `remeed` (eu-central-1). Merging to `mai
 - **Sensor function** (Dexcom, FreeStyle Libre): deploy `supabase/functions/sensor` the same way, JWT verification off, after `20261221000000_sensor.sql` (its cron job is `remeed-sensor`, every 5 minutes). Function secret `SENSOR_KEY`: 32 random bytes in base64, the key that encrypts `sensor_links.secret`. Changing it means everyone signs in to their sensor again. If LibreLinkUp answers "outdated", raise the `LLU_VERSION` secret (default 4.16.0) to the current app version.
 - **Widget function:** deploy `supabase/functions/widget` the same way, JWT verification off: it checks the `x-widget-token` header against `widget_tokens` (SHA-256 only).
 - **Hardening:** apply `20261222000000_hardening.sql` after deploying the carelink function that goes with it.
+- **Design function** (the paid plan, see `REMEED-DESIGN.md`): apply `20261224000000_design.sql`, then deploy `supabase/functions/design` and `circle`, JWT verification off. It refuses every payment until the sale is opened.
 - **Account function:** deploy `supabase/functions/account` the same way. It deletes the signed-in user; every table cascades from `auth.users`.

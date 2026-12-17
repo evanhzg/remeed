@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { cleanCare, type Track } from './care';
 import { useCare } from './careStore';
+import { refreshDesign, saveLook, useDesignStore } from './designStore';
+import { cleanLook } from './look';
 import { cleanLayout } from './todayLayout';
 import { useTodayStore } from './todayStore';
 import { cleanPrefs } from './widgetPrefs';
@@ -31,7 +33,7 @@ const PAGE = 500;
 /** Re-read this much before the cursor, for rows committed slightly out of order. */
 const OVERLAP_MS = 2 * 60_000;
 /** Bumped when the app learns new stores: one full re-pull. */
-const META_V = 6;
+const META_V = 7;
 
 type Meta = { userId: string; cursor: string | null; known: Known; lastSync?: string; v?: number };
 
@@ -77,6 +79,8 @@ function readLocal(): LocalMap {
   if (wi) out[keyOf('settings', 'widget')] = wi;
   const td = useTodayStore.getState().layout;
   if (td) out[keyOf('settings', 'today')] = td;
+  const look = useDesignStore.getState().look;
+  if (look) out[keyOf('settings', 'look')] = look;
   // Written by the carelink function only; listed so its updates apply.
   const cl = useCgm.getState().status;
   if (cl) out[keyOf('settings', 'carelink')] = cl;
@@ -143,6 +147,8 @@ function applyChanges(changes: Change[]) {
     if (widget) useWidgetStore.setState({ prefs: widget });
     const layout = cleanLayout(setting('today'));
     if (layout) useTodayStore.setState({ layout });
+    const look = cleanLook(setting('look'));
+    if (look) void saveLook(look);
     const cl = changes.find((c) => c.store === 'settings' && c.id === 'carelink');
     if (cl) useCgm.setState({ status: (cl.value as CarelinkStatus | undefined) ?? null });
   } finally {
@@ -155,7 +161,7 @@ function applyChanges(changes: Change[]) {
 async function loadMeta(userId: string): Promise<Meta> {
   try {
     const m = JSON.parse((await AsyncStorage.getItem(META_KEY)) ?? 'null') as Meta | null;
-    // v2 (lists), v3 (goals), v4 (packs), v5 (care), v6 (widget, today): read everything once more, so a device
+    // v2 (lists), v3 (goals), v4 (packs), v5 (care), v6 (widget, today), v7 (look): read everything once more, so a device
     // updated from an older version gets the records it pulled but could not keep.
     if (m && m.userId === userId) {
       if (m.v === META_V) return m;
@@ -164,8 +170,9 @@ async function loadMeta(userId: string): Promise<Meta> {
       const known = { ...m.known };
       if ((m.v ?? 0) < 4) delete known[keyOf('settings', 'packs')];
       if ((m.v ?? 0) < 5) delete known[keyOf('settings', 'care')];
-      delete known[keyOf('settings', 'widget')];
-      delete known[keyOf('settings', 'today')];
+      if ((m.v ?? 0) < 6) delete known[keyOf('settings', 'widget')];
+      if ((m.v ?? 0) < 6) delete known[keyOf('settings', 'today')];
+      delete known[keyOf('settings', 'look')];
       return { ...m, known, cursor: null, v: META_V };
     }
   } catch {
@@ -230,6 +237,8 @@ async function run() {
     if (error) throw error;
   }
   await pullReadings(session.user.id);
+  // A cosmetic plan: never a reason for a sync to fail.
+  void refreshDesign().catch(() => undefined);
   const lastSync = new Date().toISOString();
   await AsyncStorage.setItem(META_KEY, JSON.stringify({ userId: session.user.id, known: plan.known, cursor, lastSync, v: META_V } satisfies Meta));
   useSync.setState({ status: 'idle', lastSync, error: undefined });
@@ -293,6 +302,7 @@ export function syncSoon(delay = 4000) {
 /** Starts syncing on changes, focus and a timer. Returns a stop function. */
 export function startSync(): () => void {
   const offs = [useStore, useDiabetes, useReminders, useMeals, useLists, useGoals, useCare, useWidgetStore, useTodayStore].map((s) => s.subscribe(() => syncSoon()));
+  offs.push(useDesignStore.subscribe((now, before) => now.look !== before.look && syncSoon()));
   const onFocus = () => {
     if (typeof document === 'undefined' || document.visibilityState === 'visible') void syncNow();
   };

@@ -6,6 +6,7 @@ import { ScopeChips } from '@/components/CircleCard';
 import { Body, Button, Card, Field, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { canSignUp, isInviteCode, type Scope, allowedNotify } from '@/lib/circle';
+import { tde } from '@/lib/designText';
 import { acceptInvite, CircleError, type InviteInfo, type Joined, peekInvite, signUpWithInvite, updateShare, useMe } from '@/lib/circleApi';
 import { tcircle, tsync } from '@/lib/i18n';
 import { signIn } from '@/lib/sync';
@@ -69,6 +70,7 @@ export default function Join() {
 function explain(e: unknown, fallback: string) {
   if (e instanceof CircleError) {
     if (e.message === 'invalid') return tcircle.invalid;
+    if (e.message === 'full') return tde.circleFullJoin;
     if (e.message === 'rate') return tcircle.rate;
     if (e.message === 'signup') return tcircle.signupFailed;
   }

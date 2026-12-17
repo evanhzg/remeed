@@ -1,0 +1,86 @@
+import type { Page } from '@playwright/test';
+import { button, expect, test } from './fixtures';
+
+const seed = (page: Page, saved: object) =>
+  page.addInitScript((s) => {
+    if (localStorage.getItem('design-seeded')) return;
+    localStorage.setItem('design-seeded', '1');
+    localStorage.setItem('remeed-design', JSON.stringify(s));
+  }, saved);
+const PLAN = { look: null, plan: { active: true, until: null }, selling: false };
+const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString();
+/** The accent as drawn on the round + button. */
+const accent = (page: Page) => button(page, 'Ajout rapide').evaluate((el) => [el, ...el.querySelectorAll('*')].map((x) => getComputedStyle(x).backgroundColor).filter((c) => c !== 'rgba(0, 0, 0, 0)').join(' '));
+
+test('without the plan: looks can be tried, nothing is kept, nothing is sold yet', async ({ page }) => {
+  await page.goto('settings/look');
+  const usual = await accent(page);
+  await page.getByTestId('design-link').tap();
+  await expect(page).toHaveURL(/design$/);
+  await expect(page.getByTestId('design-state')).toContainText('4,99 $ par an');
+  await expect(page.getByTestId('design-state')).toContainText('Bientôt disponible');
+  await expect(button(page, 'Prendre une année')).toHaveCount(0);
+  await button(page, 'Prune').tap();
+  await expect.poll(() => accent(page)).not.toBe(usual);
+  await button(page, 'Machine').tap();
+  await expect(button(page, 'Appliquer')).toHaveCount(0);
+  await button(page, 'Retour').tap();
+  await expect(page.getByTestId('look-editor')).toHaveCount(0);
+  await expect.poll(() => accent(page)).toBe(usual);
+
+  // The order and the tiles are offered, not given.
+  await page.goto('settings/today');
+  await expect(page.getByRole('switch', { name: 'Stock' })).toBeVisible();
+  await expect(button(page, 'Stock en tuile')).toHaveCount(0);
+  await expect(page.getByTestId('design-link')).toContainText('Avec remeed design');
+});
+
+test('with the plan: the look is kept, titles and corners after a restart', async ({ page }) => {
+  await seed(page, PLAN);
+  await page.goto('design');
+  await expect(page.getByTestId('design-state')).toContainText('sans date de fin');
+  const usual = await accent(page);
+  await button(page, 'Lagon').tap();
+  await expect.poll(() => accent(page)).not.toBe(usual);
+  const lagoon = await accent(page);
+  await button(page, 'Sobres').tap();
+  await button(page, 'Nets').tap();
+  await button(page, 'Appliquer').tap();
+  await expect(button(page, 'Appliquer')).toHaveCount(0);
+  await page.goto('./');
+  const title = page.getByRole('heading', { name: "Aujourd'hui" }).first();
+  await expect(title).toHaveCSS('font-family', /Inter/);
+  expect(await accent(page)).toBe(lagoon);
+});
+
+test('with the plan: Today in my order, with tiles', async ({ page }) => {
+  await seed(page, { ...PLAN, plan: { active: true, until: inDays(3) } });
+  await page.goto('settings/today');
+  await button(page, 'Stock en tuile').tap();
+  await button(page, 'Objectifs en tuile').tap();
+  for (let i = 0; i < 6; i++) await button(page, 'Monter Stock').tap();
+  for (let i = 0; i < 5; i++) await button(page, 'Monter Objectifs').tap();
+  await expect(button(page, 'Stock en tuile')).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await page.goto('./');
+  const tiles = page.getByTestId('today-tiles');
+  await expect(tiles.getByRole('link')).toHaveCount(2);
+  const [row, glucose] = await Promise.all([tiles.boundingBox(), page.getByTestId('glucose-panel').boundingBox()]);
+  expect(row!.y).toBeLessThan(glucose!.y);
+  await page.getByTestId('tile-goals').tap();
+  await expect(page).toHaveURL(/plan/);
+});
+
+test('an ended plan: back to the usual look and order, and the choices are not lost', async ({ page }) => {
+  await seed(page, { look: { colors: 'prune', titles: 'machine', corners: 'nets', ground: 'uni' }, plan: { active: true, until: inDays(-1) }, selling: true });
+  await page.addInitScript(() => localStorage.setItem('remeed-today', JSON.stringify({ state: { layout: { order: ['stock', 'glucose'], hidden: ['goals'], tiles: ['stock'] } }, version: 0 })));
+  await page.goto('./');
+  await expect(page.getByRole('heading', { name: "Aujourd'hui" }).first()).toHaveCSS('font-family', /Outfit/);
+  await expect(page.getByTestId('glucose-panel')).toBeVisible();
+  await expect(page.getByTestId('today-tiles')).toHaveCount(0);
+  await page.goto('design');
+  // On sale: the account comes first.
+  await expect(page.getByTestId('design-state')).toContainText("Connectez-vous d'abord");
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('remeed-design')!).look.colors);
+  expect(saved).toBe('prune');
+});
