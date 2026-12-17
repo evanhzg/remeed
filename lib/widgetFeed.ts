@@ -9,7 +9,8 @@ import { resolveItem, typeOf } from './itemTypes';
 import { type Item, status } from './predict';
 import { usesPump } from './pump';
 import { offsetMs } from './pushPlan';
-import { hasAt, isRoutine, type Reminder, resolveAll } from './reminders';
+import { CHECK_IN, hasAt, isRoutine, type Reminder, resolveAll } from './reminders';
+import { type Block, cleanPrefs, defaultPrefs, type Look } from './widgetPrefs';
 
 export type Feed = {
   v: 1;
@@ -29,6 +30,11 @@ export type Feed = {
   target?: [number, number];
   /** Goal steps due today or late, three at most. */
   steps?: { title: string; late: boolean }[];
+  /** What to show, in order (lib/widgetPrefs.ts). Data of a hidden block is left out above. */
+  show?: Block[];
+  look?: Look;
+  /** Today's check-in: done or not, never what it says. */
+  check?: { done: boolean };
 };
 
 /** A sensor reading older than this is no longer the current glucose. */
@@ -47,6 +53,10 @@ export type FeedInput = {
   carelink?: CarelinkStatus | null;
   goals?: Goal[];
   steps?: Step[];
+  /** settings/widget, settings/care, and when the last check-in was. */
+  prefs?: unknown;
+  care?: { conditions?: string[]; measures?: string[] } | null;
+  lastCheck?: string;
 };
 
 const ARROWS = { upFast: '↑↑', up: '↗', flat: '→', down: '↘', downFast: '↓↓' } as const;
@@ -60,6 +70,10 @@ const TEXT = {
     change: 'à changer',
     low: 'stock bas',
     expiry: 'expire',
+    appointment: 'Rendez-vous',
+    reminder: 'Rappel',
+    item: 'Article de stock',
+    step: 'Étape',
   },
   en: {
     late: 'Late',
@@ -69,6 +83,10 @@ const TEXT = {
     change: 'change due',
     low: 'low stock',
     expiry: 'expires',
+    appointment: 'Appointment',
+    reminder: 'Reminder',
+    item: 'Stock item',
+    step: 'Step',
   },
 };
 
@@ -125,7 +143,7 @@ export function buildFeed(input: FeedInput): Feed {
   // Next things to do: late, today, tomorrow; three at most.
   const next = resolved
     .filter((r) => r.dueAt !== null && (r.state === 'overdue' || r.state === 'today' || r.state === 'soon'))
-    .filter((r) => !(r.kind === 'basal' && isRoutine(r)))
+    .filter((r) => !(r.kind === 'basal' && isRoutine(r)) && r.preset !== CHECK_IN)
     .slice(0, 3)
     .map((r) => {
       const late = r.state === 'overdue';
@@ -133,7 +151,7 @@ export function buildFeed(input: FeedInput): Feed {
       let when = late ? tx.late : r.state === 'soon' ? (r.days === 1 ? tx.tomorrow : tx.days(r.days ?? 0)) : '';
       if (!late && timed && r.dueAt) when = `${when ? `${when} ` : ''}${clock(r.dueAt)}`;
       const who = r.practitioner ? ` · ${r.practitioner}` : '';
-      return { title: `${r.title}${who}`, when: when || clock(r.dueAt!), late };
+      return { title: `${r.title}${who}`, plain: r.kind === 'appointment' ? tx.appointment : tx.reminder, when: when || clock(r.dueAt!), late };
     });
 
   // Stock: what needs buying or changing soon, most urgent first.
@@ -181,5 +199,24 @@ export function buildFeed(input: FeedInput): Feed {
     .slice(0, 3)
     .map((s) => ({ title: s.title, late: s.due! < todayThere }));
 
-  return { v: 1, at: new Date(input.now).toISOString(), lang: input.lang, glucose, basal, next, stock, pump, spark, target: [settings.low, settings.high], steps };
+  const diabetes = input.care?.conditions ? input.care.conditions.includes('diabetes') : true;
+  const checks = !!input.care?.measures?.length;
+  const { show, look, discreet } = cleanPrefs(input.prefs) ?? defaultPrefs(diabetes, checks);
+  const on = (b: Block) => show.includes(b);
+  return {
+    v: 1,
+    at: new Date(input.now).toISOString(),
+    lang: input.lang,
+    glucose: on('glucose') ? glucose : null,
+    basal: on('basal') ? basal : { done: false },
+    next: on('next') ? next.map(({ plain, ...n }) => (discreet ? { ...n, title: plain } : n)) : [],
+    stock: on('stock') ? stock.map((s) => (discreet ? { ...s, name: tx.item } : s)) : [],
+    pump: on('pump') ? pump : null,
+    spark: on('glucose') ? spark : [],
+    target: [settings.low, settings.high],
+    steps: on('steps') ? steps.map((s) => (discreet ? { ...s, title: tx.step } : s)) : [],
+    show,
+    look,
+    ...(on('check') ? { check: { done: !!input.lastCheck && dayIn(input.tz, Date.parse(input.lastCheck)) === todayThere } } : {}),
+  };
 }

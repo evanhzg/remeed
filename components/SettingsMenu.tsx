@@ -11,18 +11,19 @@ import { useCare, useHasDiabetes } from '@/lib/careStore';
 import { tca } from '@/lib/careText';
 import { useCgm } from '@/lib/cgmStore';
 import { useDiabetes } from '@/lib/diabetesStore';
-import { isFr, tmenu, ts, tsafe, tsen, tsync } from '@/lib/i18n';
+import { isFr, tmenu, ts, tsafe, tsen, tsync, ttoday } from '@/lib/i18n';
 import { useMyColor } from '@/lib/myColor';
 import { useNavPrefs } from '@/lib/navPrefsStore';
 import { usePrefs } from '@/lib/prefs';
 import { isSubscribed } from '@/lib/push';
 import { DIABETES_ROWS, hrefOf, MENU, type RowKey } from '@/lib/settingsMenu';
 import { useSync } from '@/lib/sync';
+import { useTodayLayout } from '@/lib/todayStore';
 import { usePump } from '@/lib/usePump';
 
 const web = Platform.OS === 'web';
 const ICONS: Record<RowKey, IconName> = {
-  account: 'person-circle-outline', care: 'heart-outline', diabetes: 'water-outline', sensor: 'pulse-outline', meals: 'restaurant-outline', look: 'contrast-outline', nav: 'apps-outline', push: 'notifications-outline',
+  account: 'person-circle-outline', care: 'heart-outline', diabetes: 'water-outline', sensor: 'pulse-outline', meals: 'restaurant-outline', look: 'contrast-outline', today: 'sunny-outline', nav: 'apps-outline', push: 'notifications-outline',
   widget: 'phone-portrait-outline', install: 'download-outline', circle: 'people-outline', data: 'archive-outline',
 };
 
@@ -36,6 +37,7 @@ function useValues(): Partial<Record<RowKey, Value>> {
   const theme = usePrefs((s) => s.theme);
   const tabs = useNavPrefs((s) => s.tabs);
   const signedIn = useSync((s) => s.status !== 'off');
+  const hidden = useTodayLayout().hidden.length;
   const follows = useCare((s) => s.care?.measures.length ?? 0);
   const [push, setPush] = useState<boolean | undefined>(undefined);
   const [last] = useLastExport();
@@ -48,6 +50,7 @@ function useValues(): Partial<Record<RowKey, Value>> {
     diabetes: { text: `${unit} · ${pump ? tmenu.pump : tmenu.pens}` },
     sensor: sensor?.status === 'connected' ? { text: tsen.names[sensor.provider ?? 'carelink'] } : sensor ? { text: tmenu.toFix, warn: true } : { text: tmenu.notConnected },
     look: { text: `${{ auto: ts.auto, light: ts.light, dark: ts.dark }[theme]} · ${isFr ? 'Français' : 'English'}` },
+    today: { text: hidden ? ttoday.hidden(hidden) : ttoday.all },
     nav: { text: tabs.map((id) => NAV_META[id].label).join(', ') },
     push: push === undefined ? undefined : { text: push ? tmenu.on : tmenu.off },
     data: last === undefined ? undefined : { text: last ? day(last) : tmenu.neverSaved, warn: !signedIn && needsBackup(last, Date.now()) },
@@ -103,7 +106,7 @@ export function SettingsMenu({ current }: { current?: RowKey }) {
                   accessibilityLabel={v ? `${tmenu.rows[k]}, ${v.text}` : tmenu.rows[k]}
                   aria-current={current === k ? 'page' : undefined}
                   onPress={() => open(k)}
-                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: size.tap + 2, paddingHorizontal: space.md, borderTopWidth: i ? 1 : 0, borderTopColor: c.line, backgroundColor: pressed || current === k ? c.accentSoft : 'transparent' })}>
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: size.tap, paddingHorizontal: space.md, borderTopWidth: i ? 1 : 0, borderTopColor: c.line, backgroundColor: pressed || current === k ? c.accentSoft : 'transparent' })}>
                   <Icon name={ICONS[k]} size={20} color={c.accentText} />
                   <Body numberOfLines={1} style={{ flexShrink: 0 }}>{tmenu.rows[k]}</Body>
                   <Row style={{ flex: 1, justifyContent: 'flex-end', gap: 6 }}>

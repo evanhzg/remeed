@@ -13,6 +13,13 @@ import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
 import { num, t, tcl } from '@/lib/i18n';
 import { useBasalWords } from '@/lib/usePump';
 
+/** After a low: the countdown to the next check. First on Today, whatever is hidden or moved there. */
+export function RecheckCard() {
+  const ready = useDiabetesReady();
+  const at = useDiabetes((s) => s.recheckAt);
+  return ready && at ? <Recheck at={at} /> : null;
+}
+
 function Recheck({ at }: { at: string }) {
   const c = usePalette();
   const clear = useDiabetes((s) => s.clearRecheck);
@@ -65,13 +72,12 @@ export function GlucosePanel() {
   const words = useBasalWords();
   const warming = useWarmup();
   const settings = useDiabetes((s) => s.settings);
-  const recheckAt = useDiabetes((s) => s.recheckAt);
   const now = useNow();
 
   if (!ready) return null;
   if (!entries.length) {
     return (
-      <View style={{ gap: space.sm }}>
+      <View testID="glucose-panel" style={{ gap: space.sm }}>
         {warming ? <Warmup text={warming} /> : null}
         <Empty icon="water-outline" scene="drop" title={t.firstLog} hint={t.firstLogHint} action={<Button icon="add" label={t.logAction} onPress={() => router.push('/log')} />} />
       </View>
@@ -89,8 +95,7 @@ export function GlucosePanel() {
   const today = summarize(entries.filter((e) => dayKey(e.at) === dayKey(now)));
 
   return (
-    <View style={{ gap: space.sm }}>
-      {recheckAt ? <Recheck at={recheckAt} /> : null}
+    <View testID="glucose-panel" style={{ gap: space.sm }}>
       <Card style={{ gap: space.xs }}>
         <Row style={{ justifyContent: 'space-between' }}>
           <Eyebrow>{t.glucose}</Eyebrow>

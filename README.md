@@ -14,7 +14,7 @@ It is a web app you install from the browser (iPhone: Safari → Share → Add t
 - **Diabetes:** glucose, insulin, carbs and meals; pens or pump. Readings from CareLink, Dexcom or FreeStyle Libre (unofficial connections).
 - **Plan:** reminders and appointments, shopping and pharmacy lists, goals with steps and timers, workout routines.
 - **Circle:** share what you choose with people you trust, with a conversation on each item.
-- **Notifications** on the phone, and a home screen widget through Scriptable.
+- **Notifications** on the phone, and a home screen widget through Scriptable: choose what it shows, in which order, and a discreet mode.
 
 ## Develop
 ```bash

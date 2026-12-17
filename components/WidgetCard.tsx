@@ -1,16 +1,28 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Linking } from 'react-native';
 import { Button, Card, Eyebrow, Field, Muted, Row } from '@/components/ui';
+import { WidgetChoices } from '@/components/WidgetChoices';
 import { SignInFirst } from '@/components/SignInFirst';
 import { space } from '@/constants/theme';
 import { t, twidget, twidgetSizes } from '@/lib/i18n';
 import { useSync } from '@/lib/sync';
 import { listWidgets, newWidget, registerWidget, revokeWidgets, type WidgetInfo } from '@/lib/widget';
 
+/** Scripts made before this don't follow the choices below: they need one last copy. */
+const FOLLOWS_SINCE = '2026-12-17T18:30';
 const SCRIPTABLE = 'https://apps.apple.com/app/scriptable/id1405459188';
 
 /** Réglages: make a Scriptable widget for the iPhone home screen, and revoke them. */
 export function WidgetCard() {
+  return (
+    <>
+      <WidgetScript />
+      <WidgetChoices />
+    </>
+  );
+}
+
+function WidgetScript() {
   const signedIn = useSync((s) => s.status !== 'off');
   const [list, setList] = useState<WidgetInfo[]>([]);
   const [script, setScript] = useState('');
@@ -71,7 +83,7 @@ export function WidgetCard() {
       ) : (
         <>
           {list.length ? <Muted>{`${twidget.active(list.length)}${minutes !== null ? ` · ${twidget.lastUsed(t.ago(minutes))}` : ''}`}</Muted> : null}
-          {list.length && !script ? <Muted style={{ fontSize: 13 }}>{twidgetSizes.replace}</Muted> : null}
+          {list.length && !script && list.every((w) => w.created_at < FOLLOWS_SINCE) ? <Muted style={{ fontSize: 13 }}>{twidgetSizes.replace}</Muted> : null}
           <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
             <Button icon="apps-outline" label={twidget.create} disabled={busy} onPress={create} />
             <Button variant="ghost" icon="open-outline" label={twidget.openStore} onPress={() => Linking.openURL(SCRIPTABLE)} />
@@ -82,6 +94,7 @@ export function WidgetCard() {
               {twidgetSizes.steps.map((s) => (
                 <Muted key={s}>{s}</Muted>
               ))}
+              <Muted style={{ fontSize: 13 }}>{twidgetSizes.several}</Muted>
               <Muted style={{ fontSize: 13 }}>{twidget.tap}</Muted>
               {copied === false ? <Field label={twidget.script} value={script} editable={false} multiline selectTextOnFocus style={{ height: 120, fontSize: 12 }} /> : null}
               <Muted style={{ fontSize: 13 }}>{twidget.private}</Muted>

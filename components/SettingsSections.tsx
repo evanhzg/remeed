@@ -10,6 +10,7 @@ import { ColorSwatches } from '@/components/PersonColors';
 import { PushCard } from '@/components/PushCard';
 import { SensorCard } from '@/components/SensorCard';
 import { SyncCard } from '@/components/SyncCard';
+import { TodaySettings } from '@/components/TodaySettings';
 import { ThemePicker } from '@/components/ThemePicker';
 import { Body, Button, Card, Eyebrow, Muted, pressedState, Row, usePalette } from '@/components/ui';
 import { WidgetCard } from '@/components/WidgetCard';
@@ -41,6 +42,7 @@ export const SECTION: Record<Section, () => ReactNode> = {
   care: () => <CareSettings />,
   sensor: () => <SensorCard />,
   look: () => <Look />,
+  today: () => <TodaySettings />,
   nav: () => <Navigation />,
   push: () => <PushCard />,
   widget: () => <WidgetCard />,

@@ -1,7 +1,7 @@
 // Réglages as a short menu: which page is where. Pure data; the pages are in
 // components/SettingsSections.tsx.
 
-export const SECTIONS = ['account', 'care', 'sensor', 'look', 'nav', 'push', 'widget', 'install', 'circle', 'data'] as const;
+export const SECTIONS = ['account', 'care', 'sensor', 'look', 'today', 'nav', 'push', 'widget', 'install', 'circle', 'data'] as const;
 export type Section = (typeof SECTIONS)[number];
 export const isSection = (s: string | undefined): s is Section => (SECTIONS as readonly string[]).includes(s ?? '');
 
@@ -12,7 +12,7 @@ export type RowKey = Section | keyof typeof ELSEWHERE;
 /** The account comes before the groups, on its own. */
 export const MENU: { key: 'health' | 'app' | 'people'; rows: RowKey[] }[] = [
   { key: 'health', rows: ['care', 'diabetes', 'sensor', 'meals'] },
-  { key: 'app', rows: ['look', 'nav', 'push', 'widget', 'install'] },
+  { key: 'app', rows: ['look', 'today', 'nav', 'push', 'widget', 'install'] },
   { key: 'people', rows: ['circle', 'data'] },
 ];
 

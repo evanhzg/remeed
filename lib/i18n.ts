@@ -886,7 +886,7 @@ export const tup = isFr ? upFr : upEn;
 // iOS widget
 const widgetEn = {
   title: 'Home-screen widget',
-  intro: 'Glucose, basal of the day, what is next and stock running low, on your iPhone home screen. Free, with the Scriptable app.',
+  intro: 'What matters to you, on your iPhone home screen. Free, with the Scriptable app.',
   signInFirst: 'Sign in first: the widget reads your synced data.',
   create: 'Create a widget',
   copied: 'Script copied.',
@@ -910,7 +910,7 @@ const widgetEn = {
 
 const widgetFr: typeof widgetEn = {
   title: "Widget d'écran d'accueil",
-  intro: "Glycémie, insuline du jour, prochains rappels et stock bas, sur l'écran d'accueil de l'iPhone. Gratuit, avec l'app Scriptable.",
+  intro: "Ce qui compte pour vous, sur l'écran d'accueil de l'iPhone. Gratuit, avec l'app Scriptable.",
   signInFirst: "Connectez-vous d'abord : le widget lit vos données synchronisées.",
   create: 'Créer un widget',
   copied: 'Script copié.',
@@ -1467,7 +1467,19 @@ const widgetSizesEn = {
     '3. On the home screen, press and hold → Edit → Add widget → Scriptable, choose small, medium or large, then add it.',
     '4. Press and hold the new widget → Edit widget → Script: remeed.',
   ],
-  replace: 'New look: create a widget again and replace the script in Scriptable.',
+  replace: 'To choose what it shows, create a widget once more and replace the old script in Scriptable. After that, every choice made here reaches the widget by itself.',
+  what: 'What it shows',
+  blocks: { glucose: 'Glucose and curve', basal: 'Basal', pump: 'Pump', check: 'Check-in to do', next: 'Reminders', stock: 'Stock running low', steps: 'Goal steps' },
+  order: 'In which order',
+  noNext: 'Nothing due',
+  noStock: 'Stock is fine',
+  look: 'Colours',
+  looks: { auto: 'Auto', light: 'Light', dark: 'Dark' },
+  discreet: 'Discreet',
+  discreetHint: '“Appointment” or “Reminder” in place of the titles, for a phone others can see.',
+  preview: 'Medium size, with your data. The iPhone refreshes it every 5 to 15 minutes.',
+  nothing: 'Pick at least one thing to show.',
+  several: 'Several widgets, each with its subject: press and hold the widget → Edit widget → Parameter, then write stock, reminders, goals, glucose or check.',
 };
 
 const widgetSizesFr: typeof widgetSizesEn = {
@@ -1477,7 +1489,19 @@ const widgetSizesFr: typeof widgetSizesEn = {
     "3. Sur l'écran d'accueil, appui long → Modifier → Ajouter un widget → Scriptable, taille petite, moyenne ou grande, puis ajoutez-le.",
     '4. Appui long sur le nouveau widget → Modifier le widget → Script : remeed.',
   ],
-  replace: 'Nouveau design : recréez un widget et remplacez le script dans Scriptable.',
+  replace: "Pour choisir ce qu'il montre, créez un widget encore une fois et remplacez l'ancien script dans Scriptable. Ensuite, chaque choix fait ici arrive tout seul sur le widget.",
+  what: "Ce qu'il montre",
+  blocks: { glucose: 'Glycémie et courbe', basal: 'Basale', pump: 'Pompe', check: 'Point du jour à faire', next: 'Rappels', stock: 'Stock bas', steps: "Étapes d'objectifs" },
+  order: 'Dans quel ordre',
+  noNext: 'Rien de prévu',
+  noStock: 'Stock au complet',
+  look: 'Couleurs',
+  looks: { auto: 'Auto', light: 'Clair', dark: 'Sombre' },
+  discreet: 'Discret',
+  discreetHint: '« Rendez-vous » ou « Rappel » à la place des titres, pour un téléphone que d’autres voient.',
+  preview: "Taille moyenne, avec vos données. L'iPhone le met à jour toutes les 5 à 15 minutes.",
+  nothing: 'Choisissez au moins une chose à montrer.',
+  several: "Plusieurs widgets, chacun son sujet : appui long sur le widget → Modifier le widget → Parameter, puis écrivez stock, rappels, objectifs, glycémie ou point.",
 };
 
 export const twidgetSizes = isFr ? widgetSizesFr : widgetSizesEn;
@@ -2550,7 +2574,7 @@ export const two = isFr ? workoutFr : workoutEn;
 const menuEn = {
   groups: { health: 'Health', app: 'App', people: 'Sharing and data' },
   rows: {
-    account: 'Account', care: 'My health', diabetes: 'Diabetes', sensor: 'Sensor and pump', meals: 'Meals and foods', look: 'Appearance', nav: 'Navigation', push: 'Notifications', widget: 'iPhone widget',
+    account: 'Account', care: 'My health', diabetes: 'Diabetes', sensor: 'Sensor and pump', meals: 'Meals and foods', look: 'Appearance', today: 'Today page', nav: 'Navigation', push: 'Notifications', widget: 'iPhone widget',
     install: 'Install the app', circle: 'Circle and my colour', data: 'My data',
   },
   signedOut: 'Not signed in: your data stays on this device',
@@ -2577,7 +2601,7 @@ const menuEn = {
 const menuFr: typeof menuEn = {
   groups: { health: 'Santé', app: 'Application', people: 'Partage et données' },
   rows: {
-    account: 'Compte', care: 'Ma santé', diabetes: 'Diabète', sensor: 'Capteur et pompe', meals: 'Repas et aliments', look: 'Apparence', nav: 'Navigation', push: 'Notifications', widget: 'Widget iPhone',
+    account: 'Compte', care: 'Ma santé', diabetes: 'Diabète', sensor: 'Capteur et pompe', meals: 'Repas et aliments', look: 'Apparence', today: "Page Aujourd'hui", nav: 'Navigation', push: 'Notifications', widget: 'Widget iPhone',
     install: "Installer l'app", circle: 'Cercle et ma couleur', data: 'Mes données',
   },
   signedOut: 'Non connecté : vos données restent sur cet appareil',
@@ -2670,3 +2694,43 @@ const safeFr: typeof safeEn = {
 };
 
 export const tsafe = isFr ? safeFr : safeEn;
+
+/* ---------- Today, block by block ---------- */
+
+const todayEn = {
+  edit: 'Edit this page',
+  intro: 'Hide what you don’t need on Today. Nothing is deleted, and notifications still come.',
+  see: 'See the page',
+  all: 'Everything shown',
+  hidden: (n: number): string => `${n} hidden`,
+  blocks: { glucose: 'Glucose', care: 'Check-in', reminders: 'Reminders', pharmacy: 'Pharmacy run', workout: 'Workout', goals: 'Goals', stock: 'Stock' },
+  hints: {
+    glucose: 'Last reading, curve and pump',
+    care: 'How you feel and what you follow',
+    reminders: 'What is late, today and tomorrow',
+    pharmacy: 'What to pick up on the next trip',
+    workout: 'The routine planned for today',
+    goals: 'Steps due today or late',
+    stock: 'What to change or buy soon',
+  },
+};
+
+const todayFr: typeof todayEn = {
+  edit: 'Modifier cette page',
+  intro: "Masquez ce qui ne vous sert pas sur Aujourd'hui. Rien n'est supprimé, et les notifications arrivent toujours.",
+  see: 'Voir la page',
+  all: 'Tout est affiché',
+  hidden: (n) => (n === 1 ? '1 bloc masqué' : `${n} blocs masqués`),
+  blocks: { glucose: 'Glycémie', care: 'Point du jour', reminders: 'Rappels', pharmacy: 'Passage en pharmacie', workout: 'Sport', goals: 'Objectifs', stock: 'Stock' },
+  hints: {
+    glucose: 'Dernière mesure, courbe et pompe',
+    care: 'Comment vous allez et ce que vous notez',
+    reminders: "En retard, aujourd'hui et demain",
+    pharmacy: 'Ce qu’il faut prendre au prochain passage',
+    workout: 'La routine prévue aujourd’hui',
+    goals: "Étapes du jour ou en retard",
+    stock: 'Ce qui est à changer ou à racheter',
+  },
+};
+
+export const ttoday = isFr ? todayFr : todayEn;

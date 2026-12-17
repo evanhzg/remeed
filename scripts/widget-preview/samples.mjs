@@ -30,6 +30,8 @@ export function samples(now = Date.now()) {
   };
   return {
     full,
+    // No diabetes: the check-in, what is next, the stock.
+    plain: { ...full, glucose: null, basal: { done: false }, pump: null, spark: [], show: ['check', 'next', 'stock', 'steps'], check: { done: false } },
     // Sensor over, nothing planned, nothing to buy.
     empty: {
       ...full,
