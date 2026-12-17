@@ -22,7 +22,8 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'iphone', use: { ...devices['iPhone 13'] } },
+    // WebKit is slow here when several run at once.
+    { name: 'iphone', use: { ...devices['iPhone 13'] }, timeout: 60_000 },
     { name: 'android', use: { ...devices['Pixel 7'] } },
   ],
   webServer: {

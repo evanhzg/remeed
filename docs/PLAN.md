@@ -1,7 +1,7 @@
 # remeed — build plan
 
-> **Where it stands (2026-12-17).** Shipped, as a PWA: stock, diabetes log, CareLink (780G), reminders linked to the stock, lists and the pharmacy, goals, sharing and chat, web push, the Scriptable widget, the welcome tour.
-> **Next, in order:** v1.0.0 (device checks, security and privacy review) · reminders you can't miss (snooze, follow-up, quiet hours, alert a relative) · calendar views · Google sync and Proton links · barcode scan, photos in chats, care suggestions for other conditions.
+> **Where it stands (2026-12-17).** Shipped, as a PWA: stock, diabetes log, CareLink (780G), reminders linked to the stock, lists and the pharmacy, goals, sharing and chat, web push, the Scriptable widget, the welcome tour, workouts, Dexcom and FreeStyle Libre. **v1.0.0 released**, at https://remeed.fr.
+> **Next, in order:** reminders you can't miss (snooze, follow-up, quiet hours, alert a relative) · calendar views · Google sync and Proton links · barcode scan, photos in chats, care suggestions for other conditions.
 > The sections below are the original plan; the stack changed on the way (one Expo app, records synced through a single Supabase table).
 
 > *re* + *remed(y)* + *meed* (the old word for a reward you earned). It's a daily app built around widgets and alerts for stock, care, plans and family.
@@ -168,8 +168,3 @@ See `docs/SECURITY.md`.
 - **Proton:** no true 2-way sync until Proton offers an API.
 - **Health data in France:** fine for personal and family use. Opening it to the public commercially means health-data hosting rules (HDS certification) and a DPO/consent review.
 - **Push on web/iOS** only works once the PWA is installed to the home screen.
-
-## 7. Needed from you
-- **Repo:** which repository hosts tools.evanhz.fr? It isn't attached to this session. Or should remeed get its own repo?
-- **Design reference:** monid.ai is blocked by this session's network, so the design step needs that host allowed, or screenshots of the page.
-- **Apple developer account:** $99/yr or not? This decides the iOS widget route.
