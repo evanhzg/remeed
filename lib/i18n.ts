@@ -1856,3 +1856,61 @@ const timersFr: typeof timersEn = {
 };
 
 export const tgt = isFr ? timersFr : timersEn;
+
+/* ---------- Goal chapters: dates and roll-ups ---------- */
+
+const chapterDatesEn = {
+  foldAll: 'Collapse all',
+  unfoldAll: 'Expand all',
+  fold: (name: string): string => `Collapse ${name}`,
+  unfold: (name: string): string => `Expand ${name}`,
+  edit: (name: string): string => `Edit chapter ${name}`,
+  newChapter: 'New chapter…',
+  addChapter: 'Add a chapter',
+  editorTitle: (name: string): string => (name ? `Chapter ${name}` : 'New chapter'),
+  name: 'Name',
+  due: 'Due date',
+  noDue: 'No date',
+  order: 'Position',
+  up: 'Move up',
+  down: 'Move down',
+  remove: 'Delete the chapter',
+  confirmRemove: 'Tap again to delete',
+  removeHint: 'Its steps are kept, under "No chapter".',
+  by: (day: string): string => `by ${day}`,
+  late: (day: string): string => `late · ${day}`,
+  noneYet: 'No step in it yet.',
+  dropdown: 'Chapter',
+  chosen: (name: string): string => `Chapter: ${name}`,
+  mark: (name: string): string => `Chapter ${name}`,
+  todayLine: (goal: string, left: number): string => `${goal} · ${left} step${left === 1 ? '' : 's'} left`,
+};
+
+const chapterDatesFr: typeof chapterDatesEn = {
+  foldAll: 'Tout replier',
+  unfoldAll: 'Tout déplier',
+  fold: (name) => `Replier ${name}`,
+  unfold: (name) => `Déplier ${name}`,
+  edit: (name) => `Modifier le chapitre ${name}`,
+  newChapter: 'Nouveau chapitre…',
+  addChapter: 'Ajouter un chapitre',
+  editorTitle: (name) => (name ? `Chapitre ${name}` : 'Nouveau chapitre'),
+  name: 'Nom',
+  due: 'Pour le',
+  noDue: 'Sans date',
+  order: 'Position',
+  up: 'Monter',
+  down: 'Descendre',
+  remove: 'Supprimer le chapitre',
+  confirmRemove: 'Toucher encore pour supprimer',
+  removeHint: 'Ses étapes sont gardées, sous « Sans chapitre ».',
+  by: (day) => `pour le ${day}`,
+  late: (day) => `en retard · ${day}`,
+  noneYet: 'Aucune étape pour le moment.',
+  dropdown: 'Chapitre',
+  chosen: (name) => `Chapitre : ${name}`,
+  mark: (name) => `Chapitre ${name}`,
+  todayLine: (goal, left) => `${goal} · ${left} étape${left > 1 ? 's' : ''} à faire`,
+};
+
+export const tgd = isFr ? chapterDatesFr : chapterDatesEn;

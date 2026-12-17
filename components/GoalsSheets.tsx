@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
-import { fmtDay, PriorityPicker, Segments, Sheet } from '@/components/GoalsBits';
+import { fmtDay, Label, PriorityPicker, Segments, Sheet } from '@/components/GoalsBits';
 import { DateField } from '@/components/Reminders';
 import { Body, Button, Field, Icon, Mono, Muted, Row, usePalette } from '@/components/ui';
-import { size, space } from '@/constants/theme';
-import { num, tg, tgc, tgt } from '@/lib/i18n';
+import { radius, size, space } from '@/constants/theme';
+import { num, tg, tgc, tgd, tgt } from '@/lib/i18n';
 import { durationText, parseDuration } from '@/lib/timers';
 import {
-  chapterNames, clearOtherKinds, cleanChapter, isDay, isStepDone, kindDefaults, localDay, MAX_CHAPTER, MAX_STOPS, MIN_STOPS, parseAmount, parseStops, postponeDay, type PostponeChoice, type Priority,
+  chapterList, clearOtherKinds, cleanChapter, isDay, isStepDone, kindDefaults, localDay, MAX_CHAPTER, MAX_STOPS, MIN_STOPS, parseAmount, parseStops, postponeDay, type PostponeChoice, type Priority,
   type Step, type StepKind, STEP_KINDS,
 } from '@/lib/goals';
 import { useGoals } from '@/lib/goalsStore';
@@ -120,12 +120,14 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
   const c = usePalette();
   const [f, setF] = useState<Form>(() => formOf(step));
   const [armed, setArmed] = useState(false);
+  const chapters = useGoals((g) => g.goals.find((x) => x.id === step.goalId)?.chapters);
   const set = <K extends keyof Form>(k: K) => (v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   const stops = parseStops(f.stops);
   const target = parseAmount(f.target);
   const needsTarget = f.kind === 'counter' || f.kind === 'number';
   const duration = parseDuration(f.duration);
   const valid = !!f.title.trim() && (f.kind !== 'slider' || !!stops) && (!needsTarget || (target !== undefined && target > 0)) && (f.kind !== 'timer' || duration !== undefined);
+  const dirty = JSON.stringify(f) !== JSON.stringify(formOf(step));
   const at = siblings.findIndex((s) => s.id === step.id);
   const { editStep, moveStep, removeStep } = useGoals.getState();
 
@@ -222,7 +224,7 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
 
       <PriorityPicker value={f.priority} onChange={set('priority')} />
 
-      <ChapterField value={f.chapter} onChange={set('chapter')} existing={chapterNames(siblings)} />
+      <ChapterField value={f.chapter} onChange={set('chapter')} existing={chapterList(chapters, siblings).map((x) => x.name)} />
 
       {siblings.length > 1 && (
         <Row style={{ gap: space.sm }}>
@@ -243,28 +245,75 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
             removeStep(step.id);
           }}
         />
-        <Button compact icon="checkmark" label={tg.save} disabled={!valid} onPress={save} />
+        <Button compact icon="checkmark" label={tg.save} disabled={!valid || !dirty} onPress={save} />
       </Row>
     </View>
   );
 }
 
-/** A free-text chapter, with the existing ones one tap away. */
+/** The step's chapter, from a dropdown of the goal's chapters, "No chapter" and "New chapter…". */
 export function ChapterField({ value, onChange, existing }: { value: string; onChange: (v: string) => void; existing: string[] }) {
   const c = usePalette();
+  const [open, setOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [draft, setDraft] = useState('');
+  const names = value && !existing.includes(value) ? [...existing, value] : existing;
+  const pick = (name: string) => {
+    onChange(name);
+    setOpen(false);
+    setCreating(false);
+  };
+  const create = () => {
+    const name = cleanChapter(draft);
+    if (!name) return;
+    setDraft('');
+    pick(name);
+  };
   return (
     <View style={{ gap: space.sm }}>
-      <Row>
-        <Field label={tgc.chapter} value={value} onChangeText={onChange} placeholder={tgc.chapterPlaceholder} maxLength={MAX_CHAPTER} />
-      </Row>
-      {existing.length > 0 && (
-        <Row style={{ flexWrap: 'wrap', gap: space.xs }}>
-          {existing.map((name) => (
-            <Button key={name} compact variant={name === value.trim() ? 'primary' : 'soft'} label={name} accessibilityLabel={`${tgc.chapter}: ${name}`} onPress={() => onChange(name === value.trim() ? '' : name)} />
+      <Label>{tgd.dropdown}</Label>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={tgd.chosen(value || tgc.noChapter)}
+        accessibilityState={{ expanded: open }}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onPress={() => setOpen(!open)}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: size.tap, paddingHorizontal: space.md, borderWidth: 1, borderRadius: radius.md, borderColor: c.lineDefault, backgroundColor: c.surface }}>
+        <Body style={{ flex: 1, color: value ? c.ink : c.muted }}>{value || tgc.noChapter}</Body>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={c.muted} />
+      </Pressable>
+      {open && (
+        <View accessibilityRole="radiogroup" style={{ borderWidth: 1, borderRadius: radius.md, borderColor: c.line, overflow: 'hidden' }}>
+          {['', ...names].map((name) => (
+            <Pressable
+              key={name || '_'}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: name === value }}
+              aria-checked={name === value}
+              accessibilityLabel={name || tgc.noChapter}
+              onPress={() => pick(name)}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: size.tap, paddingHorizontal: space.md, borderBottomWidth: 1, borderBottomColor: c.line, backgroundColor: pressed ? c.bgMuted : 'transparent' })}>
+              <Body style={{ flex: 1, color: name ? c.ink : c.muted }}>{name || tgc.noChapter}</Body>
+              {name === value && <Icon name="checkmark" size={18} color={c.accent} />}
+            </Pressable>
           ))}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={tgd.newChapter}
+            onPress={() => setCreating(!creating)}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: size.tap, paddingHorizontal: space.md, backgroundColor: pressed ? c.bgMuted : 'transparent' })}>
+            <Icon name="add" size={18} color={c.accent} />
+            <Body style={{ color: c.accent }}>{tgd.newChapter}</Body>
+          </Pressable>
+        </View>
+      )}
+      {open && creating && (
+        <Row style={{ alignItems: 'flex-end' }}>
+          <Field label={tgd.name} value={draft} onChangeText={setDraft} maxLength={MAX_CHAPTER} onSubmitEditing={create} />
+          <Button compact icon="checkmark" label={tg.ok} disabled={!cleanChapter(draft)} onPress={create} />
         </Row>
       )}
-      <Muted style={{ fontSize: 13, color: c.muted }}>{tgc.chapterHint}</Muted>
     </View>
   );
 }

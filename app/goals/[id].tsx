@@ -10,7 +10,7 @@ import { DateField } from '@/components/Reminders';
 import { Button, Card, Field, Mono, Muted, PageHeader, Row, Screen, Title, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { tg, tgs } from '@/lib/i18n';
-import { type Accent, chapterNames, type Goal, goalProgress, isDay, isStepDone, localDay, type Priority, stepsOf } from '@/lib/goals';
+import { type Accent, chapterList, type Goal, goalProgress, isDay, isStepDone, localDay, type Priority, stepsOf } from '@/lib/goals';
 import { useGoals, useGoalsReady } from '@/lib/goalsStore';
 
 export default function GoalScreen() {
@@ -71,9 +71,9 @@ export default function GoalScreen() {
         </Row>
       ) : null}
 
-      <GroupedSteps steps={steps} mode={goal.groupBy ?? 'all'} onMode={(m) => useGoals.getState().editGoal(goal.id, { groupBy: m })} accent={goal.accent} today={today} />
+      <GroupedSteps goal={goal} steps={steps} mode={goal.groupBy ?? 'all'} onMode={(m) => useGoals.getState().editGoal(goal.id, { groupBy: m })} today={today} />
 
-      {!goal.archived && <AddSteps goalId={goal.id} autoOpen={add === '1'} chapters={chapterNames(steps)} />}
+      {!goal.archived && <AddSteps goalId={goal.id} autoOpen={add === '1'} chapters={chapterList(goal.chapters, steps).map((c) => c.name)} />}
       <DiscussionRow kind="goal" id={goal.id} title={goal.title} />
     </Screen>
   );
@@ -88,6 +88,7 @@ function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void }) {
   const [target, setTarget] = useState(goal.target ?? '');
   const [armed, setArmed] = useState(false);
   const { editGoal, archiveGoal, removeGoal } = useGoals.getState();
+  const dirty = title !== goal.title || note !== (goal.note ?? '') || accent !== goal.accent || priority !== (goal.priority ?? 'none') || target !== (goal.target ?? '');
   const save = () => {
     editGoal(goal.id, {
       title,
@@ -138,7 +139,7 @@ function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void }) {
             router.replace('/plan?tab=goals' as Href);
           }}
         />
-        <Button compact icon="checkmark" label={tg.save} disabled={!title.trim()} onPress={save} />
+        <Button compact icon="checkmark" label={tg.save} disabled={!title.trim() || !dirty} onPress={save} />
       </Row>
     </Card>
   );

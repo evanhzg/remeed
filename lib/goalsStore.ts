@@ -3,13 +3,14 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import {
-  type Accent, type Goal, isStepDone, localDay, postponePatch, type PostponeChoice, type Step, stepsOf, withDone,
+  type Accent, chapterList, cleanChapter, type Goal, isStepDone, localDay, moveChapter as moveChapterIn, postponePatch, type PostponeChoice,
+  removeChapter, renameChapter, saveChapter as saveChapterIn, type Step, stepsOf, withDone,
 } from './goals';
 import { moveOrder, nextOrder } from './lists';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
-export type GoalPatch = Partial<Pick<Goal, 'title' | 'note' | 'accent' | 'priority' | 'target' | 'shared' | 'groupBy'>>;
+export type GoalPatch = Partial<Pick<Goal, 'title' | 'note' | 'accent' | 'priority' | 'target' | 'shared' | 'groupBy' | 'chapters'>>;
 export type StepFields = Partial<Omit<Step, 'id' | 'goalId' | 'createdAt' | 'updatedAt' | 'order' | 'doneAt'>>;
 
 type State = {
@@ -28,6 +29,11 @@ type State = {
   setValue: (id: string, value: number) => void;
   postpone: (id: string, choice: PostponeChoice, picked?: string) => void;
   moveStep: (id: string, dir: -1 | 1) => void;
+  /** Creates a chapter, or edits one: a new name renames it on its steps too. Returns the stored name ('' if refused). */
+  saveChapter: (goalId: string, original: string | null, f: { name: string; due?: string }) => string;
+  /** Its steps go to "no chapter". */
+  deleteChapter: (goalId: string, name: string) => void;
+  moveChapter: (goalId: string, name: string, dir: -1 | 1) => void;
   removeStep: (id: string) => void;
 };
 
@@ -89,6 +95,39 @@ export const useGoals = create<State>()(
           if (!s) return;
           const order = moveOrder(stepsOf(get().steps, s.goalId), id, dir);
           if (order !== undefined) patchStep(id, { order });
+        },
+        saveChapter: (goalId, original, f) => {
+          const goal = get().goals.find((g) => g.id === goalId);
+          const name = cleanChapter(f.name);
+          if (!goal || !name) return '';
+          const now = Date.now();
+          const steps = stepsOf(get().steps, goalId);
+          let chapters = goal.chapters;
+          let ids: string[] = [];
+          if (original && original !== name) {
+            const r = renameChapter(chapters, steps, original, name);
+            chapters = r.chapters;
+            ids = r.stepIds;
+          }
+          chapters = saveChapterIn(chapters, name, { due: f.due });
+          set({
+            goals: get().goals.map((g) => (g.id === goalId ? { ...g, chapters, updatedAt: now } : g)),
+            steps: get().steps.map((s) => (ids.includes(s.id) ? { ...s, chapter: name, updatedAt: now } : s)),
+          });
+          return name;
+        },
+        deleteChapter: (goalId, name) => {
+          const now = Date.now();
+          set({
+            goals: get().goals.map((g) => (g.id === goalId ? { ...g, chapters: removeChapter(g.chapters, name), updatedAt: now } : g)),
+            steps: get().steps.map((s) => (s.goalId === goalId && s.chapter === name ? { ...s, chapter: undefined, updatedAt: now } : s)),
+          });
+        },
+        moveChapter: (goalId, name, dir) => {
+          const goal = get().goals.find((g) => g.id === goalId);
+          if (!goal) return;
+          const chapters = moveChapterIn(chapterList(goal.chapters, stepsOf(get().steps, goalId)), name, dir);
+          set({ goals: get().goals.map((g) => (g.id === goalId ? { ...g, chapters, updatedAt: Date.now() } : g)) });
         },
         removeStep: (id) => set({ steps: get().steps.filter((s) => s.id !== id) }),
       };
