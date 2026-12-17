@@ -11,7 +11,7 @@ import { ConsumeHost } from '@/components/ConsumeHost';
 import { AlarmBanner, TimerWatcher } from '@/components/GoalsTimer';
 import { PersonSync } from '@/components/PersonColors';
 import { useColorScheme } from '@/components/useColorScheme';
-import { dark, light } from '@/constants/theme';
+import { usePalette } from '@/components/ui';
 import { dismissBoot } from '@/lib/boot';
 import { startSync } from '@/lib/sync';
 
@@ -43,8 +43,8 @@ export default function RootLayout() {
   }, [loaded]);
 
   const scheme = useColorScheme();
+  const p = usePalette();
   if (!loaded) return null;
-  const p = scheme === 'dark' ? dark : light;
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
 
   return (
@@ -57,6 +57,7 @@ export default function RootLayout() {
           <Stack.Screen name="log" options={{ presentation: 'modal' }} />
           <Stack.Screen name="check" options={{ presentation: 'modal' }} />
           <Stack.Screen name="reminder" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="design" />
           <Stack.Screen name="item/[id]" />
           <Stack.Screen name="meals" />
         </Stack>

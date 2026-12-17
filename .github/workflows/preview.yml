@@ -1,0 +1,45 @@
+name: Preview
+
+# Every push to a working branch goes straight to https://dev.remeed.fr, without waiting
+# for the tests (they run on the pull request). The last push wins.
+on:
+  push:
+    branches-ignore: [main, old-address]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment:
+      name: preview
+      url: https://dev.remeed.fr
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: PREVIEW="$BRANCH · $(git rev-parse --short HEAD)" npm run build:web
+        env:
+          BRANCH: ${{ github.ref_name }}
+          EXPO_OFFLINE: '1'
+      - name: Upload
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          PREVIEW_HOST: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
+          PREVIEW_PORT: ${{ secrets.VPS_PORT || '22' }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          PREVIEW_KEY=~/.ssh/id_deploy sh scripts/preview.sh upload

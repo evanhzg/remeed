@@ -8,6 +8,8 @@ Review of 17 December 2026: database rules, server functions, stored secrets, th
 - **Check-ins, questionnaires and the support plan** (store `track`, `settings/care`) have no scope at all: no circle member can read them, whatever is ticked (`supabase/tests/care.sql`). The evening reminder's title says nothing of what is followed, and settings show how many measures, not which.
 - **Server functions** check the caller themselves: a session, the cron secret, or a widget token of which only the SHA-256 is stored.
 - **Sensor accounts:** Dexcom, LibreLinkUp and CareLink keys are encrypted (AES-GCM, `SENSOR_KEY`, bound to their account) in tables only the service role can read.
+- **The paid plan** (`plans`, `payments`, `app_config`): no signed-in user can read or write these tables; the app only gets its own state from `design_state()`. A plan is written by the `design` function alone, after checking the payment provider's signature. No card, name or email is stored.
+- **The preview** (dev.remeed.fr) is behind a password checked by nginx before any file is sent, and uses the same accounts and rules as remeed.fr (`docs/DEPLOY.md`).
 - **The page** runs only its own files and talks only to its Supabase project (Content-Security-Policy written by `scripts/stamp-sw.js`).
 - **One device, one person:** a device that holds data synced with one account never syncs it with another (`lib/localData.ts`). Signing out stops its notifications and offers to erase it.
 - **Retention:** nightly clean-up of used invitations, invitation attempts, and cron and notification logs. Deleted records keep no content. Sensor readings are kept until the account is deleted.

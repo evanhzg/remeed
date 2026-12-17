@@ -2,7 +2,8 @@ import { createElement } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Pattern, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useColorScheme } from '@/components/useColorScheme';
-import { dark, light } from '@/constants/theme';
+import { PALETTES } from '@/constants/theme';
+import { useLook } from '@/lib/designStore';
 
 /**
  * The quiet texture behind every screen: a faint dot grid that fades out
@@ -13,7 +14,9 @@ import { dark, light } from '@/constants/theme';
  * screen readers and from touches.
  */
 export function Backdrop() {
-  const c = useColorScheme() === 'dark' ? dark : light;
+  const look = useLook();
+  const c = PALETTES[look.colors][useColorScheme()];
+  const dots = look.ground === 'points';
   if (Platform.OS === 'web') {
     const layer = { position: 'absolute', inset: 0, pointerEvents: 'none' } as const;
     return createElement(
@@ -28,7 +31,7 @@ export function Backdrop() {
           ].join(', '),
         },
       }),
-      createElement('div', {
+      dots && createElement('div', {
         style: {
           ...layer,
           backgroundImage: `radial-gradient(${c.dot} 1px, transparent 1.5px)`,
@@ -56,7 +59,7 @@ export function Backdrop() {
             <Circle cx={11} cy={11} r={1} fill={c.dot} />
           </Pattern>
         </Defs>
-        <Rect width="100%" height="45%" fill="url(#dots)" />
+        {dots ? <Rect width="100%" height="45%" fill="url(#dots)" /> : null}
         <Rect width="100%" height="100%" fill="url(#ga)" />
         <Rect width="100%" height="100%" fill="url(#gb)" />
       </Svg>

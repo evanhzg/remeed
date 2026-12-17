@@ -5,6 +5,27 @@ const path = require('node:path');
 
 const dist = path.join(__dirname, '..', 'dist');
 
+// A preview build (dev.remeed.fr): PREVIEW="branch · commit" names it apart from the
+// real app, on the home screen and with a small tag on the page. Before anything is hashed.
+const preview = (process.env.PREVIEW ?? '').replace(/[^\p{L}\p{N} ·./_-]/gu, '').slice(0, 60);
+if (preview) {
+  const edit = (file, pairs) => {
+    const at = path.join(dist, file);
+    let text = fs.readFileSync(at, 'utf8');
+    for (const [from, to] of pairs) {
+      if (!text.includes(from)) throw new Error(`stamp-sw: ${file} has changed, "${from}" not found`);
+      text = text.replace(from, to);
+    }
+    fs.writeFileSync(at, text);
+  };
+  const tag = `<div aria-hidden="true" style="position:fixed;z-index:99999;left:50%;top:env(safe-area-inset-top);transform:translateX(-50%);padding:1px 10px 2px;border-radius:0 0 9px 9px;background:#b0431b;color:#fff;font:600 10px/1.5 system-ui,sans-serif;white-space:nowrap;pointer-events:none">dev · ${preview}</div>`;
+  edit('index.html', [
+    ['name="apple-mobile-web-app-title" content="remeed"', 'name="apple-mobile-web-app-title" content="remeed dev"'],
+    ['</body>', `${tag}\n  </body>`],
+  ]);
+  for (const f of ['manifest.webmanifest', 'manifest-flat.webmanifest']) edit(f, [[/"short_name": *"[^"]*"/.exec(fs.readFileSync(path.join(dist, f), 'utf8'))?.[0] ?? '"short_name"', '"short_name": "remeed dev"']]);
+}
+
 // The page's Content-Security-Policy: only our own files run, plus the page's own
 // inline scripts (by hash), and only Supabase is talked to. Sign-in keys live in the
 // browser's storage, so a script from elsewhere must never run here.

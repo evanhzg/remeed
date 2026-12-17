@@ -1,6 +1,7 @@
 import { Pressable, View } from 'react-native';
 import { Body, Muted, pressedState, Row, usePalette } from '@/components/ui';
-import { dark, font, light, radius, space } from '@/constants/theme';
+import { font, PALETTES, radius, space } from '@/constants/theme';
+import { useLook } from '@/lib/designStore';
 import { tmenu, ts } from '@/lib/i18n';
 import { type ThemePref, usePrefs } from '@/lib/prefs';
 
@@ -14,6 +15,7 @@ const OPTIONS: { key: ThemePref; label: string }[] = [
 export function ThemePicker() {
   const c = usePalette();
   const { theme, setTheme } = usePrefs();
+  const { light, dark } = PALETTES[useLook().colors];
   return (
     <View style={{ gap: space.sm }}>
       <Row style={{ gap: space.sm }}>

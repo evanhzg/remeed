@@ -14,4 +14,5 @@ export const useTodayStore = create<State>()(
   }),
 );
 
+/** As chosen, whatever the plan allows to draw (see drawnLayout). */
 export const useTodayLayout = (): TodayLayout => useTodayStore((s) => s.layout) ?? DEFAULT_LAYOUT;

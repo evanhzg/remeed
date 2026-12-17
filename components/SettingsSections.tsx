@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { Image, Platform, Pressable, View } from 'react-native';
 import { CareSettings } from '@/components/CareSettings';
 import { CircleCard } from '@/components/CircleCard';
+import { DesignLink } from '@/components/DesignLink';
 import { NavPicker, TopicsPicker } from '@/components/NavPicker';
 import { NAV_META } from '@/components/navMeta';
 import { ColorSwatches } from '@/components/PersonColors';
@@ -17,6 +18,7 @@ import { WidgetCard } from '@/components/WidgetCard';
 import { space } from '@/constants/theme';
 import { eraseData, exportData, isIos, pickFile, restoreData } from '@/lib/backup';
 import { LAST_EXPORT_KEY, needsBackup, parseBackup } from '@/lib/backup-format';
+import { tde } from '@/lib/designText';
 import { isFr, tmenu, tpc, ts, tsafe, tsu, ttr } from '@/lib/i18n';
 import { useMyColor } from '@/lib/myColor';
 import { hiddenTabs } from '@/lib/navPrefs';
@@ -38,7 +40,12 @@ const restart = () => window.location.reload();
 
 /** What each page of Réglages holds. */
 export const SECTION: Record<Section, () => ReactNode> = {
-  account: () => <SyncCard />,
+  account: () => (
+    <>
+      <SyncCard />
+      <DesignLink />
+    </>
+  ),
   care: () => <CareSettings />,
   sensor: () => <SensorCard />,
   look: () => <Look />,
@@ -64,6 +71,7 @@ function Look() {
         <Eyebrow>{ts.theme}</Eyebrow>
         <ThemePicker />
       </Card>
+      <DesignLink text={tde.features[0].text} />
       {/* Changing language needs a page reload, so it is offered on web only. */}
       {web && (
         <Card style={{ gap: space.md }}>

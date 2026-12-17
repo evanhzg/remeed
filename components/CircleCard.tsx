@@ -6,7 +6,10 @@ import { Body, Button, Card, Eyebrow, Field, Mono, Muted, Row, SaveBar, useDirty
 import { SignInFirst } from '@/components/SignInFirst';
 import { space } from '@/constants/theme';
 import { inviteLink, type Role, type Scope, SCOPES, validName } from '@/lib/circle';
-import { createInvite, myCircle, myName, type Person, removeShare, saveName, updateShare, useMe } from '@/lib/circleApi';
+import { CircleError, createInvite, myCircle, myName, type Person, removeShare, saveName, updateShare, useMe } from '@/lib/circleApi';
+import { DesignLink } from '@/components/DesignLink';
+import { useDesign, useDesignStore } from '@/lib/designStore';
+import { tde } from '@/lib/designText';
 import { useHasDiabetes } from '@/lib/careStore';
 import { t, tcircle } from '@/lib/i18n';
 
@@ -64,6 +67,10 @@ function Signed({ me }: { me: string }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const dirty = useDirty(savedName, name);
+  const design = useDesign();
+  const selling = useDesignStore((s) => s.selling);
+  // The server decides (circle_room); this only says so before trying.
+  const full = selling && !design && people.length > 0;
 
   const refresh = useCallback(() => myCircle(me).then(setPeople), [me]);
   useEffect(() => {
@@ -79,8 +86,8 @@ function Signed({ me }: { me: string }) {
     setNote('');
     try {
       await fn();
-    } catch {
-      setNote(tcircle.error);
+    } catch (e) {
+      setNote(e instanceof CircleError && e.message === 'full' ? tde.circleFull : tcircle.error);
     } finally {
       setBusy(false);
     }
@@ -114,31 +121,37 @@ function Signed({ me }: { me: string }) {
         disabled={busy || !validName(name) || !dirty}
       />
 
-      <Eyebrow>{tcircle.invite}</Eyebrow>
-      <Body>{tcircle.role}</Body>
-      <RoleChips value={role} onChange={setRole} />
-      {role === 'editor' && <Muted style={{ fontSize: 13 }}>{tcircle.editorHint}</Muted>}
-      <Body>{tcircle.whatShared}</Body>
-      <ScopeChips value={scopes} onChange={setScopes} allowed={diabetes ? undefined : SCOPES.filter((s) => s !== 'diabetes')} />
-      {!savedName && <Muted style={{ color: c.warn }}>{tcircle.needName}</Muted>}
-      <Button
-        icon="link-outline"
-        label={tcircle.createLink}
-        disabled={busy || !savedName || !scopes.length}
-        onPress={run(async () => {
-          const { code } = await createInvite(role, scopes);
-          setLink(inviteLink(ORIGIN, code));
-        })}
-      />
-      {link ? (
-        <View style={{ gap: space.sm }}>
-          <Mono selectable style={{ fontSize: 13 }} testID="invite-link">
-            {link}
-          </Mono>
-          <Muted style={{ fontSize: 13 }}>{tcircle.linkHint}</Muted>
-          <Button variant="soft" icon="share-outline" label={tcircle.share} onPress={() => void share()} />
-        </View>
-      ) : null}
+      {full ? (
+        <DesignLink text={tde.circleFull} />
+      ) : (
+        <>
+          <Eyebrow>{tcircle.invite}</Eyebrow>
+          <Body>{tcircle.role}</Body>
+          <RoleChips value={role} onChange={setRole} />
+          {role === 'editor' && <Muted style={{ fontSize: 13 }}>{tcircle.editorHint}</Muted>}
+          <Body>{tcircle.whatShared}</Body>
+          <ScopeChips value={scopes} onChange={setScopes} allowed={diabetes ? undefined : SCOPES.filter((s) => s !== 'diabetes')} />
+          {!savedName && <Muted style={{ color: c.warn }}>{tcircle.needName}</Muted>}
+          <Button
+            icon="link-outline"
+            label={tcircle.createLink}
+            disabled={busy || !savedName || !scopes.length}
+            onPress={run(async () => {
+              const { code } = await createInvite(role, scopes);
+              setLink(inviteLink(ORIGIN, code));
+            })}
+          />
+          {link ? (
+            <View style={{ gap: space.sm }}>
+              <Mono selectable style={{ fontSize: 13 }} testID="invite-link">
+                {link}
+              </Mono>
+              <Muted style={{ fontSize: 13 }}>{tcircle.linkHint}</Muted>
+              <Button variant="soft" icon="share-outline" label={tcircle.share} onPress={() => void share()} />
+            </View>
+          ) : null}
+        </>
+      )}
 
       <Eyebrow>{tcircle.people}</Eyebrow>
       {people.length === 0 && <Muted>{tcircle.noOne}</Muted>}

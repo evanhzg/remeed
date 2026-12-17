@@ -3,6 +3,7 @@
 //   invite.create {role, scopes}            signed in → { code, expires_at } (the code is shown once; only its SHA-256 is kept)
 //   invite.peek   {code}                    anyone    → { owner_name, role, scopes, expires_at } for a usable code
 //   invite.accept {code}                    signed in → joins the owner's circle
+//   Answers { error: 'full' } when the owner's circle has no room (20261224000000_design.sql).
 //   invite.signup {code, email, password, name}  anyone → creates the account (public sign-ups are off) and joins
 // Bad codes are limited per IP (5 an hour). A failed sign-up never says whether the email exists.
 // Deploy with JWT verification off: the function checks the caller itself.
@@ -72,8 +73,16 @@ async function ownerName(id: string) {
 
 async function claim(code: string, userId: string) {
   const { data, error } = await db.rpc('claim_invite', { p_hash: await sha256(code), p_user: userId });
+  if (error?.message === 'circle_full') return 'full';
   if (error) throw error;
   return data as { owner_id: string; role: string; scopes: string[] } | null;
+}
+
+/** Can the owner take in one more person? */
+async function room(owner: string) {
+  const { data, error } = await db.rpc('circle_room', { p_owner: owner });
+  if (error) throw error;
+  return data as boolean;
 }
 
 Deno.serve(async (req) => {
@@ -96,6 +105,7 @@ Deno.serve(async (req) => {
         .is('used_at', null)
         .gt('expires_at', new Date().toISOString());
       if ((count ?? 0) >= PENDING_MAX) return json({ error: 'too_many' }, 429);
+      if (!(await room(user.id))) return json({ error: 'full' }, 403);
       const code = newCode();
       const { data, error } = await db.from('invites').insert({ code_hash: await sha256(code), owner_id: user.id, role, scopes }).select('expires_at').single();
       if (error) throw error;
@@ -119,13 +129,16 @@ Deno.serve(async (req) => {
       const user = await caller(req);
       if (!user) return json({ error: 'unauthorized' }, 401);
       const got = await claim(code, user.id);
+      if (got === 'full') return json({ error: 'full' }, 403);
       if (!got) return bad(ip);
       return json({ ok: true, owner_id: got.owner_id, owner_name: await ownerName(got.owner_id), role: got.role, scopes: got.scopes });
     }
 
     // invite.signup
     const form = { name: String(body.name ?? ''), email: String(body.email ?? ''), password: String(body.password ?? '') };
-    if (!(await usable(code))) return bad(ip);
+    const inv = await usable(code);
+    if (!inv) return bad(ip);
+    if (!(await room(inv.owner_id))) return json({ error: 'full' }, 403);
     if (!canSignUp(form)) return json({ error: 'form' }, 400);
     const { data: made, error: createError } = await db.auth.admin.createUser({
       email: form.email.trim(),
@@ -136,10 +149,10 @@ Deno.serve(async (req) => {
     // Same answer whatever went wrong, so it can't tell whether the email has an account.
     if (createError || !made.user) return json({ error: 'signup' }, 400);
     const got = await claim(code, made.user.id);
-    if (!got) {
-      // Someone used the code in between: undo the account.
+    if (!got || got === 'full') {
+      // Someone used the code, or took the last place, in between: undo the account.
       await db.auth.admin.deleteUser(made.user.id);
-      return bad(ip);
+      return got ? json({ error: 'full' }, 403) : bad(ip);
     }
     await db.from('profiles').upsert({ user_id: made.user.id, name: form.name.trim().slice(0, NAME_MAX) });
     return json({ ok: true, owner_id: got.owner_id, owner_name: await ownerName(got.owner_id), role: got.role, scopes: got.scopes });

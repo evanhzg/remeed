@@ -1,0 +1,60 @@
+// "remeed design": opens the payment page, and records what Stripe says of it.
+// POST { action: 'checkout', lang } signed in → { url } (Stripe's own page; no card ever reaches remeed)
+// POST with a Stripe-Signature header → webhook: a paid session adds a year, a full refund takes it back.
+// Closed until app_config.design.selling is true and both secrets are set.
+// Deploy with JWT verification off: the function checks the caller itself.
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import { checkoutForm, outcomeOf, signatureOk } from './_shared/stripe.ts';
+
+const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+const KEY = Deno.env.get('STRIPE_SECRET_KEY') ?? '';
+const HOOK = Deno.env.get('STRIPE_WEBHOOK_SECRET') ?? '';
+const ORIGIN = 'https://remeed.fr';
+const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, x-remeed-client' };
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+
+async function webhook(req: Request) {
+  const body = await req.text();
+  if (!(await signatureOk(body, req.headers.get('stripe-signature'), HOOK))) return json({ error: 'signature' }, 400);
+  const out = outcomeOf(JSON.parse(body));
+  if (!out) return json({ ok: true, ignored: true });
+  // An error answers 500: Stripe then sends the event again.
+  const { data, error } =
+    out.kind === 'paid'
+      ? await db.rpc('design_paid', { p_session: out.session, p_intent: out.intent, p_user: out.user, p_amount: out.amount, p_currency: out.currency })
+      : await db.rpc('design_refunded', { p_intent: out.intent });
+  if (error) throw error;
+  return json({ ok: true, changed: data });
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
+  try {
+    if (req.headers.has('stripe-signature')) return await webhook(req);
+
+    const token = req.headers.get('Authorization')?.replace(/^Bearer /, '');
+    const { data } = token ? await db.auth.getUser(token) : { data: { user: null } };
+    if (!data.user) return json({ error: 'unauthorized' }, 401);
+    const body = await req.json().catch(() => ({}));
+    if (body.action !== 'checkout') return json({ error: 'action' }, 400);
+    const { data: selling, error } = await db.rpc('design_selling');
+    if (error) throw error;
+    // Without the webhook's secret a payment could never be counted: closed too.
+    if (!selling || !KEY || !HOOK) return json({ error: 'closed' }, 503);
+    const res = await fetch('https://api.stripe.com/v1/checkout/sessions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: checkoutForm(data.user.id, ORIGIN, body.lang === 'en' ? 'en' : 'fr'),
+    });
+    const session = await res.json();
+    if (!res.ok || typeof session.url !== 'string') {
+      console.error('stripe', res.status, session?.error?.type, session?.error?.code);
+      return json({ error: 'server' }, 502);
+    }
+    return json({ url: session.url });
+  } catch (e) {
+    console.error(e);
+    return json({ error: 'server' }, 500);
+  }
+});
