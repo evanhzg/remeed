@@ -5,10 +5,10 @@
  */
 export const SELLER = {
   /** First and last name; "EI" (entrepreneur individuel) is added where it must be. */
-  name: '',
+  name: 'Evan Hoizey',
   address: '',
   siret: '',
-  email: '',
+  email: 'contact@remeed.fr',
   phone: '',
   /** Consumer mediator joined: name, postal address, website. */
   mediator: '',

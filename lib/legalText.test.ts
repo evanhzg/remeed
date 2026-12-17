@@ -17,6 +17,9 @@ describe('legal texts', () => {
     expect(t).not.toContain('à compléter');
     for (const v of Object.values(full)) expect(t).toContain(v);
   });
+  it('hold for a phone app as for the web: no browser is named', () => {
+    expect(text(full)).not.toMatch(/navigateur|safari|chrome|edge|firefox/i);
+  });
   it('give the price that is charged', () => {
     expect(PRICE.currency).toBe('eur');
     expect(text(full)).toContain(`${(PRICE.amount / 100).toFixed(2).replace('.', ',')} € toutes taxes comprises`);
