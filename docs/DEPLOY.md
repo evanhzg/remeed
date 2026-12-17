@@ -55,7 +55,19 @@ Changes are tried there before they go to remeed.fr. Every push to any branch bu
 
 Quicker still, from a computer holding the deploy key: `npm run preview` builds the folder as it is, uncommitted changes included, and uploads it.
 
-- **Same database as remeed.fr:** signing in there shows your real data, and what you change or delete is changed for good. Migrations and functions are shared too: they must work with the version on remeed.fr.
+### Its database
+
+dev.remeed.fr has its own Supabase project, so test accounts and test data never touch the real ones. Sign-up is open there. Scripts that change it need a Supabase token that reaches both projects, in `SUPABASE_DEV_TOKEN`:
+
+- `npm run dev:db -- migrate` runs the migrations it doesn't have yet. **Do this before production**: it is where a migration is tried.
+- `npm run dev:db -- functions` puts the functions on it.
+- `npm run dev:db -- copy EMAIL` replaces an account on dev with its current state on remeed.fr (same password). What was changed in it on dev is lost. CareLink and sensor links, notification addresses, the widget and the circle's other people are left out: connect or turn on again what you want to test.
+- `DEV_REF=<ref> npm run dev:db -- setup` prepares a new, empty project and writes `.env.dev.local` (not in git). Then put its three values in the repository's secrets, for the pushes: `DEV_SUPABASE_URL`, `DEV_SUPABASE_KEY`, `DEV_VAPID_KEY`.
+
+Payments are not set up there (no `STRIPE_*` secrets).
+
+### Its lock and its server
+
 - **The lock:** one password, checked by nginx before any file is sent. The server only holds a SHA-256 fingerprint of it (`/etc/nginx/remeed-dev.key`), so choose a long one. Each device keeps it a year in a cookie. Wrong passwords are limited to about ten a minute. The icons and the manifest are readable without it, as phones need them to install the app.
 - **Set up the server:** DNS `A` record `dev`, then as root, with `deploy/nginx-dev.conf` and `deploy/dev-lock.html` next to it, `deploy/setup-dev.sh prepare`, `key`, then `https`.
 - **Change the password:** send the new fingerprint to `setup-dev.sh key`; every device is asked again.

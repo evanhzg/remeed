@@ -5,7 +5,7 @@ import { isStandalone } from './remindersExport';
 import { supabase } from './supabase';
 
 // Public half of the VAPID pair; the private half is a secret of the push function.
-const VAPID_PUBLIC_KEY = 'BJHJDBObMVRWbgOXgTEK6vnpoGcrN7G7I3YT8z1DRgRgCEV3EvGC6Gq4hc6btjP5E-Q_eaLWsuid3ZgwyZydqzo';
+const VAPID_PUBLIC_KEY = process.env.EXPO_PUBLIC_VAPID_KEY || 'BJHJDBObMVRWbgOXgTEK6vnpoGcrN7G7I3YT8z1DRgRgCEV3EvGC6Gq4hc6btjP5E-Q_eaLWsuid3ZgwyZydqzo';
 
 export type PushSupport = 'ok' | 'install' | 'unsupported';
 
@@ -23,17 +23,31 @@ async function registration() {
 
 export async function isSubscribed(): Promise<boolean> {
   if (pushSupport() !== 'ok') return false;
-  return !!(await (await registration()).pushManager.getSubscription()) && Notification.permission === 'granted';
+  const sub = await (await registration()).pushManager.getSubscription();
+  return !!sub && ownKey(sub) && Notification.permission === 'granted';
 }
 
 const key = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+
+/** Made with this server's key. A browser that doesn't say is trusted. */
+function ownKey(sub: PushSubscription): boolean {
+  const used = sub.options?.applicationServerKey;
+  if (!used) return true;
+  const a = new Uint8Array(used);
+  const b = key(VAPID_PUBLIC_KEY);
+  return a.length === b.length && a.every((v, i) => v === b[i]);
+}
 
 /** Must run from a tap: iOS only shows the permission prompt for a user gesture. */
 export async function enablePush(): Promise<'on' | 'denied'> {
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') return 'denied';
   const reg = await registration();
-  const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(VAPID_PUBLIC_KEY) }));
+  const old = await reg.pushManager.getSubscription();
+  const kept = old && ownKey(old) ? old : null;
+  // Made for another server (dev.remeed.fr before it had its own): that one can't be used here.
+  if (old && !kept) await old.unsubscribe();
+  const sub = kept ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(VAPID_PUBLIC_KEY) }));
   const json = sub.toJSON();
   const { error } = await supabase.from('push_subscriptions').upsert(
     {

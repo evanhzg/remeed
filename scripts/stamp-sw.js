@@ -32,7 +32,12 @@ if (preview) {
 // nginx adds what a page can't say for itself (frame-ancestors).
 const index = path.join(dist, 'index.html');
 const html = fs.readFileSync(index, 'utf8');
-const api = fs.readFileSync(path.join(__dirname, '..', 'lib', 'supabase.ts'), 'utf8').match(/https:\/\/([a-z0-9]+\.supabase\.co)/)[1];
+const real = fs.readFileSync(path.join(__dirname, '..', 'lib', 'supabase.ts'), 'utf8').match(/https:\/\/([a-z0-9]+\.supabase\.co)/)[1];
+const api = (process.env.EXPO_PUBLIC_SUPABASE_URL || `https://${real}`).replace(/^https:\/\//, '');
+// dev.remeed.fr never reads or writes real data, and remeed.fr never the test data.
+if (!/^[a-z0-9]+\.supabase\.co$/.test(api) || !!preview !== (api !== real)) throw new Error(`stamp-sw: ${preview ? 'a preview' : 'this'} build has the wrong database, see docs/DEPLOY.md`);
+const code = fs.readdirSync(dist, { recursive: true }).map(String).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(dist, f), 'utf8'));
+if (!code.some((c) => c.includes(api)) || (preview && code.some((c) => c.includes(real)))) throw new Error('stamp-sw: the app was built for another database (an old build cache?)');
 const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
 const policy = [
   "default-src 'self'",
