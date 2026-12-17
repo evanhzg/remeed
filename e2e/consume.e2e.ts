@@ -34,7 +34,7 @@ test('marking an intake done takes it out of the stock, once, and can be undone'
   await page.goto('');
   const row = page.getByTestId('reminder-row').filter({ hasText: 'Doliprane' });
   await row.getByRole('button', { name: 'Fait', exact: true }).tap();
-  await expect(page.getByTestId('undo-toast')).toContainText('Pris · −1 comprimés');
+  await expect(page.getByTestId('undo-toast')).toContainText(/Pris · −1 comprimé(?!s)/);
 
   await page.goto('item/m');
   await expect(page.getByText('19', { exact: true }).first()).toBeVisible();

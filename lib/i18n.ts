@@ -2006,7 +2006,8 @@ export const tpc = isFr ? personFr : personEn;
 /* ---------- Reminders ↔ stock ↔ lists ---------- */
 
 const consumeEn = {
-  taken: (n: string, unit: string): string => `Taken · −${n} ${unit}`,
+  taken: (n: string, unit: string): string => `Taken · −${n} ${oneOf(n, unit)}`,
+  pharmacyPlaceholder: '1 box of test strips, plasters…',
   done: 'Done',
   emptyNow: 'out of stock',
   undo: 'Undo',
@@ -2049,7 +2050,8 @@ const consumeEn = {
 };
 
 const consumeFr: typeof consumeEn = {
-  taken: (n, unit) => `Pris · −${n} ${unit}`,
+  pharmacyPlaceholder: '1 boîte de bandelettes, pansements…',
+  taken: (n, unit) => `Pris · −${n} ${oneOf(n, unit)}`,
   done: 'Fait',
   emptyNow: 'stock épuisé',
   undo: 'Annuler',
@@ -2088,3 +2090,8 @@ const consumeFr: typeof consumeEn = {
 };
 
 export const tcs = isFr ? consumeFr : consumeEn;
+
+/** "1 comprimé", not "1 comprimés": a unit typed in the plural, for a count of one or less. Short codes ("pcs") stay. */
+function oneOf(n: string, unit: string): string {
+  return parseFloat(n.replace(',', '.')) <= 1 && unit.length > 4 ? unit.replace(/s$/i, '') : unit;
+}

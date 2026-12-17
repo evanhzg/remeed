@@ -5,7 +5,7 @@ import { DiscussionRow } from '@/components/CircleDiscussion';
 import { ListEntryRow } from '@/components/ListEntryRow';
 import { Body, Button, Eyebrow, goBack, Muted, PageHeader, Row, Screen, Title, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
-import { t, tk, tl } from '@/lib/i18n';
+import { t, tcs, tk, tl } from '@/lib/i18n';
 import { groupByAisle, sections, sortLists, suggest } from '@/lib/lists';
 import { useLists, useListsReady } from '@/lib/listsStore';
 import { useLiveSync } from '@/lib/liveSync';
@@ -62,7 +62,7 @@ export default function ListScreen() {
           autoFocus={add === '1'}
           enterKeyHint="done"
           accessibilityLabel={tl.addItem}
-          placeholder={tl.addPlaceholder}
+          placeholder={list.kind === 'pharmacy' ? tcs.pharmacyPlaceholder : tl.addPlaceholder}
           placeholderTextColor={c.muted}
           style={{ flex: 1, minWidth: 0, minHeight: size.tap, borderWidth: 1, borderColor: c.lineDefault, borderRadius: radius.md, paddingHorizontal: space.md, fontFamily: font.text, fontSize: 17, color: c.ink, backgroundColor: c.bg }}
         />

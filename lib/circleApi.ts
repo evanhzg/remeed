@@ -144,9 +144,12 @@ export type Rec = { store: string; id: string; data: Record<string, unknown> };
 export async function ownerRecords(owner: string, stores: string[], entriesSince?: string): Promise<Rec[]> {
   if (!stores.length) return [];
   const base = () => supabase.from('records').select('store,id,data').eq('user_id', owner).eq('deleted', false);
-  const rest = stores.filter((s) => s !== 'entry' && s !== 'cgm');
+  const rest = stores.filter((s) => s !== 'entry' && s !== 'cgm' && s !== 'move');
   const queries = [rest.length ? base().in('store', rest) : null];
   if (stores.includes('entry')) queries.push(base().eq('store', 'entry').gte('data->>at', entriesSince ?? new Date(Date.now() - 2 * 86_400_000).toISOString()));
+  // Only recent stock moves (to count a dose once): a long history would fill the
+  // API's 1000-row answer and push reminders and lists out of it.
+  if (stores.includes('move')) queries.push(base().eq('store', 'move').gte('updated_at', new Date(Date.now() - 7 * 86_400_000).toISOString()));
   if (stores.includes('cgm')) queries.push(base().eq('store', 'cgm').gte('data->>at', new Date(Date.now() - 45 * 60_000).toISOString()));
   const results = await Promise.all(queries.map((q) => q ?? Promise.resolve({ data: [], error: null })));
   return results.flatMap((r) => check(r) as Rec[]);
