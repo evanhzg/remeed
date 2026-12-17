@@ -1512,6 +1512,84 @@ const gsFr: typeof gsEn = {
 
 export const tgs = isFr ? gsFr : gsEn;
 
+/* ---------- Stock: boxes and packs ---------- */
+
+const pkEn = {
+  words: { one: 'box', many: 'boxes' },
+  packaging: 'Packaging',
+  perBox: 'Units per box',
+  boxName: 'Name of a box',
+  suggest: (n: number): string => `Suggested: ${n}`,
+  boxOf: (word: string, n: number, unit: string): string => `1 ${word} = ${n} ${unit}`,
+  fewer: 'Fewer boxes',
+  more: 'More boxes',
+  quickAdd: 'Pack',
+  title: 'Packs',
+  hint: 'A pack restocks several items at once, such as a pharmacy delivery.',
+  create: 'New pack',
+  name: 'Pack name',
+  namePlaceholder: 'Pharmacy delivery',
+  apply: 'Add pack',
+  edit: (name: string): string => `Edit ${name}`,
+  addLine: 'Add an item',
+  removeLine: (name: string): string => `Remove ${name}`,
+  qtyOf: (name: string, word: string): string => `${name} (${word})`,
+  units: 'units',
+  inBoxes: 'In boxes',
+  inUnits: 'In units',
+  deleted: (name: string): string => `${name}: deleted item, skipped.`,
+  noBox: (name: string): string => `${name}: no box size any more, skipped.`,
+  noItems: 'Add an item to your stock first.',
+  confirm: (n: number): string => `Add to stock (${n})`,
+  total: (n: number, unit: string): string => `+${n} ${unit}`,
+  save: 'Save pack',
+  remove: 'Delete pack',
+  removeConfirm: 'Tap again to delete',
+  back: 'Back to packs',
+  added: (name: string): string => `“${name}” added.`,
+  undo: 'Undo',
+  cancel: 'Cancel',
+};
+
+const pkFr: typeof pkEn = {
+  words: { one: 'boîte', many: 'boîtes' },
+  packaging: 'Conditionnement',
+  perBox: 'Unités par boîte',
+  boxName: 'Nom du conditionnement',
+  suggest: (n) => `Proposé : ${n}`,
+  boxOf: (word, n, unit) => `1 ${word} = ${n} ${unit}`,
+  fewer: 'Moins de boîtes',
+  more: 'Plus de boîtes',
+  quickAdd: 'Pack',
+  title: 'Packs',
+  hint: "Un pack réapprovisionne plusieurs articles d'un coup, comme une livraison de pharmacie.",
+  create: 'Nouveau pack',
+  name: 'Nom du pack',
+  namePlaceholder: 'Livraison pharmacie',
+  apply: 'Ajouter le pack',
+  edit: (name) => `Modifier ${name}`,
+  addLine: 'Ajouter un article',
+  removeLine: (name) => `Retirer ${name}`,
+  qtyOf: (name, word) => `${name} (${word})`,
+  units: 'unités',
+  inBoxes: 'En boîtes',
+  inUnits: 'En unités',
+  deleted: (name) => `${name} : article supprimé, ignoré.`,
+  noBox: (name) => `${name} : plus de taille de boîte, ignoré.`,
+  noItems: "Ajoutez d'abord un article au stock.",
+  confirm: (n) => `Ajouter au stock (${n})`,
+  total: (n, unit) => `+${n} ${unit}`,
+  save: 'Enregistrer le pack',
+  remove: 'Supprimer le pack',
+  removeConfirm: 'Toucher encore pour supprimer',
+  back: 'Retour aux packs',
+  added: (name) => `« ${name} » ajouté.`,
+  undo: 'Annuler',
+  cancel: 'Annuler',
+};
+
+export const tpk = isFr ? pkFr : pkEn;
+
 /* ---------- Lists: already taken, and "taken, but…" ---------- */
 
 const takeEn = {

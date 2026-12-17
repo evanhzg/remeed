@@ -1,14 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
+import { BoxRestock } from '@/components/BoxRestock';
 import { DiscussionRow } from '@/components/CircleDiscussion';
 import { cardInfo } from '@/components/ItemCard';
 import { buildDetails, formChangedAt, initDetailsForm, TypeEditor, TypeSummary } from '@/components/ItemDetails';
 import { Button, Card, Eyebrow, Field, Mono, Pill, Ring, Row, Screen, Stepper, Title, usePalette, type IconName, PageHeader } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
-import { isFr, num as fmtNum, t, tit, tName, ts } from '@/lib/i18n';
-import { intakeReminders, nextSite, posologyUsage, resolveItem, sitesFor, typeOf } from '@/lib/itemTypes';
+import { isFr, num as fmtNum, t, tit, tName, tpk, ts } from '@/lib/i18n';
+import { boxSuggestion, intakeReminders, nextSite, posologyUsage, resolveItem, sitesFor, typeOf } from '@/lib/itemTypes';
+import { boxWord } from '@/lib/packs';
 import { fill, type Item } from '@/lib/predict';
 import { belongsTo } from '@/lib/reminders';
 import { useReminders } from '@/lib/remindersStore';
@@ -41,6 +43,8 @@ export default function ItemScreen() {
       changeEveryDays: item.changeEveryDays?.toString() ?? '',
       minQty: item.minQty.toString(),
       leadDays: item.leadDays.toString(),
+      boxSize: item.box?.size.toString() ?? '',
+      boxLabel: item.box?.label ?? '',
       ...initDetailsForm(item),
     });
     setTimes(item.details?.times ?? []);
@@ -64,11 +68,13 @@ export default function ItemScreen() {
   const derivedUsage = type === 'insulin' ? resolved.usagePerDay !== item.usagePerDay || !!resolved.usagePerDay : type === 'medication' ? posologyUsage(buildDetails(type, item.details, form, times), form.unit || item.unit, now) !== undefined : false;
   const showChangeEvery = timed || type === 'other' || !!item.changeEveryDays;
   const showPerDay = !timed && !(type === 'medication' && derivedUsage);
+  const suggested = boxSuggestion(item);
   const set = (k: string) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
   const save = () => {
     const details = buildDetails(type, item.details, form, times);
     const unit = form.unit?.trim() || item.unit;
     const posology = type === 'medication' ? posologyUsage(details, unit) : undefined;
+    const boxSize = Math.max(0, parseInt(form.boxSize ?? '', 10) || 0);
     const patch: Partial<Item> = {
       type,
       details,
@@ -79,6 +85,7 @@ export default function ItemScreen() {
       changeEveryDays: showChangeEvery ? num(form.changeEveryDays ?? '') : item.changeEveryDays,
       minQty: Math.max(0, parseInt(form.minQty ?? '', 10) || 0),
       leadDays: Math.max(0, parseInt(form.leadDays ?? '', 10) || 0),
+      box: boxSize ? { size: boxSize, label: form.boxLabel?.trim() || undefined } : undefined,
     };
     const typed = timed ? formChangedAt(form) : undefined;
     if (typed) patch.lastChangedAt = typed;
@@ -147,6 +154,8 @@ export default function ItemScreen() {
         ) : null}
       </Row>
 
+      <BoxRestock item={item} />
+
       <DiscussionRow kind="item" id={item.id} title={tName(item.name)} />
 
       <Card style={{ gap: space.lg }}>
@@ -165,6 +174,14 @@ export default function ItemScreen() {
           <Field label={t.minQty} value={form.minQty} onChangeText={set('minQty')} keyboardType="number-pad" />
           <Field label={t.lead} value={form.leadDays} onChangeText={set('leadDays')} keyboardType="number-pad" />
         </Row>
+        <View style={{ gap: space.sm }}>
+          <Eyebrow>{tpk.packaging}</Eyebrow>
+          <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+            <Field label={tpk.perBox} value={form.boxSize} onChangeText={set('boxSize')} keyboardType="number-pad" inputMode="numeric" placeholder={String(suggested ?? '—')} />
+            <Field label={tpk.boxName} value={form.boxLabel} onChangeText={set('boxLabel')} placeholder={boxWord(undefined, 1, tpk.words)} maxLength={20} />
+          </Row>
+          {suggested && !form.boxSize ? <Button compact variant="soft" label={tpk.suggest(suggested)} onPress={() => set('boxSize')(String(suggested))} /> : null}
+        </View>
         <Button icon="checkmark" label={t.save} onPress={save} />
       </Card>
 
@@ -178,6 +195,7 @@ export default function ItemScreen() {
                 <Mono style={{ color: m.delta < 0 ? c.ink : c.success }}>
                   {m.reason === 'change' ? '↻ ' : ''}
                   {m.delta > 0 ? `+${m.delta}` : m.delta}
+                  {m.boxes ? ` · ${m.boxes} ${boxWord(item.box?.label, m.boxes, tpk.words)}` : ''}
                 </Mono>
               </Row>
             ))}

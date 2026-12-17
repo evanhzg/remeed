@@ -4,7 +4,7 @@ import { AccessibilityInfo, Animated, Modal, Platform, Pressable, StyleSheet, Te
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { H2, Icon, IconButton, type IconName, useIsDesktop, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
-import { tg, tnav } from '@/lib/i18n';
+import { tg, tnav, tpk } from '@/lib/i18n';
 import { QUICK_ADD, type QuickAdd } from '@/lib/quickAdd';
 
 const native = Platform.OS !== 'web';
@@ -112,7 +112,7 @@ function GroupLabel({ children }: { children: string }) {
 
 function Tile({ action, strong, cols, onPress }: { action: QuickAdd; strong?: boolean; cols: number; onPress: () => void }) {
   const c = usePalette();
-  const label = action.key === 'goal' ? tg.quickAdd : tnav[action.key];
+  const label = action.key === 'goal' ? tg.quickAdd : action.key === 'pack' ? tpk.quickAdd : tnav[action.key];
   return (
     <Pressable
       accessibilityRole="button"

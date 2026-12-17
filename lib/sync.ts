@@ -6,6 +6,7 @@ import { useDiabetes } from './diabetesStore';
 import { useGoals } from './goalsStore';
 import { useLists } from './listsStore';
 import { useMeals } from './mealsStore';
+import type { Pack } from './packs';
 import { useReminders } from './remindersStore';
 import { useStore } from './store';
 import type { CarelinkStatus } from './carelinkParse';
@@ -22,7 +23,7 @@ const PAGE = 500;
 /** Re-read this much before the cursor, for rows committed slightly out of order. */
 const OVERLAP_MS = 2 * 60_000;
 /** Bumped when the app learns new stores: one full re-pull. */
-const META_V = 3;
+const META_V = 4;
 
 type Meta = { userId: string; cursor: string | null; known: Known; lastSync?: string; v?: number };
 
@@ -41,6 +42,8 @@ function readLocal(): LocalMap {
   const s = useStore.getState();
   byId(s.items, 'item', out);
   byId(s.moves, 'move', out);
+  // Only once a pack was saved, so an empty device never replaces the account's list.
+  if (s.packs) out[keyOf('settings', 'packs')] = { list: s.packs };
   const d = useDiabetes.getState();
   byId(d.entries, 'entry', out);
   out[keyOf('settings', 'diabetes')] = d.settings;
@@ -73,8 +76,13 @@ function applyChanges(changes: Change[]) {
   applying = true;
   try {
     const s = useStore.getState();
-    if (of('item').length || of('move').length) {
-      useStore.setState({ items: applyToList(s.items, of('item')), moves: newest(applyToList(s.moves, of('move'), true)) });
+    const packs = setting('packs') as { list?: Pack[] } | undefined;
+    if (of('item').length || of('move').length || packs?.list) {
+      useStore.setState({
+        items: applyToList(s.items, of('item')),
+        moves: newest(applyToList(s.moves, of('move'), true)),
+        ...(packs?.list ? { packs: packs.list } : {}),
+      });
     }
     const d = useDiabetes.getState();
     const ds = setting('diabetes');
@@ -118,9 +126,15 @@ function applyChanges(changes: Change[]) {
 async function loadMeta(userId: string): Promise<Meta> {
   try {
     const m = JSON.parse((await AsyncStorage.getItem(META_KEY)) ?? 'null') as Meta | null;
-    // v2 (lists), v3 (goals): read everything once more, so a device updated
-    // from an older version gets the records it pulled but could not keep.
-    if (m && m.userId === userId) return m.v === META_V ? m : { ...m, cursor: null, v: META_V };
+    // v2 (lists), v3 (goals), v4 (packs): read everything once more, so a device
+    // updated from an older version gets the records it pulled but could not keep.
+    if (m && m.userId === userId) {
+      if (m.v === META_V) return m;
+      // Settings are one record each: forget what the older app saw of the packs,
+      // or it would look like a local change and never be applied.
+      const { [keyOf('settings', 'packs')]: _dropped, ...known } = m.known;
+      return { ...m, known: (m.v ?? 0) < 4 ? known : m.known, cursor: null, v: META_V };
+    }
   } catch {
     // A broken meta only costs a full re-sync.
   }

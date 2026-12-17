@@ -16,7 +16,7 @@ test('quick add opens a sheet whose actions land on the right form', async ({ pa
 
   await button(page, 'Ajout rapide').tap();
   await expect(sheet.getByRole('heading', { name: 'Ajouter' })).toBeVisible();
-  for (const name of ['Glycémie', 'Insuline', 'Repas · glucides', 'Rappel', 'Rendez-vous', 'Article de stock', 'Élément de liste']) {
+  for (const name of ['Glycémie', 'Insuline', 'Repas · glucides', 'Rappel', 'Rendez-vous', 'Article de stock', 'Pack', 'Élément de liste']) {
     await expect(sheet.getByRole('button', { name, exact: true })).toBeVisible();
   }
   // The × closes it without going anywhere.

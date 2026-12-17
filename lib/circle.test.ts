@@ -29,6 +29,7 @@ describe('storeScope (mirrors public.store_scope)', () => {
     expect(storeScope('settings', 'diabetes')).toBe('diabetes');
     expect(storeScope('settings', 'carelink')).toBe('diabetes');
     expect(storeScope('settings', 'bolus')).toBeNull();
+    expect(storeScope('settings', 'packs')).toBeNull();
     expect(storeScope('settings', 'reminders-dismissed')).toBeNull();
     expect(storeScope('reminder', 'r')).toBe('reminders');
     expect(storeScope('item', 'i')).toBe('stock');
