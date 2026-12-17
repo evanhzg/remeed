@@ -84,7 +84,7 @@ export function legal(s: typeof SELLER = SELLER): Record<LegalPart, Section[]> {
         title: 'Les services qui interviennent',
         lines: [
           'Supabase (comptes et données, Francfort). Hostinger (le site). Apple, Google ou Mozilla (acheminement des notifications). Dexcom, Abbott ou Medtronic, seulement si vous reliez un capteur ou une pompe.',
-          'Stripe (paiement de remeed design ; dans une boutique d'applications, c'est Apple ou Google) : Stripe reçoit votre e-mail et votre carte, et un identifiant de compte sans nom. remeed garde la date, le montant et le numéro du paiement, sans nom, e-mail ni carte.',
+          "Stripe (paiement de remeed design ; dans une boutique d'applications, c'est Apple ou Google) : Stripe reçoit votre e-mail et votre carte, et un identifiant de compte sans nom. remeed garde la date, le montant et le numéro du paiement, sans nom, e-mail ni carte.",
         ],
       },
       { title: 'Combien de temps', lines: ["Tant que le compte existe. « Supprimer mon compte », dans Réglages, efface vos données. Le montant et la date d'un paiement restent, sans lien avec vous, pour la comptabilité."] },

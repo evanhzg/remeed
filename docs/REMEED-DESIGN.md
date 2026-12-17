@@ -37,7 +37,7 @@ Give the plan to someone: `insert into public.plans (user_id, until, source) val
 5. **Stripe:** finish activating the account with the SIRET, and turn on e-mail receipts for payments and refunds.
 
 **Then, technical**
-1. Fill `lib/seller.ts`.
+1. Fill what is left in `lib/seller.ts`: address, SIRET, phone, mediator (name and e-mail are there).
 2. Stripe, live mode: a webhook to `https://<project>.supabase.co/functions/v1/design` with `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`. Put the live values in the function secrets `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`.
 3. `update public.app_config set value = '{"selling": true}' where key = 'design';`
 4. Buy one year for real, then withdraw.
