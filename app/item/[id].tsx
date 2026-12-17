@@ -9,6 +9,7 @@ import { Button, Card, Eyebrow, Field, Mono, Muted, Pill, Ring, Row, Screen, Sav
 import { space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { intakeUses, moveSource, staleIntakeDays, todaysIntakes } from '@/lib/consume';
+import { uncompleteReminder } from '@/lib/consumeActions';
 import { ListSendButton } from '@/components/ListSendButton';
 import { useLists } from '@/lib/listsStore';
 import { listKindFor } from '@/lib/lists';
@@ -201,6 +202,7 @@ export default function ItemScreen() {
             {intakes.map((k) => (
               <Row key={k.reminder.id} testID="intake" style={{ justifyContent: 'space-between' }}>
                 <Mono>{k.time}</Mono>
+                {k.state === 'taken' && <Button compact variant="ghost" icon="arrow-undo" label={tcs.notYet} onPress={() => uncompleteReminder(k.reminder)} />}
                 <Pill text={k.state === 'taken' ? tcs.taken_ : k.state === 'late' ? tcs.late : tcs.due} level={k.state === 'taken' ? 'ok' : k.state === 'late' ? 'now' : 'soon'} />
               </Row>
             ))}
