@@ -1,6 +1,6 @@
 # "remeed design", the paid plan
 
-US$4.99 for one year, paid once, **not renewed by itself**. A one-off payment keeps clear of the French rules on subscriptions that renew (online cancellation in three clicks, notice before each renewal), and nobody is charged by surprise.
+€4.99 all taxes included for one year, paid once, **not renewed by itself**. A one-off payment keeps clear of the French rules on subscriptions that renew (online cancellation in three clicks, notice before each renewal), and nobody is charged by surprise.
 
 ## What it opens, and what stays free
 
@@ -21,20 +21,40 @@ Never behind the plan: anything about health or safety, reminders and notificati
 
 Give the plan to someone: `insert into public.plans (user_id, until, source) values ('<user id>', null, 'gift');`
 
+- **Changing one's mind:** the law gives 14 days; we give 20, which also covers weekends and holidays. "Renoncer au contrat ici", then "Confirmer la rétractation", on the plan's page: Stripe refunds in full, the year is removed, and a confirmation with date and time can be saved.
+- **Legal texts:** `lib/legalText.ts`, shown on `/legal` (linked from the plan's page and from Réglages → Données). Who sells is in `lib/seller.ts`: while one field is empty, the order button stays hidden, whatever the switch says.
+- **Test mode:** before the sale, the accounts listed in `app_config.design.testers` can order with Stripe's test cards. A test key never works during the sale, and a live key never before it (`canOrder` in `lib/stripe.ts`).
+
 ## Opening the sale
 
+**Where it stands (December 2026):** Stripe is connected in test mode, and an order, its payment, a withdrawal and its refund were tried for real on dev.remeed.fr. The owner sells in their own name and has no SIRET yet.
+
 **Needs the owner**
-1. A legal form to sell under (in France, a micro-entreprise is enough to start) and its SIRET.
-2. Health-data hosting. In France, hosting health data for others calls for an HDS-certified host, and Supabase's standard plans are not a place to assume it. Whether remeed falls under it is a question for a lawyer or the CNIL **before** taking money from strangers.
-3. Terms of sale, legal notice, privacy policy: who sells, price with taxes, 14-day withdrawal, how to get a refund, a consumer mediator, a contact address.
-4. A Stripe account in that name.
+1. **SIRET:** register a micro-entreprise on formalites.entreprises.gouv.fr. It is free; count about two weeks. The legal page needs a postal address that will be public: a business address service avoids publishing one's home.
+2. **Health-data hosting (HDS), before any stranger uses sync.** See below.
+3. **Mediator:** join a consumer mediator from the official list (economie.gouv.fr/mediation-conso). Mandatory even for a one-person business.
+4. **Terms:** `lib/legalText.ts` is a draft written from the official pages, not by a lawyer. Have it read. Two points to ask about: whether a file to save is enough as the "durable" confirmation of an order and of a withdrawal (no e-mail is sent, apart from Stripe's receipts), and Hostinger's exact legal details.
+5. **Stripe:** finish activating the account with the SIRET, and turn on e-mail receipts for payments and refunds.
 
 **Then, technical**
-1. Stripe → Developers → Webhooks: endpoint `https://<project>.supabase.co/functions/v1/design`, events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`.
-2. Function secrets `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`. Try everything with Stripe's test keys first: pay with 4242 4242 4242 4242, check the year, refund, check it is gone.
-3. Link the terms from `app/design.tsx`.
-4. `update public.app_config set value = '{"selling": true}' where key = 'design';`
+1. Fill `lib/seller.ts`.
+2. Stripe, live mode: a webhook to `https://<project>.supabase.co/functions/v1/design` with `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`. Put the live values in the function secrets `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`.
+3. `update public.app_config set value = '{"selling": true}' where key = 'design';`
+4. Buy one year for real, then withdraw.
+
+## Health-data hosting (HDS)
+
+- The law (code de la santé publique, L. 1111-8) asks for a **certified host** when health data gathered in prevention, diagnosis or care is hosted for someone else. The health agency's own texts say this includes hosting "pour le compte du patient lui-même" ([doctrine, security](https://esante.gouv.fr/doctrine/securite)).
+- Supabase lists SOC 2, ISO 27001 and HIPAA on its [security page](https://supabase.com/security), **not HDS**.
+- So: take it that a synced remeed for the public **needs** a certified host, unless the CNIL, the Agence du numérique en santé or a lawyer says otherwise in writing. The plan's price changes nothing to it: what counts is storing other people's health data.
+- Without an account, nothing leaves the phone: that use is not hosting.
+
+Ways out, from lightest to heaviest: keep accounts to the owner and their circle while asking; offer the public a version without sync; move the database to an HDS-certified host, whose cost a €4.99 plan is unlikely to cover.
+
+**Question to send** (contact forms of cnil.fr and esante.gouv.fr):
+
+> Bonjour, j'édite seul une application web, remeed : un carnet personnel où chacun note lui-même ses médicaments, rappels, mesures (glycémie, ressentis) et objectifs. Aucun professionnel de santé n'y a accès ; l'utilisateur peut imprimer un résumé pour son médecin et partager certaines rubriques avec un proche. Sans compte, les données restent sur l'appareil. Avec un compte, elles sont synchronisées sur une base hébergée en Allemagne par un prestataire non certifié HDS. 1) Cette synchronisation relève-t-elle de l'article L. 1111-8 du code de la santé publique, et impose-t-elle un hébergeur certifié ? 2) La réponse change-t-elle si l'application relie un capteur de glycémie au compte de l'utilisateur ? 3) Une version sans compte, où rien ne quitte l'appareil, est-elle hors du champ ? Merci.
 
 **A native app later**: Apple requires its own in-app purchase for this kind of unlock inside an App Store app, and takes a share. The web app is not concerned. The plan is tied to the account, so a year bought on the web would work there too.
 
-**What it brings in**: after Stripe's fees (1.5 % + €0.25 for a standard European card, up to 2 % more for currency conversion), about US$4.60 a year each before tax: some 22 people pay Apple's US$99.
+**What it brings in**: after Stripe's fees (1.5 % + €0.25 for a standard European card), about €4.66 a year each, before social contributions and tax: some 20 people pay Apple's US$99.
