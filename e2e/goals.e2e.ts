@@ -177,10 +177,10 @@ test('quick add opens a new goal ready to type', async ({ page }) => {
   await page.goto('stock');
   await button(page, 'Ajout rapide').tap();
   await page.getByTestId('quick-add').getByRole('button', { name: 'Objectif', exact: true }).tap();
-  await expect(page).toHaveURL(/\/remeed\/plan\?tab=goals&add=1$/);
+  await expect(page).toHaveURL(/\/plan\?tab=goals&add=1$/);
   await expect(field(page, 'Titre')).toBeFocused();
   await expect(button(page, 'Objectifs')).toHaveAttribute('aria-pressed', 'true');
   // Another segment drops the new-goal form from the address.
   await button(page, 'Listes').tap();
-  await expect(page).toHaveURL(/\/remeed\/plan\?tab=lists$/);
+  await expect(page).toHaveURL(/\/plan\?tab=lists$/);
 });

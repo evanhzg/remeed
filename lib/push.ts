@@ -51,7 +51,7 @@ export async function enablePush(): Promise<'on' | 'denied'> {
 
 export async function disablePush() {
   // Not `ready`: without a service worker it would wait for ever.
-  const reg = Platform.OS === 'web' && 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration('/remeed/') : undefined;
+  const reg = Platform.OS === 'web' && 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration('/') : undefined;
   const sub = await reg?.pushManager?.getSubscription();
   if (!sub) return;
   // The phone's side first: it works offline, and the server drops a dead address by itself.

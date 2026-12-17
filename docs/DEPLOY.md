@@ -1,4 +1,4 @@
-# Deploy to tools.evanhz.fr/remeed (Hostinger VPS)
+# Deploy to remeed.fr (Hostinger VPS)
 
 Every push to `main` runs typecheck, tests and the web build, then uploads `dist/` to the VPS over SSH with rsync.
 Pull requests only build.
@@ -13,12 +13,14 @@ on GitHub, choose **Add file → Create new file**, name it `.github/workflows/c
 ```bash
 # a dedicated deploy user, and the folder the app lives in
 sudo adduser --disabled-password --gecos "" deploy
-sudo mkdir -p /var/www/tools.evanhz.fr/remeed        # adjust to your tools site root
-sudo chown -R deploy:deploy /var/www/tools.evanhz.fr/remeed
+sudo install -d -o deploy -g deploy /var/www/remeed.fr
 sudo apt-get install -y rsync
 ```
-Add the nginx block from `deploy/nginx-remeed.conf` to the tools.evanhz.fr server block, then run `sudo nginx -t && sudo systemctl reload nginx`.
-(On Apache or Caddy, use the same rule: any unknown path under `/remeed/` serves `/remeed/index.html`.)
+DNS (IONOS): `A` records for `remeed.fr` and `www.remeed.fr` to the VPS, and no `AAAA` record.
+Then `deploy/setup-remeed-fr.sh prepare`, and `https` once the DNS answers: they install `deploy/nginx-remeed.conf` and get the certificate. certbot renews it by itself and reloads nginx.
+
+### The old address
+`https://tools.evanhz.fr/remeed` was the app's address until December 2026. It still serves the last build made for it (branch `old-address`), because a browser keeps an app's data per address: that build tells people to move, and sends everyone without data there straight to remeed.fr. Its nginx block is `deploy/nginx-old-address.conf`. Once nobody uses it, replace the block with a redirect to `https://remeed.fr/`.
 
 ### 2. Deploy key (on your computer)
 ```bash
@@ -37,14 +39,14 @@ In the repo, go to Settings → Secrets and variables → Actions → New reposi
 | `VPS_PORT` | SSH port (optional, default 22) |
 | `VPS_SSH_KEY` | contents of `remeed_deploy` (the **private** key) |
 | `VPS_KNOWN_HOSTS` | output of `ssh-keyscan` |
-| `VPS_PATH` | `/var/www/tools.evanhz.fr/remeed` (**must** end in `/remeed`; rsync `--delete` cleans this folder only) |
+| `VPS_PATH` | `/var/www/remeed.fr` (**must** end in `/remeed.fr`; rsync `--delete` cleans this folder only) |
 
 Then re-run the workflow (Actions → CI & deploy → Run workflow), or push to `main`.
 
 ## Manual deploy
 ```bash
 npm run build:web
-rsync -az --delete dist/ deploy@YOUR_VPS_IP:/var/www/tools.evanhz.fr/remeed/
+rsync -az --delete dist/ deploy@YOUR_VPS_IP:/var/www/remeed.fr/
 ```
 
 ## Supabase (sync and notifications)

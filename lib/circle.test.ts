@@ -93,7 +93,7 @@ describe('scopes and threads', () => {
   });
   it('builds paths and links', () => {
     expect(threadPath(O, 'reminder:r1', 'Dentiste & co')).toBe('/thread/reminder%3Ar1?owner=owner-1&title=Dentiste%20%26%20co');
-    expect(inviteLink('https://tools.evanhz.fr/', 'a'.repeat(32))).toBe(`https://tools.evanhz.fr/remeed/join?code=${'a'.repeat(32)}`);
+    expect(inviteLink('https://remeed.fr/', 'a'.repeat(32))).toBe(`https://remeed.fr/join?code=${'a'.repeat(32)}`);
     expect(isInviteCode('a'.repeat(32))).toBe(true);
     expect(isInviteCode('a'.repeat(31))).toBe(false);
     expect(isInviteCode("'; drop table--aaaaaaaaaaaaaaaaa")).toBe(false);
@@ -108,16 +108,16 @@ describe('scopes and threads', () => {
 
 describe('memberPushes', () => {
   const pushes: Push[] = [
-    { key: 'b:2026-12-15', title: 'Insuline lente', body: 'x', url: '/remeed/log', category: 'diabetes' },
-    { key: 's:low:0', title: 'Bientôt à court : Bandelettes', body: 'y', url: '/remeed/item/s', category: 'stock' },
-    { key: 'a:2026-12-15', title: 'Dentiste', body: 'z', url: '/remeed/plan', category: 'reminders' },
-    { key: 'test', title: 'no category', body: '', url: '/remeed/' },
+    { key: 'b:2026-12-15', title: 'Insuline lente', body: 'x', url: '/log', category: 'diabetes' },
+    { key: 's:low:0', title: 'Bientôt à court : Bandelettes', body: 'y', url: '/item/s', category: 'stock' },
+    { key: 'a:2026-12-15', title: 'Dentiste', body: 'z', url: '/plan', category: 'reminders' },
+    { key: 'test', title: 'no category', body: '', url: '/' },
   ];
 
   it('keeps only what is both granted and chosen, titled with the owner', () => {
     const out = memberPushes(pushes, { owner_id: O, scopes: ['stock', 'reminders'], notify: ['stock', 'diabetes'] }, 'Evan');
     expect(out).toEqual([
-      { key: `circle:${O}:s:low:0`, title: 'Evan · Bientôt à court : Bandelettes', body: 'y', url: `/remeed/circle/${O}`, category: 'stock' },
+      { key: `circle:${O}:s:low:0`, title: 'Evan · Bientôt à court : Bandelettes', body: 'y', url: `/circle/${O}`, category: 'stock' },
     ]);
   });
 
@@ -162,7 +162,7 @@ describe('messagePushes', () => {
     expect(out).toEqual([
       {
         userId: O,
-        push: { key: 'msg:m1', title: 'Ana · Dentiste', body: 'Je peux t’y emmener', url: `/remeed/thread/reminder%3Ar1?owner=${O}` },
+        push: { key: 'msg:m1', title: 'Ana · Dentiste', body: 'Je peux t’y emmener', url: `/thread/reminder%3Ar1?owner=${O}` },
       },
     ]);
   });
@@ -189,7 +189,7 @@ describe('messagePushes', () => {
     const note = msg({ id: 'n1', author_id: O, created_at: '2026-12-15T08:00:00Z', remind_at: '2026-12-16T09:55:00Z' });
     const alone = messagePushes({ ...base, messages: [note], follows: [] });
     expect(alone).toEqual([
-      { userId: O, push: { key: `rem:n1:${Date.parse('2026-12-16T09:55:00Z')}`, title: 'Rappel · Dentiste', body: note.body, url: `/remeed/thread/reminder%3Ar1?owner=${O}` } },
+      { userId: O, push: { key: `rem:n1:${Date.parse('2026-12-16T09:55:00Z')}`, title: 'Rappel · Dentiste', body: note.body, url: `/thread/reminder%3Ar1?owner=${O}` } },
     ]);
     const shared = messagePushes({ ...base, messages: [note], follows: [{ user_id: M, owner_id: O, thread: 'reminder:r1' }] });
     expect(shared.map((s) => [s.userId, s.push.title])).toEqual([
@@ -258,10 +258,10 @@ describe('timerPushes', () => {
     const out = run();
     expect(out.map((o) => o.userId).sort()).toEqual(['m', 'o']);
     const owner = out.find((o) => o.userId === 'o')!.push;
-    expect(owner).toMatchObject({ key: `timer:s1:${NOW - 30_000}`, title: '⏱ Pâtes terminé', body: 'Dîner', url: '/remeed/goals/g1' });
+    expect(owner).toMatchObject({ key: `timer:s1:${NOW - 30_000}`, title: '⏱ Pâtes terminé', body: 'Dîner', url: '/goals/g1' });
     const member = out.find((o) => o.userId === 'm')!.push;
     expect(member.title).toBe('⏱ Pâtes finished');
-    expect(member.url).toBe('/remeed/circle/o?goal=g1');
+    expect(member.url).toBe('/circle/o?goal=g1');
   });
   it('skips done, not yet ended, too old and non-timer steps', () => {
     expect(run({ steps: [step({ done: true })] })).toEqual([]);

@@ -14,7 +14,7 @@ export default defineConfig({
   reporter: CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     // Relative paths ("./stock") stay under the app's base path.
-    baseURL: `http://localhost:${PORT}/remeed/`,
+    baseURL: `http://localhost:${PORT}/`,
     locale: 'fr-FR',
     timezoneId: 'Europe/Paris',
     // The service worker would answer behind the tests' request blocking.
@@ -28,7 +28,7 @@ export default defineConfig({
   webServer: {
     // CI tests the build job's dist/ instead of building again.
     command: process.env.E2E_SKIP_BUILD ? 'node e2e/serve.mjs' : 'npm run build:web && node e2e/serve.mjs',
-    url: `http://localhost:${PORT}/remeed/`,
+    url: `http://localhost:${PORT}/`,
     reuseExistingServer: !CI,
     timeout: 300_000,
     env: { EXPO_OFFLINE: '1' },

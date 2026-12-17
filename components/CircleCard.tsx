@@ -9,7 +9,7 @@ import { inviteLink, type Role, type Scope, SCOPES, validName } from '@/lib/circ
 import { createInvite, myCircle, myName, type Person, removeShare, saveName, updateShare, useMe } from '@/lib/circleApi';
 import { t, tcircle } from '@/lib/i18n';
 
-const ORIGIN = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://tools.evanhz.fr';
+const ORIGIN = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://remeed.fr';
 
 /** Toggles for a set of scopes; only `allowed` ones are shown. */
 export function ScopeChips({ value, onChange, allowed = [...SCOPES], short }: { value: Scope[]; onChange: (v: Scope[]) => void; allowed?: Scope[]; short?: boolean }) {

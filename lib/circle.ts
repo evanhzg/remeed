@@ -73,7 +73,7 @@ export const threadPath = (ownerId: string, thread: string, title?: string) =>
 
 /* ---------- Notifications for members ---------- */
 
-const BASE = '/remeed';
+const BASE = '';
 
 /**
  * The owner's notifications that a member gets: only categories both granted

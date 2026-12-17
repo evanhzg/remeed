@@ -28,8 +28,7 @@ Review of 17 December 2026: database rules, server functions, stored secrets, th
 
 ## Accepted or open
 
-- **nginx:** `deploy/nginx-remeed.conf` also forbids framing and forces HTTPS. It is applied by hand on the server.
-- **Shared address:** the app shares `tools.evanhz.fr` with other tools, so they share browser storage. An address of its own would separate them.
+- **Address:** the app has its own domain, so no other site shares its browser storage. nginx forbids framing and forces HTTPS (`deploy/nginx-remeed.conf`). Until everyone has moved, the old address (`tools.evanhz.fr/remeed`) still shares storage with the other tools there.
 - **No end-to-end encryption:** whoever runs the Supabase project can technically read the data.
 - **Forgotten password:** no reset by e-mail, since no mail server is set up.
 - **Leaked-password check** needs a paid Supabase plan.

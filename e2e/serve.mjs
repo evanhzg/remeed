@@ -1,11 +1,10 @@
-// Serves dist/ under the app's base path, like nginx on the VPS (deploy/nginx-remeed.conf):
-// any unknown path under /remeed/ answers with index.html.
+// Serves dist/ like nginx on the VPS (deploy/nginx-remeed.conf):
+// any unknown path answers with index.html.
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const BASE = '/remeed/';
 const DIST = fileURLToPath(new URL('../dist', import.meta.url));
 const PORT = Number(process.env.E2E_PORT) || 4317;
 const TYPES = {
@@ -27,12 +26,8 @@ if (!existsSync(join(DIST, 'index.html'))) {
 
 createServer((req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-  if (!path.startsWith(BASE)) {
-    res.writeHead(302, { location: BASE }).end();
-    return;
-  }
-  let file = normalize(join(DIST, path.slice(BASE.length)));
+  let file = normalize(join(DIST, path.slice(1)));
   if (!file.startsWith(DIST + sep) || !existsSync(file) || !statSync(file).isFile()) file = join(DIST, 'index.html');
   res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
   createReadStream(file).pipe(res);
-}).listen(PORT, () => console.log(`http://localhost:${PORT}${BASE}`));
+}).listen(PORT, () => console.log(`http://localhost:${PORT}/`));

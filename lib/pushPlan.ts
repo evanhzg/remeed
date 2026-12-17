@@ -35,7 +35,7 @@ export type PushInput = {
 };
 
 const HOUR = 3_600_000;
-const BASE = '/remeed/';
+const BASE = '/';
 
 /** How far the wall clock in `tz` is ahead of UTC at `at` (ms). */
 export function offsetMs(tz: string, at: number): number {

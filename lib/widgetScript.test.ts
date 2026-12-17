@@ -3,7 +3,7 @@ import { nodes, runWidget } from '../scripts/widget-preview/fake.mjs';
 import { samples } from '../scripts/widget-preview/samples.mjs';
 import { widgetScript } from './widgetScript';
 
-const app = 'https://tools.evanhz.fr/remeed/';
+const app = 'https://remeed.fr/';
 const code = widgetScript({ feedUrl: 'https://x/functions/v1/widget', token: 'tok', appUrl: app, lang: 'fr' });
 const { full: feed, empty } = samples(Date.parse('2026-12-16T17:00:00.000Z'));
 // What a script pasted before this redesign had cached.

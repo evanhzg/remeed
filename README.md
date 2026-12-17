@@ -19,7 +19,7 @@ npm run web        # or: npx expo start
 npm test           # prediction unit tests
 npm run typecheck
 npm run e2e        # Playwright on phone screens (npx playwright install chromium webkit once)
-npm run build:web  # static SPA in dist/, for tools.evanhz.fr
+npm run build:web  # static SPA in dist/, for remeed.fr
 ```
 
 The design follows monid.ai: white canvas, ink `#1e1e1e`, accent `#0016d7`, Outfit / Inter / JetBrains Mono. Tokens are in `constants/theme.ts`.

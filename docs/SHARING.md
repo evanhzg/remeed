@@ -34,7 +34,7 @@ The member's phone shows the owner's space online only (`app/circle/[owner].tsx`
 
 ## Invitations
 
-1. Réglages → **Partage**: the owner sets their name, picks what the person can do and see, and creates a link `…/remeed/join?code=…` (valid once, for 7 days).
+1. Réglages → **Partage**: the owner sets their name, picks what the person can do and see, and creates a link `https://remeed.fr/join?code=…` (valid once, for 7 days).
 2. The person opens it. The page shows who invites them and what will be shared. They sign in, or create an account there (public sign-ups stay off; the `circle` function creates the account only for a valid, unused code, with the email already confirmed).
 3. They choose their notifications among the shared scopes (none by default), here or later in **Cercles**.
 
