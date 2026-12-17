@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
-import { accentOf, PriorityMark, whenLabel } from '@/components/GoalsBits';
+import { accentOf, PriorityMark, ProgressBar, whenLabel } from '@/components/GoalsBits';
+import { usePersonColorsContext } from '@/components/PersonColors';
 import { PostponeSheet, StepSheet } from '@/components/GoalsSheets';
 import { TimerControl } from '@/components/GoalsTimer';
 import { Body, Button, Icon, inputLook, Mono, Row, usePalette } from '@/components/ui';
@@ -72,6 +73,8 @@ type Act = { step: Step; accent?: Accent; readOnly?: boolean; onPatch: (patch: P
 /** The tick of a checkbox step. */
 export function CheckBox({ step, accent, readOnly, onPatch }: Act) {
   const c = usePalette();
+  const people = usePersonColorsContext();
+  const tint = (people.active && step.done ? people.colorOf(step.doneBy) : undefined) ?? accentOf(c, accent);
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -82,7 +85,7 @@ export function CheckBox({ step, accent, readOnly, onPatch }: Act) {
       onPress={() => onPatch({ done: !step.done })}
       hitSlop={4}
       style={{ width: size.icon, height: size.icon, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={step.done ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={step.done ? accentOf(c, accent) : c.muted} />
+      <Icon name={step.done ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={step.done ? tint : c.muted} />
     </Pressable>
   );
 }
@@ -104,11 +107,16 @@ function Stops({ step, accent, readOnly, onPatch }: Act) {
   if (n < 2) return null;
   const at = Math.min(Math.max(step.stop ?? 0, 0), n - 1);
   const color = accentOf(c, accent);
+  const people = usePersonColorsContext();
+  // Each reached stop in the colour of whoever reached it.
+  const stopColor = (i: number) => (people.active && i > 0 ? people.colorOf(step.stopBy?.[i]) : undefined) ?? color;
   const edge = `${50 / n}%` as const;
   return (
     <View accessibilityRole="radiogroup" aria-label={tg.stopOf(step.title)} accessibilityLabel={tg.stopOf(step.title)} style={{ flexDirection: 'row', position: 'relative' }}>
       <View aria-hidden style={{ position: 'absolute', left: edge, right: edge, top: 21, height: 2, backgroundColor: c.bgMuted }} />
-      <View aria-hidden style={{ position: 'absolute', left: edge, width: `${(at / (n - 1)) * (100 - 100 / n)}%`, top: 21, height: 2, backgroundColor: color }} />
+      {Array.from({ length: at }, (_, k) => (
+        <View key={k} aria-hidden style={{ position: 'absolute', left: `${((k + 0.5) * 100) / n}%`, width: `${100 / n}%`, top: 21, height: 2, backgroundColor: stopColor(k + 1) }} />
+      ))}
       {stops.map((label, i) => {
         const on = i === at;
         const reached = i <= at;
@@ -127,7 +135,7 @@ function Stops({ step, accent, readOnly, onPatch }: Act) {
                 width: on ? 16 : 12,
                 height: on ? 16 : 12,
                 borderRadius: 8,
-                backgroundColor: reached ? color : c.surface,
+                backgroundColor: reached ? stopColor(i) : c.surface,
                 borderWidth: reached ? 0 : 2,
                 borderColor: c.lineDefault,
                 boxShadow: on ? `0px 0px 0px 3px ${c.bg}` : undefined,
@@ -141,10 +149,11 @@ function Stops({ step, accent, readOnly, onPatch }: Act) {
 }
 
 /** −  3 / 8  + */
-function Counter({ step, readOnly, onPatch }: Act) {
+function Counter({ step, accent, readOnly, onPatch }: Act) {
   const c = usePalette();
   const value = step.value ?? 0;
   return (
+    <View style={{ gap: space.xs }}>
     <Row style={{ gap: space.xs, paddingLeft: space.xs }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: radius.pill, padding: 2, gap: 2, backgroundColor: c.bgMuted }}>
         <Pressable
@@ -168,11 +177,31 @@ function Counter({ step, readOnly, onPatch }: Act) {
         </Pressable>
       </View>
     </Row>
+    <ContribBar step={step} accent={accent} />
+    </View>
+  );
+}
+
+/** Who added what to a counter or number: a thin bar split by contributor. Nothing unless colours are on. */
+function ContribBar({ step, accent }: { step: Step; accent?: Accent }) {
+  const people = usePersonColorsContext();
+  const { colorOf, active } = people;
+  if (!active || !step.contrib || !(step.target && step.target > 0)) return null;
+  const target = step.target;
+  const segs = Object.entries(step.contrib)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, v]) => ({ color: colorOf(id), frac: v / target }));
+  const credited = segs.reduce((n, x) => n + x.frac, 0);
+  const rest = Math.min(1, (step.value ?? 0) / target) - credited;
+  return (
+    <View style={{ paddingHorizontal: space.xs }}>
+      <ProgressBar value={Math.min(1, (step.value ?? 0) / target)} accent={accent} height={6} segments={[...segs, ...(rest > 1e-9 ? [{ frac: rest }] : [])]} />
+    </View>
   );
 }
 
 /** [ 4,5 ] / 10 km: saved on Enter or leaving the field. */
-function NumberInput({ step, readOnly, onPatch }: Act) {
+function NumberInput({ step, accent, readOnly, onPatch }: Act) {
   const c = usePalette();
   const shown = num(step.value ?? 0);
   const [text, setText] = useState(shown);
@@ -187,6 +216,7 @@ function NumberInput({ step, readOnly, onPatch }: Act) {
     else if (n !== step.value) onPatch({ value: n });
   };
   return (
+    <View style={{ gap: space.xs }}>
     <Row style={{ gap: space.sm, paddingLeft: space.xs }}>
       <TextInput
         value={text}
@@ -211,5 +241,7 @@ function NumberInput({ step, readOnly, onPatch }: Act) {
       />
       <Mono style={{ color: c.muted, fontSize: 15 }}>{`/ ${num(step.target ?? 0)}${step.unit ? ` ${step.unit}` : ''}`}</Mono>
     </Row>
+    <ContribBar step={step} accent={accent} />
+    </View>
   );
 }

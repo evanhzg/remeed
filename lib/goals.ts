@@ -50,6 +50,10 @@ export type Step = {
   target?: number;
   /** number only: "km", "€"… */
   unit?: string;
+  /** Who did what (see attribution.ts): ids of the acting users, 'me' when signed out. */
+  doneBy?: string;
+  stopBy?: string[];
+  contrib?: Record<string, number>;
   /** timer: its length, then while running when it ends (epoch ms) or, paused, what is left. */
   durationSec?: number;
   endsAt?: number;
@@ -441,14 +445,14 @@ export function kindDefaults(kind: StepKind, stops: string[]): Partial<Step> {
 export function clearOtherKinds(kind: StepKind): Partial<Step> {
   const all: Partial<Step> = {
     done: undefined, stops: undefined, stop: undefined, value: undefined, target: undefined, unit: undefined,
-    durationSec: undefined, endsAt: undefined, leftSec: undefined,
+    durationSec: undefined, endsAt: undefined, leftSec: undefined, doneBy: undefined, stopBy: undefined, contrib: undefined,
   };
   const keep: Record<StepKind, (keyof Step)[]> = {
-    check: ['done'],
-    slider: ['stops', 'stop'],
-    counter: ['value', 'target'],
-    number: ['value', 'target', 'unit'],
-    timer: ['done', 'durationSec', 'endsAt', 'leftSec'],
+    check: ['done', 'doneBy'],
+    slider: ['stops', 'stop', 'stopBy'],
+    counter: ['value', 'target', 'contrib'],
+    number: ['value', 'target', 'unit', 'contrib'],
+    timer: ['done', 'doneBy', 'durationSec', 'endsAt', 'leftSec'],
   };
   for (const k of keep[kind]) delete all[k];
   return all;

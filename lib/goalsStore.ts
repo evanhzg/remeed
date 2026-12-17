@@ -6,6 +6,8 @@ import {
   type Accent, chapterList, cleanChapter, type Goal, isStepDone, localDay, moveChapter as moveChapterIn, postponePatch, type PostponeChoice,
   removeChapter, renameChapter, saveChapter as saveChapterIn, type Step, stepsOf, withDone,
 } from './goals';
+import { getActor } from './actor';
+import { attribute } from './attribution';
 import { moveOrder, nextOrder } from './lists';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -42,7 +44,8 @@ export const useGoals = create<State>()(
     (set, get) => {
       const patchStep = (id: string, p: Partial<Step>) => {
         const now = Date.now();
-        set({ steps: get().steps.map((s) => (s.id === id ? { ...s, ...withDone(s, p, now), updatedAt: now } : s)) });
+        const actor = getActor();
+        set({ steps: get().steps.map((s) => (s.id === id ? { ...s, ...withDone(s, { ...p, ...attribute(s, p, actor) }, now), updatedAt: now } : s)) });
       };
       const stepOf = (id: string) => get().steps.find((s) => s.id === id);
       return {

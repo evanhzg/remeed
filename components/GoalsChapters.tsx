@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { fmtDay, ProgressBar, Sheet } from '@/components/GoalsBits';
+import { dim, fmtDay, ProgressBar, Sheet } from '@/components/GoalsBits';
 import { DateField } from '@/components/Reminders';
 import { Body, Button, Field, Icon, Mono, Muted, Row, usePalette } from '@/components/ui';
 import { font, size, space } from '@/constants/theme';
@@ -101,7 +101,7 @@ function ChapterForm({ goal, name, siblings, onClose }: { goal: Goal; name: stri
         ) : (
           <View />
         )}
-        <Button compact icon="checkmark" label={tg.save} disabled={!clean || taken || !changed} onPress={save} />
+        <Button compact icon="checkmark" label={tg.save} disabled={!clean || taken || !changed} onPress={save} style={dim(!clean || taken || !changed)} />
       </Row>
     </View>
   );

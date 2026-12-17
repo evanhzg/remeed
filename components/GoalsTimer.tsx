@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { accentOf } from '@/components/GoalsBits';
+import { usePersonColorsContext } from '@/components/PersonColors';
 import { Button, Mono, Row, usePalette } from '@/components/ui';
 import { font, radius, space } from '@/constants/theme';
 import { ringAlarm, stopAlarm, unlockAudio, useAlarm } from '@/lib/alarm';
@@ -45,7 +46,8 @@ export function TimerControl({ step, accent, readOnly, onPatch }: Act) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [expired, readOnly]);
 
-  const tint = state === 'done' ? c.muted : state === 'running' ? accentOf(c, accent) : c.ink;
+  const people = usePersonColorsContext();
+  const tint = state === 'done' ? (people.active ? people.colorOf(step.doneBy) : undefined) ?? c.muted : state === 'running' ? accentOf(c, accent) : c.ink;
   const go = (p: Partial<Step>) => onPatch(p);
   return (
     <View style={{ gap: space.sm, paddingLeft: space.xs }}>

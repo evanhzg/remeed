@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { cleanScopes, type Message, type Role, type Scope, type Share } from './circle';
+import { useMyColor } from './myColor';
 import { supabase } from './supabase';
 
 // The sharing circle, online: everything here talks to Supabase directly
@@ -40,6 +41,23 @@ export async function names(ids: string[]): Promise<Record<string, string>> {
   return Object.fromEntries(rows.map((r) => [r.user_id, r.name]));
 }
 
+export type Profile = { name: string; color: string | null };
+
+/** Names and colour preferences of people in my circle (and mine). Without the colour column (migration not applied yet) it is names only. */
+export async function profiles(ids: string[]): Promise<Record<string, Profile>> {
+  const unique = [...new Set(ids)];
+  if (!unique.length) return {};
+  const full = await supabase.from('profiles').select('user_id,name,color').in('user_id', unique);
+  if (!full.error) return Object.fromEntries((full.data as { user_id: string; name: string; color: string | null }[]).map((r) => [r.user_id, { name: r.name, color: r.color }]));
+  return Object.fromEntries(Object.entries(await names(unique)).map(([id, name]) => [id, { name, color: null }]));
+}
+
+/** Writes my colour on my profile; false when there is no profile yet (it needs a name first). */
+export async function saveColor(me: string, color: string | null): Promise<boolean> {
+  const rows = check(await supabase.from('profiles').update({ color }).eq('user_id', me).select('user_id')) as unknown[];
+  return rows.length > 0;
+}
+
 export async function myName(me: string): Promise<string> {
   return (await names([me]))[me] ?? '';
 }
@@ -47,7 +65,7 @@ export async function myName(me: string): Promise<string> {
 export async function saveName(me: string, name: string) {
   const existing = check(await supabase.from('profiles').select('user_id').eq('user_id', me));
   if ((existing as unknown[]).length) check(await supabase.from('profiles').update({ name: name.trim() }).eq('user_id', me));
-  else check(await supabase.from('profiles').insert({ user_id: me, name: name.trim() }));
+  else check(await supabase.from('profiles').insert({ user_id: me, name: name.trim(), ...(useMyColor.getState().color ? { color: useMyColor.getState().color } : {}) }));
 }
 
 /* ---------- Invites (circle function) ---------- */

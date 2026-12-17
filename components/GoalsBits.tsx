@@ -7,6 +7,9 @@ import { font, type Palette, radius, size, space } from '@/constants/theme';
 import { dateLocale, tg, tnav } from '@/lib/i18n';
 import { type Accent, ACCENTS, dueState, type Priority, PRIORITIES, type Step } from '@/lib/goals';
 
+/** A save button that has nothing to save yet looks greyed. */
+export const dim = (off: boolean) => (off ? { opacity: 0.45 } : undefined);
+
 export const accentOf = (c: Palette, a: Accent | undefined) => c.goal[a ?? 'blue'] ?? c.goal.blue;
 
 /** "jeu. 17 déc." (the year only when it isn't this one). */
@@ -49,8 +52,8 @@ export function PriorityMark({ priority }: { priority?: Priority }) {
   );
 }
 
-/** Thin bar in the goal's colour. */
-export function ProgressBar({ value, accent }: { value: number; accent?: Accent }) {
+/** Thin bar in the goal's colour; with `segments`, each person's share in their own colour (uncoloured = the goal's). */
+export function ProgressBar({ value, accent, segments, height = 4 }: { value: number; accent?: Accent; segments?: { color?: string; frac: number }[]; height?: number }) {
   const c = usePalette();
   const pct = Math.round(Math.max(0, Math.min(1, value)) * 100);
   return (
@@ -61,8 +64,12 @@ export function ProgressBar({ value, accent }: { value: number; accent?: Accent 
       aria-valuenow={pct}
       aria-valuemin={0}
       aria-valuemax={100}
-      style={{ height: 4, borderRadius: radius.pill, backgroundColor: c.bgMuted, overflow: 'hidden' }}>
-      <View style={{ height: 4, width: `${pct}%`, backgroundColor: accentOf(c, accent) }} />
+      style={{ height, borderRadius: radius.pill, backgroundColor: c.bgMuted, overflow: 'hidden', flexDirection: 'row' }}>
+      {segments?.length ? (
+        segments.map((sg, i) => <View key={i} style={{ height, width: `${Math.max(0, Math.min(sg.frac, 1)) * 100}%`, backgroundColor: sg.color ?? accentOf(c, accent) }} />)
+      ) : (
+        <View style={{ height, width: `${pct}%`, backgroundColor: accentOf(c, accent) }} />
+      )}
     </View>
   );
 }

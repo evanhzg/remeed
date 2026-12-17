@@ -1978,3 +1978,27 @@ const goalShareFr: typeof goalShareEn = {
 };
 
 export const tgsh = isFr ? goalShareFr : goalShareEn;
+
+/* ---------- Colours of people on shared goals ---------- */
+
+const personEn = {
+  title: 'My colour',
+  hint: 'On shared goals, what you did shows in this colour, so everyone sees who did what. If two people pick the same one, the owner keeps it and the other gets a nearby tone.',
+  auto: 'Automatic',
+  swatches: ['Blue', 'Green', 'Clay', 'Plum', 'Ochre', 'Teal', 'Rose', 'Slate'],
+  you: 'Me',
+  legend: 'Who did what',
+  by: (name: string): string => `by ${name}`,
+};
+
+const personFr: typeof personEn = {
+  title: 'Ma couleur',
+  hint: "Sur les objectifs partagés, ce que vous faites apparaît dans cette couleur : chacun voit qui a fait quoi. Si deux personnes choisissent la même, le propriétaire la garde et l'autre reçoit une teinte voisine.",
+  auto: 'Automatique',
+  swatches: ['Bleu', 'Vert', 'Argile', 'Prune', 'Ocre', 'Turquoise', 'Rose', 'Ardoise'],
+  you: 'Moi',
+  legend: 'Qui a fait quoi',
+  by: (name) => `par ${name}`,
+};
+
+export const tpc = isFr ? personFr : personEn;

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { CarelinkCard } from '@/components/CarelinkCard';
 import { CircleCard } from '@/components/CircleCard';
+import { ColorSwatches } from '@/components/PersonColors';
 import { PushCard } from '@/components/PushCard';
 import { WidgetCard } from '@/components/WidgetCard';
 import { SyncCard } from '@/components/SyncCard';
@@ -16,7 +17,8 @@ import { useSync } from '@/lib/sync';
 import { Body, Button, Card, Eyebrow, Muted, Screen, usePalette, PageHeader, goBack, pressedState } from '@/components/ui';
 import { eraseData, exportData, isIos, pickFile, restoreData } from '@/lib/backup';
 import { LAST_EXPORT_KEY, needsBackup, parseBackup } from '@/lib/backup-format';
-import { isFr, tm, ts, tsu, tsync } from '@/lib/i18n';
+import { isFr, tm, tpc, ts, tsu, tsync } from '@/lib/i18n';
+import { useMyColor } from '@/lib/myColor';
 import { LANG_KEY, usePrefs, type ThemePref } from '@/lib/prefs';
 import { space } from '@/constants/theme';
 
@@ -102,6 +104,7 @@ export default function Settings() {
       </Card>
 
       <SyncCard />
+      <MyColorCard />
       <CircleCard />
       {web && <PushCard />}
       {web && <WidgetCard />}
@@ -204,6 +207,20 @@ function Install() {
       ) : (
         <Body>{ts.installOther}</Body>
       )}
+    </Card>
+  );
+}
+
+/** "Ma couleur": how I appear on shared goals. Kept on this device, and on my profile once signed in. */
+function MyColorCard() {
+  const color = useMyColor((s) => s.color);
+  const setColor = useMyColor((s) => s.setColor);
+  return (
+    <Card style={{ gap: space.sm }} testID="my-color">
+      <Eyebrow>{tpc.title}</Eyebrow>
+      <Muted>{tpc.hint}</Muted>
+      <ColorSwatches value={color} onChange={setColor} />
+      {color ? <Button compact variant="ghost" icon="close" label={tpc.auto} onPress={() => setColor(undefined)} style={{ alignSelf: 'flex-start' }} /> : null}
     </Card>
   );
 }

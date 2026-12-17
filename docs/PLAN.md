@@ -129,11 +129,14 @@ A sober **Objectifs** view in Plan, next to Rappels and Listes: goals broken int
   - **checkbox:** done or not;
   - **stepped slider:** 2 to 10 named stops, such as "not started, drafted, sent, answered";
   - **counter toward a target:** for example 3/8 walks;
-  - **number toward a target, with a unit:** for example 4.5/10 km.
+  - **number toward a target, with a unit:** for example 4.5/10 km;
+  - **timer:** a length; Start, Pause, Reprendre, Terminer (quick end), Reset. It keeps running while the app is closed (its end is stored), rings with a generated chime, and sends a push "⏱ … terminé" (push cron: every minute). It counts 0 until done, then 1.
   
   Each step can have a note, a due date, a priority and a reminder.
 - **Postpone, in one tap:** tomorrow, this weekend, next week, or a date you pick. "Someday" removes the date. The step keeps how many times it was pushed back, shown quietly after 3.
 - **Progress:** each step counts as a share between 0 and 1, and a goal shows the average of its steps. Steps can be reordered.
+- **Chapters:** a step may sit in a chapter. The goal keeps each chapter's due day and position (`chapters`, keyed by name); chapters roll up (remembered per device, not synced), show in the time grouping and, once due, as one line in Today.
+- **Sharing:** the Partager button creates a goals-scope invitation and opens the phone's share sheet. Each person picks a colour ("Ma couleur", on their profile); on shared goals every tick, stop and increment is credited to its author (`doneBy`, `stopBy`, `contrib`) and drawn in their colour; the owner keeps their colour on a tie, the others get a nearby tone.
 - **Reminders:** a step with a due date and its reminder on sends a push at 9:00 on that day (the existing push job).
 - **Sync and data:**
   - the records stores `goal` and `step`, private in v1, with sharing to the circle and a chat thread later;

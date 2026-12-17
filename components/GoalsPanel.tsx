@@ -1,7 +1,8 @@
 import { type Href, router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { GoalsSharedWithMe } from '@/components/GoalsSharedWithMe';
+import { useOwnPersonColors } from '@/components/PersonColors';
 import { AccentDot, AccentPicker, PriorityMark, ProgressBar, fmtDay, whenLabel } from '@/components/GoalsBits';
 import { Body, Button, Card, Empty, Field, Icon, Mono, Row, usePalette } from '@/components/ui';
 import { size, space } from '@/constants/theme';
@@ -87,7 +88,8 @@ function NewGoal({ onClose }: { onClose: () => void }) {
 function GoalCard({ goal }: { goal: Goal }) {
   const c = usePalette();
   const all = useGoals((s) => s.steps);
-  const steps = stepsOf(all, goal.id);
+  const steps = useMemo(() => stepsOf(all, goal.id), [all, goal.id]);
+  const colors = useOwnPersonColors(steps, goal.shared);
   const done = steps.filter(isStepDone).length;
   const today = localDay();
   const next = goal.archived ? undefined : nextDue(steps);
@@ -109,7 +111,7 @@ function GoalCard({ goal }: { goal: Goal }) {
           <PriorityMark priority={goal.priority} />
           <Icon name="chevron-forward" size={18} color={c.muted} />
         </Row>
-        <ProgressBar value={goalProgress(steps)} accent={goal.accent} />
+        <ProgressBar value={goalProgress(steps)} accent={goal.accent} segments={colors.bar(steps)} />
         <Mono style={{ color: c.muted, fontSize: 12 }}>{facts}</Mono>
         {next && (
           <Mono numberOfLines={1} style={{ color: late ? c.warn : c.ink2, fontSize: 12 }}>
