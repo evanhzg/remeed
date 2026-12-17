@@ -3,7 +3,9 @@
 > **Where it stands (2026-12-17).** Shipped, as a PWA: stock, diabetes log, CareLink (780G), reminders linked to the stock, lists and the pharmacy, goals, sharing and chat, web push, the Scriptable widget, the welcome tour, workouts, Dexcom and FreeStyle Libre. **v1.0.0 released**, at https://remeed.fr.
 > **Reminders you can't miss:** a reminder with a set time can ring again after 15 min, 30 min and 1 h, be put off (10 min, 30 min, 1 h) or skipped, and tell chosen relatives after 1 h 30 without an answer. Quiet hours hold what can wait. Rules in `lib/insist.ts` and `lib/quiet.ts`.
 >
-> **Next, in order:** calendar views · Google sync and Proton links · barcode scan, photos in chats, care suggestions for other conditions.
+> **Calendar:** Plan → Calendrier shows reminders, appointments, stock changes and run-outs, and dated goal steps by month, week or as an upcoming list (`lib/calendar.ts`). Not yet: drag to reschedule on a computer.
+>
+> **Next, in order:** Google sync and Proton links · barcode scan, photos in chats, care suggestions for other conditions.
 > The sections below are the original plan; the stack changed on the way (one Expo app, records synced through a single Supabase table).
 
 > *re* + *remed(y)* + *meed* (the old word for a reward you earned). It's a daily app built around widgets and alerts for stock, care, plans and family.

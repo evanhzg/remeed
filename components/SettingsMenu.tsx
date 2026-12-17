@@ -1,5 +1,5 @@
-import Constants from 'expo-constants';
 import { type Href, router } from 'expo-router';
+import { appVersion } from '@/lib/appVersion';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { NAV_META } from '@/components/navMeta';
@@ -120,7 +120,7 @@ export function SettingsMenu({ current }: { current?: RowKey }) {
           </Card>
         </View>
       ))}
-      <Muted testID="settings-about" style={{ fontSize: 12, textAlign: 'center' }}>{`${ts.version(Constants.expoConfig?.version ?? '')} · ${signedIn ? tsync.privacy : ts.localOnly}`}</Muted>
+      <Muted testID="settings-about" style={{ fontSize: 12, textAlign: 'center' }}>{`${ts.version(appVersion())} · ${signedIn ? tsync.privacy : ts.localOnly}`}</Muted>
     </View>
   );
 }

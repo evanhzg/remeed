@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
+import { CalendarPanel } from '@/components/CalendarPanel';
 import { GoalsPanel } from '@/components/GoalsPanel';
 import { ListsPanel } from '@/components/ListsPanel';
 import { openEditor, reminderRepeat, ReminderRow, runExport } from '@/components/Reminders';
@@ -8,6 +9,7 @@ import { Platform } from 'react-native';
 import { isIos } from '@/lib/backup';
 import { Body, Button, Card, Empty, Eyebrow, Mono, Muted, Row, Screen, TopBar, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
+import { tcal } from '@/lib/calendarText';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { isFr, t, tappt, tg, tl, tName, tnav } from '@/lib/i18n';
 import { useCare, useHasDiabetes } from '@/lib/careStore';
@@ -16,7 +18,7 @@ import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
 import { usePump } from '@/lib/usePump';
 
-const PLAN_TABS = ['reminders', 'lists', 'goals'] as const;
+const PLAN_TABS = ['reminders', 'calendar', 'lists', 'goals'] as const;
 type PlanTab = (typeof PLAN_TABS)[number];
 
 type Suggestion = { key: string; title: string; hint: string; add: () => void };
@@ -24,8 +26,8 @@ type Suggestion = { key: string; title: string; hint: string; add: () => void };
 export default function Plan() {
   const c = usePalette();
   const { tab, add } = useLocalSearchParams<{ tab?: string; add?: string }>();
-  const current: PlanTab = tab === 'lists' || tab === 'goals' ? tab : 'reminders';
-  const labels: Record<PlanTab, string> = { reminders: tl.reminders, lists: tl.lists, goals: tg.goals };
+  const current: PlanTab = PLAN_TABS.find((k) => k === tab) ?? 'reminders';
+  const labels: Record<PlanTab, string> = { reminders: tl.reminders, calendar: tcal.tab, lists: tl.lists, goals: tg.goals };
   return (
     <Screen>
       <TopBar title={tnav.plan} />
@@ -46,7 +48,7 @@ export default function Plan() {
         })}
       </View>
 
-      {current === 'lists' ? <ListsPanel /> : current === 'goals' ? <GoalsPanel key={add ?? ''} adding={add === '1'} /> : <RemindersPanel />}
+      {current === 'calendar' ? <CalendarPanel /> : current === 'lists' ? <ListsPanel /> : current === 'goals' ? <GoalsPanel key={add ?? ''} adding={add === '1'} /> : <RemindersPanel />}
     </Screen>
   );
 }

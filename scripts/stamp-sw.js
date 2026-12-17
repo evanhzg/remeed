@@ -5,6 +5,18 @@ const path = require('node:path');
 
 const dist = path.join(__dirname, '..', 'dist');
 
+// The version, worked out from git history now: Metro's cache can keep an older one in the
+// bundle (app.config.js), so the page carries it and the app reads it from there.
+{
+  const { appVersion } = require('./version');
+  const { version, build } = appVersion();
+  const at = path.join(dist, 'index.html');
+  const page = fs.readFileSync(at, 'utf8');
+  if (!page.includes('</head>')) throw new Error('stamp-sw: index.html has no </head>');
+  fs.writeFileSync(at, page.replace(/<meta name="remeed-version"[^>]*>\n?/, '').replace('</head>', `<meta name="remeed-version" content="${version} (${build})">\n</head>`));
+  console.log(`version ${version} (${build})`);
+}
+
 // A preview build (dev.remeed.fr): PREVIEW="branch · commit" names it apart from the
 // real app, on the home screen and with a small tag on the page. Before anything is hashed.
 const preview = (process.env.PREVIEW ?? '').replace(/[^\p{L}\p{N} ·./_-]/gu, '').slice(0, 60);
@@ -23,7 +35,42 @@ if (preview) {
     ['name="apple-mobile-web-app-title" content="remeed"', 'name="apple-mobile-web-app-title" content="remeed dev"'],
     ['</body>', `${tag}\n  </body>`],
   ]);
+  // Its icons in rust, the colour of the tag, to tell it from the real app on the home screen.
+  tintIcons();
   for (const f of ['manifest.webmanifest', 'manifest-flat.webmanifest']) edit(f, [[/"short_name": *"[^"]*"/.exec(fs.readFileSync(path.join(dist, f), 'utf8'))?.[0] ?? '"short_name"', '"short_name": "remeed dev"']]);
+}
+
+/** dev.remeed.fr: the icon's dark disc in rust, shading and cream lettering kept. */
+function tintIcons() {
+  const { PNG } = require('pngjs'); // comes with Expo (@expo/image-utils)
+  const rust = [176, 67, 27];
+  for (const f of ['apple-touch-icon.png', 'pwa-192.png', 'pwa-512.png', 'pwa-maskable-512.png'].flatMap((n) => [n, `flat/${n}`])) {
+    const at = path.join(dist, f);
+    if (!fs.existsSync(at)) continue;
+    const png = PNG.sync.read(fs.readFileSync(at));
+    const d = png.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const lum = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+      // The disc is dark (< 0.35), the paper and letters light: only the dark parts take the colour.
+      const w = Math.max(0, Math.min(1, (0.55 - lum) / 0.25));
+      if (!w) continue;
+      const shade = 0.55 + lum * 1.6;
+      for (let k = 0; k < 3; k++) d[i + k] = Math.round(d[i + k] * (1 - w) + Math.min(255, rust[k] * shade) * w);
+    }
+    fs.writeFileSync(at, PNG.sync.write(png));
+  }
+  for (const [f, pairs] of [
+    ['icon-relief.svg', [['#34353c', '#c4532a'], ['#27272e', '#b0431b'], ['#1e1d23', '#8f3514']]],
+    ['icon-flat.svg', [['#26262d', '#b0431b']]],
+  ]) {
+    const at = path.join(dist, f);
+    let text = fs.readFileSync(at, 'utf8');
+    for (const [from, to] of pairs) {
+      if (!text.includes(from)) throw new Error(`stamp-sw: ${f} has changed, "${from}" not found`);
+      text = text.replaceAll(from, to);
+    }
+    fs.writeFileSync(at, text);
+  }
 }
 
 // The page's Content-Security-Policy: only our own files run, plus the page's own
