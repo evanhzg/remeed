@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Href, router } from 'expo-router';
-import { type ComponentProps, type ReactNode, useState } from 'react';
+import { type ComponentProps, type ComponentRef, type ReactNode, type Ref, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import {
   Image,
   Platform,
@@ -290,13 +290,38 @@ export function inputLook(c: Palette, focused = false) {
   };
 }
 
-export function Field({ label, style, onFocus, onBlur, ...p }: TextInputProps & { label: string }) {
+/** A multiline field starts one line high, its text centred, and grows to this many lines. */
+const FIELD_LINES = 5;
+const LINE = 22;
+const PAD = (size.tap - LINE - 2) / 2;
+
+/** react-native-web's textarea doesn't grow by itself (and is two rows high by default). */
+function useGrow(on: boolean, value: string | undefined) {
+  const ref = useRef<ComponentRef<typeof TextInput>>(null);
+  useLayoutEffect(() => {
+    const el = ref.current as unknown as HTMLTextAreaElement | null;
+    if (!on || Platform.OS !== 'web' || !el) return;
+    el.style.height = 'auto';
+    // The 2 is the border, which scrollHeight leaves out.
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [on, value]);
+  return ref;
+}
+
+export function Field({ label, style, onFocus, onBlur, ref, ...p }: TextInputProps & { label: string; ref?: Ref<ComponentRef<typeof TextInput>> }) {
   const c = usePalette();
   const [focused, setFocused] = useState(false);
+  // A caller that fixes the height keeps it.
+  const grow = !!p.multiline && StyleSheet.flatten(style)?.height === undefined;
+  const own = useGrow(grow, p.value);
+  useImperativeHandle(ref, () => own.current!);
   return (
     <View style={{ gap: 6, flex: 1, minWidth: 140 }}>
       <FieldLabel>{label}</FieldLabel>
       <TextInput
+        ref={own}
+        // One row, so that an empty textarea is one line high.
+        {...(p.multiline && ({ rows: 1 } as object))}
         placeholderTextColor={c.muted}
         // The visible label is a separate text: name the input for screen readers too.
         accessibilityLabel={label}
@@ -308,7 +333,7 @@ export function Field({ label, style, onFocus, onBlur, ...p }: TextInputProps & 
           setFocused(false);
           onBlur?.(e);
         }}
-        style={[s.input, inputLook(c, focused), Platform.OS === 'web' && ({ outlineStyle: 'none' } as object), style]}
+        style={[s.input, p.multiline && s.multiline, inputLook(c, focused), Platform.OS === 'web' && ({ outlineStyle: 'none' } as object), style]}
         {...p}
       />
     </View>
@@ -436,6 +461,7 @@ const s = StyleSheet.create({
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, alignSelf: 'flex-start' },
   pillDot: { width: 6, height: 6, borderRadius: 3 },
   input: { borderWidth: 1, borderRadius: radius.md, minHeight: size.tap, paddingHorizontal: space.md, fontFamily: font.text, fontSize: 16 },
+  multiline: { lineHeight: LINE, paddingTop: PAD, paddingBottom: PAD, textAlignVertical: 'center', maxHeight: FIELD_LINES * LINE + 2 * PAD + 2 },
   eyebrow: { fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase' },
   eyebrowDot: { width: 5, height: 5, borderRadius: 3 },
   emptyIcon: { width: 56, height: 56, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },

@@ -1,57 +1,121 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { Body, Button, Field, Mono, pressedState, Row, usePalette } from '@/components/ui';
+import { Platform, Pressable, View } from 'react-native';
+import { SwapSheet, SwapText, useSwapTint } from '@/components/ListSwap';
+import { Body, Button, Field, Icon, Mono, pressedState, Row, usePalette } from '@/components/ui';
 import { radius, size, space } from '@/constants/theme';
-import { num, t, th, tl } from '@/lib/i18n';
-import { type ListItem, qtyLabel, restockQty } from '@/lib/lists';
+import { num, t, th, tk, tl } from '@/lib/i18n';
+import { type ListItem, qtyLabel, restockQty, type Swap, swapOf } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
 import { useStore } from '@/lib/store';
 
 type Props = { entry: ListItem; siblings?: ListItem[] };
 
-/** Tap ticks; long press marks it "à la maison" (or back); ⋯ edits. */
+const haptic = () => {
+  if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+};
+
+/** No text selection or iOS callout while holding a target. */
+const holdable = Platform.OS === 'web' ? ({ userSelect: 'none', WebkitTouchCallout: 'none' } as object) : null;
+
+/**
+ * To buy: the left side edits, the house marks it "à la maison", the right side
+ * takes it (hold for "taken, but…"). Taken: a tap puts it back.
+ */
 export function ListEntryRow({ entry, siblings }: Props) {
   const c = usePalette();
+  const tint = useSwapTint();
   const [editing, setEditing] = useState(false);
+  const [asking, setAsking] = useState(false);
   const stock = useStore((s) => (entry.itemId ? s.items.find((i) => i.id === entry.itemId) : undefined));
   const qty = qtyLabel(entry, num);
   const home = !!entry.home && !entry.done;
+  const taken = entry.done || home;
+  const swap = swapOf(entry);
+  const sub = home ? c.ink2 : c.muted;
+  const name = home ? `${entry.text}, ${th.label}` : swap ? `${entry.text}, ${tk.kinds[swap.kind]} : ${swap.text}` : entry.text;
+
+  const take = (picked?: Swap) => {
+    setAsking(false);
+    haptic();
+    useLists.getState().tick(entry.id, picked);
+  };
+
+  const label = (
+    <View style={{ flex: 1, gap: 2 }}>
+      {swap ? (
+        <SwapText swap={swap} original={qty ? `${entry.text} · ${qty}` : entry.text} />
+      ) : (
+        <Body style={entry.done ? { color: c.muted } : undefined}>{entry.text}</Body>
+      )}
+      {entry.note ? <Mono style={{ color: sub, fontSize: 12 }}>{entry.note}</Mono> : null}
+    </View>
+  );
+  const amount = qty && !swap ? <Mono style={{ color: sub }}>{qty}</Mono> : null;
 
   return (
     <View
       testID="list-entry"
-      style={[{ borderBottomWidth: 1, borderBottomColor: c.line }, home && { backgroundColor: c.homeSoft, borderRadius: radius.sm, paddingLeft: space.sm }]}>
-      <Row style={{ gap: space.sm }}>
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: entry.done }}
-          aria-checked={entry.done}
-          accessibilityLabel={home ? `${entry.text}, ${th.label}` : entry.text}
-          onPress={() => useLists.getState().toggle(entry.id)}
-          onLongPress={() => useLists.getState().toggleHome(entry.id)}
-          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: size.tap, paddingVertical: space.sm }}>
-          <Ionicons name={entry.done ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={entry.done ? c.success : c.muted} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Body style={entry.done ? { color: c.muted, textDecorationLine: 'line-through' } : undefined}>{entry.text}</Body>
-            {entry.note ? <Mono style={{ color: home ? c.ink2 : c.muted, fontSize: 12 }}>{entry.note}</Mono> : null}
-          </View>
-          {qty ? <Mono style={{ color: home ? c.ink2 : c.muted }}>{qty}</Mono> : null}
-          {home ? <Ionicons name="home" size={18} color={c.home} /> : null}
-        </Pressable>
-        <Button compact variant="ghost" icon="ellipsis-horizontal" accessibilityLabel={tl.options(entry.text)} onPress={() => setEditing(!editing)} />
-      </Row>
+      style={[
+        { borderBottomWidth: 1, borderBottomColor: c.line },
+        home && { backgroundColor: c.homeSoft, borderRadius: radius.sm, paddingLeft: space.sm },
+        swap && { backgroundColor: tint(swap.kind).bg, borderRadius: radius.sm, paddingLeft: space.sm },
+      ]}>
+      {taken ? (
+        <Row style={{ gap: space.sm }}>
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: true }}
+            aria-checked
+            accessibilityLabel={name}
+            onPress={() => useLists.getState().putBack(entry.id)}
+            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: size.tap, paddingVertical: space.xs }}>
+            <Icon name={home ? 'home' : 'checkmark-circle'} size={22} color={home ? c.home : c.success} />
+            {label}
+            {amount}
+          </Pressable>
+          <Button compact variant="ghost" icon="ellipsis-horizontal" accessibilityLabel={tl.options(entry.text)} onPress={() => setEditing(!editing)} />
+        </Row>
+      ) : (
+        <Row style={{ gap: space.xs }}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={tk.edit([entry.text, qty, entry.note].filter(Boolean).join(', '))}
+            aria-expanded={editing}
+            onPress={() => setEditing(!editing)}
+            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm }}>
+            {label}
+            {amount}
+          </Pressable>
+          <Button compact variant="ghost" icon="home-outline" accessibilityLabel={tk.home(entry.text)} onPress={() => useLists.getState().toggleHome(entry.id)} />
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: false }}
+            aria-checked={false}
+            accessibilityLabel={name}
+            onPress={() => take()}
+            onLongPress={() => setAsking(true)}
+            style={[{ width: 56, minHeight: 56, alignItems: 'center', justifyContent: 'center' }, holdable]}>
+            {({ pressed }) => (
+              <View style={{ width: 44, height: 44, borderRadius: radius.pill, borderWidth: 2, borderColor: c.lineStrong, backgroundColor: pressed ? c.successSoft : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="checkmark" size={22} color={c.muted} />
+              </View>
+            )}
+          </Pressable>
+        </Row>
+      )}
       {stock && (
         <Row style={{ gap: space.sm, flexWrap: 'wrap', paddingLeft: 38 }}>
           <Pressable accessibilityRole="link" onPress={() => router.push(`/item/${stock.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: size.tap }}>
-            <Ionicons name="cube-outline" size={16} color={c.muted} />
-            <Mono style={{ color: home ? c.ink2 : c.muted, fontSize: 12 }}>{tl.inStock(stock.qty, stock.unit)}</Mono>
+            <Icon name="cube-outline" size={16} color={c.muted} />
+            <Mono style={{ color: sub, fontSize: 12 }}>{tl.inStock(stock.qty, stock.unit)}</Mono>
           </Pressable>
           {entry.done && (entry.restockedAt ? <Mono style={{ color: c.success, fontSize: 12 }}>✓ {tl.restocked}</Mono> : <Restock entry={entry} stockId={stock.id} unit={stock.unit} />)}
         </Row>
       )}
-      {editing && <Editor entry={entry} siblings={siblings} close={() => setEditing(false)} />}
+      {editing && <Editor entry={entry} siblings={siblings} close={() => setEditing(false)} askSwap={() => setAsking(true)} />}
+      {asking && <SwapSheet entry={entry} onClose={() => setAsking(false)} onTake={take} />}
     </View>
   );
 }
@@ -77,7 +141,7 @@ function Restock({ entry, stockId, unit }: { entry: ListItem; stockId: string; u
   );
 }
 
-function Editor({ entry, siblings, close }: Props & { close: () => void }) {
+function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void; askSwap: () => void }) {
   const [text, setText] = useState(entry.text);
   const [qty, setQty] = useState(entry.qty === undefined ? '' : num(entry.qty));
   const [unit, setUnit] = useState(entry.unit ?? '');
@@ -107,7 +171,9 @@ function Editor({ entry, siblings, close }: Props & { close: () => void }) {
       <Row>
         <Field label={tl.note} value={note} onChangeText={setNote} onSubmitEditing={save} />
       </Row>
-      <Row>
+      <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+        {!entry.done && <Button compact variant="soft" icon="swap-horizontal" label={tk.title} onPress={askSwap} />}
+        {swapOf(entry) && <Button compact variant="soft" icon="close" label={tk.clearSwap} onPress={() => useLists.getState().clearSwap(entry.id)} />}
         <Button
           compact
           variant={entry.home ? 'primary' : 'soft'}

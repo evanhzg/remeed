@@ -37,14 +37,15 @@ test('create a list, add parsed entries, tick, clear, and keep them after a relo
 
   await tick(page, 'lait').tap();
   await expect(tick(page, 'lait')).toBeChecked();
-  await expect(entries(page).last()).toContainText('lait');
+  await expect(page.getByTestId('taken')).toContainText('lait');
   await button(page, 'Vider les cochés').tap();
   await expect(entry(page, 'lait')).toHaveCount(0);
   // What was cleared is suggested again.
   await button(page, 'lait').tap();
   await expect(entry(page, 'lait')).toHaveCount(1);
 
-  await button(page, 'Options de farine').tap();
+  // The left side of a row edits.
+  await button(page, /^Modifier farine/).tap();
   await field(page, 'Article').fill('farine T65');
   await button(page, 'Enregistrer').tap();
   await expect(entry(page, 'farine T65')).toBeVisible();
@@ -94,27 +95,47 @@ test('a low stock item goes to the groceries, then back into the stock', async (
   await expect(entry(page, 'Lingettes')).toContainText('Ajouté au stock');
 });
 
-test('something already at home moves below what is to buy, and stays there', async ({ page }) => {
+test('right side takes, house marks at home, and a tap puts either back', async ({ page }) => {
   await page.goto('lists?add=1');
-  await expect(page.getByText('Les articles déjà achetés apparaîtront ici.')).toBeVisible();
+  const taken = page.getByTestId('taken');
+  const toBuy = page.getByTestId('to-buy');
+  await expect(taken).toContainText('Ce que vous prenez, ou avez à la maison, monte ici.');
   await type(page, 'savon');
   await type(page, 'lait');
-  await expect(page.getByText('Les articles déjà achetés apparaîtront ici.')).toBeVisible();
 
-  // From the details.
-  await button(page, 'Options de lait').tap();
-  await button(page, 'À la maison').tap();
+  await tick(page, 'savon').tap();
+  await expect(taken).toContainText('savon');
+  await button(page, 'À la maison : lait').tap();
   await expect(tick(page, 'lait, à la maison')).toBeVisible();
-  await expect(entries(page)).toContainText(['savon', 'lait']);
-  await button(page, 'Options de lait').tap();
-
-  // With a long press on the row.
-  await tick(page, 'savon').click({ delay: 800 });
-  await expect(tick(page, 'savon, à la maison')).not.toBeChecked();
+  await expect(toBuy.getByTestId('list-entry')).toHaveCount(0);
+  await expect(toBuy).toContainText('Plus rien à prendre.');
 
   await page.reload();
-  await expect(tick(page, 'lait, à la maison')).toBeVisible();
   await tick(page, 'lait, à la maison').tap();
+  await tick(page, 'savon').tap();
+  await expect(toBuy.getByTestId('list-entry')).toHaveCount(2);
+  await expect(taken.getByTestId('list-entry')).toHaveCount(0);
+});
+
+test('holding the right side notes what was taken instead, and editing can remove it', async ({ page }) => {
+  await page.goto('lists?add=1');
+  await type(page, '2 lait');
+
+  await tick(page, 'lait').click({ delay: 800 });
+  const sheet = page.getByTestId('swap-sheet');
+  await sheet.getByRole('button', { name: 'Autre marque' }).tap();
+  await expect(field(page, 'Marque prise')).toHaveValue('lait');
+  await field(page, 'Marque prise').fill('Lactel');
+  await sheet.getByRole('button', { name: 'Valider' }).tap();
+  await expect(sheet).toHaveCount(0);
+
+  await page.reload();
+  const row = page.getByTestId('taken').getByTestId('list-entry');
+  await expect(row.getByTestId('swap-brand')).toContainText('Lactel');
+  await expect(row).toContainText('Autre marque');
+
+  await button(page, 'Options de lait').tap();
+  await button(page, 'Retirer le remplacement').tap();
+  await expect(row.getByTestId('swap-brand')).toHaveCount(0);
   await expect(tick(page, 'lait')).toBeChecked();
-  await expect(entries(page).last()).toContainText('lait');
 });

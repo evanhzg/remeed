@@ -165,7 +165,21 @@ function Signed({ me, owner, thread }: { me: string; owner: string; thread: stri
         );
       })}
 
-      <Field label={tcircle.message} value={text} onChangeText={setText} multiline maxLength={2000} />
+      {/* The button stays level with the last line as the message grows. */}
+      <Row style={{ alignItems: 'flex-end', gap: space.sm }}>
+        <Field label={tcircle.message} value={text} onChangeText={setText} multiline maxLength={2000} />
+        <Button
+          icon="send"
+          accessibilityLabel={tcircle.send}
+          disabled={busy || !text.trim()}
+          onPress={act(async () => {
+            await sendMessage(me, owner, thread, text, remind);
+            setText('');
+            setRemind(null);
+            setFollowing(true);
+          })}
+        />
+      </Row>
       {remind && picking !== 'new' ? (
         <Row>
           <Muted style={{ flex: 1, color: c.accent }}>⏰ {tcircle.remindAt(when(remind))}</Muted>
@@ -181,20 +195,7 @@ function Signed({ me, owner, thread }: { me: string; owner: string; thread: stri
           }}
         />
       )}
-      <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-        <Button
-          icon="send"
-          label={tcircle.send}
-          disabled={busy || !text.trim()}
-          onPress={act(async () => {
-            await sendMessage(me, owner, thread, text, remind);
-            setText('');
-            setRemind(null);
-            setFollowing(true);
-          })}
-        />
-        {!remind && picking !== 'new' && <Button variant="soft" icon="alarm-outline" label={tcircle.remindMe} onPress={() => setPicking('new')} />}
-      </Row>
+      {!remind && picking !== 'new' && <Button variant="soft" icon="alarm-outline" label={tcircle.remindMe} onPress={() => setPicking('new')} style={{ alignSelf: 'flex-start' }} />}
       {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
     </View>
   );
