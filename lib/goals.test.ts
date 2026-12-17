@@ -213,3 +213,36 @@ describe('parseStepLines', () => {
     expect(parseStepLines(Array.from({ length: 60 }, (_, i) => `s${i}`).join('\n'))).toHaveLength(50);
   });
 });
+
+import { chapterNames, cleanChapter, groupSteps, timeBucket } from './goals';
+
+describe('chapters and sub-groups', () => {
+  const mk = (id: string, o: Partial<Step> = {}): Step => ({ id, goalId: 'g', title: id, kind: 'check', createdAt: Number(id.replace(/\D/g, '')) || 1, updatedAt: 1, ...o });
+  const steps = [mk('s1', { chapter: 'Santé', done: true }), mk('s2', { chapter: 'Santé' }), mk('s3', { chapter: 'Maison', due: '2026-12-17' }), mk('s4', { priority: 'high', due: '2026-12-10' })];
+
+  it('cleans a chapter name', () => {
+    expect(cleanChapter('  Santé \n du  mois ')).toBe('Santé du mois');
+    expect(cleanChapter('  ')).toBeUndefined();
+    expect(cleanChapter('x'.repeat(90))).toHaveLength(40);
+  });
+  it('lists chapters in order of their first step', () => expect(chapterNames(steps)).toEqual(['Santé', 'Maison']));
+  it('groups by chapter with its own progress; loose steps last', () => {
+    const g = groupSteps(steps, 'chapter', '2026-12-17');
+    expect(g.map((x) => x.key)).toEqual(['Santé', 'Maison', '']);
+    expect(g[0]).toMatchObject({ done: 1, progress: 0.5 });
+    expect(g[2].steps.map((s) => s.id)).toEqual(['s4']);
+  });
+  it('one group for all, none for no steps', () => {
+    expect(groupSteps(steps, 'all', '2026-12-17')).toHaveLength(1);
+    expect(groupSteps([], 'chapter', '2026-12-17')).toEqual([]);
+  });
+  it('buckets by time', () => {
+    expect(timeBucket('2026-12-10', '2026-12-17')).toBe('late');
+    expect(timeBucket('2026-12-17', '2026-12-17')).toBe('today');
+    expect(timeBucket('2026-12-24', '2026-12-17')).toBe('week');
+    expect(timeBucket('2026-12-25', '2026-12-17')).toBe('later');
+    expect(timeBucket(undefined, '2026-12-17')).toBe('none');
+    expect(groupSteps(steps, 'time', '2026-12-17').map((x) => x.key)).toEqual(['late', 'today', 'none']);
+  });
+  it('groups by priority, highest first', () => expect(groupSteps(steps, 'priority', '2026-12-17').map((x) => x.key)).toEqual(['high', 'none']));
+});

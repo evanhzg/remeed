@@ -1,0 +1,98 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
+import { cardInfo } from '@/components/ItemCard';
+import { Body, Button, Eyebrow, Icon, levelColors, Mono, Row, usePalette, type IconName } from '@/components/ui';
+import { font, radius, size, space } from '@/constants/theme';
+import { useDiabetes } from '@/lib/diabetesStore';
+import { tit, tName, tsv } from '@/lib/i18n';
+import { typeOf } from '@/lib/itemTypes';
+import { type Item } from '@/lib/predict';
+import { groupStock, STOCK_SORTS, type StockGroup, type StockSort } from '@/lib/stockView';
+
+export const groupTitle = (g: StockGroup, sort: StockSort): string => {
+  if (sort === 'type') return tit.types[g.key] ?? g.key;
+  if (sort === 'category') return g.key || tsv.groups.none;
+  if (sort === 'diabetes') return tsv.groups[g.key];
+  return '';
+};
+
+/** The sort choices, one tap each. */
+export function SortChips({ value, onChange }: { value: StockSort; onChange: (s: StockSort) => void }) {
+  const c = usePalette();
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel={tsv.sortBy} contentContainerStyle={{ gap: space.sm }}>
+      {STOCK_SORTS.map((k) => {
+        const on = k === value;
+        return (
+          <Pressable
+            key={k}
+            accessibilityRole="button"
+            aria-pressed={on}
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(k)}
+            style={{ minHeight: size.tap - 4, paddingHorizontal: space.md, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: on ? c.accent : c.bgMuted }}>
+            <Body style={{ fontFamily: on ? font.textMedium : font.text, fontSize: 15, color: on ? c.onAccent : c.ink2 }}>{tsv.sorts[k]}</Body>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+/** Everything in plain rows: a colour dot, the name, how much is left. No cards, no buttons. */
+export function StockList({ items, sort }: { items: Item[]; sort: StockSort }) {
+  const c = usePalette();
+  const entries = useDiabetes((s) => s.entries);
+  const [now] = useState(() => Date.now());
+  const groups = groupStock(items, sort, now);
+  return (
+    <View style={{ gap: space.lg }}>
+      {groups.map((g) => (
+        <View key={g.key || '_'} testID="stock-group">
+          {sort !== 'urgency' && sort !== 'low' && sort !== 'new' ? (
+            <Row style={{ justifyContent: 'space-between', paddingBottom: space.xs }}>
+              <Eyebrow>{groupTitle(g, sort)}</Eyebrow>
+              <Mono style={{ color: c.muted, fontSize: 13 }}>{g.items.length}</Mono>
+            </Row>
+          ) : null}
+          {g.items.map((i) => {
+            const info = cardInfo(i, entries, now);
+            const { fg } = levelColors(c, info.level);
+            const meta = [sort !== 'type' ? tit.types[typeOf(i)] : '', sort !== 'category' ? i.category : '', info.sub].filter(Boolean).join(' · ');
+            return (
+              <Pressable
+                key={i.id}
+                testID="stock-row"
+                accessibilityRole="link"
+                accessibilityLabel={tsv.open(tName(i.name))}
+                onPress={() => router.push(`/item/${i.id}`)}
+                style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: c.line, backgroundColor: pressed ? c.bgMuted : 'transparent' }]}>
+                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: fg }} />
+                <Icon name={i.icon as IconName} size={20} color={c.ink2} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Body numberOfLines={1} style={{ fontSize: 17 }}>{tName(i.name)}</Body>
+                  {meta ? <Mono numberOfLines={1} style={{ color: c.muted, fontSize: 12 }}>{meta}</Mono> : null}
+                </View>
+                <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                  <Mono style={{ fontSize: 15, color: c.ink }}>{`${i.qty} ${i.unit}`}</Mono>
+                  <Mono numberOfLines={1} style={{ fontSize: 12, color: info.level === 'ok' ? c.muted : fg }}>{info.pill}</Mono>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Cards or list. */
+export function ViewToggle({ list, onChange }: { list: boolean; onChange: (list: boolean) => void }) {
+  return (
+    <Row style={{ gap: space.xs }} accessibilityLabel={tsv.view}>
+      <Button compact variant={list ? 'soft' : 'primary'} icon="albums-outline" label={tsv.cards} aria-pressed={!list} onPress={() => onChange(false)} />
+      <Button compact variant={list ? 'primary' : 'soft'} icon="list-outline" label={tsv.list} aria-pressed={list} onPress={() => onChange(true)} />
+    </Row>
+  );
+}

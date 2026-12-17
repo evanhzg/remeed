@@ -1,25 +1,36 @@
 // Which tab a screen belongs to, so the tab bar stays highlighted on pushed
 // screens and a deep link's back button lands in the right place.
 
-export const TAB_PATHS = ['/', '/stock', '/plan', '/follow'] as const;
+export const TAB_PATHS = ['/', '/stock', '/plan', '/follow', '/objectives', '/groceries'] as const;
 export type TabPath = (typeof TAB_PATHS)[number];
 
 export const isTabPath = (path: string): path is TabPath => (TAB_PATHS as readonly string[]).includes(path);
 
-/** True modals (quick-add forms, editors): they cover the tab bar. */
-export const isModalPath = (path: string) => ['/add', '/log', '/reminder'].includes(path);
+/** True modals (quick-add forms, editors, the set-up): they cover the tab bar. */
+export const isModalPath = (path: string) => ['/add', '/log', '/reminder', '/welcome'].includes(path);
+
+/** The bar before the person chooses. */
+export const DEFAULT_BAR: readonly TabPath[] = ['/', '/stock', '/plan', '/follow'];
 
 /**
- * The tab a path belongs to. Screens that belong to no tab (settings, the
- * circle, invitations) keep `last`, the tab they were opened from.
+ * The tab a path belongs to, among the ones on the bar `bar`. Screens that
+ * belong to no tab (settings, the circle, invitations) keep `last`, the tab
+ * they were opened from. A section left off the bar falls back to its
+ * parent (a goal → Plan) or else to `last`.
  */
-export function sectionOf(path: string, last: TabPath = '/'): TabPath {
+export function sectionOf(path: string, last: TabPath = '/', bar: readonly TabPath[] = DEFAULT_BAR): TabPath {
   if (isTabPath(path)) return path;
+  const pick = (...candidates: TabPath[]): TabPath => candidates.find((c) => bar.includes(c)) ?? last;
   const [, first, second = ''] = path.split('/');
-  if (first === 'item') return '/stock';
-  if (first === 'lists' || first === 'goals') return '/plan';
-  if (first === 'meals' || first === 'diabetes-settings') return '/follow';
+  if (first === 'item') return pick('/stock');
+  if (first === 'lists') return pick('/groceries', '/plan');
+  if (first === 'goals') return pick('/objectives', '/plan');
+  if (first === 'meals' || first === 'diabetes-settings') return pick('/follow');
   // /thread/<kind:id>: the discussed element's section.
-  if (first === 'thread') return /^item(:|%3a)/i.test(second) ? '/stock' : '/plan';
+  if (first === 'thread') {
+    if (/^item(:|%3a)/i.test(second)) return pick('/stock');
+    if (/^goal(:|%3a)/i.test(second)) return pick('/objectives', '/plan');
+    return pick('/groceries', '/plan');
+  }
   return last;
 }

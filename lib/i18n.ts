@@ -1637,3 +1637,171 @@ const sharedGoalsFr: typeof sharedGoalsEn = {
 };
 
 export const tsg = isFr ? sharedGoalsFr : sharedGoalsEn;
+
+/* ---------- Goal chapters and sub-groups ---------- */
+
+const chaptersEn = {
+  group: 'Group steps',
+  modes: { all: 'List', chapter: 'Chapters', time: 'By time', priority: 'By priority' },
+  chapter: 'Chapter',
+  chapterHint: 'Group steps into chapters, such as "Health" or "Week 1".',
+  chapterPlaceholder: 'No chapter',
+  noChapter: 'No chapter',
+  pick: 'Existing chapters',
+  time: { late: 'Overdue', today: 'Today', week: 'Next 7 days', later: 'Later', none: 'No date' },
+  priority: { high: 'High priority', normal: 'Normal', low: 'Low priority', none: 'No priority' },
+  groupDone: (done: number, total: number): string => `${done}/${total}`,
+  groupProgress: (name: string, pct: number): string => `${name}: ${pct}%`,
+  emptyChapters: 'Give a step a chapter in its options to see the groups here.',
+};
+
+const chaptersFr: typeof chaptersEn = {
+  group: 'Grouper les étapes',
+  modes: { all: 'Liste', chapter: 'Chapitres', time: 'Par date', priority: 'Par priorité' },
+  chapter: 'Chapitre',
+  chapterHint: 'Regroupez les étapes en chapitres, comme « Santé » ou « Semaine 1 ».',
+  chapterPlaceholder: 'Sans chapitre',
+  noChapter: 'Sans chapitre',
+  pick: 'Chapitres existants',
+  time: { late: 'En retard', today: "Aujourd'hui", week: '7 prochains jours', later: 'Plus tard', none: 'Sans date' },
+  priority: { high: 'Priorité haute', normal: 'Normale', low: 'Priorité basse', none: 'Sans priorité' },
+  groupDone: (done, total) => `${done}/${total}`,
+  groupProgress: (name, pct) => `${name} : ${pct} %`,
+  emptyChapters: "Donnez un chapitre à une étape, dans ses options, pour voir les groupes ici.",
+};
+
+export const tgc = isFr ? chaptersFr : chaptersEn;
+
+/* ---------- Simple stock list ---------- */
+
+const stockViewEn = {
+  cards: 'Cards',
+  list: 'List',
+  view: 'View',
+  sortBy: 'Sort by',
+  sorts: { urgency: 'Urgency', diabetes: 'Diabetes', type: 'Type', low: 'Low stock', new: 'Newest', category: 'Category' },
+  groups: { diabetes: 'Diabetes', rest: 'Everything else', none: 'No category' } as Record<string, string>,
+  category: 'Category',
+  categoryHint: 'Your own group, such as "Travel" or "Pharmacy".',
+  categoryPlaceholder: 'None',
+  usual: 'Your categories',
+  summary: (total: number, low: number): string => `${total} item${total === 1 ? '' : 's'}${low ? ` · ${low} to watch` : ''}`,
+  open: (name: string): string => `Open ${name}`,
+};
+
+const stockViewFr: typeof stockViewEn = {
+  cards: 'Cartes',
+  list: 'Liste',
+  view: 'Affichage',
+  sortBy: 'Trier par',
+  sorts: { urgency: 'Urgence', diabetes: 'Diabète', type: 'Type', low: 'Stock bas', new: 'Récents', category: 'Catégorie' },
+  groups: { diabetes: 'Diabète', rest: 'Le reste', none: 'Sans catégorie' },
+  category: 'Catégorie',
+  categoryHint: 'Votre propre groupe, comme « Voyage » ou « Pharmacie ».',
+  categoryPlaceholder: 'Aucune',
+  usual: 'Vos catégories',
+  summary: (total, low) => `${total} article${total === 1 ? '' : 's'}${low ? ` · ${low} à surveiller` : ''}`,
+  open: (name) => `Ouvrir ${name}`,
+};
+
+export const tsv = isFr ? stockViewFr : stockViewEn;
+
+/* ---------- Set-up: priorities and navigation ---------- */
+
+const setupEn = {
+  welcome: 'Make it yours',
+  welcomeHint: 'Three quick questions to set up the bar at the bottom. You can change all of this later in Settings.',
+  existing: 'Your current choices are kept. Change anything you like.',
+  stepOf: (n: number, total: number): string => `Step ${n} of ${total}`,
+  prioritiesTitle: 'What matters most to you?',
+  prioritiesHint: 'Pick the ones you use most, in order. The first ones get a place on the bar.',
+  topics: {
+    diabetes: 'Diabetes and glucose',
+    stock: 'Stock and supplies',
+    groceries: 'Groceries',
+    goals: 'Goals',
+    reminders: 'Reminders and appointments',
+    meals: 'Meals',
+  },
+  navTitle: 'Your navigation bar',
+  navHint: 'Choose what goes in each of the four places. What you leave out stays in Settings.',
+  slot: (n: number): string => `Place ${n}`,
+  sections: {
+    today: 'Today',
+    stock: 'Stock',
+    plan: 'Plan',
+    follow: 'Log',
+    goals: 'Goals',
+    groceries: 'Groceries',
+  },
+  sectionHints: {
+    today: 'What needs you right now',
+    stock: 'Supplies and boxes',
+    plan: 'Reminders, lists and goals together',
+    follow: 'Glucose and meals',
+    goals: 'Goals and their steps, on their own',
+    groceries: 'Your lists, on their own',
+  },
+  doneTitle: 'All set',
+  doneHint: 'This is your bar. You can change it any time in Settings.',
+  next: 'Next',
+  back: 'Back',
+  finish: 'Start',
+  keep: 'Keep as it is',
+  settings: 'Navigation and priorities',
+  settingsHint: 'What shows on the bar, and what matters to you.',
+  redo: 'Run the set-up again',
+  others: 'Other sections',
+  othersHint: 'Not on the bar, still one tap away.',
+  open: (name: string): string => `Open ${name}`,
+};
+
+const setupFr: typeof setupEn = {
+  welcome: 'À votre façon',
+  welcomeHint: "Trois questions rapides pour régler la barre du bas. Vous pourrez tout changer plus tard dans Réglages.",
+  existing: 'Vos choix actuels sont conservés. Changez ce que vous voulez.',
+  stepOf: (n, total) => `Étape ${n} sur ${total}`,
+  prioritiesTitle: "Qu'est-ce qui compte le plus pour vous ?",
+  prioritiesHint: 'Choisissez ce que vous utilisez le plus, dans l\'ordre. Les premiers ont une place dans la barre.',
+  topics: {
+    diabetes: 'Diabète et glycémie',
+    stock: 'Stock et fournitures',
+    groceries: 'Courses',
+    goals: 'Objectifs',
+    reminders: 'Rappels et rendez-vous',
+    meals: 'Repas',
+  },
+  navTitle: 'Votre barre de navigation',
+  navHint: 'Choisissez ce qui va dans chacune des quatre places. Ce que vous laissez de côté reste dans Réglages.',
+  slot: (n) => `Place ${n}`,
+  sections: {
+    today: "Aujourd'hui",
+    stock: 'Stock',
+    plan: 'Plan',
+    follow: 'Suivi',
+    goals: 'Objectifs',
+    groceries: 'Courses',
+  },
+  sectionHints: {
+    today: "Ce qui vous attend maintenant",
+    stock: 'Fournitures et boîtes',
+    plan: 'Rappels, listes et objectifs ensemble',
+    follow: 'Glycémie et repas',
+    goals: 'Les objectifs et leurs étapes, à part',
+    groceries: 'Vos listes, à part',
+  },
+  doneTitle: "C'est prêt",
+  doneHint: 'Voici votre barre. Vous pourrez la changer à tout moment dans Réglages.',
+  next: 'Suivant',
+  back: 'Retour',
+  finish: 'Commencer',
+  keep: 'Garder tel quel',
+  settings: 'Navigation et priorités',
+  settingsHint: 'Ce qui apparaît dans la barre, et ce qui compte pour vous.',
+  redo: "Relancer l'assistant",
+  others: 'Autres sections',
+  othersHint: 'Hors de la barre, à un tap.',
+  open: (name) => `Ouvrir ${name}`,
+};
+
+export const tsu = isFr ? setupFr : setupEn;

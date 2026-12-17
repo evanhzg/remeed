@@ -26,6 +26,8 @@ export type Item = {
   details?: Details;
   /** How it is bought: units per box. `label` replaces the word "box". */
   box?: Box;
+  /** The person's own category ("Voyage", "Pharmacie"…), free text; none = uncategorised. */
+  category?: string;
 };
 
 export type Box = { size: number; label?: string };

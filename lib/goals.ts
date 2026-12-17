@@ -22,6 +22,8 @@ export type Goal = {
   archivedAt?: number;
   /** The circle members with the 'goals' scope see it (only the owner sets it). */
   shared?: boolean;
+  /** How the steps are grouped on the goal's page; none saved = a plain list. */
+  groupBy?: GroupMode;
   createdAt: number;
   updatedAt: number;
   order?: number;
@@ -49,6 +51,8 @@ export type Step = {
   /** Due day, 'YYYY-MM-DD'. */
   due?: string;
   priority?: Priority;
+  /** Chapter (sub-group of the goal) the step sits in, free text; none = no chapter. */
+  chapter?: string;
   /** A push at 9:00 on the due day. */
   remind?: boolean;
   /** How many times its due day was pushed back. */
@@ -131,6 +135,65 @@ export function stepsOf<T extends Ordered & { goalId: string }>(all: T[], goalId
 /** Steps to do: due day (soonest first, none last), then priority, then manual order. */
 export function sortByDue(steps: Step[]): Step[] {
   return [...steps].sort((a, b) => byDay(a.due, b.due) || priorityRank(a.priority) - priorityRank(b.priority) || byOrder(a, b));
+}
+
+/* ---------- Chapters and sub-groups ---------- */
+
+export const GROUP_MODES = ['all', 'chapter', 'time', 'priority'] as const;
+export type GroupMode = (typeof GROUP_MODES)[number];
+
+export const MAX_CHAPTER = 40;
+/** A chapter name as stored: trimmed, one line, bounded. Empty means no chapter. */
+export const cleanChapter = (s: string | undefined): string | undefined => s?.replace(/\s+/g, ' ').trim().slice(0, MAX_CHAPTER) || undefined;
+
+/** The chapters in use, in the order of their first step. */
+export function chapterNames(steps: Step[]): string[] {
+  const seen: string[] = [];
+  for (const s of [...steps].sort(byOrder)) if (s.chapter && !seen.includes(s.chapter)) seen.push(s.chapter);
+  return seen;
+}
+
+export type StepGroup = {
+  /** A chapter's name ('' for the steps outside any chapter), a time bucket or a priority. */
+  key: string;
+  steps: Step[];
+  done: number;
+  /** Mean progress of its steps, 0 to 1. */
+  progress: number;
+};
+
+export const TIME_BUCKETS = ['late', 'today', 'week', 'later', 'none'] as const;
+export type TimeBucket = (typeof TIME_BUCKETS)[number];
+
+/** Where a step's due day falls: overdue, today, within the next 7 days, later, or no day. */
+export function timeBucket(due: string | undefined, today: string): TimeBucket {
+  if (!isDay(due)) return 'none';
+  const d = daysBetween(today, due);
+  return d < 0 ? 'late' : d === 0 ? 'today' : d <= 7 ? 'week' : 'later';
+}
+
+const makeGroup = (key: string, steps: Step[]): StepGroup => ({ key, steps, done: steps.filter(isStepDone).length, progress: goalProgress(steps) });
+
+/**
+ * A goal's steps split into sub-groups, each with its own progress. Empty
+ * groups are left out. 'all' is a single group. Chapters keep the order of
+ * their first step, the steps outside any chapter come last (key '').
+ */
+export function groupSteps(steps: Step[], mode: GroupMode, today: string): StepGroup[] {
+  const ordered = [...steps].sort(byOrder);
+  if (mode === 'all') return ordered.length ? [makeGroup('all', ordered)] : [];
+  if (mode === 'chapter') {
+    const named = chapterNames(ordered).map((name) => makeGroup(name, ordered.filter((s) => s.chapter === name)));
+    const loose = ordered.filter((s) => !s.chapter);
+    return loose.length ? [...named, makeGroup('', loose)] : named;
+  }
+  if (mode === 'time') {
+    return TIME_BUCKETS.map((k) => makeGroup(k, sortByDue(ordered.filter((s) => timeBucket(s.due, today) === k)))).filter((g) => g.steps.length);
+  }
+  return PRIORITIES.slice()
+    .sort((a, b) => priorityRank(a) - priorityRank(b))
+    .map((p) => makeGroup(p, ordered.filter((s) => (s.priority ?? 'none') === p)))
+    .filter((g) => g.steps.length);
 }
 
 /* ---------- Calendar days ---------- */
