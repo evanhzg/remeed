@@ -6,7 +6,8 @@ import { SwapSheet, SwapText, useSwapTint } from '@/components/ListSwap';
 import { Body, Button, Field, Icon, Mono, pressedState, Row, SaveBar, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { radius, size, space } from '@/constants/theme';
 import { num, t, th, tk, tl } from '@/lib/i18n';
-import { type ListItem, qtyLabel, restockQty, type Swap, swapOf } from '@/lib/lists';
+import type { Item } from '@/lib/predict';
+import { type ListItem, qtyLabel, restockBoxes, restockQty, type Swap, swapOf } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
 import { useStore } from '@/lib/store';
 
@@ -111,7 +112,7 @@ export function ListEntryRow({ entry, siblings }: Props) {
             <Icon name="cube-outline" size={16} color={c.muted} />
             <Mono style={{ color: sub, fontSize: 12 }}>{tl.inStock(stock.qty, stock.unit)}</Mono>
           </Pressable>
-          {entry.done && (entry.restockedAt ? <Mono style={{ color: c.success, fontSize: 12 }}>✓ {tl.restocked}</Mono> : <Restock entry={entry} stockId={stock.id} unit={stock.unit} />)}
+          {entry.done && (entry.restockedAt ? <Mono style={{ color: c.success, fontSize: 12 }}>✓ {tl.restocked}</Mono> : <Restock entry={entry} stock={stock} />)}
         </Row>
       )}
       {editing && <Editor entry={entry} siblings={siblings} close={() => setEditing(false)} askSwap={() => setAsking(true)} />}
@@ -121,22 +122,25 @@ export function ListEntryRow({ entry, siblings }: Props) {
 }
 
 /** "+N en stock" after ticking a stock item, N adjustable. */
-function Restock({ entry, stockId, unit }: { entry: ListItem; stockId: string; unit: string }) {
+function Restock({ entry, stock }: { entry: ListItem; stock: Item }) {
   const c = usePalette();
-  const [n, setN] = useState(() => restockQty(entry, unit));
+  // "2 boîtes" of an item with a box size is 2 × size units.
+  const [n, setN] = useState(() => restockQty(entry, stock.unit, stock.box));
+  const boxes = restockBoxes(entry, stock.box);
+  const step = boxes ? stock.box!.size : 1;
   return (
     <Row style={{ gap: space.xs, marginLeft: 'auto', paddingBottom: space.sm, backgroundColor: c.bg, borderRadius: radius.md }}>
-      <Button compact variant="ghost" icon="remove" accessibilityLabel={tl.less} disabled={n <= 1} onPress={() => setN(n - 1)} />
+      <Button compact variant="ghost" icon="remove" accessibilityLabel={tl.less} disabled={n <= step} onPress={() => setN(n - step)} />
       <Button
         compact
         variant="soft"
         label={tl.restock(n)}
         onPress={() => {
-          useStore.getState().bump(stockId, n, 'restock');
+          useStore.getState().restock([{ itemId: stock.id, delta: n, listId: entry.listId, ...(boxes ? { boxes: Math.max(1, Math.round(n / step)) } : {}) }]);
           useLists.getState().restocked(entry.id);
         }}
       />
-      <Button compact variant="ghost" icon="add" accessibilityLabel={tl.more} onPress={() => setN(n + 1)} />
+      <Button compact variant="ghost" icon="add" accessibilityLabel={tl.more} onPress={() => setN(n + step)} />
     </Row>
   );
 }

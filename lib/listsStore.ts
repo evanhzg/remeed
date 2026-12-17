@@ -46,7 +46,7 @@ type State = {
   removeEntry: (id: string) => void;
   clearDone: (listId: string) => void;
   /** Puts a stock item on the list its type belongs to (pharmacy or groceries), once; returns that list's id. */
-  addStockItem: (itemId: string, name: string) => string | undefined;
+  addStockItem: (itemId: string, name: string, listId?: string) => string | undefined;
 };
 
 export const useLists = create<State>()(
@@ -138,13 +138,12 @@ export const useLists = create<State>()(
         },
         removeEntry: (id) => set({ entries: get().entries.filter((e) => e.id !== id) }),
         clearDone: (listId) => set({ entries: get().entries.filter((e) => !(e.listId === listId && e.done)) }),
-        addStockItem: (itemId, name) => {
+        addStockItem: (itemId, name, chosen) => {
           const item = useStore.getState().items.find((i) => i.id === itemId);
           const kind = listKindFor(item ? typeOf(item) : 'other');
-          const ids = get().lists.filter((l) => l.kind === kind).map((l) => l.id);
-          const there = pendingFor(get().entries, ids, itemId);
+          const there = pendingFor(get().entries, get().lists.filter((l) => l.kind === 'groceries' || l.kind === 'pharmacy' || l.id === chosen).map((l) => l.id), itemId);
           if (there) return there.listId;
-          const listId = get().listIdOf(kind);
+          const listId = chosen && get().lists.some((l) => l.id === chosen) ? chosen : get().listIdOf(kind);
           // The name is taken as it is: "Capteur 2 jours" is not a quantity. An item bought by the box asks for one box.
           const id = get().add(listId, name, { itemId });
           if (id) patch(id, item?.box ? { text: name, qty: 1, unit: boxWord(item.box.label, 1, tpk.words) } : { text: name, qty: undefined, unit: undefined });
