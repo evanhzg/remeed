@@ -49,7 +49,7 @@ test('the simple list shows everything, sorts, groups and remembers its choice',
   await page.reload();
   await expect(rows(page)).toHaveCount(3);
   await rows(page).first().tap();
-  await expect(page).toHaveURL(/\/remeed\/item\/a$|\/remeed\/item\/[bc]$/);
+  await expect(page).toHaveURL(/\/item\/a$|\/item\/[bc]$/);
 
   // Back to cards.
   await page.goto('stock');

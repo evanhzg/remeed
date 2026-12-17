@@ -11,7 +11,7 @@ import { useGoals } from '@/lib/goalsStore';
 import { tcircle, tgsh } from '@/lib/i18n';
 import { inviteError, shareOrCopy } from '@/lib/shareLink';
 
-const ORIGIN = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://tools.evanhz.fr';
+const ORIGIN = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://remeed.fr';
 
 /**
  * "Partager" on a goal (its owner): makes it visible to the circle, shows who

@@ -81,11 +81,11 @@ test('first launch: the set-up chooses the bar, and Réglages changes it later',
   await expect(tab(page, 'Plan')).toHaveCount(0);
 
   await tab(page, 'Objectifs').tap();
-  await expect(page).toHaveURL(/\/remeed\/objectives$/);
+  await expect(page).toHaveURL(/\/objectives$/);
   await expect(tab(page, 'Objectifs')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('Aucun objectif.')).toBeVisible();
   await tab(page, 'Courses').tap();
-  await expect(page).toHaveURL(/\/remeed\/groceries$/);
+  await expect(page).toHaveURL(/\/groceries$/);
 
   // It does not come back after a reload.
   await page.reload();
@@ -101,7 +101,7 @@ test('first launch: the set-up chooses the bar, and Réglages changes it later',
   await expect(tab(page, 'Plan')).toBeVisible();
   await expect(tab(page, 'Objectifs')).toHaveCount(0);
   await card.getByRole('button', { name: 'Ouvrir Objectifs' }).tap();
-  await expect(page).toHaveURL(/\/remeed\/objectives$/);
+  await expect(page).toHaveURL(/\/objectives$/);
 });
 
 test('someone who already uses the app keeps their bar through the set-up', async ({ page }) => {

@@ -26,7 +26,7 @@ describe('time zones', () => {
 describe('basal', () => {
   it('rings after 21:00 Paris time when no basal dose is logged', () => {
     expect(planPushes(input({ reminders: [basal] }))).toEqual([
-      { key: 'b:2026-12-15', title: 'Insuline lente', body: "Pas encore notée aujourd'hui (21:00).", url: '/remeed/log?insulin=basal', category: 'diabetes' },
+      { key: 'b:2026-12-15', title: 'Insuline lente', body: "Pas encore notée aujourd'hui (21:00).", url: '/log?insulin=basal', category: 'diabetes' },
     ]);
   });
 
@@ -88,7 +88,7 @@ describe('low glucose recheck', () => {
   it('asks for a recheck 15 minutes after a low reading', () => {
     expect(planPushes(input({ entries: [low(10)] }))).toEqual([]);
     expect(planPushes(input({ entries: [low(16)] }))).toEqual([
-      { key: 'recheck:g16', title: 'Glycémie basse', body: 'Il y a 16 min : 62 mg/dL. Recontrôlez maintenant.', url: '/remeed/log', category: 'diabetes' },
+      { key: 'recheck:g16', title: 'Glycémie basse', body: 'Il y a 16 min : 62 mg/dL. Recontrôlez maintenant.', url: '/log', category: 'diabetes' },
     ]);
   });
 
@@ -144,7 +144,7 @@ describe('stock, prescription and open insulin', () => {
     expect(at('2026-12-15T21:05:00', { items: [strips] })).toEqual([]);
     const first = at('2026-12-15T09:00:00', { items: [strips] });
     expect(first).toEqual([
-      { key: 's:low:0', title: 'Bientôt à court : Bandelettes', body: "Plus que ~5 jours de Bandelettes. Pensez à l'ordonnance / la pharmacie.", url: '/remeed/lists/pharmacy', category: 'stock' },
+      { key: 's:low:0', title: 'Bientôt à court : Bandelettes', body: "Plus que ~5 jours de Bandelettes. Pensez à l'ordonnance / la pharmacie.", url: '/lists/pharmacy', category: 'stock' },
     ]);
     expect(at('2026-12-17T14:00:00', { items: [{ ...strips, qty: 12 }] })[0].key).toBe(first[0].key);
   });
@@ -179,7 +179,7 @@ describe('stock, prescription and open insulin', () => {
     expect(at('2026-12-01T10:00:00', { items: [med('2026-12-20')] })).toEqual([]);
     expect(at('2026-12-15T08:00:00', { items: [med('2026-12-20')] })).toEqual([]);
     const p = at('2026-12-15T09:00:00', { items: [med('2026-12-20')] });
-    expect(p[0]).toMatchObject({ key: 'm:rx:2026-12-20', title: "Fin d'ordonnance : Metformine", url: '/remeed/item/m' });
+    expect(p[0]).toMatchObject({ key: 'm:rx:2026-12-20', title: "Fin d'ordonnance : Metformine", url: '/item/m' });
     expect(p[0].body).toContain('20/12/2026');
     expect(at('2026-12-16T09:00:00', { items: [med('2026-12-20')] })[0].key).toBe(p[0].key);
     expect(at('2026-12-15T09:00:00', { items: [med('2026-12-27')] })[0].key).toBe('m:rx:2026-12-27');
@@ -221,7 +221,7 @@ describe('goal steps', () => {
   it('rings once on the due day from 9:00 Paris time, linking to the goal', () => {
     expect(at('2026-12-16T08:55:00')).toEqual([]);
     expect(at('2026-12-16T09:00:00')).toEqual([
-      { key: 'step:s1:2026-12-16', title: 'Réserver le logement', body: "Étape prévue aujourd'hui · Vacances", url: '/remeed/goals/g1' },
+      { key: 'step:s1:2026-12-16', title: 'Réserver le logement', body: "Étape prévue aujourd'hui · Vacances", url: '/goals/g1' },
     ]);
     // Same key all day: push_log sends it once.
     expect(at('2026-12-16T15:00:00')[0].key).toBe('step:s1:2026-12-16');

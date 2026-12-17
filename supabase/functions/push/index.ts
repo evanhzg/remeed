@@ -300,7 +300,7 @@ Deno.serve(async (req) => {
         key: `test:${Date.now()}`,
         title: 'remeed',
         body: fr ? 'Les notifications marchent sur cet appareil.' : 'Notifications work on this device.',
-        url: '/remeed/',
+        url: '/',
       });
       if (ok) sent++;
     }

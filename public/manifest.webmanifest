@@ -2,20 +2,20 @@
   "name": "remeed",
   "short_name": "remeed",
   "description": "Stock, soins, agenda et famille, au quotidien.",
-  "id": "/remeed/",
-  "start_url": "/remeed/",
-  "scope": "/remeed/",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
   "lang": "fr",
   "shortcuts": [
-    { "name": "Saisir", "url": "/remeed/log", "icons": [{ "src": "/remeed/pwa-192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "Rappels", "url": "/remeed/plan", "icons": [{ "src": "/remeed/pwa-192.png", "sizes": "192x192", "type": "image/png" }] }
+    { "name": "Saisir", "url": "/log", "icons": [{ "src": "/pwa-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Rappels", "url": "/plan", "icons": [{ "src": "/pwa-192.png", "sizes": "192x192", "type": "image/png" }] }
   ],
   "icons": [
-    { "src": "/remeed/pwa-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/remeed/pwa-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/remeed/pwa-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/pwa-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/pwa-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/pwa-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

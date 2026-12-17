@@ -25,7 +25,7 @@ Desktop uses the same app with a sidebar and 2–3 panes (list | detail | thread
 | Topic | Choice | Why |
 |---|---|---|
 | App framework | **Expo (React Native) + react-native-web**, TypeScript, Expo Router | One codebase for iOS, Android and web/desktop. Native widgets are possible through config plugins |
-| Desktop | Installable **PWA** at `tools.evanhz.fr/remeed` (or `remeed.evanhz.fr`). Tauri wrapper later if needed | Free, no store |
+| Desktop | Installable **PWA** at `remeed.fr`. Tauri wrapper later if needed | Free, no store |
 | Backend | **Supabase** (Postgres, Auth, Realtime, Storage, Edge Functions, pg_cron) | Free tier. Row-level security handles sharing. Realtime handles chat and shared lists. Can be self-hosted later |
 | Offline | expo-sqlite cache + outbox sync (v1). PowerSync if needed (v2) | Must work in a pharmacy with no signal |
 | Notifications | Expo Push (free), local scheduled notifications, Web Push for the PWA | |
@@ -108,7 +108,7 @@ Effort = the `/effort` level to run that step at. Size: S < ½ day, M ≈ 1–2 
 | 18 | Android widget (list + −1 buttons + next appointment) | Opus 5.5 | high | M |
 | 19 | iOS WidgetKit + interactive App Intents (App Group shared storage) | Opus 5.5 | xhigh | L |
 | 20 | Free iOS fallback: widget JSON endpoint + Scriptable script + deep links | Sonnet 5.5 | low | S |
-| 21 | PWA build + deploy on tools.evanhz.fr (service worker, web push, install prompt) | Sonnet 5.5 | medium | S |
+| 21 | PWA build + deploy on remeed.fr (service worker, web push, install prompt) | Sonnet 5.5 | medium | S |
 | 22 | i18n strings, fixtures, seed data, store texts | Haiku 5.5 | low | S |
 | 23 | E2E tests: Playwright (web) + Maestro (mobile) for the core flows | Sonnet 5.5 | medium | M |
 | 24 | Security and privacy review: RLS, tokens, encryption of calendar tokens, GDPR art. 9 health data (export/delete account, consent) | Opus 5.5 | xhigh (`/security-review` + `/code-review high`) | M |

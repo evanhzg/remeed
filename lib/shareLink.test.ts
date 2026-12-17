@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { inviteError, shareOrCopy } from './shareLink';
 
-const payload = { title: 'remeed', text: 'Eve vous invite', url: 'https://x.test/remeed/join?code=abc' };
+const payload = { title: 'remeed', text: 'Eve vous invite', url: 'https://x.test/join?code=abc' };
 
 describe('shareOrCopy', () => {
   it('opens the share sheet with title, text and the join link', async () => {

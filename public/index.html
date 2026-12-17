@@ -12,9 +12,9 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="remeed" />
-    <link rel="manifest" href="/remeed/manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="/remeed/apple-touch-icon.png" />
-    <link rel="icon" type="image/svg+xml" href="/remeed/icon-relief.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon-relief.svg" />
     <script>
       // Which app icon the phone takes when remeed is added to the home screen: "relief" or "plat".
       // Chosen in Réglages, or by a ?icone=plat link. Before anything reads the links above.
@@ -27,9 +27,9 @@
         } catch (e) {}
         window.__remeedIcon = function (kind) {
           var flat = kind === 'plat';
-          document.querySelector('link[rel="manifest"]').href = flat ? '/remeed/manifest-flat.webmanifest' : '/remeed/manifest.webmanifest';
-          document.querySelector('link[rel="apple-touch-icon"]').href = flat ? '/remeed/flat/apple-touch-icon.png' : '/remeed/apple-touch-icon.png';
-          document.querySelector('link[type="image/svg+xml"]').href = flat ? '/remeed/icon-flat.svg' : '/remeed/icon-relief.svg';
+          document.querySelector('link[rel="manifest"]').href = flat ? '/manifest-flat.webmanifest' : '/manifest.webmanifest';
+          document.querySelector('link[rel="apple-touch-icon"]').href = flat ? '/flat/apple-touch-icon.png' : '/apple-touch-icon.png';
+          document.querySelector('link[type="image/svg+xml"]').href = flat ? '/icon-flat.svg' : '/icon-relief.svg';
         };
         if (icon === 'plat') window.__remeedIcon(icon);
         // If the app never starts, don't hide what the page has to say.
@@ -186,7 +186,7 @@
         if ('serviceWorker' in navigator) {
           window.addEventListener('load', function () {
             navigator.serviceWorker
-              .register('/remeed/sw.js', { scope: '/remeed/', updateViaCache: 'none' })
+              .register('/sw.js', { scope: '/', updateViaCache: 'none' })
               .catch(function () {});
           });
         }

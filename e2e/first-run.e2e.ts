@@ -19,7 +19,7 @@ test('empty screens render on a first visit', async ({ page }) => {
   await expect(page.getByText('Saisir une première mesure')).toBeVisible();
 });
 
-test('a deep link loads the app under /remeed/', async ({ page }) => {
+test('a deep link loads the app directly', async ({ page }) => {
   await page.goto('stock');
   await expect(page.getByRole('heading', { name: 'Stock' })).toBeVisible();
 });

@@ -4,7 +4,7 @@ test('the tab bar marks the open tab and Plan replaces Rappels', async ({ page }
   await page.goto('./');
   await expect(tab(page, "Aujourd'hui")).toHaveAttribute('aria-selected', 'true');
   await tab(page, 'Plan').tap();
-  await expect(page).toHaveURL(/\/remeed\/plan$/);
+  await expect(page).toHaveURL(/\/plan$/);
   await expect(tab(page, 'Plan')).toHaveAttribute('aria-selected', 'true');
   await expect(tab(page, "Aujourd'hui")).toHaveAttribute('aria-selected', 'false');
   await expect(page.getByRole('tab', { name: 'Rappels' })).toHaveCount(0);
@@ -23,7 +23,7 @@ test('quick add opens a sheet whose actions land on the right form', async ({ pa
   // Tapping away closes it without going anywhere.
   await page.mouse.click(195, 60);
   await expect(sheet).toHaveCount(0);
-  await expect(page).toHaveURL(/\/remeed\/stock$/);
+  await expect(page).toHaveURL(/\/stock$/);
 
   // The + again closes it too.
   await button(page, 'Ajout rapide').tap();
@@ -34,10 +34,10 @@ test('quick add opens a sheet whose actions land on the right form', async ({ pa
   // A meal focuses the carbs.
   await button(page, 'Ajout rapide').tap();
   await sheet.getByRole('button', { name: 'Repas · glucides', exact: true }).tap();
-  await expect(page).toHaveURL(/\/remeed\/log\?focus=carbs$/);
+  await expect(page).toHaveURL(/\/log\?focus=carbs$/);
   await expect(field(page, 'Glucides (g)')).toBeFocused();
   await button(page, 'Fermer').tap();
-  await expect(page).toHaveURL(/\/remeed\/stock$/);
+  await expect(page).toHaveURL(/\/stock$/);
 
   // An appointment opens the appointment form.
   await button(page, 'Ajout rapide').tap();
@@ -107,7 +107,7 @@ test('a gear opens the settings, which keep the tab bar', async ({ page }) => {
 
   // A tab closes the pushed screen.
   await tab(page, 'Plan').tap();
-  await expect(page).toHaveURL(/\/remeed\/plan$/);
+  await expect(page).toHaveURL(/\/plan$/);
   await expect(page.getByRole('heading', { name: 'Réglages' })).toHaveCount(0);
 });
 
@@ -117,16 +117,16 @@ test('an item screen keeps the tab bar on Stock; modals cover it', async ({ page
   await page.getByRole('button', { name: /Capteur CGM/ }).tap();
   await button(page, 'Dexcom G7').tap();
   await button(page, 'Enregistrer').tap();
-  await expect(page).toHaveURL(/\/remeed\/item\//);
+  await expect(page).toHaveURL(/\/item\//);
   await expect(tab(page, 'Stock')).toBeVisible();
   await expect(tab(page, 'Stock')).toHaveAttribute('aria-selected', 'true');
 });
 
 for (const [from, to] of [
-  ['item/nope', /\/remeed\/stock$/],
-  ['goals/nope', /\/remeed\/plan\?tab=goals$/],
-  ['diabetes-settings', /\/remeed\/follow$/],
-  ['settings', /\/remeed\/?$/],
+  ['item/nope', /\/stock$/],
+  ['goals/nope', /\/plan\?tab=goals$/],
+  ['diabetes-settings', /\/follow$/],
+  ['settings', /:\d+\/?$/],
 ] as const) {
   test(`back from a deep link to ${from} goes to its tab`, async ({ page }) => {
     await page.goto(from);

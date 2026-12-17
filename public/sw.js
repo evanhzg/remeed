@@ -2,7 +2,7 @@
 const VERSION = 'dev';
 const PRECACHE = [];
 
-const BASE = '/remeed/';
+const BASE = '/';
 const SHELL = BASE + 'index.html';
 // Cache Storage is shared by every app on the origin: only touch our own.
 const PREFIX = 'remeed-';

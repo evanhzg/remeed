@@ -72,7 +72,7 @@ function html(node, dark, parent) {
 }
 
 async function card(sample, family, [width, height], dark, screen) {
-  const code = widgetScript({ feedUrl: 'https://x/feed', token: 't', appUrl: 'https://x/remeed/', lang: 'fr' });
+  const code = widgetScript({ feedUrl: 'https://x/feed', token: 't', appUrl: 'https://x/', lang: 'fr' });
   const { widget } = await runWidget(code, { response: { status: 200, body: sample }, family, dark, screen });
   const locked = family.startsWith('accessory');
   const bg = locked ? '#3a4266' : css(widget.backgroundColor, dark);

@@ -254,7 +254,7 @@ function IconCard() {
         {(['relief', 'plat'] as const).map((k) => (
           <Pressable key={k} accessibilityRole="button" accessibilityLabel={k === 'plat' ? ttr.iconFlat : ttr.iconRelief} aria-pressed={kind === k} onPress={() => choose(k)} style={{ alignItems: 'center', gap: space.xs }}>
             <View style={{ padding: 3, borderRadius: 22, borderWidth: 2, borderColor: kind === k ? c.accent : 'transparent' }}>
-              <Image source={{ uri: k === 'plat' ? '/remeed/flat/apple-touch-icon.png' : '/remeed/apple-touch-icon.png' }} style={{ width: 76, height: 76, borderRadius: 17 }} />
+              <Image source={{ uri: k === 'plat' ? '/flat/apple-touch-icon.png' : '/apple-touch-icon.png' }} style={{ width: 76, height: 76, borderRadius: 17 }} />
             </View>
             <Body style={{ fontSize: 14, color: kind === k ? c.accentText : c.ink2 }}>{k === 'plat' ? ttr.iconFlat : ttr.iconRelief}</Body>
           </Pressable>
@@ -266,7 +266,7 @@ function IconCard() {
         variant="soft"
         icon="link-outline"
         label={copied ? ttr.iconCopied : ttr.iconCopy}
-        onPress={() => void navigator.clipboard.writeText(`${location.origin}/remeed/?icone=${kind}`).then(() => setCopied(true), () => undefined)}
+        onPress={() => void navigator.clipboard.writeText(`${location.origin}/?icone=${kind}`).then(() => setCopied(true), () => undefined)}
       />
     </Card>
   );

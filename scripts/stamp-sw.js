@@ -55,7 +55,7 @@ const version = hash.digest('hex').slice(0, 12);
 const swPath = path.join(dist, 'sw.js');
 const source = fs.readFileSync(swPath, 'utf8');
 // Browsers leave [ ] unescaped in request URLs; the cache keys must match.
-const urls = precache.map((f) => '/remeed/' + encodeURI(f).replace(/%5B/g, '[').replace(/%5D/g, ']'));
+const urls = precache.map((f) => '/' + encodeURI(f).replace(/%5B/g, '[').replace(/%5D/g, ']'));
 const out = source
   .replace("const VERSION = 'dev';", `const VERSION = '${version}';`)
   .replace('const PRECACHE = [];', `const PRECACHE = ${JSON.stringify(urls)};`);
