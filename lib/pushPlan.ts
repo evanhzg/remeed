@@ -10,6 +10,7 @@ import { dayKey } from './diabetes';
 import { type Goal, type Step, stepsToRemind } from './goals';
 import { typeOf } from './itemTypes';
 import { listKindFor } from './lists';
+import { usesPump } from './pump';
 import { hasAt, isRoutine, type Reminder, resolveAll } from './reminders';
 import { lowStock, openDue, rxDue } from './upcoming';
 
@@ -26,6 +27,8 @@ export type PushInput = {
   /** Stock moves; only the restocks matter (a new one starts a new low-stock episode). */
   moves?: { itemId: string; reason: string; at: number }[];
   settings?: Partial<Settings>;
+  /** The sensor/pump status record (settings/carelink). */
+  carelink?: { provider?: string } | null;
   /** Goals and their steps: a step with its reminder on rings on its due day. */
   goals?: Goal[];
   steps?: Step[];
@@ -62,7 +65,7 @@ const NAMES_FR: Record<string, string> = {
 
 const TEXT = {
   fr: {
-    basal: 'Insuline lente',
+    basal: (pump: boolean) => (pump ? 'Insuline basale' : 'Insuline lente'),
     basalBody: (time: string) => `Pas encore notée aujourd'hui (${time}).`,
     check: 'Pensez à mesurer votre glycémie.',
     dated: "Prévu aujourd'hui. Rappel, pas un avis médical.",
@@ -88,7 +91,7 @@ const TEXT = {
     step: (goal: string) => `Étape prévue aujourd'hui · ${goal}`,
   },
   en: {
-    basal: 'Basal insulin',
+    basal: (_pump: boolean) => 'Basal insulin',
     basalBody: (time: string) => `Not logged yet today (${time}).`,
     check: 'Time to check your glucose.',
     dated: 'Due today. Reminder, not medical advice.',
@@ -142,7 +145,7 @@ export function planPushes(input: PushInput): Push[] {
       // Rings once its time has passed and it isn't done; a late cron run still sends within 3 h.
       if (r.state !== 'overdue' || now - r.dueAt > 3 * HOUR) continue;
       const key = `${r.id}:${dayKey(new Date(r.dueAt))}`;
-      if (r.kind === 'basal') out.push({ key, title: tx.basal, body: tx.basalBody(r.time!), url: `${BASE}log?insulin=basal`, category: 'diabetes' });
+      if (r.kind === 'basal') out.push({ key, title: tx.basal(usesPump(input)), body: tx.basalBody(r.time!), url: `${BASE}log?insulin=basal`, category: 'diabetes' });
       else out.push({ key, title: r.title, body: r.kind === 'check' ? tx.check : r.time!, url: `${BASE}log`, category: r.kind === 'check' ? 'diabetes' : 'reminders' });
     } else if (r.kind === 'change') {
       const title = tx.change(r.title);

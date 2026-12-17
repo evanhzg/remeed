@@ -8,24 +8,25 @@ import { useStore } from '@/lib/store';
 
 const MAX_BOXES = 99;
 
-/** "+1 box (30)" with a −/+ to add several at once. Nothing for an item without a box. */
-export function BoxRestock({ item }: { item: Item }) {
+/** "+1 box (30)" with a −/+ to add several at once (`simple`: one box per tap). Nothing for an item without a box. */
+export function BoxRestock({ item, simple }: { item: Item; simple?: boolean }) {
   const [n, setN] = useState(1);
   const size = item.box?.size;
   if (!size) return null;
   return (
-    <Row style={{ gap: space.xs }}>
+    <Row style={{ gap: space.xs, flexShrink: 1 }}>
       {n > 1 ? <IconButton icon="remove" label={tpk.fewer} onPress={() => setN(n - 1)} /> : null}
       <Button
         compact
         variant="soft"
+        style={{ flexShrink: 1 }}
         label={`+${n} ${boxWord(item.box?.label, n, tpk.words)} (${n * size})`}
         onPress={() => {
           useStore.getState().restock([{ itemId: item.id, delta: n * size, boxes: n }]);
           setN(1);
         }}
       />
-      <IconButton icon="add" label={tpk.more} onPress={() => setN(Math.min(MAX_BOXES, n + 1))} />
+      {simple ? null : <IconButton icon="add" label={tpk.more} onPress={() => setN(Math.min(MAX_BOXES, n + 1))} />}
     </Row>
   );
 }

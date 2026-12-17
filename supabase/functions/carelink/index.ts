@@ -223,7 +223,16 @@ async function pollAll() {
   return added;
 }
 
+/** A Dexcom or FreeStyle account is connected. */
+async function otherSensor(userId: string) {
+  const { data, error } = await db.from('sensor_links').select('user_id').eq('user_id', userId).eq('status', 'connected').maybeSingle();
+  if (error) throw error;
+  return !!data;
+}
+
 async function start(userId: string, country: string, lang: string) {
+  // One source of readings at a time (see supabase/functions/sensor).
+  if (await otherSensor(userId)) return { error: 'busy' };
   const d = await discover();
   const verifier = random(32);
   const state = random(16);
@@ -271,6 +280,7 @@ async function finish(userId: string, redirect: string) {
   const { data } = await db.from('carelink_links').select('*').eq('user_id', userId).maybeSingle();
   const link = data as Link | null;
   if (!link?.verifier) return { error: 'not-started' };
+  if (await otherSensor(userId)) return { error: 'busy' };
   if (parsed.state && link.state && parsed.state !== link.state) return { error: 'state' };
   const res = await fetch(link.token_url, {
     method: 'POST',

@@ -4,11 +4,14 @@ import { clock, GlucoseChart, rangeColor, TREND_ARROW, useNow } from '@/componen
 import { Body, Button, Card, Display, Empty, Eyebrow, H2, Icon, Mono, Muted, RangeBadge, Row, usePalette } from '@/components/ui';
 import { font, radius, space } from '@/constants/theme';
 import { classify, dayKey, formatGlucose, latest, summarize, trend } from '@/lib/diabetes';
-import { usePumpFacts, useWarmup } from '@/components/CarelinkCard';
-import { cgmTrend } from '@/lib/cgm';
+import { useWarmup } from '@/components/CarelinkCard';
+import { Prop3D } from '@/components/Prop3D';
+import { PumpStrip } from '@/components/PumpStrip';
+import { cgmTrend, isSensorId } from '@/lib/cgm';
 import { useCgm, useGlucoseEntries } from '@/lib/cgmStore';
 import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
 import { num, t, tcl } from '@/lib/i18n';
+import { useBasalWords } from '@/lib/usePump';
 
 function Recheck({ at }: { at: string }) {
   const c = usePalette();
@@ -59,7 +62,7 @@ export function GlucosePanel() {
   const ready = useDiabetesReady();
   const entries = useGlucoseEntries();
   const readings = useCgm((s) => s.readings);
-  const facts = usePumpFacts();
+  const words = useBasalWords();
   const warming = useWarmup();
   const settings = useDiabetes((s) => s.settings);
   const recheckAt = useDiabetes((s) => s.recheckAt);
@@ -70,7 +73,7 @@ export function GlucosePanel() {
     return (
       <View style={{ gap: space.sm }}>
         {warming ? <Warmup text={warming} /> : null}
-        <Empty icon="water-outline" title={t.firstLog} hint={t.firstLogHint} action={<Button icon="add" label={t.logAction} onPress={() => router.push('/log')} />} />
+        <Empty icon="water-outline" scene="drop" title={t.firstLog} hint={t.firstLogHint} action={<Button icon="add" label={t.logAction} onPress={() => router.push('/log')} />} />
       </View>
     );
   }
@@ -78,7 +81,7 @@ export function GlucosePanel() {
   const minutes = (at: string) => Math.max(0, Math.floor((now.getTime() - Date.parse(at)) / 60_000));
   const last = latest(entries, 'glucose');
   // A sensor reading gets a CGM-style arrow (rate over 15 min); a fingerstick, the usual one.
-  const fromSensor = !!last && last.id.startsWith('cl-');
+  const fromSensor = !!last && isSensorId(last.id);
   const arrow = last ? (fromSensor ? cgmTrend(readings, last.at) : trend(entries, last)) : null;
   const color = last ? rangeColor(c, classify(last.value, settings)) : c.muted;
   // The last dose I decided on, not the pump's own corrections.
@@ -94,32 +97,34 @@ export function GlucosePanel() {
           {last ? <RangeBadge range={classify(last.value, settings)} /> : null}
         </Row>
         {last ? (
-          <>
-            <Row style={{ alignItems: 'baseline', gap: space.sm }}>
-              <Display big testID="last-glucose" color={color}>{num(formatGlucose(last.value, settings.unit))}</Display>
-              {arrow ? (
-                <Mono accessibilityLabel={t.trends[arrow]} style={{ fontSize: 34, color }}>{TREND_ARROW[arrow]}</Mono>
-              ) : null}
-              <Muted>{settings.unit}</Muted>
-            </Row>
-            <Muted>{`${t.ago(minutes(last.at))} · ${clock(last.at)}${fromSensor ? ` · ${tcl.fromSensor}` : ''}`}</Muted>
-          </>
+          <Row style={{ gap: space.sm }}>
+            <View style={{ flex: 1, gap: space.xs }}>
+              <Row style={{ alignItems: 'baseline', gap: space.sm }}>
+                <Display big testID="last-glucose" color={color}>{num(formatGlucose(last.value, settings.unit))}</Display>
+                {arrow ? (
+                  <Mono accessibilityLabel={t.trends[arrow]} style={{ fontSize: 34, color }}>{TREND_ARROW[arrow]}</Mono>
+                ) : null}
+                <Muted>{settings.unit}</Muted>
+              </Row>
+              <Muted>{`${t.ago(minutes(last.at))} · ${clock(last.at)}${fromSensor ? ` · ${tcl.fromSensor}` : ''}`}</Muted>
+            </View>
+            {/* The drop of the welcome tour, in the colour of the range. */}
+            <Prop3D scene="drop" size={88} tint={color} />
+          </Row>
         ) : (
           <Mono style={{ fontSize: 48, lineHeight: 56, color }}>—</Mono>
         )}
         {warming ? <Warmup text={warming} /> : null}
         <GlucoseChart entries={entries} settings={settings} now={now} />
-        {facts.length ? (
-          <Muted style={{ fontSize: 13 }}>{facts.map(([k, v]) => `${k} ${v}`).join(' · ')}</Muted>
-        ) : null}
+        <PumpStrip />
       </Card>
       <Row style={{ alignItems: 'stretch', gap: space.sm }}>
         <Fact label={t.lastRapid} value={rapid ? `${num(rapid.value)} U` : '—'} sub={rapid ? t.ago(minutes(rapid.at)) : t.none} />
-        <Fact label={t.basalToday} value={today.basal ? `${num(today.basal)} U` : '—'} sub={today.basal ? t.taken : t.notLogged} />
+        <Fact label={words.today} value={today.basal ? `${num(today.basal)} U` : '—'} sub={today.basal ? words.taken : t.notLogged} />
       </Row>
       <Card style={{ padding: space.md, gap: 2 }}>
         <Muted style={{ fontSize: 12 }}>{t.todayTotals}</Muted>
-        <Mono>{`${t.rapid} ${num(today.rapid)} U · ${t.basal} ${num(today.basal)} U · ${num(today.carbs)} g`}</Mono>
+        <Mono>{`${t.rapid} ${num(today.rapid)} U · ${words.basal} ${num(today.basal)} U · ${num(today.carbs)} g`}</Mono>
         {today.avg !== undefined && (
           <Muted style={{ fontSize: 13 }}>
             {`${t.average} ${num(formatGlucose(today.avg, settings.unit))} · ${t.range} ${num(formatGlucose(today.min!, settings.unit))}–${num(formatGlucose(today.max!, settings.unit))}`}

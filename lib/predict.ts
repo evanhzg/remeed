@@ -100,8 +100,10 @@ export function status(item: Item, now: number = Date.now()): Status {
 export function fill(item: Item, now: number = Date.now()): number {
   const s = status(item, now);
   if (s.dueAt === null) return item.qty > item.minQty ? 1 : 0;
+  // Few left, however long they last: the ring says so too.
+  const share = s.reason === 'low' ? item.qty / (3 * Math.max(1, item.minQty)) : 1;
   const horizon = Math.max(item.leadDays * 3, 7) * DAY_MS;
-  return Math.min(1, Math.max(0, (s.dueAt - now) / horizon));
+  return Math.min(1, share, Math.max(0, (s.dueAt - now) / horizon));
 }
 
 export function sortByUrgency(items: Item[], now: number = Date.now()): Item[] {

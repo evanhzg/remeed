@@ -7,6 +7,7 @@ import { classify, dayKey, DEFAULT_SETTINGS, type Entry, formatGlucose, type Ran
 import { dayIn, dueSteps, type Goal, type Step } from './goals';
 import { resolveItem, typeOf } from './itemTypes';
 import { type Item, status } from './predict';
+import { usesPump } from './pump';
 import { offsetMs } from './pushPlan';
 import { hasAt, isRoutine, type Reminder, resolveAll } from './reminders';
 
@@ -16,7 +17,8 @@ export type Feed = {
   at: string;
   lang: 'fr' | 'en';
   glucose: null | { text: string; unit: string; arrow: string; range: Range; minutes: number; sensor: boolean };
-  basal: { done: boolean; due?: string };
+  /** `pump`: on an insulin pump, where the dose is called "basale". */
+  basal: { done: boolean; due?: string; pump?: boolean };
   next: { title: string; when: string; late: boolean }[];
   stock: { name: string; text: string; now: boolean }[];
   pump: null | { reservoir?: number; battery?: number; sensorHours?: number; iob?: number; stale: boolean };
@@ -114,9 +116,10 @@ export function buildFeed(input: FeedInput): Feed {
   // Basal: logged today, and when it is due if not.
   const today = dayKey(new Date(now).toISOString());
   const done = entries.some((e) => e.kind === 'insulin' && e.insulin === 'basal' && dayKey(e.at) === today);
-  const resolved = resolveAll(reminders, { now, items, entries });
+  const pumpUser = usesPump(input);
+  const resolved = resolveAll(reminders, { now, items, entries, pump: pumpUser });
   const basalReminder = resolved.find((r) => r.kind === 'basal' && isRoutine(r));
-  const basal: Feed['basal'] = { done };
+  const basal: Feed['basal'] = { done, ...(pumpUser ? { pump: true } : {}) };
   if (!done && basalReminder?.dueAt) basal.due = clock(basalReminder.dueAt);
 
   // Next things to do: late, today, tomorrow; three at most.
@@ -154,7 +157,7 @@ export function buildFeed(input: FeedInput): Feed {
 
   const cl = input.carelink;
   const pump: Feed['pump'] =
-    cl && cl.status === 'connected'
+    cl && cl.status === 'connected' && !cl.provider
       ? {
           reservoir: cl.reservoirUnits === undefined ? undefined : Math.round(cl.reservoirUnits),
           battery: cl.pumpBatteryPercent,

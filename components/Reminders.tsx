@@ -7,7 +7,7 @@ import { font, radius, size, space } from '@/constants/theme';
 import type { Level } from '@/lib/predict';
 import { clock } from '@/components/diabetes';
 import { completeReminder, uncompleteReminder } from '@/lib/consumeActions';
-import { dateLocale, num, t, tappt, tcs, tl, tName } from '@/lib/i18n';
+import { basalWords, dateLocale, num, t, tappt, tcs, tl, tName } from '@/lib/i18n';
 import { consumes, cycleDays, hasAt, isRoutine, type Reminder, type Resolved } from '@/lib/reminders';
 import { typeOf } from '@/lib/itemTypes';
 import { listKindFor } from '@/lib/lists';
@@ -36,7 +36,7 @@ export function reminderIcon(r: Reminder): IconName {
 
 export function reminderTitle(r: Resolved): string {
   if (r.kind === 'change') return t.changeOf(tName(r.title));
-  if (r.kind === 'basal' && (r.state === 'overdue' || r.state === 'today')) return t.basalNotTaken;
+  if (r.kind === 'basal' && (r.state === 'overdue' || r.state === 'today')) return basalWords(!!r.pump).notTaken;
   return r.title;
 }
 

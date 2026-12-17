@@ -14,9 +14,10 @@ async function call<T>(body: object): Promise<T> {
 
 /** The CareLink sign-in page for this account (a one-time PKCE login). */
 export async function carelinkLoginUrl(): Promise<string> {
-  return (await call<{ url: string }>({ action: 'start', country: countryCode(Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.languages ?? [navigator.language]), lang: isFr ? 'fr' : 'en' })).url;
+  const { url } = await call<{ url?: string }>({ action: 'start', country: countryCode(Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.languages ?? [navigator.language]), lang: isFr ? 'fr' : 'en' });
+  if (!url) throw new Error('no url');
+  return url;
 }
-
 
 export type FinishResult = { ok?: boolean; readings?: number; error?: 'no-code' | 'not-started' | 'state' | 'token'; warning?: string };
 

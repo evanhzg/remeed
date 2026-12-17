@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { BoxRestock } from '@/components/BoxRestock';
+import { Prop3D } from '@/components/Prop3D';
 import { DiscussionRow } from '@/components/CircleDiscussion';
 import { cardInfo } from '@/components/ItemCard';
 import { buildDetails, formChangedAt, initDetailsForm, TypeEditor, TypeSummary } from '@/components/ItemDetails';
@@ -37,6 +38,7 @@ export default function ItemScreen() {
   const entries = useDiabetes((st) => st.entries);
   const reminders = useReminders((st) => st.reminders);
   const lists = useLists((st) => st.lists);
+  const [taps, setTaps] = useState(0);
   const [counting, setCounting] = useState<string | null>(null);
   const { update, remove, bump, markChanged } = useStore.getState();
 
@@ -127,6 +129,13 @@ export default function ItemScreen() {
     for (const r of store.reminders) if (r.preset?.startsWith(`med:${item.id}:`) && r.uses !== uses) store.update(r.id, { itemId: item.id, uses });
     setRemindersMsg(made.length ? tit.remindersDone(made.length) : tit.remindersUpToDate);
   };
+  const ring = <Ring value={fill(resolved)} level={info.level} icon={item.icon as IconName} sizePx={72} />;
+  // Tablets, capsules…: a blister that empties with the stock. Drops and syrups stay a ring.
+  const inBlister = type === 'medication' && !/^(ml|cl|g|mg|gouttes?|drops?|doses?|flacons?)$/i.test(item.unit.trim());
+  const tap = (d: number) => {
+    bump(item.id, d);
+    setTaps((n) => n + 1);
+  };
   const fmt = (ts: number) =>
     new Date(ts).toLocaleString(isFr ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -153,7 +162,11 @@ export default function ItemScreen() {
       />
 
       <Row style={{ flexWrap: 'wrap', gap: space.lg }}>
-        <Ring value={fill(resolved)} level={info.level} icon={item.icon as IconName} sizePx={72} />
+        {inBlister ? (
+          <Prop3D scene="blister" size={112} count={Math.min(8, Math.max(0, Math.ceil(item.qty)))} pokes={taps} fallback={ring} />
+        ) : (
+          ring
+        )}
         <View style={{ flex: 1, minWidth: 200, gap: space.sm }}>
           <Title numberOfLines={2}>{tName(item.name)}</Title>
           <Pill text={info.pill} level={info.level} />
@@ -163,7 +176,7 @@ export default function ItemScreen() {
       <TypeSummary item={item} type={type} resolved={resolved} entries={entries} now={now} />
 
       <Row style={{ flexWrap: 'wrap' }}>
-        <Stepper value={item.qty} unit={item.unit} onMinus={() => bump(item.id, -1)} onPlus={() => bump(item.id, 1)} />
+        <Stepper value={item.qty} unit={item.unit} onMinus={() => tap(-1)} onPlus={() => tap(1)} />
         <Button compact variant="soft" label="+10" onPress={() => bump(item.id, 10)} />
         {item.changeEveryDays || type === 'insulin' ? (
           <Button

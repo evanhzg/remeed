@@ -3,7 +3,7 @@ import Constants from 'expo-constants';
 import { type Href, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Platform, Pressable, View } from 'react-native';
-import { CarelinkCard } from '@/components/CarelinkCard';
+import { SensorCard } from '@/components/SensorCard';
 import { CircleCard } from '@/components/CircleCard';
 import { ColorSwatches } from '@/components/PersonColors';
 import { PushCard } from '@/components/PushCard';
@@ -108,7 +108,7 @@ export default function Settings() {
       <CircleCard />
       {web && <PushCard />}
       {web && <WidgetCard />}
-      {web && <CarelinkCard />}
+      {web && <SensorCard />}
 
       <Card style={{ gap: space.md }}>
         <Eyebrow>{ts.backup}</Eyebrow>

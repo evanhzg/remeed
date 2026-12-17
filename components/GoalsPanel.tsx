@@ -25,6 +25,7 @@ export function GoalsPanel({ adding: addParam }: { adding?: boolean }) {
       {goals.length === 0 && !adding && (
         <Empty
           icon="flag-outline"
+          scene="flag"
           title={tg.noGoals}
           hint={tg.emptyHint}
           action={

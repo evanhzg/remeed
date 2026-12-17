@@ -22,15 +22,18 @@ test('set a box size and add two boxes', async ({ page }) => {
   await setBox(page, '30');
   await page.goto('stock');
   const c = card(page, 'Doliprane');
-  await c.getByRole('button', { name: 'Plus de boîtes' }).tap();
-  const two = c.getByRole('button', { name: '+2 boîtes (60)' });
-  expect((await two.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await two.tap();
-  await expect(c.getByText('64', { exact: true })).toBeVisible();
-  await expect(c.getByRole('button', { name: '+1 boîte (30)' })).toBeVisible();
+  // On the card: one box per tap.
+  const one = c.getByRole('button', { name: '+1 boîte (30)' });
+  expect((await one.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await one.tap();
+  await expect(c.getByText('34', { exact: true })).toBeVisible();
 
+  // On the item: several at once.
   await c.getByRole('link').tap();
+  await button(page, 'Plus de boîtes').tap();
+  await button(page, '+2 boîtes (60)').tap();
   await expect(page.getByText('+60 · 2 boîtes')).toBeVisible();
+  await expect(button(page, '+1 boîte (30)')).toBeVisible();
 });
 
 test('create a pack, add it from quick add, then undo', async ({ page }) => {

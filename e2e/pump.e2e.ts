@@ -20,7 +20,7 @@ test('pump entries are marked, and what the pump did on its own is summed in one
   await page.goto('./');
   // The newer auto-correction is not "the last rapid dose".
   await expect(page.getByText('4,5 U', { exact: true })).toBeVisible();
-  await expect(page.getByText('Rapide 7,9 U · Lente 12,1 U · 45 g')).toBeVisible();
+  await expect(page.getByText('Rapide 7,9 U · Basale 12,1 U · 45 g')).toBeVisible();
 
   await page.goto('follow');
   await expect(page.getByText('SmartGuard : 3,4 U auto · basale 12,1 U')).toBeVisible();
@@ -58,4 +58,28 @@ test('a new sensor says it is warming up until its first reading', async ({ page
   await page.reload();
   await expect(page.getByTestId('last-glucose')).toHaveText('120');
   await expect(page.getByTestId('warmup')).toHaveCount(0);
+});
+
+test('the pump shows as icons under the curve; a tap says what each one is', async ({ page }) => {
+  await page.addInitScript(() => {
+    const status = { status: 'connected', lastFetch: '2027-01-12T12:55:00.000Z', lastReading: '2027-01-12T12:55:00.000Z', reservoirUnits: 142.4, pumpBatteryPercent: 22, sensorHoursLeft: 52, activeInsulin: 1.84 };
+    const readings = [{ id: 'cl-1', at: '2027-01-12T12:55:00.000Z', value: 120 }];
+    localStorage.setItem('remeed-cgm', JSON.stringify({ state: { cursor: null, readings, status }, version: 0 }));
+  });
+  await page.goto('./');
+  const strip = page.getByTestId('pump-strip');
+  for (const name of ['Réservoir : 142 U', 'Batterie pompe : 22 %', 'Capteur : encore 2 j 4 h', 'Insuline active : 1,8 U']) await expect(strip.getByRole('button', { name })).toBeVisible();
+  await strip.getByRole('button', { name: /^Batterie/ }).tap();
+  await expect(strip.getByText('Batterie pompe : 22 %')).toBeVisible();
+});
+
+test('pens or a pump can be chosen, and the long-acting insulin is named after it', async ({ page }) => {
+  await page.goto('diabetes-settings');
+  // Read from the pump entries.
+  await expect(button(page, 'Pompe')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Stylos').tap();
+  await expect(field(page, 'Insuline lente')).toBeVisible();
+  await button(page, 'Enregistrer').tap();
+  await page.goto('./');
+  await expect(page.getByText("Lente aujourd'hui")).toBeVisible();
 });

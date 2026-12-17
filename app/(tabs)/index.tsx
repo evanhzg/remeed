@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 import { GlucosePanel } from '@/components/GlucosePanel';
 import { GoalsToday } from '@/components/GoalsToday';
+import { Prop3D } from '@/components/Prop3D';
 import { PharmacyTrip } from '@/components/PharmacyTrip';
 import { TodayReminders } from '@/components/TodayReminders';
 import { ItemCard } from '@/components/ItemCard';
@@ -32,6 +33,7 @@ export default function Today() {
   const listed = new Set([...now, ...soon].map((i) => i.id));
   const upcoming = upcomingLines(items, entries, listed);
   const count = new Set([...listed, ...upcoming.map((l) => l.item.id)]).size;
+  const allGood = count === 0 && items.length > 0;
 
   return (
     <Screen>
@@ -45,22 +47,29 @@ export default function Today() {
       <View style={{ gap: space.sm, marginTop: space.sm }}>
         <Eyebrow>{t.stock}</Eyebrow>
         <Row style={{ gap: space.sm }}>
-          {count === 0 && items.length > 0 ? (
-            // All good is a "done" moment: the warm check.
-            <View style={{ width: 32, height: 32, borderRadius: radius.pill, backgroundColor: c.warmSoft, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name="checkmark" size={20} color={c.warm} />
-            </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Title style={{ fontSize: 28, lineHeight: 34 }}>
+              {count === 0 ? t.allGood : <>{t.stock}, <Mark>{count}</Mark></>}
+            </Title>
+            {allGood ? <Muted>{t.nothingDue}</Muted> : null}
+          </View>
+          {allGood ? (
+            // All good is a "done" moment: a full blister, the warm check until it is drawn.
+            <Prop3D
+              scene="blister"
+              size={88}
+              fallback={
+                <View style={{ width: 32, height: 32, borderRadius: radius.pill, backgroundColor: c.warmSoft, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="checkmark" size={20} color={c.warm} />
+                </View>
+              }
+            />
           ) : null}
-          <Title style={{ fontSize: 28, lineHeight: 34, flexShrink: 1 }}>
-            {count === 0 ? t.allGood : <>{t.stock}, <Mark>{count}</Mark></>}
-          </Title>
         </Row>
       </View>
 
       {items.length === 0 ? (
-        <Empty icon="cube-outline" title={t.emptyStock} action={<Button icon="add" label={t.addFirst} onPress={() => router.push('/add')} />} />
-      ) : count === 0 ? (
-        <Muted>{t.nothingDue}</Muted>
+        <Empty icon="cube-outline" scene="blister" title={t.emptyStock} action={<Button icon="add" label={t.addFirst} onPress={() => router.push('/add')} />} />
       ) : null}
 
       {now.length > 0 && (

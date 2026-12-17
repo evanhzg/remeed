@@ -1,20 +1,23 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { ItemCard } from '@/components/ItemCard';
+import { cardInfo, ItemCard } from '@/components/ItemCard';
 import { PacksSheet } from '@/components/Packs';
 import { SortChips, StockList, ViewToggle } from '@/components/StockList';
-import { Button, Empty, Eyebrow, Row, Screen, TopBar, useIsDesktop } from '@/components/ui';
+import { Button, Empty, Eyebrow, Mono, Row, Screen, TopBar, useIsDesktop, usePalette } from '@/components/ui';
 import { UndoToast } from '@/components/UndoToast';
 import { space } from '@/constants/theme';
 import { t, tnav, tpk, tsv } from '@/lib/i18n';
 import { stockSummary } from '@/lib/stockView';
+import { useDiabetes } from '@/lib/diabetesStore';
 import { sortByUrgency } from '@/lib/predict';
 import { useNavPrefs } from '@/lib/navPrefsStore';
 import { useStore } from '@/lib/store';
 
 export default function Stock() {
+  const c = usePalette();
   const items = useStore((s) => s.items);
+  const entries = useDiabetes((s) => s.entries);
   const sorted = useMemo(() => sortByUrgency(items), [items]);
   const desk = useIsDesktop();
   const list = useNavPrefs((p) => p.stockList);
@@ -29,39 +32,51 @@ export default function Stock() {
     setPacks(true);
     router.setParams({ pack: undefined });
   }, [pack]);
-  const packsButton = <Button compact variant="soft" icon="gift-outline" label={tpk.title} onPress={() => setPacks(true)} />;
+  // What needs buying or changing first, then the rest.
+  const attention = sorted.filter((i) => cardInfo(i, entries).level !== 'ok');
+  const groups = [
+    { key: 'due', label: tsv.toDo, items: attention },
+    { key: 'ok', label: tsv.fine, items: sorted.filter((i) => !attention.includes(i)) },
+  ].filter((g) => g.items.length > 0);
+  const count = list ? tsv.summary(stockSummary(items).total, stockSummary(items).low) : tnav.items(sorted.length);
 
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <TopBar title={t.stock} />
-        {sorted.length > 0 && (
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Eyebrow>{list ? tsv.summary(stockSummary(items).total, stockSummary(items).low) : tnav.items(sorted.length)}</Eyebrow>
-            <Row style={{ gap: space.sm }}>
-              {packsButton}
-              <Button compact variant="soft" icon="add" label={t.add} onPress={() => router.push('/add')} />
-            </Row>
-          </Row>
-        )}
+        <TopBar title={t.stock} eyebrow={sorted.length > 0 ? count : undefined} />
         {sorted.length > 0 && (
           <View style={{ gap: space.sm }}>
-            <ViewToggle list={list} onChange={(on) => useNavPrefs.getState().setStockList(on)} />
+            <Row style={{ gap: space.sm }}>
+              <ViewToggle list={list} onChange={(on) => useNavPrefs.getState().setStockList(on)} />
+              <View style={{ flex: 1 }} />
+              <Button compact variant="soft" icon="gift-outline" label={tpk.title} onPress={() => setPacks(true)} />
+              <Button compact variant="soft" icon="add" label={t.add} onPress={() => router.push('/add')} />
+            </Row>
             {list && <SortChips value={sort} onChange={(k) => useNavPrefs.getState().setStockSort(k)} />}
           </View>
         )}
         {sorted.length === 0 ? (
-          <Empty icon="cube-outline" title={t.emptyStock} action={<Button icon="add" label={t.addFirst} onPress={() => router.push('/add')} />} />
+          <Empty icon="cube-outline" scene="blister" title={t.emptyStock} action={<Button icon="add" label={t.addFirst} onPress={() => router.push('/add')} />} />
         ) : list ? (
           <StockList items={items} sort={sort} />
         ) : (
-          <View style={{ gap: space.sm, flexDirection: desk ? 'row' : 'column', flexWrap: 'wrap' }}>
-            {sorted.map((i) => (
-              <View key={i.id} style={desk ? { width: '49.5%' } : undefined}>
-                <ItemCard item={i} />
+          groups.map((g) => (
+            <View key={g.key} style={{ gap: space.sm }}>
+              {groups.length > 1 ? (
+                <Row style={{ justifyContent: 'space-between' }}>
+                  <Eyebrow>{g.label}</Eyebrow>
+                  <Mono style={{ color: c.muted, fontSize: 13 }}>{g.items.length}</Mono>
+                </Row>
+              ) : null}
+              <View style={{ gap: space.sm, ...(desk ? { flexDirection: 'row', flexWrap: 'wrap' } : {}) }}>
+                {g.items.map((i) => (
+                  <View key={i.id} style={desk ? { width: '49.5%' } : undefined}>
+                    <ItemCard item={i} />
+                  </View>
+                ))}
               </View>
-            ))}
-          </View>
+            </View>
+          ))
         )}
       </Screen>
       <PacksSheet open={packs} onClose={() => setPacks(false)} onAdded={(name, ids) => ids.length && setAdded({ name, ids })} />

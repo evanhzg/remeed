@@ -29,7 +29,7 @@ export function ListsPanel() {
 
   return (
     <View style={{ gap: space.sm }}>
-      {lists.length === 0 && <Empty icon="list-outline" title={tl.noLists} />}
+      {lists.length === 0 && <Empty icon="list-outline" scene="circle" title={tl.noLists} />}
       {sortLists(lists).map((l) => (
         <ListCard key={l.id} list={l} />
       ))}

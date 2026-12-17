@@ -23,6 +23,7 @@ import {
 } from '@/lib/diabetes';
 import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
 import { num, t, tpump } from '@/lib/i18n';
+import { useBasalWords } from '@/lib/usePump';
 import { addPortions, type Option, type Pick, round1 } from '@/lib/meals';
 import { useMeals } from '@/lib/mealsStore';
 import { type LogFocus, logPreset } from '@/lib/quickAdd';
@@ -45,6 +46,7 @@ export default function Log() {
 }
 
 function LogForm({ entry, preset, focus }: { entry?: Entry; preset?: InsulinType; focus: LogFocus }) {
+  const words = useBasalWords();
   const c = usePalette();
   const settings = useDiabetes((s) => s.settings);
   const bolusOn = useDiabetes((s) => s.bolus.enabled);
@@ -186,7 +188,7 @@ function LogForm({ entry, preset, focus }: { entry?: Entry; preset?: InsulinType
           <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
             {(['rapid', 'basal'] as const).map((k) => {
               const name = k === 'rapid' ? settings.rapidName : settings.basalName;
-              return <Chip key={k} label={name ? `${t[k]} · ${name}` : t[k]} on={insulin === k} onPress={() => setInsulin(k)} />;
+              return <Chip key={k} label={[k === 'rapid' ? t.rapid : words.basal, name].filter(Boolean).join(' · ')} on={insulin === k} onPress={() => setInsulin(k)} />;
             })}
           </Row>
         )}

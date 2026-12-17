@@ -68,6 +68,7 @@ async function load(userId: string) {
     goals: of('goal'),
     steps: of('step'),
     settings: all.find((r) => r.store === 'settings' && r.id === 'diabetes')?.data,
+    carelink: all.find((r) => r.store === 'settings' && r.id === 'carelink')?.data,
   };
 }
 

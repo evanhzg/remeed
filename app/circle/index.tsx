@@ -1,6 +1,7 @@
 import { type Href, router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { Prop3D } from '@/components/Prop3D';
 import { ScopeChips } from '@/components/CircleCard';
 import { Body, Button, Card, Eyebrow, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
@@ -89,7 +90,12 @@ function Lists({ me }: { me: string }) {
 
       <Eyebrow>{tcircle.mine}</Eyebrow>
       <Card style={{ gap: space.md }}>
-        {mine.length === 0 ? <Muted>{tcircle.noOne}</Muted> : mine.map((p) => (
+        {mine.length === 0 ? (
+          <Row>
+            <Prop3D scene="circle" size={104} count={3} />
+            <Muted style={{ flex: 1 }}>{tcircle.noOne}</Muted>
+          </Row>
+        ) : mine.map((p) => (
           <Body key={p.member_id}>
             {p.name || tcircle.someone} <Muted>— {p.scopes.map((s) => tcircle.scopeShort[s]).join(' · ')}, {tcircle.roleOf(p.role)}</Muted>
           </Body>
