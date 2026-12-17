@@ -8,7 +8,7 @@ test.use({ skipSetup: false, contextOptions: { reducedMotion: 'reduce' } });
 /** From the first screen to "what matters to you", without playing. */
 async function skimTour(page: Page) {
   await button(page, "C'est parti").tap();
-  for (let i = 0; i < 4; i++) await button(page, 'Suivant').tap();
+  for (let i = 0; i < 5; i++) await button(page, 'Suivant').tap();
 }
 
 test('first start: the loader gives way to the tour, and its buttons work', async ({ page }) => {
@@ -20,6 +20,12 @@ test('first start: the loader gives way to the tour, and its buttons work', asyn
   await expect(page.getByTestId('stage')).toBeVisible();
 
   await button(page, "C'est parti").tap();
+  // Light unless another one is picked; the choice shows at once and stays after "Passer".
+  await expect(page.getByText('Clair ou sombre ?')).toBeVisible();
+  await expect(button(page, 'Clair')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Sombre').tap();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await button(page, 'Suivant').tap();
   const glucose = page.getByTestId('tour-glucose');
   await expect(glucose).toHaveText('110');
   await expect(page.getByText('Dans la cible')).toBeVisible();
@@ -45,6 +51,7 @@ test('first start: the loader gives way to the tour, and its buttons work', asyn
   for (const name of ["Aujourd'hui", 'Stock', 'Plan', 'Suivi']) await expect(tab(page, name)).toBeVisible();
   await expect(page.getByText('Saisir une première mesure')).toBeVisible();
   await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(tab(page, 'Stock')).toBeVisible();
   await expect(page.getByText('Bienvenue dans remeed')).toHaveCount(0);
 });
@@ -86,7 +93,7 @@ test('first launch: the set-up chooses the bar, and Réglages changes it later',
   await expect(tab(page, 'Objectifs')).toBeVisible();
 
   // Réglages: the sections left off stay reachable, and the bar can change.
-  await page.goto('settings');
+  await page.goto('settings/nav');
   const card = page.getByTestId('nav-settings');
   await expect(card.getByRole('button', { name: 'Ouvrir Plan' })).toBeVisible();
   await expect(card.getByRole('button', { name: 'Ouvrir Suivi' })).toBeVisible();

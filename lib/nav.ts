@@ -6,8 +6,8 @@ export type TabPath = (typeof TAB_PATHS)[number];
 
 export const isTabPath = (path: string): path is TabPath => (TAB_PATHS as readonly string[]).includes(path);
 
-/** True modals (quick-add forms, editors, the set-up): they cover the tab bar. */
-export const isModalPath = (path: string) => ['/add', '/log', '/reminder', '/welcome'].includes(path);
+/** True modals (quick-add forms, editors, the set-up) and a workout under way: they cover the tab bar. */
+export const isModalPath = (path: string) => ['/add', '/log', '/reminder', '/welcome'].includes(path) || path.startsWith('/lists/play/');
 
 /** The bar before the person chooses. */
 export const DEFAULT_BAR: readonly TabPath[] = ['/', '/stock', '/plan', '/follow'];

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
 import { Body, Button, Card, Eyebrow, Field, Mono, Muted, Row, SaveBar, useDirty, usePalette } from '@/components/ui';
+import { SignInFirst } from '@/components/SignInFirst';
 import { space } from '@/constants/theme';
 import { inviteLink, type Role, type Scope, SCOPES, validName } from '@/lib/circle';
 import { createInvite, myCircle, myName, type Person, removeShare, saveName, updateShare, useMe } from '@/lib/circleApi';
@@ -43,7 +44,7 @@ export function CircleCard() {
       <Card style={{ gap: space.md }}>
         <Eyebrow>{tcircle.title}</Eyebrow>
         <Muted>{tcircle.intro}</Muted>
-        {me === null && <Muted>{tcircle.signInFirst}</Muted>}
+        {me === null && <SignInFirst text={tcircle.signInFirst} />}
       </Card>
     );
   }

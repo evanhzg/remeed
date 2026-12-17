@@ -3,9 +3,11 @@ import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { DiscussionRow } from '@/components/CircleDiscussion';
 import { ListEntryRow } from '@/components/ListEntryRow';
+import { Reorder } from '@/components/Reorder';
+import { RoutineScreen } from '@/components/Routine';
 import { Body, Button, Eyebrow, goBack, Muted, PageHeader, Row, Screen, Title, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
-import { t, tcs, tk, tl } from '@/lib/i18n';
+import { t, tcs, tk, tl, tst } from '@/lib/i18n';
 import { groupByAisle, sections, sortLists, suggest } from '@/lib/lists';
 import { useLists, useListsReady } from '@/lib/listsStore';
 import { useLiveSync } from '@/lib/liveSync';
@@ -22,6 +24,7 @@ export default function ListScreen() {
   const all = useLists((s) => s.entries);
   const history = useLists((s) => s.history[id]);
   const [typed, setTyped] = useState('');
+  const [ordering, setOrdering] = useState(false);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const { toBuy, taken } = useMemo(() => sections(all, id), [all, id]);
   const chips = suggest(history ?? [], [...toBuy, ...taken.filter((e) => !e.done)], typed);
@@ -37,12 +40,16 @@ export default function ListScreen() {
     );
   }
 
+  if (list.kind === 'workout') return <RoutineScreen list={list} />;
+
   const submit = (text: string) => {
     useLists.getState().add(list.id, text);
     setTyped('');
     input.current?.focus();
   };
   // Groceries are walked aisle by aisle; other lists keep one manual order.
+  const numbered = list.kind === 'todo' || list.kind === 'custom';
+  const canOrder = list.kind !== 'groceries' && toBuy.length > 1;
   const groups = list.kind === 'groceries' ? groupByAisle(toBuy) : [{ aisle: undefined, entries: toBuy }];
 
   return (
@@ -98,14 +105,22 @@ export default function ListScreen() {
       </View>
 
       <View testID="to-buy" style={{ gap: space.sm }}>
-        <Eyebrow>{tk.toGet}</Eyebrow>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Eyebrow>{tk.toGet}</Eyebrow>
+          {canOrder && (
+            <Button compact variant={ordering ? 'primary' : 'ghost'} icon={ordering ? 'checkmark' : 'swap-vertical'} label={ordering ? tst.reorderDone : tst.reorder} onPress={() => setOrdering(!ordering)} />
+          )}
+        </Row>
         {toBuy.length === 0 && <Muted>{taken.length ? tk.nothingLeft : tl.nothing}</Muted>}
-        {toBuy.length > 0 &&
+        {canOrder && ordering && (
+          <Reorder sections={[{ key: '', ids: toBuy.map((e) => e.id) }]} label={(x) => toBuy.find((e) => e.id === x)?.text ?? ''} noSection="" onChange={(next) => useLists.getState().arrange(list.id, next)} />
+        )}
+        {toBuy.length > 0 && !(canOrder && ordering) &&
           groups.map((g) => (
             <View key={g.aisle ?? 'all'}>
               {g.aisle && <Eyebrow>{tl.aisles[g.aisle]}</Eyebrow>}
-              {g.entries.map((e) => (
-                <ListEntryRow key={e.id} entry={e} siblings={g.entries} />
+              {g.entries.map((e, i) => (
+                <ListEntryRow key={e.id} entry={e} siblings={g.entries} n={numbered ? String(i + 1) : undefined} />
               ))}
             </View>
           ))}

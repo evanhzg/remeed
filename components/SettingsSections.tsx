@@ -1,30 +1,30 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Constants from 'expo-constants';
 import { type Href, router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Image, Platform, Pressable, View } from 'react-native';
-import { SensorCard } from '@/components/SensorCard';
 import { CircleCard } from '@/components/CircleCard';
+import { NavPicker, TopicsPicker } from '@/components/NavPicker';
+import { NAV_META } from '@/components/navMeta';
 import { ColorSwatches } from '@/components/PersonColors';
 import { PushCard } from '@/components/PushCard';
-import { WidgetCard } from '@/components/WidgetCard';
+import { SensorCard } from '@/components/SensorCard';
 import { SyncCard } from '@/components/SyncCard';
-import { NAV_META } from '@/components/navMeta';
-import { NavPicker, TopicsPicker } from '@/components/NavPicker';
-import { hiddenTabs } from '@/lib/navPrefs';
-import { useNavPrefs } from '@/lib/navPrefsStore';
-import { useSync } from '@/lib/sync';
-import { Body, Button, Card, Eyebrow, Muted, Row, Screen, usePalette, PageHeader, goBack, pressedState } from '@/components/ui';
+import { ThemePicker } from '@/components/ThemePicker';
+import { Body, Button, Card, Eyebrow, Muted, pressedState, Row, usePalette } from '@/components/ui';
+import { WidgetCard } from '@/components/WidgetCard';
+import { space } from '@/constants/theme';
 import { eraseData, exportData, isIos, pickFile, restoreData } from '@/lib/backup';
 import { LAST_EXPORT_KEY, needsBackup, parseBackup } from '@/lib/backup-format';
-import { isFr, tm, tpc, ts, tsu, tsync, ttr } from '@/lib/i18n';
+import { isFr, tmenu, tpc, ts, tsu, ttr } from '@/lib/i18n';
 import { useMyColor } from '@/lib/myColor';
-import { LANG_KEY, usePrefs, type ThemePref } from '@/lib/prefs';
-import { space } from '@/constants/theme';
+import { hiddenTabs } from '@/lib/navPrefs';
+import { useNavPrefs } from '@/lib/navPrefsStore';
+import { LANG_KEY } from '@/lib/prefs';
+import type { Section } from '@/lib/settingsMenu';
 
 const web = Platform.OS === 'web';
 
-const day = (iso: string) =>
+export const day = (iso: string) =>
   new Date(iso).toLocaleDateString(isFr ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 
 type InstallPrompt = Event & { prompt: () => Promise<unknown> };
@@ -33,18 +33,92 @@ type InstallWindow = Window & { __remeedInstall?: InstallPrompt };
 /** Full reload so every store is read again from storage. */
 const restart = () => window.location.reload();
 
-export default function Settings() {
-  const syncedAs = useSync((st) => (st.status !== 'off' ? st.email : undefined));
-  const c = usePalette();
-  const { theme, setTheme } = usePrefs();
+/** What each page of Réglages holds. */
+export const SECTION: Record<Section, () => ReactNode> = {
+  account: () => <SyncCard />,
+  sensor: () => <SensorCard />,
+  look: () => <Look />,
+  nav: () => <Navigation />,
+  push: () => <PushCard />,
+  widget: () => <WidgetCard />,
+  install: () => <Install />,
+  circle: () => (
+    <>
+      <CircleCard />
+      <MyColorCard />
+    </>
+  ),
+  data: () => <Data />,
+};
+
+function Look() {
+  const setLang = (lang: 'fr' | 'en') => void AsyncStorage.setItem(LANG_KEY, lang).then(restart);
+  return (
+    <>
+      <Card style={{ gap: space.md }}>
+        <Eyebrow>{ts.theme}</Eyebrow>
+        <ThemePicker />
+      </Card>
+      {/* Changing language needs a page reload, so it is offered on web only. */}
+      {web && (
+        <Card style={{ gap: space.md }}>
+          <Eyebrow>{ts.language}</Eyebrow>
+          <Choices
+            value={isFr ? 'fr' : 'en'}
+            options={[
+              { key: 'fr', label: 'Français' },
+              { key: 'en', label: 'English' },
+            ]}
+            onChange={setLang}
+          />
+        </Card>
+      )}
+      {web && <IconCard />}
+    </>
+  );
+}
+
+function Navigation() {
   const tabs = useNavPrefs((p) => p.tabs);
   const topics = useNavPrefs((p) => p.topics);
-  const [lastExport, setLastExport] = useState<string | null | undefined>(undefined);
-  const [error, setError] = useState('');
+  return (
+    <View style={{ gap: space.lg }} testID="nav-settings">
+      {hiddenTabs(tabs).length > 0 && (
+        <Card style={{ gap: space.sm }}>
+          <Eyebrow>{tsu.others}</Eyebrow>
+          <Muted>{tsu.othersHint}</Muted>
+          {hiddenTabs(tabs).map((id) => (
+            <Button key={id} variant="soft" icon={NAV_META[id].icon} label={NAV_META[id].label} accessibilityLabel={tsu.open(NAV_META[id].label)} onPress={() => router.push(NAV_META[id].href as Href)} />
+          ))}
+        </Card>
+      )}
+      <Card style={{ gap: space.md }}>
+        <Eyebrow>{tmenu.order}</Eyebrow>
+        <NavPicker tabs={tabs} onChange={(t) => useNavPrefs.getState().setTabs(t)} />
+      </Card>
+      <Card style={{ gap: space.md }}>
+        <Eyebrow>{tsu.settings}</Eyebrow>
+        <Muted>{tsu.settingsHint}</Muted>
+        <TopicsPicker topics={topics} onChange={(t) => useNavPrefs.getState().setTopics(t)} />
+        <Button variant="ghost" icon="options-outline" label={tsu.redo} onPress={() => router.push('/welcome' as Href)} />
+      </Card>
+    </View>
+  );
+}
 
+/** The day of the last export; undefined until read, null if never. */
+export function useLastExport() {
+  const [last, setLast] = useState<string | null | undefined>(undefined);
   useEffect(() => {
-    AsyncStorage.getItem(LAST_EXPORT_KEY).then(setLastExport);
+    AsyncStorage.getItem(LAST_EXPORT_KEY).then(setLast);
   }, []);
+  return [last, setLast] as const;
+}
+
+function Data() {
+  const c = usePalette();
+  const [lastExport, setLastExport] = useLastExport();
+  const [error, setError] = useState('');
 
   const run = (action: () => Promise<void>) => () => {
     setError('');
@@ -70,46 +144,8 @@ export default function Settings() {
     restart();
   });
 
-  const setLang = (lang: 'fr' | 'en') =>
-    run(async () => {
-      await AsyncStorage.setItem(LANG_KEY, lang);
-      restart();
-    })();
-
-  const themes: { key: ThemePref; label: string }[] = [
-    { key: 'auto', label: ts.auto },
-    { key: 'light', label: ts.light },
-    { key: 'dark', label: ts.dark },
-  ];
-
   return (
-    <Screen>
-      <PageHeader back title={ts.title} onClose={() => goBack('/')} />
-
-      <Card style={{ gap: space.md }} testID="nav-settings">
-        <Eyebrow>{tsu.settings}</Eyebrow>
-        <Muted>{tsu.settingsHint}</Muted>
-        <TopicsPicker topics={topics} onChange={(t) => useNavPrefs.getState().setTopics(t)} />
-        <NavPicker tabs={tabs} onChange={(t) => useNavPrefs.getState().setTabs(t)} />
-        {hiddenTabs(tabs).length > 0 && (
-          <View style={{ gap: space.sm }}>
-            <Eyebrow>{tsu.others}</Eyebrow>
-            <Muted>{tsu.othersHint}</Muted>
-            {hiddenTabs(tabs).map((id) => (
-              <Button key={id} variant="soft" icon={NAV_META[id].icon} label={NAV_META[id].label} accessibilityLabel={tsu.open(NAV_META[id].label)} onPress={() => router.push(NAV_META[id].href as Href)} />
-            ))}
-          </View>
-        )}
-        <Button variant="ghost" icon="options-outline" label={tsu.redo} onPress={() => router.push('/welcome' as Href)} />
-      </Card>
-
-      <SyncCard />
-      <MyColorCard />
-      <CircleCard />
-      {web && <PushCard />}
-      {web && <WidgetCard />}
-      {web && <SensorCard />}
-
+    <>
       <Card style={{ gap: space.md }}>
         <Eyebrow>{ts.backup}</Eyebrow>
         {lastExport !== undefined && (
@@ -122,39 +158,14 @@ export default function Settings() {
         {web && <Button variant="soft" icon="push-outline" label={ts.importData} onPress={doImport} />}
         {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
       </Card>
-
-      {web && <Install />}
-      {web && <IconCard />}
-
-      <Button variant="soft" icon="restaurant-outline" label={tm.title} onPress={() => router.push('/meals' as Href)} />
-
-      <Card style={{ gap: space.md }}>
-        {/* Changing language needs a page reload, so it is offered on web only. */}
-        {web && (
-          <>
-            <Eyebrow>{ts.language}</Eyebrow>
-            <Choices
-              value={isFr ? 'fr' : 'en'}
-              options={[
-                { key: 'fr', label: 'Français' },
-                { key: 'en', label: 'English' },
-              ]}
-              onChange={setLang}
-            />
-          </>
-        )}
-        <Eyebrow>{ts.theme}</Eyebrow>
-        <Choices value={theme} options={themes} onChange={setTheme} />
-      </Card>
-
-      <Card style={{ gap: space.sm }}>
-        <Eyebrow>{ts.about}</Eyebrow>
-        <Body>{ts.version(Constants.expoConfig?.version ?? '')}</Body>
-        <Muted>{syncedAs ? tsync.privacy : ts.localOnly}</Muted>
-      </Card>
-
-      {web && <Button variant="danger" icon="trash-outline" label={ts.erase} onPress={doErase} />}
-    </Screen>
+      {web && (
+        <Card style={{ gap: space.md }}>
+          <Eyebrow>{tmenu.eraseTitle}</Eyebrow>
+          <Muted>{tmenu.eraseHint}</Muted>
+          <Button variant="danger" icon="trash-outline" label={ts.erase} onPress={doErase} />
+        </Card>
+      )}
+    </>
   );
 }
 
@@ -175,6 +186,9 @@ function Choices<K extends string>({ value, options, onChange }: { value: K; opt
   );
 }
 
+/** Running from the home screen already. */
+export const installed = () => web && (window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true);
+
 function Install() {
   const [prompt, setPrompt] = useState(() => (window as InstallWindow).__remeedInstall);
 
@@ -183,10 +197,6 @@ function Install() {
     window.addEventListener('remeed-installable', onReady);
     return () => window.removeEventListener('remeed-installable', onReady);
   }, []);
-
-  const standalone =
-    window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
-  if (standalone) return null;
 
   const install = async () => {
     await prompt?.prompt();

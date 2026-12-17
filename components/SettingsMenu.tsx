@@ -1,0 +1,116 @@
+import Constants from 'expo-constants';
+import { type Href, router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Platform, Pressable, View } from 'react-native';
+import { NAV_META } from '@/components/navMeta';
+import { day, installed, useLastExport } from '@/components/SettingsSections';
+import { Body, Card, Eyebrow, Icon, type IconName, Mono, Muted, Row, useIsDesktop, usePalette } from '@/components/ui';
+import { font, radius, size, space } from '@/constants/theme';
+import { needsBackup } from '@/lib/backup-format';
+import { useCgm } from '@/lib/cgmStore';
+import { useDiabetes } from '@/lib/diabetesStore';
+import { isFr, tmenu, ts, tsen, tsync } from '@/lib/i18n';
+import { useMyColor } from '@/lib/myColor';
+import { useNavPrefs } from '@/lib/navPrefsStore';
+import { usePrefs } from '@/lib/prefs';
+import { isSubscribed } from '@/lib/push';
+import { hrefOf, MENU, type RowKey } from '@/lib/settingsMenu';
+import { useSync } from '@/lib/sync';
+import { usePump } from '@/lib/usePump';
+
+const web = Platform.OS === 'web';
+const ICONS: Record<RowKey, IconName> = {
+  account: 'person-circle-outline', diabetes: 'water-outline', sensor: 'pulse-outline', meals: 'restaurant-outline', look: 'contrast-outline', nav: 'apps-outline', push: 'notifications-outline',
+  widget: 'phone-portrait-outline', install: 'download-outline', circle: 'people-outline', data: 'archive-outline',
+};
+
+type Value = { text: string; warn?: boolean };
+
+/** What each row says of its page, so that most answers need no tap. */
+function useValues(): Partial<Record<RowKey, Value>> {
+  const unit = useDiabetes((s) => s.settings.unit);
+  const pump = usePump();
+  const sensor = useCgm((s) => s.status);
+  const theme = usePrefs((s) => s.theme);
+  const tabs = useNavPrefs((s) => s.tabs);
+  const [push, setPush] = useState<boolean | undefined>(undefined);
+  const [last] = useLastExport();
+  useEffect(() => {
+    isSubscribed().then(setPush, () => setPush(false));
+  }, []);
+  return {
+    diabetes: { text: `${unit} · ${pump ? tmenu.pump : tmenu.pens}` },
+    sensor: sensor?.status === 'connected' ? { text: tsen.names[sensor.provider ?? 'carelink'] } : sensor ? { text: tmenu.toFix, warn: true } : { text: tmenu.notConnected },
+    look: { text: `${{ auto: ts.auto, light: ts.light, dark: ts.dark }[theme]} · ${isFr ? 'Français' : 'English'}` },
+    nav: { text: tabs.map((id) => NAV_META[id].label).join(', ') },
+    push: push === undefined ? undefined : { text: push ? tmenu.on : tmenu.off },
+    data: last === undefined ? undefined : { text: last ? day(last) : tmenu.neverSaved, warn: needsBackup(last, Date.now()) },
+  };
+}
+
+/** Réglages at a glance: the account, then every page by group, with what it is set to. `current`: the one shown beside (wide screens). */
+export function SettingsMenu({ current }: { current?: RowKey }) {
+  const c = usePalette();
+  const desk = useIsDesktop();
+  const values = useValues();
+  const color = useMyColor((s) => s.color);
+  const { status, email } = useSync();
+  const signedIn = status !== 'off' && !!email;
+  // Beside its page, a row swaps the page; alone, it opens it.
+  const open = (k: RowKey) => (desk && hrefOf(k).startsWith('/settings/') ? router.replace(hrefOf(k) as Href) : router.push(hrefOf(k) as Href));
+  const shown = (k: RowKey) => (k === 'install' ? web && !installed() : k === 'push' || k === 'widget' || k === 'sensor' ? web : true);
+
+  return (
+    <View testID="settings-menu" style={{ gap: space.md }}>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`${tmenu.rows.account}, ${signedIn ? email : tmenu.signedOut}`}
+        aria-current={current === 'account' ? 'page' : undefined}
+        onPress={() => open('account')}>
+        {({ pressed }) => (
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, backgroundColor: pressed || current === 'account' ? c.accentSoft : c.surface }}>
+            <View style={{ width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: color && signedIn ? c.goal[color as keyof typeof c.goal] : c.accent }}>
+              {signedIn ? <Body style={{ color: c.onAccent, fontFamily: font.textMedium, fontSize: 18 }}>{email!.charAt(0).toUpperCase()}</Body> : <Icon name="person-outline" size={22} color={c.onAccent} />}
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Body numberOfLines={1} style={{ fontFamily: font.textMedium }}>{signedIn ? email : tmenu.signIn}</Body>
+              <Muted numberOfLines={2} style={{ fontSize: 13, color: status === 'error' ? c.danger : c.muted }}>
+                {!signedIn ? tmenu.signedOut : status === 'error' ? tmenu.syncError : status === 'syncing' ? tmenu.syncing : tmenu.sync}
+              </Muted>
+            </View>
+            <Icon name="chevron-forward" size={18} color={c.muted} />
+          </Card>
+        )}
+      </Pressable>
+
+      {MENU.map((g) => (
+        <View key={g.key} style={{ gap: 6 }}>
+          <Eyebrow>{tmenu.groups[g.key]}</Eyebrow>
+          <Card style={{ padding: 0, overflow: 'hidden' }}>
+            {g.rows.filter(shown).map((k, i) => {
+              const v = values[k];
+              return (
+                <Pressable
+                  key={k}
+                  accessibilityRole="link"
+                  accessibilityLabel={v ? `${tmenu.rows[k]}, ${v.text}` : tmenu.rows[k]}
+                  aria-current={current === k ? 'page' : undefined}
+                  onPress={() => open(k)}
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: size.tap + 2, paddingHorizontal: space.md, borderTopWidth: i ? 1 : 0, borderTopColor: c.line, backgroundColor: pressed || current === k ? c.accentSoft : 'transparent' })}>
+                  <Icon name={ICONS[k]} size={20} color={c.accentText} />
+                  <Body numberOfLines={1} style={{ flexShrink: 0 }}>{tmenu.rows[k]}</Body>
+                  <Row style={{ flex: 1, justifyContent: 'flex-end', gap: 6 }}>
+                    {k === 'circle' && color ? <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: c.goal[color as keyof typeof c.goal] }} /> : null}
+                    {v ? <Mono numberOfLines={1} style={{ flexShrink: 1, color: v.warn ? c.warn : c.muted, fontSize: 12 }}>{v.text}</Mono> : null}
+                  </Row>
+                  <Icon name="chevron-forward" size={16} color={c.muted} />
+                </Pressable>
+              );
+            })}
+          </Card>
+        </View>
+      ))}
+      <Muted testID="settings-about" style={{ fontSize: 12, textAlign: 'center' }}>{`${ts.version(Constants.expoConfig?.version ?? '')} · ${signedIn ? tsync.privacy : ts.localOnly}`}</Muted>
+    </View>
+  );
+}

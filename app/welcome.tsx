@@ -7,29 +7,30 @@ import { rangeColor } from '@/components/diabetes';
 import { useReducedMotion } from '@/components/Gummy';
 import { BarPreview, NavPicker, TopicsPicker } from '@/components/NavPicker';
 import { Stage3D } from '@/components/Stage3D';
+import { ThemePicker } from '@/components/ThemePicker';
 import { Body, Button, Display, IconButton, Muted, RangeBadge, Row, Title, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { dismissBoot } from '@/lib/boot';
 import { classify, formatGlucose } from '@/lib/diabetes';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { useGoals } from '@/lib/goalsStore';
-import { num, tsu, ttr } from '@/lib/i18n';
+import { num, tmenu, tsu, ttr } from '@/lib/i18n';
 import { suggestTabs } from '@/lib/navPrefs';
 import { useNavPrefs } from '@/lib/navPrefsStore';
 import type { SceneId } from '@/lib/scene3d';
 import { useStore } from '@/lib/store';
 
-const STEPS = ['hello', 'glucose', 'stock', 'reminders', 'circle', 'topics', 'bar', 'done'] as const;
+const STEPS = ['hello', 'look', 'glucose', 'stock', 'reminders', 'circle', 'topics', 'bar', 'done'] as const;
 type Step = (typeof STEPS)[number];
-const SCENE: Record<Step, SceneId> = { hello: 'tablet', glucose: 'drop', stock: 'blister', reminders: 'bell', circle: 'circle', topics: 'tablet', bar: 'tablet', done: 'party' };
+const SCENE: Record<Step, SceneId> = { hello: 'tablet', look: 'tablet', glucose: 'drop', stock: 'blister', reminders: 'bell', circle: 'circle', topics: 'tablet', bar: 'tablet', done: 'party' };
 
 const BLISTER = 8;
 const LOW = 2;
 const PEOPLE = 4;
 
 /**
- * The first start: what remeed does, with things to play with (nothing is
- * saved), then what matters and what goes on the bar. "Passer" leaves at any
+ * The first start: light or dark (kept at once), what remeed does, with things
+ * to play with (nothing is saved), then what matters and what goes on the bar. "Passer" leaves at any
  * time and changes nothing. Shown once, and from Réglages whenever wanted.
  */
 export default function Welcome() {
@@ -74,6 +75,7 @@ export default function Welcome() {
   const range = classify(glucose, settings);
   const play: Partial<Record<Step, ReactNode>> = {
     hello: <Muted>{ttr.touch}</Muted>,
+    look: <ThemePicker />,
     glucose: (
       <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
         <Row>
@@ -114,6 +116,7 @@ export default function Welcome() {
   };
   const text: Record<Step, [title: string, body: string]> = {
     ...ttr.story,
+    look: [tmenu.lookTitle, tmenu.lookBody],
     topics: [tsu.prioritiesTitle, tsu.prioritiesHint],
     bar: [tsu.navTitle, tsu.navHint],
     done: [tsu.doneTitle, tsu.doneHint],

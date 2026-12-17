@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { CarelinkBody } from '@/components/CarelinkCard';
 import { Chip, useNow } from '@/components/diabetes';
 import { Body, Button, Card, Eyebrow, Field, Mono, Muted, Row, usePalette } from '@/components/ui';
+import { SignInFirst } from '@/components/SignInFirst';
 import { space } from '@/constants/theme';
 import { useCgm } from '@/lib/cgmStore';
 import { formatGlucose } from '@/lib/diabetes';
@@ -29,7 +30,7 @@ export function SensorCard() {
       <Eyebrow>{tsen.title}</Eyebrow>
       {!linked && <Muted>{tsen.intro}</Muted>}
       {!signedIn ? (
-        <Muted>{tsen.signInFirst}</Muted>
+        <SignInFirst text={tsen.signInFirst} />
       ) : (
         <>
           {linked ? (

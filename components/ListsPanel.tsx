@@ -2,13 +2,16 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Body, Button, Card, Empty, Field, Mono, Row, SaveBar, usePalette, type IconName } from '@/components/ui';
+import { Body, Button, Card, Empty, Field, FieldLabel, Mono, Row, SaveBar, usePalette, type IconName } from '@/components/ui';
 import { radius, size, space } from '@/constants/theme';
-import { t, tcs, tl, tm } from '@/lib/i18n';
-import { type List, type ListKind, sortLists, splitEntries } from '@/lib/lists';
+import { TEMPLATES } from '@/lib/exercises';
+import { isFr, t, tcs, tl, tm, two } from '@/lib/i18n';
+import { type List, type ListItem, type ListKind, sortLists, splitEntries } from '@/lib/lists';
 import { useLists, useListsReady } from '@/lib/listsStore';
+import { blocksOf, buildPlan, estimateSec, exercisesOf, sessionsOf } from '@/lib/workout';
+import { dayText } from '@/lib/workoutText';
 
-export const LIST_ICONS: Record<ListKind, IconName> = { groceries: 'cart-outline', pharmacy: 'medkit-outline', todo: 'checkbox-outline', custom: 'list-outline' };
+export const LIST_ICONS: Record<ListKind, IconName> = { groceries: 'cart-outline', pharmacy: 'medkit-outline', todo: 'checkbox-outline', custom: 'list-outline', workout: 'barbell-outline' };
 
 /** Plan → Listes: one card per list. */
 export function ListsPanel() {
@@ -17,11 +20,16 @@ export function ListsPanel() {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [kind, setKind] = useState<ListKind>('groceries');
+  // Workouts: a ready-made routine to start from, '' = blank.
+  const [template, setTemplate] = useState('full');
   if (!ready) return null;
+  const model = kind === 'workout' ? TEMPLATES.find((x) => x.id === template) : undefined;
+  // A routine started from a model is named after it unless told otherwise.
+  const title = name.trim() || (model ? (isFr ? model.fr : model.en) : '');
 
   const create = () => {
-    if (!name.trim()) return;
-    const id = useLists.getState().addList(name, kind);
+    if (!title) return;
+    const id = kind === 'workout' ? useLists.getState().addRoutine(title, template || undefined) : useLists.getState().addList(title, kind);
     setAdding(false);
     setName('');
     router.push(`/lists/${id}`);
@@ -36,16 +44,26 @@ export function ListsPanel() {
       {adding ? (
         <Card style={{ gap: space.md }}>
           <Row>
-            <Field label={tl.listName} value={name} onChangeText={setName} onSubmitEditing={create} autoFocus />
+            <Field label={tl.listName} value={name} onChangeText={setName} onSubmitEditing={create} autoFocus placeholder={model ? title : undefined} />
           </Row>
           <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-            {(['groceries', 'pharmacy', 'todo', 'custom'] as const).map((k) => (
-              <Button key={k} compact variant={k === kind ? 'primary' : 'soft'} icon={LIST_ICONS[k]} label={k === 'pharmacy' ? tcs.pharmacy : tl.kinds[k]} aria-pressed={k === kind} onPress={() => setKind(k)} />
+            {(['groceries', 'pharmacy', 'todo', 'workout', 'custom'] as const).map((k) => (
+              <Button key={k} compact variant={k === kind ? 'primary' : 'soft'} icon={LIST_ICONS[k]} label={k === 'pharmacy' ? tcs.pharmacy : k === 'workout' ? two.kind : tl.kinds[k]} aria-pressed={k === kind} onPress={() => setKind(k)} />
             ))}
           </Row>
+          {kind === 'workout' && (
+            <View style={{ gap: space.sm }}>
+              <FieldLabel>{two.startFrom}</FieldLabel>
+              <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+                {[...TEMPLATES, { id: '', fr: two.blank, en: two.blank }].map((m) => (
+                  <Button key={m.id} compact variant={m.id === template ? 'primary' : 'soft'} label={isFr ? m.fr : m.en} aria-pressed={m.id === template} onPress={() => setTemplate(m.id)} />
+                ))}
+              </Row>
+            </View>
+          )}
           <Row style={{ justifyContent: 'flex-end' }}>
             <Button compact variant="ghost" label={tm.cancel} onPress={() => setAdding(false)} />
-            <Button compact icon="checkmark" label={tl.create} disabled={!name.trim()} onPress={create} />
+            <Button compact icon="checkmark" label={tl.create} disabled={!title} onPress={create} />
           </Row>
         </Card>
       ) : (
@@ -53,6 +71,13 @@ export function ListsPanel() {
       )}
     </View>
   );
+}
+
+/** "6 exercices · environ 35 min · dernière : lundi". */
+function routineFacts(list: List, entries: ListItem[]): string {
+  const items = exercisesOf(entries, list.id);
+  const last = sessionsOf(entries, list.id)[0];
+  return [two.facts(items.length, Math.max(1, Math.round(estimateSec(buildPlan(blocksOf(list.chapters, items))) / 60))), last ? two.lastDone(dayText(last.session.startedAt)) : ''].filter(Boolean).join(' · ');
 }
 
 function ListCard({ list }: { list: List }) {
@@ -83,8 +108,8 @@ function ListCard({ list }: { list: List }) {
             <Body style={{ fontSize: 17 }} numberOfLines={1}>
               {list.name}
             </Body>
-            <Mono style={{ color: c.muted, fontSize: 12 }}>{total ? `${tl.left(open.length)} · ${tl.progress(done.length, total)}` : tl.empty}</Mono>
-            {total > 0 && (
+            <Mono style={{ color: c.muted, fontSize: 12 }}>{list.kind === 'workout' ? routineFacts(list, entries) : total ? `${tl.left(open.length)} · ${tl.progress(done.length, total)}` : tl.empty}</Mono>
+            {total > 0 && list.kind !== 'workout' && (
               <View style={{ height: 4, borderRadius: radius.pill, backgroundColor: c.bgMuted, overflow: 'hidden' }}>
                 <View style={{ height: 4, width: `${(done.length / total) * 100}%`, backgroundColor: c.success }} />
               </View>

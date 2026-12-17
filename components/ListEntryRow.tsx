@@ -3,15 +3,18 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { SwapSheet, SwapText, useSwapTint } from '@/components/ListSwap';
+import { Sheet } from '@/components/GoalsBits';
+import { StepperField } from '@/components/StepperField';
 import { Body, Button, Field, Icon, Mono, pressedState, Row, SaveBar, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { radius, size, space } from '@/constants/theme';
-import { num, t, th, tk, tl } from '@/lib/i18n';
+import { num, t, th, tk, tl, tst } from '@/lib/i18n';
 import type { Item } from '@/lib/predict';
 import { type ListItem, qtyLabel, restockBoxes, restockQty, type Swap, swapOf } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
+import { qtyInc } from '@/lib/steps';
 import { useStore } from '@/lib/store';
 
-type Props = { entry: ListItem; siblings?: ListItem[] };
+type Props = { entry: ListItem; siblings?: ListItem[]; /** Its number, in a list with an order of its own. */ n?: string };
 
 const haptic = () => {
   if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -24,7 +27,7 @@ const holdable = Platform.OS === 'web' ? ({ userSelect: 'none', WebkitTouchCallo
  * To buy: the left side edits, the house marks it "à la maison", the right side
  * takes it (hold for "taken, but…"). Taken: a tap puts it back.
  */
-export function ListEntryRow({ entry, siblings }: Props) {
+export function ListEntryRow({ entry, siblings, n }: Props) {
   const c = usePalette();
   const tint = useSwapTint();
   const [editing, setEditing] = useState(false);
@@ -86,6 +89,7 @@ export function ListEntryRow({ entry, siblings }: Props) {
             aria-expanded={editing}
             onPress={() => setEditing(!editing)}
             style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm }}>
+            {n ? <Mono style={{ color: c.muted, fontSize: 13 }}>{n}</Mono> : null}
             {label}
             {amount}
           </Pressable>
@@ -168,12 +172,13 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
   const at = siblings?.findIndex((e) => e.id === entry.id) ?? -1;
 
   return (
-    <View style={{ gap: space.sm, paddingBottom: space.md }}>
+    <Sheet open title={entry.text} onClose={() => leave(close)} testID="entry-sheet">
+    <View style={{ gap: space.md }}>
       <Row>
         <Field label={tl.text} value={text} onChangeText={setText} onSubmitEditing={save} />
       </Row>
       <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-        <Field label={tl.qty} value={qty} onChangeText={setQty} keyboardType="decimal-pad" inputMode="decimal" />
+        <StepperField label={tl.qty} name={tl.qty} value={parseFloat(qty.replace(',', '.')) || undefined} onChange={(v) => setQty(v ? num(v) : '')} inc={(v) => qtyInc(v, unit)} empty={unit ? 0 : 1} />
         <Field label={tl.unit} value={unit} onChangeText={setUnit} />
       </Row>
       <Row>
@@ -193,6 +198,16 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
       </Row>
       <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
         <Button compact variant="danger" icon="trash-outline" label={t.delete} onPress={() => useLists.getState().removeEntry(entry.id)} />
+        <Button
+          compact
+          variant="soft"
+          icon="copy-outline"
+          label={tst.duplicate}
+          onPress={() => {
+            useLists.getState().duplicateEntry(entry.id);
+            leave(close);
+          }}
+        />
         {siblings && siblings.length > 1 && (
           <>
             <Button compact variant="ghost" icon="arrow-up" accessibilityLabel={tl.up} disabled={at <= 0} onPress={() => move(-1)} />
@@ -200,8 +215,9 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
           </>
         )}
       </Row>
-      <SaveBar inline icon="checkmark" onSave={save} disabled={!dirty || !text.trim()} onCancel={() => leave(close)} />
-      {dialog}
+      <SaveBar inline icon="checkmark" onSave={save} disabled={!dirty || !text.trim()} />
     </View>
+    {dialog}
+    </Sheet>
   );
 }

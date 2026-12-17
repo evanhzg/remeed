@@ -94,3 +94,28 @@ test('a list entry editor opens with Save greyed', async ({ page }) => {
   await field(page, 'Article').fill('lait demi-écrémé');
   await expect(save(page)).toBeEnabled();
 });
+
+test('editing a step, a goal or a list entry: Save is in view without scrolling', async ({ page }) => {
+  // A short screen, where the forms are longer than the sheet.
+  await page.setViewportSize({ width: 375, height: 560 });
+  await page.goto('plan?tab=goals');
+  await button(page, 'Nouvel objectif').tap();
+  await field(page, 'Titre').fill('Courir');
+  await button(page, 'Créer').tap();
+  await field(page, 'Étapes, une par ligne').fill('Sortie longue');
+  await button(page, 'Ajouter (1)').tap();
+  await button(page, 'Détails de Sortie longue').tap();
+  await expect(save(page)).toBeInViewport({ ratio: 1 });
+  await page.getByTestId('step-sheet').getByRole('button', { name: 'Fermer' }).tap();
+  await button(page, 'Options de Courir').tap();
+  await expect(save(page)).toBeInViewport({ ratio: 1 });
+
+  await page.goto('plan?tab=lists');
+  await button(page, 'Nouvelle liste').tap();
+  await field(page, 'Nom de la liste').fill('Marché');
+  await button(page, 'Créer').tap();
+  await field(page, 'Ajouter un article').fill('lait');
+  await field(page, 'Ajouter un article').press('Enter');
+  await button(page, /^Modifier lait/).tap();
+  await expect(save(page)).toBeInViewport({ ratio: 1 });
+});

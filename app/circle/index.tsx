@@ -20,7 +20,7 @@ export default function Circles() {
       {me === null && (
         <Card style={{ gap: space.md }}>
           <Muted>{tcircle.signInFirst}</Muted>
-          <Button variant="soft" icon="settings-outline" label={ts.title} onPress={() => router.push('/settings' as Href)} />
+          <Button variant="soft" icon="settings-outline" label={ts.title} onPress={() => router.push('/settings/circle' as Href)} />
         </Card>
       )}
       {me && <Lists me={me.id} />}
@@ -100,7 +100,7 @@ function Lists({ me }: { me: string }) {
             {p.name || tcircle.someone} <Muted>— {p.scopes.map((s) => tcircle.scopeShort[s]).join(' · ')}, {tcircle.roleOf(p.role)}</Muted>
           </Body>
         ))}
-        <Button variant="soft" icon="settings-outline" label={tcircle.manage} onPress={() => router.push('/settings' as Href)} />
+        <Button variant="soft" icon="settings-outline" label={tcircle.manage} onPress={() => router.push('/settings/circle' as Href)} />
       </Card>
     </>
   );

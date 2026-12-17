@@ -46,6 +46,14 @@ function chime(at: number) {
   });
 }
 
+/** One short chime: a rest or a timed exercise that ends. No banner: the screen says it. */
+export function beep(): void {
+  if (!isWeb) return;
+  unlockAudio();
+  chime((ctx?.currentTime ?? 0) + 0.02);
+  navigator.vibrate?.(200);
+}
+
 type Ringing = { key: string; title: string } | null;
 /** What rings now, for the Stop banner. */
 export const useAlarm = create<{ ringing: Ringing }>(() => ({ ringing: null }));

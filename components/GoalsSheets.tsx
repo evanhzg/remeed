@@ -2,13 +2,15 @@ import { useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 import { fmtDay, Label, PriorityPicker, Segments, Sheet } from '@/components/GoalsBits';
 import { DateField } from '@/components/Reminders';
+import { StepperField } from '@/components/StepperField';
 import { Body, Button, Field, Icon, Mono, Muted, Row, SaveBar, usePalette } from '@/components/ui';
 import { radius, size, space } from '@/constants/theme';
-import { num, tg, tgc, tgd, tgt } from '@/lib/i18n';
-import { durationText, parseDuration } from '@/lib/timers';
+import { num, tg, tgc, tgd, tgt, tst } from '@/lib/i18n';
+import { amountInc, secInc, targetInc } from '@/lib/steps';
+import { durationText, formatClock, MAX_TIMER_SEC, parseDuration } from '@/lib/timers';
 import {
   chapterList, clearOtherKinds, cleanChapter, isDay, isStepDone, kindDefaults, localDay, MAX_CHAPTER, MAX_STOPS, MIN_STOPS, parseAmount, parseStops, postponeDay, type PostponeChoice, type Priority,
-  type Step, type StepKind, STEP_KINDS,
+  type Step, type StepKind, STEP_KINDS, stepsOf,
 } from '@/lib/goals';
 import { useGoals } from '@/lib/goalsStore';
 
@@ -106,7 +108,7 @@ const formOf = (s: Step): Form => ({
   duration: durationText(s.durationSec ?? 300),
 });
 
-/** Everything about a step: edit, reorder, postpone, delete (second tap). */
+/** Everything about a step: edit, repeat, reorder among `siblings`, postpone, delete (second tap). */
 export function StepSheet({ step, siblings, open, onClose, onPostpone }: { step: Step; siblings: Step[]; open: boolean; onClose: () => void; onPostpone: () => void }) {
   return (
     <Sheet open={open} title={step.title} onClose={onClose} testID="step-sheet">
@@ -121,6 +123,8 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
   const [f, setF] = useState<Form>(() => formOf(step));
   const [armed, setArmed] = useState(false);
   const chapters = useGoals((g) => g.goals.find((x) => x.id === step.goalId)?.chapters);
+  const all = useGoals((g) => g.steps);
+  const names = chapterList(chapters, stepsOf(all, step.goalId)).map((x) => x.name);
   const set = <K extends keyof Form>(k: K) => (v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   const stops = parseStops(f.stops);
   const target = parseAmount(f.target);
@@ -180,16 +184,14 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
       )}
       {f.kind === 'timer' && (
         <View style={{ gap: 6 }}>
-          <Row>
-            <Field label={tgt.duration} value={f.duration} onChangeText={set('duration')} />
-          </Row>
-          <Muted style={{ fontSize: 13, color: duration ? c.muted : c.warn }}>{tgt.durationHint}</Muted>
+          <StepperField label={tgt.duration} name={tgt.duration} value={duration} onChange={(v) => set('duration')(durationText(v))} inc={secInc} min={5} max={MAX_TIMER_SEC} format={formatClock} parse={parseDuration} />
+          <Muted style={{ fontSize: 13 }}>{tgt.durationHint}</Muted>
         </View>
       )}
       {needsTarget && (
         <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <Field label={tg.value} value={f.value} onChangeText={set('value')} keyboardType="decimal-pad" inputMode="decimal" style={{ minWidth: 0 }} />
-          <Field label={tg.target} value={f.target} onChangeText={set('target')} keyboardType="decimal-pad" inputMode="decimal" style={{ minWidth: 0 }} />
+          <StepperField label={tg.value} name={tg.value} value={parseAmount(f.value) ?? 0} onChange={(v) => set('value')(num(v))} inc={f.kind === 'counter' ? 1 : amountInc(target ?? 0, f.unit)} />
+          <StepperField label={tg.target} name={tg.target} value={target} onChange={(v) => set('target')(num(v))} inc={targetInc} />
           {f.kind === 'number' && <Field label={tg.unit} value={f.unit} onChangeText={set('unit')} placeholder="km" />}
         </Row>
       )}
@@ -224,14 +226,23 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
 
       <PriorityPicker value={f.priority} onChange={set('priority')} />
 
-      <ChapterField value={f.chapter} onChange={set('chapter')} existing={chapterList(chapters, siblings).map((x) => x.name)} />
+      <ChapterField value={f.chapter} onChange={set('chapter')} existing={names} />
 
       {siblings.length > 1 && (
         <Row style={{ gap: space.sm }}>
-          <Button compact variant="soft" icon="arrow-up" label={tg.up} disabled={at <= 0} onPress={() => moveStep(step.id, -1)} />
-          <Button compact variant="soft" icon="arrow-down" label={tg.down} disabled={at >= siblings.length - 1} onPress={() => moveStep(step.id, 1)} />
+          <Button compact variant="soft" icon="arrow-up" label={tg.up} disabled={at <= 0} onPress={() => moveStep(step.id, -1, siblings)} />
+          <Button compact variant="soft" icon="arrow-down" label={tg.down} disabled={at >= siblings.length - 1} onPress={() => moveStep(step.id, 1, siblings)} />
         </Row>
       )}
+
+      <Repeat
+        chapter={step.chapter}
+        chapters={names}
+        onGo={(to) => {
+          onClose();
+          useGoals.getState().duplicateStep(step.id, to);
+        }}
+      />
 
       <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm }}>
         <Button
@@ -251,13 +262,47 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
   );
 }
 
-/** The step's chapter, from a dropdown of the goal's chapters, "No chapter" and "New chapter…". */
-export function ChapterField({ value, onChange, existing }: { value: string; onChange: (v: string) => void; existing: string[] }) {
+/** "Dupliquer": right below, in one chapter, or in every other one, such as three glasses of water in each. */
+export function Repeat({ chapter, chapters, onGo }: { chapter?: string; chapters: string[]; onGo: (to: 'here' | string[]) => void }) {
+  const c = usePalette();
+  const [open, setOpen] = useState(false);
+  const others = chapters.filter((x) => x !== chapter);
+  return (
+    <View style={{ gap: space.sm }}>
+      <Button
+        compact
+        variant="soft"
+        icon="copy-outline"
+        label={others.length ? tst.duplicateTo : tst.duplicate}
+        aria-expanded={others.length ? open : undefined}
+        onPress={() => (others.length ? setOpen(!open) : onGo('here'))}
+        style={{ alignSelf: 'flex-start' }}
+      />
+      {open && (
+        <View style={{ borderWidth: 1, borderRadius: radius.md, borderColor: c.line, overflow: 'hidden' }}>
+          <Choice label={tst.here} onPress={() => onGo('here')} />
+          {others.length > 1 && <Choice label={tst.everyOther(others.length)} onPress={() => onGo(others)} />}
+          {others.map((name, i) => (
+            <Choice key={name} label={tst.inChapter(name)} onPress={() => onGo([name])} last={i === others.length - 1} />
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** The value of ChapterField that stands for every chapter; no chapter can be called that (names are one line). */
+export const ALL_CHAPTERS = '\n*';
+
+/** The step's chapter, from a dropdown of the goal's chapters, "No chapter" and "New chapter…". `every`: also "Every chapter". */
+export function ChapterField({ value, onChange, existing, every }: { value: string; onChange: (v: string) => void; existing: string[]; every?: boolean }) {
   const c = usePalette();
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState('');
-  const names = value && !existing.includes(value) ? [...existing, value] : existing;
+  const all = every && existing.length > 1 ? [ALL_CHAPTERS] : [];
+  const names = [...all, ...(value && value !== ALL_CHAPTERS && !existing.includes(value) ? [...existing, value] : existing)];
+  const nameOf = (v: string) => (v === ALL_CHAPTERS ? tst.allChapters(existing.length) : v || tgc.noChapter);
   const pick = (name: string) => {
     onChange(name);
     setOpen(false);
@@ -274,13 +319,13 @@ export function ChapterField({ value, onChange, existing }: { value: string; onC
       <Label>{tgd.dropdown}</Label>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={tgd.chosen(value || tgc.noChapter)}
+        accessibilityLabel={tgd.chosen(nameOf(value))}
         accessibilityState={{ expanded: open }}
         aria-haspopup="listbox"
         aria-expanded={open}
         onPress={() => setOpen(!open)}
         style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: size.tap, paddingHorizontal: space.md, borderWidth: 1, borderRadius: radius.md, borderColor: c.lineDefault, backgroundColor: c.surface }}>
-        <Body style={{ flex: 1, color: value ? c.ink : c.muted }}>{value || tgc.noChapter}</Body>
+        <Body style={{ flex: 1, color: value ? c.ink : c.muted }}>{nameOf(value)}</Body>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={c.muted} />
       </Pressable>
       {open && (
@@ -291,10 +336,10 @@ export function ChapterField({ value, onChange, existing }: { value: string; onC
               accessibilityRole="radio"
               accessibilityState={{ checked: name === value }}
               aria-checked={name === value}
-              accessibilityLabel={name || tgc.noChapter}
+              accessibilityLabel={nameOf(name)}
               onPress={() => pick(name)}
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: size.tap, paddingHorizontal: space.md, borderBottomWidth: 1, borderBottomColor: c.line, backgroundColor: pressed ? c.bgMuted : 'transparent' })}>
-              <Body style={{ flex: 1, color: name ? c.ink : c.muted }}>{name || tgc.noChapter}</Body>
+              <Body style={{ flex: 1, color: name ? c.ink : c.muted }}>{nameOf(name)}</Body>
               {name === value && <Icon name="checkmark" size={18} color={c.accent} />}
             </Pressable>
           ))}

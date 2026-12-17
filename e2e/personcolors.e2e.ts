@@ -19,7 +19,7 @@ const seed = (shared: boolean) => {
 };
 
 test('my colour is picked in Réglages and kept on this device', async ({ page }) => {
-  await page.goto('settings');
+  await page.goto('settings/circle');
   const card = page.getByTestId('my-color');
   await expect(card).toContainText('Ma couleur');
   await card.getByRole('radio', { name: 'Argile' }).tap();

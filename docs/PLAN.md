@@ -146,6 +146,19 @@ A sober **Objectifs** view in Plan, next to Rappels and Listes: goals broken int
   - the records stores `goal` and `step`, private in v1, with sharing to the circle and a chat thread later;
   - the sync guard is extended so older app versions can't delete them.
 
+## 5c. Order, repeats and workouts (shipped)
+
+- **Numbers are stepped:** − and + everywhere an amount is typed (hold to go faster, tap the value to type it).
+- **Order:** chapters and steps are numbered (1, 1.1, 1.2…) and "Réorganiser" moves them by handle or arrows; a chapter moves with its content.
+- **Repeats:** a step can be added to every chapter at once, or copied to chosen ones; chapters, list entries, blocks and routines can be duplicated.
+- **Workouts:** a list of kind Sport (`workout`) is a routine: blocks (with rounds) of exercises (sets × repetitions, time or distance, weight, rest). It has a catalogue and models, planned week days shown on Today (no notification), a player with rest timer and sound, and a history with records. Routines reuse the `list` and `listItem` records, so they sync and are shared (read only) like lists. The workout under way stays on the device.
+
+## 5d. Settings and theme (shipped)
+
+- **Réglages** is a menu that fits the screen (`lib/settingsMenu.ts`); each row says what it is set to and opens its page, `/settings/<section>`. On wide screens the menu stays beside the page.
+- **Theme:** light by default, chosen in the welcome screens or in Apparence; Auto follows the phone.
+- **Save** stays at the bottom of every edit sheet (`SaveBar inline` inside `Sheet`).
+
 ## 6. Risks and limits to know now
 - **iOS for free:** native widgets mean re-signing every 7 days. The Scriptable + PWA route is the zero-cost path.
 - **Proton:** no true 2-way sync until Proton offers an API.

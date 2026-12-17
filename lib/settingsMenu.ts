@@ -1,0 +1,19 @@
+// Réglages as a short menu: which page is where. Pure data; the pages are in
+// components/SettingsSections.tsx.
+
+export const SECTIONS = ['account', 'sensor', 'look', 'nav', 'push', 'widget', 'install', 'circle', 'data'] as const;
+export type Section = (typeof SECTIONS)[number];
+export const isSection = (s: string | undefined): s is Section => (SECTIONS as readonly string[]).includes(s ?? '');
+
+/** The rows that open a screen of their own, outside Réglages. */
+export const ELSEWHERE = { diabetes: '/diabetes-settings', meals: '/meals' } as const;
+export type RowKey = Section | keyof typeof ELSEWHERE;
+
+/** The account comes before the groups, on its own. */
+export const MENU: { key: 'health' | 'app' | 'people'; rows: RowKey[] }[] = [
+  { key: 'health', rows: ['diabetes', 'sensor', 'meals'] },
+  { key: 'app', rows: ['look', 'nav', 'push', 'widget', 'install'] },
+  { key: 'people', rows: ['circle', 'data'] },
+];
+
+export const hrefOf = (k: RowKey): string => (k in ELSEWHERE ? ELSEWHERE[k as keyof typeof ELSEWHERE] : `/settings/${k}`);

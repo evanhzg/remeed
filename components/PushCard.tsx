@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button, Card, Eyebrow, Muted, Row, usePalette } from '@/components/ui';
+import { SignInFirst } from '@/components/SignInFirst';
 import { space } from '@/constants/theme';
 import { tpush } from '@/lib/i18n';
 import { disablePush, enablePush, isSubscribed, pushSupport, testPush } from '@/lib/push';
@@ -33,7 +34,7 @@ export function PushCard() {
   let body;
   if (support === 'install') body = <Muted>{tpush.install}</Muted>;
   else if (support === 'unsupported') body = <Muted>{tpush.unsupported}</Muted>;
-  else if (!signedIn) body = <Muted>{tpush.signInFirst}</Muted>;
+  else if (!signedIn) body = <SignInFirst text={tpush.signInFirst} />;
   else if (on)
     body = (
       <>
