@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { SharedGoals } from '@/components/GoalsShared';
 import { DateField } from '@/components/Reminders';
 import { SwapText, useSwapTint } from '@/components/ListSwap';
-import { Body, Button, Card, Eyebrow, Field, Mono, Muted, pressedState, Row, Screen, Stepper, Title, usePalette } from '@/components/ui';
+import { Body, Button, Card, Eyebrow, Field, goBack, Mono, Muted, PageHeader, pressedState, Row, Screen, Stepper, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
 import { canWrite, type Share, threadKey, threadPath } from '@/lib/circle';
 import { myShareIn, names, ownerRecords, type Rec, useMe, watchOwner, writeRecord } from '@/lib/circleApi';
@@ -17,31 +17,26 @@ import { boxWord } from '@/lib/packs';
 import { type Item, status } from '@/lib/predict';
 import { type Reminder, resolveAll } from '@/lib/reminders';
 
-const back = () => (router.canGoBack() ? router.back() : router.replace('/circle' as Href));
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 const clock = (at: string | number) => new Date(at).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' });
 
-/** Someone's shared space, read online (never copied into this phone's own stores). */
+/** Someone's shared space, read online (never copied into this phone's own stores). With `goal`, that shared goal alone. */
 export default function OwnerSpace() {
-  const { owner } = useLocalSearchParams<{ owner: string }>();
+  const { owner, goal } = useLocalSearchParams<{ owner: string; goal?: string }>();
   const me = useMe();
+  const back = () => goBack((goal ? '/plan?tab=goals' : '/circle') as Href);
+  if (me) return <Space owner={owner} me={me.id} goal={goal} back={back} />;
   return (
     <Screen>
-      {me === null ? (
-        <>
-          <Button variant="soft" icon="chevron-back" accessibilityLabel={ts.back} onPress={back} />
-          <Muted>{tcircle.signInFirst}</Muted>
-        </>
-      ) : me ? (
-        <Space owner={owner} me={me.id} />
-      ) : null}
+      <PageHeader back onClose={back} />
+      {me === null ? <Muted>{tcircle.signInFirst}</Muted> : null}
     </Screen>
   );
 }
 
 type Data = { share: Share | null; name: string; recs: Rec[] };
 
-function Space({ owner, me }: { owner: string; me: string }) {
+function Space({ owner, me, goal, back }: { owner: string; me: string; goal?: string; back: () => void }) {
   const c = usePalette();
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
@@ -96,21 +91,16 @@ function Space({ owner, me }: { owner: string; me: string }) {
   const of = <T,>(store: string) => (data?.recs ?? []).filter((r) => r.store === store).map((r) => r.data as T);
 
   return (
-    <>
-      <Row>
-        <Button variant="soft" icon="chevron-back" accessibilityLabel={ts.back} onPress={back} />
-        <Title numberOfLines={1} style={{ flex: 1 }}>
-          {data ? name : ''}
-        </Title>
-      </Row>
+    <Screen>
+      <PageHeader back title={data ? name : ''} onClose={back} />
       {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
       {data && !share && <Body>{tcircle.noAccess}</Body>}
-      {share?.scopes.includes('diabetes') && <Today entries={of<Entry>('entry')} readings={of<Reading>('cgm')} settings={data!.recs.find((r) => r.store === 'settings' && r.id === 'diabetes')?.data as Partial<Settings> | undefined} />}
-      {share?.scopes.includes('reminders') && <Reminders owner={owner} share={share} reminders={of<Reminder>('reminder')} items={of<Item>('item')} entries={of<Entry>('entry')} write={write} />}
-      {share?.scopes.includes('stock') && <Stock owner={owner} share={share} items={of<Item>('item')} write={write} />}
-      {share?.scopes.includes('lists') && <Lists owner={owner} me={me} share={share} lists={of<List>('list')} entries={of<ListItem>('listItem')} write={write} />}
-      {share?.scopes.includes('goals') && <SharedGoals owner={owner} share={share} goals={of<Goal>('goal')} steps={of<Step>('step')} write={write} />}
-    </>
+      {!goal && share?.scopes.includes('diabetes') && <Today entries={of<Entry>('entry')} readings={of<Reading>('cgm')} settings={data!.recs.find((r) => r.store === 'settings' && r.id === 'diabetes')?.data as Partial<Settings> | undefined} />}
+      {!goal && share?.scopes.includes('reminders') && <Reminders owner={owner} share={share} reminders={of<Reminder>('reminder')} items={of<Item>('item')} entries={of<Entry>('entry')} write={write} />}
+      {!goal && share?.scopes.includes('stock') && <Stock owner={owner} share={share} items={of<Item>('item')} write={write} />}
+      {!goal && share?.scopes.includes('lists') && <Lists owner={owner} me={me} share={share} lists={of<List>('list')} entries={of<ListItem>('listItem')} write={write} />}
+      {share?.scopes.includes('goals') && <SharedGoals owner={owner} share={share} goals={of<Goal>('goal').filter((g) => !goal || g.id === goal)} steps={of<Step>('step')} write={write} />}
+    </Screen>
   );
 }
 

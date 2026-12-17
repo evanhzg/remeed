@@ -2,7 +2,7 @@ import { type Href, router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { ScopeChips } from '@/components/CircleCard';
-import { Body, Button, Card, Eyebrow, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
+import { Body, Button, Card, Eyebrow, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { allowedNotify } from '@/lib/circle';
 import { circlesIBelong, myCircle, type Person, removeShare, updateShare, useMe } from '@/lib/circleApi';
@@ -15,10 +15,7 @@ export default function Circles() {
   const me = useMe();
   return (
     <Screen>
-      <Row>
-        <Button variant="soft" icon="chevron-back" accessibilityLabel={ts.back} onPress={back} />
-        <Title>{tcircle.circlesTitle}</Title>
-      </Row>
+      <PageHeader back title={tcircle.circlesTitle} onClose={back} />
       {me === null && (
         <Card style={{ gap: space.md }}>
           <Muted>{tcircle.signInFirst}</Muted>

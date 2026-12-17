@@ -1,28 +1,14 @@
 import { type Href, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useReducedMotion } from '@/components/Gummy';
 import { H2, Icon, IconButton, type IconName, useIsDesktop, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { tg, tnav, tpk } from '@/lib/i18n';
 import { QUICK_ADD, type QuickAdd } from '@/lib/quickAdd';
 
 const native = Platform.OS !== 'web';
-
-/** Whether the person asked for less motion (prefers-reduced-motion on the web). */
-function useReducedMotion() {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    let live = true;
-    AccessibilityInfo.isReduceMotionEnabled().then((v) => live && setReduced(v)).catch(() => undefined);
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced);
-    return () => {
-      live = false;
-      sub?.remove();
-    };
-  }, []);
-  return reduced;
-}
 
 /**
  * The quick-add sheet behind the centre +: diabetes entries first (glucose,

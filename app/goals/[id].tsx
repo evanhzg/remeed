@@ -7,9 +7,9 @@ import { GoalSharing } from '@/components/GoalsSharing';
 import { AccentDot, AccentPicker, fmtDay, PriorityMark, PriorityPicker, ProgressBar } from '@/components/GoalsBits';
 import { StepRow } from '@/components/GoalsStepRow';
 import { DateField } from '@/components/Reminders';
-import { Button, Card, Field, Mono, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
+import { Button, Card, Field, Mono, Muted, PageHeader, Row, Screen, Title, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
-import { tg, tgs, ts } from '@/lib/i18n';
+import { tg, tgs } from '@/lib/i18n';
 import { type Accent, type Goal, goalProgress, isDay, isStepDone, localDay, type Priority, stepsOf } from '@/lib/goals';
 import { useGoals, useGoalsReady } from '@/lib/goalsStore';
 
@@ -28,7 +28,7 @@ export default function GoalScreen() {
   if (!goal) {
     return (
       <Screen>
-        <Button variant="ghost" icon="arrow-back" accessibilityLabel={ts.back} onPress={back} style={{ alignSelf: 'flex-start' }} />
+        <PageHeader back onClose={back} />
         <Muted>{tg.missing}</Muted>
       </Screen>
     );
@@ -38,10 +38,12 @@ export default function GoalScreen() {
 
   return (
     <Screen>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Button variant="ghost" icon="arrow-back" accessibilityLabel={ts.back} onPress={back} />
-        <Button variant="ghost" icon="ellipsis-horizontal" accessibilityLabel={tg.options(goal.title)} aria-expanded={editing} onPress={() => setEditing(!editing)} />
-      </Row>
+      <PageHeader
+        back
+        scrollTitle={goal.title}
+        onClose={back}
+        right={<Button variant="ghost" icon="ellipsis-horizontal" accessibilityLabel={tg.options(goal.title)} aria-expanded={editing} onPress={() => setEditing(!editing)} />}
+      />
 
       <View style={{ gap: space.sm }}>
         <Row style={{ gap: space.sm, alignItems: 'center' }}>
