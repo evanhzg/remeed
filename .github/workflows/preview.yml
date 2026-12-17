@@ -29,6 +29,10 @@ jobs:
         env:
           BRANCH: ${{ github.ref_name }}
           EXPO_OFFLINE: '1'
+          # The dev database, never the real one (scripts/stamp-sw.js checks it).
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.DEV_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_KEY: ${{ secrets.DEV_SUPABASE_KEY }}
+          EXPO_PUBLIC_VAPID_KEY: ${{ secrets.DEV_VAPID_KEY }}
       - uses: actions/upload-artifact@v4
         with:
           name: preview

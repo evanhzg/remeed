@@ -10,6 +10,10 @@ copy() {
   for f in "$@"; do
     sed -E "s#from '\./([A-Za-z]+)'#from './\1.ts'#g" "lib/$f.ts" > "$out/$f.ts"
   done
+  # Types only, from a file that isn't sent: Supabase's packager skips such an import, the dev server's doesn't.
+  for dep in $(sed -nE "s#^import type .* from '\./([A-Za-z]+)\.ts';\$#\1#p" "$out"/*.ts | sort -u); do
+    [ -f "$out/$dep.ts" ] || sed -i -E "/^import type .* from '\.\/$dep\.ts';\$/d" "$out"/*.ts
+  done
 }
 copy push pump pushPlan upcoming itemTypes reminders diabetes predict circle goals lists
 copy carelink carelinkParse diabetes seal

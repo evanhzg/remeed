@@ -55,7 +55,22 @@ Changes are tried there before they go to remeed.fr. Every push to any branch bu
 
 Quicker still, from a computer holding the deploy key: `npm run preview` builds the folder as it is, uncommitted changes included, and uploads it.
 
-- **Same database as remeed.fr:** signing in there shows your real data, and what you change or delete is changed for good. Migrations and functions are shared too: they must work with the version on remeed.fr.
+### Its database
+
+dev.remeed.fr has a database of its own, so test accounts and test data never touch the real ones: the parts of Supabase that remeed uses, on the same server (`deploy/dev-db`, in `/srv/remeed-dev`, about 700 MB of memory, each part limited). It answers at dev.remeed.fr itself, so nothing of it is reachable without the password, except the widget's function, which checks its own key. Sign-up is open there.
+
+From a computer with the deploy key and `~/.config/remeed/dev.env`:
+
+- `npm run dev:db -- migrate` runs the migrations it doesn't have yet. **Do this before production**: it is where a migration is tried.
+- `npm run dev:db -- functions` puts the functions on it.
+- `npm run dev:db -- copy EMAIL` replaces an account on dev with its current state on remeed.fr (same password); needs `SUPABASE_ACCESS_TOKEN`. What was changed in it on dev is lost. CareLink and sensor links, notification addresses, the widget and the circle's other people are left out: connect or turn on again what you want to test.
+
+To set it up: as root, `setup-dev.sh db` with the folder `deploy/dev-db` next to it, then `setup-dev.sh db-keys` sent straight to `~/.config/remeed/dev.env` (mode 600). The three `EXPO_PUBLIC_` values also go to the repository's secrets: `DEV_SUPABASE_URL`, `DEV_SUPABASE_KEY`, `DEV_VAPID_KEY`. Then `https` (nginx), `migrate` and `functions`.
+
+Not there: payments (no `STRIPE_*` keys), backups, Supabase's dashboard.
+
+### Its lock and its server
+
 - **The lock:** one password, checked by nginx before any file is sent. The server only holds a SHA-256 fingerprint of it (`/etc/nginx/remeed-dev.key`), so choose a long one. Each device keeps it a year in a cookie. Wrong passwords are limited to about ten a minute. The icons and the manifest are readable without it, as phones need them to install the app.
 - **Set up the server:** DNS `A` record `dev`, then as root, with `deploy/nginx-dev.conf` and `deploy/dev-lock.html` next to it, `deploy/setup-dev.sh prepare`, `key`, then `https`.
 - **Change the password:** send the new fingerprint to `setup-dev.sh key`; every device is asked again.
