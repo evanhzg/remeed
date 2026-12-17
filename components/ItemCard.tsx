@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
+import { BoxRestock } from '@/components/BoxRestock';
 import { fmtDateTime, posologyText } from '@/components/ItemDetails';
 import { ListSendButton } from '@/components/ListSendButton';
 import { Body, Button, Card, Mono, Pill, Ring, Row, Stepper, usePalette, type IconName } from '@/components/ui';
@@ -94,6 +95,7 @@ export function ItemCard({ item }: { item: Item }) {
             />
           ) : null}
           <Stepper value={item.qty} unit={item.unit} onMinus={() => bump(item.id, -1)} onPlus={() => bump(item.id, 1)} />
+          <BoxRestock item={item} />
         </Row>
       </Row>
     </Card>

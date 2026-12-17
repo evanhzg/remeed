@@ -10,8 +10,9 @@ import { myShareIn, names, ownerRecords, type Rec, useMe, watchOwner, writeRecor
 import { withReadings, type Reading } from '@/lib/cgm';
 import { DEFAULT_SETTINGS, dayKey, type Entry, formatGlucose, latest, type Settings } from '@/lib/diabetes';
 import type { Goal, Step } from '@/lib/goals';
-import { dateLocale, num, tcircle, th, tName, ts } from '@/lib/i18n';
+import { dateLocale, num, tcircle, th, tName, tpk, ts } from '@/lib/i18n';
 import { type List, type ListItem, nextOrder, parseEntry, qtyLabel, sortLists, splitEntries } from '@/lib/lists';
+import { boxWord } from '@/lib/packs';
 import { type Item, status } from '@/lib/predict';
 import { type Reminder, resolveAll } from '@/lib/reminders';
 
@@ -219,6 +220,7 @@ function Stock({ owner, share, items, write }: { owner: string; share: Share; it
             <Body style={{ flex: 1 }}>{tName(i.name)}</Body>
             <Discuss owner={owner} thread={threadKey('item', i.id)} title={tName(i.name)} />
           </Row>
+          {i.box ? <Muted>{tpk.boxOf(boxWord(i.box.label, 1, tpk.words), i.box.size, i.unit)}</Muted> : null}
           {editor ? (
             <Stepper value={i.qty} unit={i.unit} onMinus={() => bump(i, -1)} onPlus={() => bump(i, 1)} />
           ) : (
