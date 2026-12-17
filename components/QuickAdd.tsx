@@ -1,6 +1,6 @@
 import { type Href, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, BackHandler, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '@/components/Gummy';
 import { H2, Icon, IconButton, type IconName, useIsDesktop, usePalette } from '@/components/ui';
@@ -9,6 +9,7 @@ import { tg, tnav, tpk } from '@/lib/i18n';
 import { QUICK_ADD, type QuickAdd } from '@/lib/quickAdd';
 
 const native = Platform.OS !== 'web';
+const frost = Platform.OS === 'web' ? ({ backdropFilter: 'blur(14px) saturate(1.4)', WebkitBackdropFilter: 'blur(14px) saturate(1.4)' } as object) : null;
 
 /**
  * The quick-add sheet behind the centre +: diabetes entries first (glucose,
@@ -135,4 +136,109 @@ const st = StyleSheet.create({
   tile2: { flexBasis: '45%', flexGrow: 1 },
   tileIcon: { width: 38, height: 38, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   tileLabel: { fontFamily: font.textMedium, fontSize: 15, lineHeight: 19 },
+});
+
+/**
+ * Phones: the + fans its actions out above the tab bar, which stays visible and usable.
+ * Each action is a pill like the bar's own (frosted, icon in a soft bubble) that springs out of the +
+ * in turn; tapping anywhere else, Escape or the back button puts them away.
+ */
+export function QuickAddFan({ open, onClose, bottom }: { open: boolean; onClose: () => void; bottom: number }) {
+  const c = usePalette();
+  const reduced = useReducedMotion();
+  const [shown, setShown] = useState(open);
+  const scrim = useRef(new Animated.Value(0)).current;
+  const pills = useRef(QUICK_ADD.map(() => new Animated.Value(0))).current;
+
+  // Nearest the bar first: the health row, then the rest, the way they sit on screen.
+  const order = [...QUICK_ADD.filter((a) => a.group === 'health'), ...QUICK_ADD.filter((a) => a.group === 'organise')];
+
+  useEffect(() => {
+    if (open) {
+      setShown(true);
+      if (reduced) {
+        scrim.setValue(1);
+        pills.forEach((v) => v.setValue(1));
+        return;
+      }
+      Animated.timing(scrim, { toValue: 1, duration: 180, useNativeDriver: native }).start();
+      Animated.stagger(
+        38,
+        order.map((a) => Animated.spring(pills[QUICK_ADD.indexOf(a)], { toValue: 1, stiffness: 300, damping: 11, mass: 0.9, useNativeDriver: native })),
+      ).start();
+    } else {
+      Animated.parallel([
+        Animated.timing(scrim, { toValue: 0, duration: reduced ? 0 : 140, useNativeDriver: native }),
+        ...pills.map((v) => Animated.timing(v, { toValue: 0, duration: reduced ? 0 : 120, useNativeDriver: native })),
+      ]).start(({ finished }) => finished && setShown(false));
+    }
+  }, [open, reduced]);
+
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    if (Platform.OS === 'web') document.addEventListener('keydown', key);
+    const back = BackHandler.addEventListener('hardwareBackPress', () => (onClose(), true));
+    return () => {
+      if (Platform.OS === 'web') document.removeEventListener('keydown', key);
+      back.remove();
+    };
+  }, [open, onClose]);
+
+  if (!shown) return null;
+  const go = (href: string) => {
+    onClose();
+    router.push(href as Href);
+  };
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      {/* Everything above the bar is "away": a tap there dismisses. */}
+      <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom, backgroundColor: c.scrim, opacity: scrim.interpolate({ inputRange: [0, 1], outputRange: [0, 0.7] }) }, frost]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tnav.close} onPress={onClose} style={{ flex: 1 }} />
+      </Animated.View>
+      <View testID="quick-add" role="dialog" aria-label={tnav.quickTitle} pointerEvents="box-none" style={[fan.wrap, { bottom: bottom + 34 }]}>
+        <View style={fan.cloud} pointerEvents="box-none">
+          {[...order].reverse().map((a) => {
+            const i = QUICK_ADD.indexOf(a);
+            const v = pills[i];
+            const label = a.key === 'goal' ? tg.quickAdd : a.key === 'pack' ? tpk.quickAdd : tnav[a.key];
+            const health = a.group === 'health';
+            return (
+              <Animated.View
+                key={a.key}
+                style={{
+                  opacity: v.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),
+                  // Springs up out of the + and squashes back, a little past its place.
+                  transform: [
+                    { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [90, 0] }) },
+                    { scaleX: v.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) },
+                    { scaleY: v.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) },
+                  ],
+                }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={label}
+                  onPress={() => go(a.href)}
+                  style={({ pressed }) => [fan.pill, frost, { backgroundColor: c.bar, borderColor: c.line, boxShadow: c.shadowRaised }, pressed && { transform: [{ scale: 0.95 }], backgroundColor: c.accentSoft }]}>
+                  <View style={[fan.bubble, { backgroundColor: health ? c.accentSoft : c.bgMuted }]}>
+                    <Icon name={a.icon as IconName} size={20} color={health ? c.accentText : c.ink2} />
+                  </View>
+                  <Text numberOfLines={1} style={{ fontFamily: font.textMedium, fontSize: 15, color: c.ink }}>
+                    {label}
+                  </Text>
+                </Pressable>
+              </Animated.View>
+            );
+          })}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const fan = StyleSheet.create({
+  wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  cloud: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm, maxWidth: 380, paddingHorizontal: space.lg },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48, paddingLeft: 6, paddingRight: space.lg, borderRadius: radius.pill, borderWidth: 1 },
+  bubble: { width: 36, height: 36, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
 });

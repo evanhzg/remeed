@@ -83,3 +83,14 @@ export function SlidingPill({ target, style }: { target?: LayoutRectangle; style
     />
   );
 }
+
+/** The + of the tab bar: turns a quarter-turn into a × while the quick-add fan is open, with a gummy overshoot. */
+export function PlusSpin({ open, children }: { open: boolean; children: ReactNode }) {
+  const reduced = useReducedMotion();
+  const turn = useRef(new Animated.Value(open ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduced) return turn.setValue(open ? 1 : 0);
+    Animated.spring(turn, { toValue: open ? 1 : 0, stiffness: 260, damping: 11, mass: 1, useNativeDriver: native }).start();
+  }, [open, reduced]);
+  return <Animated.View style={{ transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '135deg'] }) }] }}>{children}</Animated.View>;
+}
