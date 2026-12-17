@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Body, Button, Card, Eyebrow, Field, Mono, Muted, Row, usePalette } from '@/components/ui';
-import { useNow } from '@/components/diabetes';
+import { clock, useNow } from '@/components/diabetes';
 import { space } from '@/constants/theme';
 import { carelinkDisconnect, carelinkFinish, carelinkLoginUrl } from '@/lib/carelink';
+import { warmup } from '@/lib/cgm';
 import { useCgm } from '@/lib/cgmStore';
 import { num, t, tcl } from '@/lib/i18n';
 import { useSync } from '@/lib/sync';
@@ -22,6 +23,15 @@ export function usePumpFacts(): [string, string][] {
   return out;
 }
 
+/** "Capteur en mise en route", with the times, while a new sensor has no reading yet. */
+export function useWarmup(): string | null {
+  const status = useCgm((x) => x.status);
+  const readings = useCgm((x) => x.readings);
+  const now = useNow().getTime();
+  const w = status?.status === 'connected' ? warmup(status.warmupSince, readings, now) : null;
+  return w && tcl.warmupSince(clock(w.since), w.until && clock(w.until));
+}
+
 /** Réglages: connect the account to CareLink, and see what it last read. */
 export function CarelinkCard() {
   const c = usePalette();
@@ -29,6 +39,7 @@ export function CarelinkCard() {
   const status = useCgm((s) => s.status);
   const now = useNow().getTime();
   const facts = usePumpFacts();
+  const warming = useWarmup();
   const [code, setCode] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -75,7 +86,9 @@ export function CarelinkCard() {
       <>
         <Body style={{ color: c.success }}>{tcl.connected}</Body>
         {status?.pumpInRange === false ? <Body style={{ color: c.warn }}>{tcl.outOfRange}</Body> : null}
-        {since === undefined ? (
+        {warming ? (
+          <Body>{`${tcl.warmup}. ${warming}`}</Body>
+        ) : since === undefined ? (
           <Muted>{tcl.waiting}</Muted>
         ) : since > 20 ? (
           <Body style={{ color: c.warn }}>{tcl.noReading(since)}</Body>

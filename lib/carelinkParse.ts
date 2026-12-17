@@ -17,6 +17,8 @@ export type CarelinkStatus = {
   reservoirUnits?: number;
   pumpBatteryPercent?: number;
   sensorHoursLeft?: number;
+  /** A new sensor is warming up since then, with no reading yet. */
+  warmupSince?: string;
   pumpModel?: string;
   sensorModel?: string;
   autoMode?: string;
@@ -222,7 +224,29 @@ export function withoutManual(events: Entry[], manual: Entry[]): Entry[] {
   });
 }
 
-export function parseStatus(body: unknown, readings: Reading[], now: number): CarelinkStatus {
+/** How long a warm-up can last, from its first 5-minute slot to the first reading (2 h, plus some slack). */
+export const WARMUP_MAX_MS = 4 * 3_600_000;
+
+/**
+ * When the new sensor's warm-up began, while there is no reading from it yet.
+ * Read from the 5-minute slots rather than the current state, which goes through
+ * "no data" and "updating" between the warm-up and the first reading.
+ */
+export function warmupSince(body: unknown, readings: Reading[], tz: string, now: number): string | undefined {
+  const sgs = patientData(body).sgs;
+  if (!Array.isArray(sgs)) return undefined;
+  const last = readings.length ? Date.parse(readings[readings.length - 1].at) : 0;
+  let first = Infinity;
+  for (const raw of sgs) {
+    const r = obj(raw);
+    const when = str(r.timestamp) ?? str(r.datetime) ?? str(r.dateTime);
+    const at = str(r.sensorState) === 'WARM_UP' && when ? parseTime(when, tz, now) : null;
+    if (at !== null && at > last && at > now - WARMUP_MAX_MS && at < first) first = at;
+  }
+  return first === Infinity ? undefined : new Date(first).toISOString();
+}
+
+export function parseStatus(body: unknown, readings: Reading[], now: number, tz?: string): CarelinkStatus {
   const p = patientData(body);
   const last = readings[readings.length - 1];
   return {
@@ -235,6 +259,7 @@ export function parseStatus(body: unknown, readings: Reading[], now: number): Ca
     reservoirUnits: num(p.reservoirRemainingUnits),
     pumpBatteryPercent: num(p.pumpBatteryLevelPercent) ?? num(p.medicalDeviceBatteryLevelPercent),
     sensorHoursLeft: num(p.sensorDurationHours),
+    warmupSince: tz ? warmupSince(body, readings, tz, now) : undefined,
     pumpModel: str(obj(p.medicalDeviceInformation).modelNumber) ?? str(p.medicalDeviceFamily),
     sensorModel: str(obj(p.cgmInfo).sensorProductModel),
     autoMode: str(obj(p.therapyAlgorithmState).autoModeShieldState),

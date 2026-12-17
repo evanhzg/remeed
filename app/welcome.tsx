@@ -1,64 +1,191 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Animated, Platform, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Backdrop } from '@/components/Backdrop';
+import { rangeColor } from '@/components/diabetes';
+import { useReducedMotion } from '@/components/Gummy';
 import { BarPreview, NavPicker, TopicsPicker } from '@/components/NavPicker';
-import { Body, Button, Muted, Row, Screen, Title } from '@/components/ui';
+import { Stage3D } from '@/components/Stage3D';
+import { Body, Button, Display, IconButton, Muted, RangeBadge, Row, Title, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
+import { dismissBoot } from '@/lib/boot';
+import { classify, formatGlucose } from '@/lib/diabetes';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { useGoals } from '@/lib/goalsStore';
-import { tsu } from '@/lib/i18n';
+import { num, tsu, ttr } from '@/lib/i18n';
 import { suggestTabs } from '@/lib/navPrefs';
 import { useNavPrefs } from '@/lib/navPrefsStore';
+import type { SceneId } from '@/lib/scene3d';
 import { useStore } from '@/lib/store';
 
-const STEPS = 3;
+const STEPS = ['hello', 'glucose', 'stock', 'reminders', 'circle', 'topics', 'bar', 'done'] as const;
+type Step = (typeof STEPS)[number];
+const SCENE: Record<Step, SceneId> = { hello: 'tablet', glucose: 'drop', stock: 'blister', reminders: 'bell', circle: 'circle', topics: 'tablet', bar: 'tablet', done: 'party' };
+
+const BLISTER = 8;
+const LOW = 2;
+const PEOPLE = 4;
 
 /**
- * The set-up: what matters, what goes on the bar, a look at the result. Shown
- * once to everyone (people who already use the app start from their current
- * bar), and from Réglages whenever they want it again.
+ * The first start: what remeed does, with things to play with (nothing is
+ * saved), then what matters and what goes on the bar. "Passer" leaves at any
+ * time and changes nothing. Shown once, and from Réglages whenever wanted.
  */
 export default function Welcome() {
+  const c = usePalette();
+  const insets = useSafeAreaInsets();
   const saved = useNavPrefs.getState();
-  const [step, setStep] = useState(1);
+  const settings = useDiabetes((s) => s.settings);
+  const [at, setAt] = useState(0);
+  const step = STEPS[at];
   const [topics, setTopics] = useState(saved.topics);
   const [tabs, setTabs] = useState(saved.tabs);
   const [touched, setTouched] = useState(false);
-  const items = useStore((s) => s.items.length);
-  const entries = useDiabetes((s) => s.entries.length);
-  const goals = useGoals((s) => s.goals.length);
-  const existing = items > 0 || entries > 0 || goals > 0;
+  const [pokes, setPokes] = useState(0);
+  const [glucose, setGlucose] = useState(110);
+  const [left, setLeft] = useState(BLISTER);
+  const [people, setPeople] = useState(1);
+  const existing = useStore((s) => s.items.length) + useDiabetes((s) => s.entries.length) + useGoals((s) => s.goals.length) > 0;
 
-  const next = () => {
-    // New picks propose a bar; an untouched list leaves the current bar alone.
-    if (step === 1 && touched) setTabs(suggestTabs(topics));
-    setStep(step + 1);
-  };
-  const finish = () => {
-    const prefs = useNavPrefs.getState();
-    prefs.setTopics(topics);
-    prefs.setTabs(tabs);
-    prefs.finish();
+  // The page's loader stays until the 3D tablet can take its place; never for long.
+  useEffect(() => {
+    const id = setTimeout(dismissBoot, 4000);
+    return () => clearTimeout(id);
+  }, []);
+
+  const leave = () => {
+    useNavPrefs.getState().finish();
     router.replace('/');
   };
+  const next = () => {
+    if (step === 'done') {
+      const prefs = useNavPrefs.getState();
+      prefs.setTopics(topics);
+      prefs.setTabs(tabs);
+      return leave();
+    }
+    // New picks propose a bar; an untouched list leaves the current bar alone.
+    if (step === 'topics' && touched) setTabs(suggestTabs(topics));
+    setAt(at + 1);
+  };
 
-  return (
-    <Screen>
-      <View style={{ gap: space.sm }}>
-        <Muted accessibilityLabel={tsu.stepOf(step, STEPS)}>{tsu.stepOf(step, STEPS)}</Muted>
-        <Title>{step === 1 ? tsu.prioritiesTitle : step === 2 ? tsu.navTitle : tsu.doneTitle}</Title>
-        <Body>{step === 1 ? tsu.prioritiesHint : step === 2 ? tsu.navHint : tsu.doneHint}</Body>
-        {step === 1 && <Muted>{existing ? tsu.existing : tsu.welcomeHint}</Muted>}
+  const story = step !== 'topics' && step !== 'bar';
+  const range = classify(glucose, settings);
+  const play: Partial<Record<Step, ReactNode>> = {
+    hello: <Muted>{ttr.touch}</Muted>,
+    glucose: (
+      <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
+        <Row>
+          <IconButton icon="remove" label={ttr.lower} onPress={() => setGlucose(Math.max(40, glucose - 20))} />
+          <Row style={{ alignItems: 'baseline', gap: space.xs, minWidth: 116, justifyContent: 'center' }}>
+            <Display testID="tour-glucose" style={{ fontSize: 34 }} color={rangeColor(c, range)}>{num(formatGlucose(glucose, settings.unit))}</Display>
+            <Muted>{settings.unit}</Muted>
+          </Row>
+          <IconButton icon="add" label={ttr.higher} onPress={() => setGlucose(Math.min(320, glucose + 20))} />
+        </Row>
+        <RangeBadge range={range} />
       </View>
+    ),
+    stock: (
+      <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
+        {left > 0 ? (
+          <Button variant="warm" icon="checkmark" label={ttr.take} onPress={() => setLeft(left - 1)} />
+        ) : (
+          <Button variant="soft" icon="refresh" label={ttr.refill} onPress={() => setLeft(BLISTER)} />
+        )}
+        <Body testID="tour-left" style={{ color: left <= LOW ? c.warn : c.ink }}>{left > LOW ? ttr.left(left) : ttr.low(left)}</Body>
+      </View>
+    ),
+    reminders: <Button variant="warm" icon="notifications-outline" label={ttr.ring} style={{ alignSelf: 'flex-start' }} onPress={() => setPokes(pokes + 1)} />,
+    circle: (
+      <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
+        {people < PEOPLE ? (
+          <Button variant="soft" icon="person-add-outline" label={ttr.invite} onPress={() => setPeople(people + 1)} />
+        ) : (
+          <Button variant="soft" icon="refresh" label={ttr.again} onPress={() => setPeople(1)} />
+        )}
+        <Body testID="tour-people">{ttr.people(people)}</Body>
+      </View>
+    ),
+    topics: <TopicsPicker topics={topics} onChange={(t) => { setTopics(t); setTouched(true); }} />,
+    bar: <NavPicker tabs={tabs} onChange={setTabs} />,
+    done: <BarPreview tabs={tabs} />,
+  };
+  const text: Record<Step, [title: string, body: string]> = {
+    ...ttr.story,
+    topics: [tsu.prioritiesTitle, tsu.prioritiesHint],
+    bar: [tsu.navTitle, tsu.navHint],
+    done: [tsu.doneTitle, tsu.doneHint],
+  };
 
-      {step === 1 && <TopicsPicker topics={topics} onChange={(t) => { setTopics(t); setTouched(true); }} />}
-      {step === 2 && <NavPicker tabs={tabs} onChange={setTabs} />}
-      {step === 3 && <BarPreview tabs={tabs} />}
-
-      <Row style={{ justifyContent: 'space-between', gap: space.sm, flexWrap: 'wrap' }}>
-        {step > 1 ? <Button variant="soft" icon="chevron-back" label={tsu.back} onPress={() => setStep(step - 1)} /> : <View />}
-        {step < STEPS ? <Button icon="chevron-forward" label={step === 1 && !touched && existing ? tsu.keep : tsu.next} onPress={next} /> : <Button icon="checkmark" label={tsu.finish} onPress={finish} />}
-      </Row>
-    </Screen>
+  const words = (
+    <FadeUp key={step}>
+      <View style={{ gap: space.sm }}>
+        <Title style={{ fontSize: 30, lineHeight: 34 }}>{text[step][0]}</Title>
+        <Body>{text[step][1]}</Body>
+        {step === 'topics' && existing ? <Muted>{tsu.existing}</Muted> : null}
+      </View>
+      {play[step]}
+    </FadeUp>
   );
+  const web = Platform.OS === 'web';
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      <Backdrop />
+      <View
+        style={{
+          flex: 1,
+          width: '100%',
+          maxWidth: 560,
+          alignSelf: 'center',
+          paddingHorizontal: space.lg,
+          paddingTop: insets.top + space.sm,
+          paddingBottom: web ? (`max(env(safe-area-inset-bottom), ${space.lg}px)` as unknown as number) : Math.max(insets.bottom, space.lg),
+        }}>
+        <Row style={{ justifyContent: 'space-between', minHeight: 48, zIndex: 1 }}>
+          <View accessible accessibilityLabel={tsu.stepOf(at + 1, STEPS.length)} style={{ flexDirection: 'row', gap: 6, flex: 1, maxWidth: 220 }}>
+            {STEPS.map((s, i) => (
+              <View key={s} style={{ flex: i === at ? 2 : 1, height: 5, borderRadius: 3, backgroundColor: i <= at ? c.accent : c.lineDefault }} />
+            ))}
+          </View>
+          {step === 'done' ? null : <Button compact variant="ghost" label={ttr.skip} onPress={leave} />}
+        </Row>
+
+        {/* One canvas for the whole tour, from edge to edge and up behind the header. It shrinks when there is something to choose. */}
+        <View style={[{ marginHorizontal: -space.lg }, story ? { flex: 1, minHeight: 200, marginTop: -48 } : { height: 120 }]}>
+          <Stage3D
+            scene={SCENE[step]}
+            count={step === 'stock' ? left : step === 'circle' ? people : undefined}
+            tint={step === 'glucose' ? rangeColor(c, range) : undefined}
+            pokes={pokes}
+            onReady={dismissBoot}
+          />
+        </View>
+
+        {story ? <View>{words}</View> : <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: space.lg }}>{words}</ScrollView>}
+
+        <Row style={{ paddingTop: space.lg, gap: space.sm }}>
+          {at > 0 ? <IconButton icon="chevron-back" label={tsu.back} onPress={() => setAt(at - 1)} /> : null}
+          <Button
+            style={{ flex: 1 }}
+            icon={step === 'done' ? 'checkmark' : undefined}
+            label={step === 'hello' ? ttr.go : step === 'done' ? tsu.finish : step === 'topics' && !touched && existing ? tsu.keep : tsu.next}
+            onPress={next}
+          />
+        </Row>
+      </View>
+    </View>
+  );
+}
+
+/** The words of a step rise into place. */
+function FadeUp({ children }: { children: ReactNode }) {
+  const reduced = useReducedMotion();
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduced) v.setValue(1);
+    else Animated.timing(v, { toValue: 1, duration: 320, useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [reduced]);
+  return <Animated.View style={{ gap: space.lg, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [18, 0] }) }] }}>{children}</Animated.View>;
 }

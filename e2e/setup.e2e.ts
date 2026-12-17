@@ -1,10 +1,57 @@
+import type { Page } from '@playwright/test';
 import { button, expect, tab, test } from './fixtures';
 
 // The first-launch set-up is what these tests are about.
-test.use({ skipSetup: false });
+// Still pictures: CI draws the 3D scenes without a graphics card.
+test.use({ skipSetup: false, contextOptions: { reducedMotion: 'reduce' } });
+
+/** From the first screen to "what matters to you", without playing. */
+async function skimTour(page: Page) {
+  await button(page, "C'est parti").tap();
+  for (let i = 0; i < 4; i++) await button(page, 'Suivant').tap();
+}
+
+test('first start: the loader gives way to the tour, and its buttons work', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('#boot')).toBeVisible();
+  // Drawing the first scene without a graphics card takes a while.
+  await expect(page.getByText('Bienvenue dans remeed')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('#boot')).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByTestId('stage')).toBeVisible();
+
+  await button(page, "C'est parti").tap();
+  const glucose = page.getByTestId('tour-glucose');
+  await expect(glucose).toHaveText('110');
+  await expect(page.getByText('Dans la cible')).toBeVisible();
+  for (let i = 0; i < 4; i++) await button(page, 'Plus haut').tap();
+  await expect(glucose).toHaveText('190');
+  await expect(page.getByText('Haut', { exact: true })).toBeVisible();
+
+  await button(page, 'Suivant').tap();
+  await expect(page.getByTestId('tour-left')).toHaveText('8 comprimés restants');
+  for (let i = 0; i < 6; i++) await button(page, "J'ai pris ma dose").tap();
+  await expect(page.getByTestId('tour-left')).toHaveText('Plus que 2 : ajouté à la liste Pharmacie');
+
+  await button(page, 'Suivant').tap();
+  await button(page, 'Faire sonner').tap();
+  await button(page, 'Suivant').tap();
+  await button(page, 'Ajouter un proche').tap();
+  await expect(page.getByTestId('tour-people')).toHaveText('2 personnes, chacune sa couleur');
+  await button(page, 'Retour').tap();
+  await expect(page.getByText('Un rappel au bon moment')).toBeVisible();
+
+  // Skipping lands in the app, with nothing of the demo saved, and the tour stays away.
+  await button(page, 'Passer').tap();
+  for (const name of ["Aujourd'hui", 'Stock', 'Plan', 'Suivi']) await expect(tab(page, name)).toBeVisible();
+  await expect(page.getByText('Saisir une première mesure')).toBeVisible();
+  await page.reload();
+  await expect(tab(page, 'Stock')).toBeVisible();
+  await expect(page.getByText('Bienvenue dans remeed')).toHaveCount(0);
+});
 
 test('first launch: the set-up chooses the bar, and Réglages changes it later', async ({ page }) => {
   await page.goto('./');
+  await skimTour(page);
   await expect(page.getByRole('heading', { name: "Qu'est-ce qui compte le plus pour vous ?" })).toBeVisible();
   // No bar behind the set-up.
   await expect(tab(page, 'Stock')).toHaveCount(0);
@@ -57,6 +104,7 @@ test('someone who already uses the app keeps their bar through the set-up', asyn
     }
   });
   await page.goto('./');
+  await skimTour(page);
   await expect(page.getByText('Vos choix actuels sont conservés. Changez ce que vous voulez.')).toBeVisible();
   await button(page, 'Garder tel quel').tap();
   await button(page, 'Suivant').tap();

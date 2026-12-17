@@ -62,7 +62,7 @@ export function BarPreview({ tabs }: { tabs: NavId[] }) {
       {tabs.map((id) => (
         <View key={id} style={{ alignItems: 'center', gap: 4, flex: 1 }}>
           <Icon name={NAV_META[id].icon} size={22} color={c.ink2} />
-          <Mono numberOfLines={1} style={{ fontSize: 11, color: c.ink2 }}>{NAV_META[id].label}</Mono>
+          <Body numberOfLines={1} style={{ fontFamily: font.textMedium, fontSize: 11, lineHeight: 16, color: c.ink2 }}>{NAV_META[id].label}</Body>
         </View>
       ))}
     </Row>

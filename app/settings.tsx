@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { type Href, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Image, Platform, Pressable, View } from 'react-native';
 import { CarelinkCard } from '@/components/CarelinkCard';
 import { CircleCard } from '@/components/CircleCard';
 import { ColorSwatches } from '@/components/PersonColors';
@@ -14,10 +14,10 @@ import { NavPicker, TopicsPicker } from '@/components/NavPicker';
 import { hiddenTabs } from '@/lib/navPrefs';
 import { useNavPrefs } from '@/lib/navPrefsStore';
 import { useSync } from '@/lib/sync';
-import { Body, Button, Card, Eyebrow, Muted, Screen, usePalette, PageHeader, goBack, pressedState } from '@/components/ui';
+import { Body, Button, Card, Eyebrow, Muted, Row, Screen, usePalette, PageHeader, goBack, pressedState } from '@/components/ui';
 import { eraseData, exportData, isIos, pickFile, restoreData } from '@/lib/backup';
 import { LAST_EXPORT_KEY, needsBackup, parseBackup } from '@/lib/backup-format';
-import { isFr, tm, tpc, ts, tsu, tsync } from '@/lib/i18n';
+import { isFr, tm, tpc, ts, tsu, tsync, ttr } from '@/lib/i18n';
 import { useMyColor } from '@/lib/myColor';
 import { LANG_KEY, usePrefs, type ThemePref } from '@/lib/prefs';
 import { space } from '@/constants/theme';
@@ -124,6 +124,7 @@ export default function Settings() {
       </Card>
 
       {web && <Install />}
+      {web && <IconCard />}
 
       <Button variant="soft" icon="restaurant-outline" label={tm.title} onPress={() => router.push('/meals' as Href)} />
 
@@ -207,6 +208,44 @@ function Install() {
       ) : (
         <Body>{ts.installOther}</Body>
       )}
+    </Card>
+  );
+}
+
+type IconWindow = Window & { __remeedIcon?: (kind: string) => void };
+
+/** The app icon, in relief or flat. Phones read it when the app is added to the home screen, so this hands over a link. */
+function IconCard() {
+  const c = usePalette();
+  const [kind, setKind] = useState(() => (localStorage.getItem('remeed-icon') === 'plat' ? 'plat' : 'relief'));
+  const [copied, setCopied] = useState(false);
+  const choose = (k: string) => {
+    localStorage.setItem('remeed-icon', k);
+    (window as IconWindow).__remeedIcon?.(k);
+    setKind(k);
+    setCopied(false);
+  };
+  return (
+    <Card style={{ gap: space.md }} testID="icon-settings">
+      <Eyebrow>{ttr.icon}</Eyebrow>
+      <Row style={{ gap: space.lg }}>
+        {(['relief', 'plat'] as const).map((k) => (
+          <Pressable key={k} accessibilityRole="button" accessibilityLabel={k === 'plat' ? ttr.iconFlat : ttr.iconRelief} aria-pressed={kind === k} onPress={() => choose(k)} style={{ alignItems: 'center', gap: space.xs }}>
+            <View style={{ padding: 3, borderRadius: 22, borderWidth: 2, borderColor: kind === k ? c.accent : 'transparent' }}>
+              <Image source={{ uri: k === 'plat' ? '/remeed/flat/apple-touch-icon.png' : '/remeed/apple-touch-icon.png' }} style={{ width: 76, height: 76, borderRadius: 17 }} />
+            </View>
+            <Body style={{ fontSize: 14, color: kind === k ? c.accentText : c.ink2 }}>{k === 'plat' ? ttr.iconFlat : ttr.iconRelief}</Body>
+          </Pressable>
+        ))}
+      </Row>
+      <Muted>{ttr.iconHint}</Muted>
+      {isIos() ? <Muted>{ttr.iconData}</Muted> : null}
+      <Button
+        variant="soft"
+        icon="link-outline"
+        label={copied ? ttr.iconCopied : ttr.iconCopy}
+        onPress={() => void navigator.clipboard.writeText(`${location.origin}/remeed/?icone=${kind}`).then(() => setCopied(true), () => undefined)}
+      />
     </Card>
   );
 }

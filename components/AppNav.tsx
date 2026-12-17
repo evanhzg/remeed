@@ -8,6 +8,7 @@ import { QuickAddFan, QuickAddSheet } from '@/components/QuickAdd';
 import { Icon, Mono, TabBarHeight, useIsDesktop, usePalette, type IconName } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { NAV_META } from '@/components/navMeta';
+import { dismissBoot } from '@/lib/boot';
 import { tnav } from '@/lib/i18n';
 import { useNavPrefs, useNavPrefsReady, ONBOARDING_VERSION } from '@/lib/navPrefsStore';
 import { isModalPath, isTabPath, sectionOf, type TabPath } from '@/lib/nav';
@@ -36,6 +37,10 @@ export function AppNav({ children }: { children: ReactNode }) {
   const navKey = useRootNavigationState()?.key;
   useEffect(() => {
     if (prefsReady && navKey && seen < ONBOARDING_VERSION && path !== '/welcome' && !path.startsWith('/join')) router.replace('/welcome');
+  }, [prefsReady, navKey, seen, path]);
+  // The loader of public/index.html goes once the first screen is there; the tour lifts it itself.
+  useEffect(() => {
+    if (prefsReady && navKey && path !== '/welcome' && (seen >= ONBOARDING_VERSION || path.startsWith('/join'))) dismissBoot();
   }, [prefsReady, navKey, seen, path]);
   const bare = path === '/welcome';
   const [adding, setAdding] = useState(false);

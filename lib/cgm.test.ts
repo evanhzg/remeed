@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cgmTrend, mergeReadings, withReadings, type Reading } from './cgm';
+import { cgmTrend, mergeReadings, withReadings, type Reading, warmup } from './cgm';
 import type { Entry } from './diabetes';
 
 const NOW = Date.parse('2026-12-16T12:00:00Z');
@@ -39,5 +39,21 @@ describe('cgmTrend', () => {
     expect(cgmTrend([r(5, 100), r(0, 110)])).toBeNull();
     expect(cgmTrend([r(40, 100), r(0, 110)])).toBeNull();
     expect(cgmTrend([])).toBeNull();
+  });
+});
+
+describe('warmup', () => {
+  const since = '2026-12-17T09:36:00.000Z';
+  const at = (time: string) => Date.parse(`2026-12-17T${time}:00.000Z`);
+  it('expects the first reading two hours in, then any minute', () => {
+    expect(warmup(since, [], at('10:30'))).toEqual({ since, until: '2026-12-17T11:36:00.000Z' });
+    expect(warmup(since, [], at('11:40'))).toEqual({ since, until: undefined });
+  });
+  it('ends with a reading, or when it has lasted too long', () => {
+    const reading = (time: string) => ({ id: 'cl-1', at: `2026-12-17T${time}:00.000Z`, value: 110 });
+    expect(warmup(since, [reading('11:40')], at('11:45'))).toBeNull();
+    expect(warmup(since, [reading('08:00')], at('10:00'))).not.toBeNull();
+    expect(warmup(since, [], at('14:00'))).toBeNull();
+    expect(warmup(undefined, [], at('10:00'))).toBeNull();
   });
 });

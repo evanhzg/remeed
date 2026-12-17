@@ -6,7 +6,7 @@ import { isStockSort, type StockSort } from './stockView';
 import { cleanTabs, DEFAULT_TABS, isNavId, type NavId, PRIORITY_TOPICS, type Topic } from './navPrefs';
 
 /** Bump to show the set-up screen again to everyone (new choices to make). */
-export const ONBOARDING_VERSION = 1;
+export const ONBOARDING_VERSION = 2;
 
 type State = {
   tabs: NavId[];

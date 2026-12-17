@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countryCode, hourlyToWrite, parseEvents, parseReadings, parseRedirect, parseStatus, parseTime, patientData, withoutManual } from './carelinkParse';
+import { countryCode, hourlyToWrite, parseEvents, parseReadings, parseRedirect, parseStatus, parseTime, patientData, warmupSince, withoutManual } from './carelinkParse';
 import type { Entry } from './diabetes';
 
 const NOW = Date.parse('2026-12-15T21:00:00Z'); // 22:00 in Paris
@@ -257,5 +257,28 @@ describe('hourlyToWrite', () => {
   it('leaves a deleted hour deleted and an unchanged one alone', () => {
     expect(write([{ id: last.id, deleted: true, data: null }])).toEqual([edge.id]);
     expect(write([{ id: edge.id, deleted: false, data: edge }])).toEqual([last.id]);
+  });
+});
+
+describe('warmupSince', () => {
+  // 22:00 in Paris; the slots carry the pump's wall clock.
+  const slot = (time: string, sensorState: string, sg = 0) => ({ sg, sensorState, timestamp: `2026-12-15T${time}:00`, kind: 'SG' });
+  const body = (...sgs: object[]) => ({ patientData: { sgs } });
+  const since = (b: object) => warmupSince(b, parseReadings(b, TZ, NOW), TZ, NOW);
+
+  it('is the first warm-up slot, even while the state says "updating"', () => {
+    const b = body(slot('20:25', 'NO_DATA_FROM_PUMP'), slot('20:30', 'WARM_UP'), slot('20:35', 'WARM_UP'), slot('21:55', 'NO_DATA_FROM_PUMP'));
+    expect(since(b)).toBe('2026-12-15T19:30:00.000Z');
+    expect(parseStatus(b, [], NOW, TZ).warmupSince).toBe('2026-12-15T19:30:00.000Z');
+  });
+  it('ignores the readings of the previous sensor, and ends with the first new one', () => {
+    const old = slot('18:00', 'NO_ERROR_MESSAGE', 120);
+    expect(since(body(old, slot('20:30', 'WARM_UP')))).toBe('2026-12-15T19:30:00.000Z');
+    expect(since(body(old, slot('20:30', 'WARM_UP'), slot('21:55', 'NO_ERROR_MESSAGE', 118)))).toBeUndefined();
+  });
+  it('forgets an old warm-up, and says nothing without one', () => {
+    expect(since(body(slot('10:30', 'WARM_UP')))).toBeUndefined();
+    expect(since(body(slot('21:30', 'NO_DATA_FROM_PUMP')))).toBeUndefined();
+    expect(warmupSince({}, [], TZ, NOW)).toBeUndefined();
   });
 });

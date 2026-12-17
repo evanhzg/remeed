@@ -12,6 +12,7 @@ import { AlarmBanner, TimerWatcher } from '@/components/GoalsTimer';
 import { PersonSync } from '@/components/PersonColors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { dark, light } from '@/constants/theme';
+import { dismissBoot } from '@/lib/boot';
 import { startSync } from '@/lib/sync';
 
 export { ErrorBoundary } from 'expo-router';
@@ -33,7 +34,9 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
-    if (error) throw error;
+    if (!error) return;
+    dismissBoot();
+    throw error;
   }, [error]);
   useEffect(() => {
     if (loaded) SplashScreen.hideAsync();

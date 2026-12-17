@@ -579,6 +579,8 @@ const clEn = {
   outOfRange: 'CareLink says MiniMed Mobile is not talking to the pump: keep the phone near the pump, with the app open and Bluetooth on.',
   lastReading: (ago: string): string => `Last reading ${ago}`,
   waiting: 'Connected. Readings appear within 5 minutes.',
+  warmup: 'Sensor warming up',
+  warmupSince: (from: string, to?: string): string => (to ? `Started at ${from}. First readings around ${to}.` : `Started at ${from}. First readings any minute now.`),
   disconnect: 'Disconnect',
   disconnectConfirm: 'Disconnect CareLink? Readings already imported stay.',
   errors: {
@@ -617,6 +619,8 @@ const clFr: typeof clEn = {
   outOfRange: "CareLink indique que MiniMed Mobile ne communique pas avec la pompe : gardez le téléphone près de la pompe, l'app ouverte et le Bluetooth activé.",
   lastReading: (ago) => `Dernière lecture ${ago}`,
   waiting: 'Connecté. Les lectures arrivent dans les 5 minutes.',
+  warmup: 'Capteur en mise en route',
+  warmupSince: (from, to) => (to ? `Depuis ${from}. Premières mesures vers ${to}.` : `Depuis ${from}. Premières mesures d'un instant à l'autre.`),
   disconnect: 'Déconnecter',
   disconnectConfirm: 'Déconnecter CareLink ? Les lectures déjà importées restent.',
   errors: {
@@ -2090,6 +2094,70 @@ const consumeFr: typeof consumeEn = {
 };
 
 export const tcs = isFr ? consumeFr : consumeEn;
+
+/* ---------- The welcome tour, the app icon ---------- */
+
+const tourEn = {
+  skip: 'Skip',
+  go: 'Let\'s go',
+  touch: 'Touch the tablet, or drag it to turn it.',
+  lower: 'Lower',
+  higher: 'Higher',
+  take: 'I took my dose',
+  refill: 'New box',
+  left: (n: number): string => `${n} tablets left`,
+  low: (n: number): string => (n ? `${n} left: added to the Pharmacy list` : 'None left: time for the pharmacy'),
+  ring: 'Ring it',
+  invite: 'Add someone',
+  again: 'Start over',
+  people: (n: number): string => (n === 1 ? 'Just you' : `${n} people, each with a colour`),
+  story: {
+    hello: ['Welcome to remeed', 'Your health, your supplies and the people close to you, in one place.'],
+    glucose: ['Your glucose, at a glance', 'The colour tells you where you are before you read the number. Try it.'],
+    stock: ['Stock that counts itself', 'Tick a dose and it leaves the stock. Running low? It goes on your list.'],
+    reminders: ['A reminder at the right time', 'Doses, appointments, sensors to change. Turn on notifications in Settings.'],
+    circle: ['Easier together', 'Share a list, a goal or your stock. Everyone sees who did what.'],
+  } as Record<'hello' | 'glucose' | 'stock' | 'reminders' | 'circle', [string, string]>,
+  icon: 'App icon',
+  iconRelief: '3D',
+  iconFlat: 'Flat',
+  iconHint: 'The phone takes the icon when remeed is added to the home screen. To try this one, copy the link, open it in Safari (Chrome on Android), then add it to the home screen.',
+  iconData: 'On iPhone, each copy on the home screen keeps its own data: sign in again in the new one, and turn notifications back on, before you delete the old one.',
+  iconCopy: 'Copy the link',
+  iconCopied: 'Link copied',
+};
+
+const tourFr: typeof tourEn = {
+  skip: 'Passer',
+  go: "C'est parti",
+  touch: 'Touchez la pastille, ou faites-la tourner.',
+  lower: 'Plus bas',
+  higher: 'Plus haut',
+  take: "J'ai pris ma dose",
+  refill: 'Nouvelle boîte',
+  left: (n) => `${n} comprimés restants`,
+  low: (n) => (n ? `Plus que ${n} : ajouté à la liste Pharmacie` : 'Plus rien : direction la pharmacie'),
+  ring: 'Faire sonner',
+  invite: 'Ajouter un proche',
+  again: 'Recommencer',
+  people: (n) => (n === 1 ? 'Vous, pour commencer' : `${n} personnes, chacune sa couleur`),
+  story: {
+    hello: ['Bienvenue dans remeed', 'Votre santé, vos stocks et vos proches, au même endroit.'],
+    glucose: ["Votre glycémie d'un coup d'œil", 'La couleur vous dit où vous en êtes avant même de lire le chiffre. Essayez.'],
+    stock: ['Un stock qui se compte tout seul', "Cochez une prise, elle sort du stock. Bientôt à court ? C'est ajouté à votre liste."],
+    reminders: ['Un rappel au bon moment', 'Prises, rendez-vous, capteur à changer. Activez les notifications dans Réglages.'],
+    circle: ['À plusieurs, c\'est plus simple', 'Partagez une liste, un objectif ou votre stock. Chacun voit qui a fait quoi.'],
+  },
+  icon: "Icône de l'app",
+  iconRelief: 'Relief',
+  iconFlat: 'À plat',
+  iconHint: "Le téléphone prend l'icône au moment de l'ajout à l'écran d'accueil. Pour essayer celle-ci, copiez le lien, ouvrez-le dans Safari (Chrome sur Android), puis ajoutez-le à l'écran d'accueil.",
+  iconData: "Sur iPhone, chaque copie sur l'écran d'accueil garde ses propres données : reconnectez-vous dans la nouvelle et réactivez les notifications avant de supprimer l'ancienne.",
+  iconCopy: 'Copier le lien',
+  iconCopied: 'Lien copié',
+};
+
+export const ttr = isFr ? tourFr : tourEn;
 
 /** "1 comprimé", not "1 comprimés": a unit typed in the plural, for a count of one or less. Short codes ("pcs") stay. */
 function oneOf(n: string, unit: string): string {

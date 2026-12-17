@@ -1,5 +1,9 @@
 # remeed — build plan
 
+> **Where it stands (2026-12-17).** Shipped, as a PWA: stock, diabetes log, CareLink (780G), reminders linked to the stock, lists and the pharmacy, goals, sharing and chat, web push, the Scriptable widget, the welcome tour.
+> **Next, in order:** v1.0.0 (device checks, security and privacy review) · reminders you can't miss (snooze, follow-up, quiet hours, alert a relative) · calendar views · Google sync and Proton links · barcode scan, photos in chats, care suggestions for other conditions.
+> The sections below are the original plan; the stack changed on the way (one Expo app, records synced through a single Supabase table).
+
 > *re* + *remed(y)* + *meed* (the old word for a reward you earned). It's a daily app built around widgets and alerts for stock, care, plans and family.
 
 ## 1. Product in one screen

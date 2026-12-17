@@ -46,3 +46,20 @@ export function cgmTrend(readings: Reading[], at?: string): Trend | null {
   if (rate <= -1) return 'down';
   return 'flat';
 }
+
+/** A sensor's usual warm-up (Guardian 4, Simplera): 2 hours. */
+const WARMUP_MS = 2 * 3_600_000;
+
+/**
+ * The warm-up to show: since when, and when the first reading is expected (none
+ * once that time has passed). Null when there is none, when a reading came since,
+ * or when it started so long ago that something else is wrong.
+ */
+export function warmup(since: string | undefined, readings: Reading[], now: number): { since: string; until?: string } | null {
+  if (!since) return null;
+  const from = Date.parse(since);
+  const last = readings[readings.length - 1];
+  if (Number.isNaN(from) || now - from > 2 * WARMUP_MS || (last && Date.parse(last.at) > from)) return null;
+  const until = from + WARMUP_MS;
+  return { since, until: until > now ? new Date(until).toISOString() : undefined };
+}

@@ -191,7 +191,7 @@ async function poll(link: Link) {
     if (error) throw error;
   }
   await writeEvents(link.user_id, body, link.tz, now);
-  const status = parseStatus(body, readings, now);
+  const status = parseStatus(body, readings, now, link.tz);
   await writeStatus(link.user_id, status);
   const last = readings[readings.length - 1]?.at ?? link.last_reading_at;
   await db

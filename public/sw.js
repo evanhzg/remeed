@@ -76,7 +76,7 @@ self.addEventListener('push', (event) => {
       body: msg.body || '',
       tag: msg.tag,
       icon: BASE + 'pwa-192.png',
-      badge: BASE + 'pwa-192.png',
+      badge: BASE + 'badge.png',
       data: { url: msg.url || BASE },
     }),
   );

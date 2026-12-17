@@ -10,7 +10,8 @@ const ownLayer = Platform.OS === 'web' ? ({ willChange: 'transform' } as object)
 
 /** Whether the person asked for less motion (prefers-reduced-motion on the web). */
 export function useReducedMotion() {
-  const [reduced, setReduced] = useState(false);
+  // The web knows at once; native answers a moment later.
+  const [reduced, setReduced] = useState(() => Platform.OS === 'web' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(() => {
     let live = true;
     AccessibilityInfo.isReduceMotionEnabled().then((v) => live && setReduced(v)).catch(() => undefined);

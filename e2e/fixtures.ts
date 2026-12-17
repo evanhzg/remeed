@@ -13,7 +13,7 @@ export const test = base.extend<{ guard: void; skipSetup: boolean }>({
       if (skipSetup) {
         await context.addInitScript(() => {
           if (!localStorage.getItem('remeed-nav-prefs')) {
-            localStorage.setItem('remeed-nav-prefs', JSON.stringify({ state: { tabs: ['today', 'stock', 'plan', 'follow'], topics: [], seen: 1, stockList: false, stockSort: 'urgency' }, version: 0 }));
+            localStorage.setItem('remeed-nav-prefs', JSON.stringify({ state: { tabs: ['today', 'stock', 'plan', 'follow'], topics: [], seen: 2, stockList: false, stockSort: 'urgency' }, version: 0 }));
           }
         });
       }
