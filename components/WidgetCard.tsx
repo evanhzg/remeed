@@ -9,7 +9,7 @@ import { useSync } from '@/lib/sync';
 import { listWidgets, newWidget, registerWidget, revokeWidgets, type WidgetInfo } from '@/lib/widget';
 
 /** Scripts made before this don't follow the choices below: they need one last copy. */
-const FOLLOWS_SINCE = '2026-12-17T18:30';
+const FOLLOWS_SINCE = '2026-12-17T17:20';
 const SCRIPTABLE = 'https://apps.apple.com/app/scriptable/id1405459188';
 
 /** Réglages: make a Scriptable widget for the iPhone home screen, and revoke them. */
