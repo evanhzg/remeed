@@ -1,6 +1,7 @@
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { GoalsSharedWithMe } from '@/components/GoalsSharedWithMe';
 import { AccentDot, AccentPicker, PriorityMark, ProgressBar, fmtDay, whenLabel } from '@/components/GoalsBits';
 import { Body, Button, Card, Empty, Field, Icon, Mono, Row, usePalette } from '@/components/ui';
 import { size, space } from '@/constants/theme';
@@ -55,6 +56,7 @@ export function GoalsPanel({ adding: addParam }: { adding?: boolean }) {
           {showDone && finished.map((g) => <GoalCard key={g.id} goal={g} />)}
         </View>
       )}
+      <GoalsSharedWithMe />
     </View>
   );
 }

@@ -1,8 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Href, router } from 'expo-router';
-import { type ComponentProps, type ComponentRef, type ReactNode, type Ref, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { Children, type ComponentProps, type ComponentRef, createContext, isValidElement, type ReactNode, type Ref, useContext, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import {
-  Image,
   Platform,
   Pressable,
   type PressableProps,
@@ -117,26 +116,57 @@ export function Mark({ children }: { children: ReactNode }) {
 
 /* ---------- Layout ---------- */
 
+/** Content has scrolled under the pinned header. */
+const Scrolled = createContext(false);
+
+/** Frosted bar on the web (content scrolls under it); react-native-web passes it through. */
+const frost = Platform.OS === 'web' ? ({ backdropFilter: 'blur(18px) saturate(1.4)', WebkitBackdropFilter: 'blur(18px) saturate(1.4)' } as object) : null;
+
+/**
+ * A screen's scaffold. A TopBar or PageHeader given as a direct child is pinned
+ * above the content, which scrolls under it. The bar has a fixed height, so
+ * nothing jumps.
+ */
 export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
   const c = usePalette();
   const insets = useSafeAreaInsets();
   const desk = useIsDesktop();
+  const [scrolled, setScrolled] = useState(false);
+  const all = Children.toArray(children);
+  const header = all.find((x) => isValidElement(x) && (x.type === TopBar || x.type === PageHeader));
+  const side = desk ? space.xxl : space.lg;
+  const headerTop = insets.top + (desk ? space.lg : 0);
   const pad = {
-    paddingTop: insets.top + (desk ? space.xxl : space.md),
-    paddingHorizontal: desk ? space.xxl : space.lg,
+    paddingTop: header ? headerTop + size.bar + space.sm : insets.top + (desk ? space.xxl : space.md),
+    paddingHorizontal: side,
     paddingBottom: desk ? space.xxl : 128,
   };
-  const inner = <View style={{ width: '100%', maxWidth: size.maxContent, alignSelf: 'center', gap: space.lg }}>{children}</View>;
+  const column = { width: '100%', maxWidth: size.maxContent, alignSelf: 'center' } as const;
+  const inner = <View style={[column, { gap: space.lg }]}>{header ? all.filter((x) => x !== header) : all}</View>;
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Backdrop />
       {scroll ? (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={pad} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={pad}
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
+          onScroll={header ? (e) => setScrolled(e.nativeEvent.contentOffset.y > 4) : undefined}>
           {inner}
         </ScrollView>
       ) : (
         <View style={[{ flex: 1 }, pad]}>{inner}</View>
       )}
+      {header ? (
+        <View
+          testID="screen-header"
+          style={[s.header, { paddingTop: headerTop, paddingHorizontal: side }, scrolled && [frost, { backgroundColor: c.bar, borderBottomColor: c.line }]]}>
+          <View style={[column, { height: size.bar, justifyContent: 'center' }]}>
+            <Scrolled.Provider value={scrolled}>{header}</Scrolled.Provider>
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -371,32 +401,21 @@ export function Empty({ icon, title, hint, action }: { icon: IconName; title: st
 
 /* ---------- Headers ---------- */
 
-/** The settings avatar: remeed's face in a round surface. */
-function Avatar() {
-  const c = usePalette();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={tnav.settings}
-      onPress={() => router.push('/settings' as Href)}
-      hitSlop={4}
-      style={({ pressed }) => [s.iconBtn, { backgroundColor: pressed ? c.bgMuted : c.surface, borderColor: c.line, boxShadow: c.shadowCard }]}>
-      <Image source={require('@/assets/images/logo-face.png')} aria-hidden style={{ width: 30, height: 30, tintColor: c.ink }} />
-    </Pressable>
-  );
-}
-
 /**
  * Top bar of a tab: optional eyebrow (a date, a count), the title, then the
- * screen's own actions, the circle of people and the settings avatar.
+ * screen's own actions, the circle of people and the settings.
  */
 export function TopBar({ title, eyebrow, actions }: { title: string; eyebrow?: string; actions?: ReactNode }) {
   const c = usePalette();
   const desk = useIsDesktop();
   return (
-    <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end', minHeight: 56 }}>
-      <View style={{ flex: 1, gap: 2 }}>
-        {eyebrow ? <Mono style={{ color: c.muted, fontSize: 13 }}>{eyebrow}</Mono> : null}
+    <Row style={{ justifyContent: 'space-between' }}>
+      <View style={{ flex: 1 }}>
+        {eyebrow ? (
+          <Mono numberOfLines={1} style={{ color: c.muted, fontSize: 13, lineHeight: 18 }}>
+            {eyebrow}
+          </Mono>
+        ) : null}
         <Title numberOfLines={1} style={{ fontSize: desk ? 40 : 30, lineHeight: desk ? 46 : 36 }}>
           {title}
         </Title>
@@ -404,29 +423,39 @@ export function TopBar({ title, eyebrow, actions }: { title: string; eyebrow?: s
       <Row style={{ gap: space.sm }}>
         {actions}
         <IconButton icon="people-outline" label={tnav.circle} onPress={() => router.push('/circle' as Href)} />
-        <Avatar />
+        <IconButton icon="settings-outline" label={tnav.settings} onPress={() => router.push('/settings' as Href)} />
       </Row>
     </Row>
   );
 }
 
 /**
- * Header of a modal or pushed screen: one round close (×) or back (‹) button
- * on the left, the title, and an optional action on the right.
+ * Header of a modal or pushed screen: back (‹) for pushed screens, close (×)
+ * for modals, the title, and an optional action on the right. `scrollTitle` is
+ * for screens whose content already starts with the title: it shows in the bar
+ * only once that has scrolled away.
  */
-export function PageHeader({ title, onClose, back, right }: { title?: string; onClose: () => void; back?: boolean; right?: ReactNode }) {
+export function PageHeader({ title, scrollTitle, onClose, back, right }: { title?: string; scrollTitle?: string; onClose: () => void; back?: boolean; right?: ReactNode }) {
+  const c = usePalette();
+  const scrolled = useContext(Scrolled);
+  const text = title ?? (scrolled ? scrollTitle : undefined);
   return (
-    <View style={{ gap: space.md }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <IconButton icon={back ? 'chevron-back' : 'close'} label={back ? tnav.back : tnav.close} onPress={onClose} />
-        {right}
-      </Row>
-      {title ? <Title style={{ fontSize: 28, lineHeight: 34 }}>{title}</Title> : null}
-    </View>
+    <Row>
+      <IconButton icon={back ? 'chevron-back' : 'close'} label={back ? tnav.back : tnav.close} onPress={onClose} />
+      <View style={{ flex: 1 }}>
+        {text ? (
+          <Text accessibilityRole={title ? 'header' : undefined} aria-hidden={title ? undefined : true} numberOfLines={1} style={[s.h2, { color: c.ink, fontSize: 20 }]}>
+            {text}
+          </Text>
+        ) : null}
+      </View>
+      {right}
+    </Row>
   );
 }
 
 const s = StyleSheet.create({
+  header: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, borderBottomWidth: 1, borderBottomColor: 'transparent' },
   title: { fontFamily: font.displayHeavy, letterSpacing: -1.2 },
   h2: { fontFamily: font.display, fontSize: 22, letterSpacing: -0.6 },
   body: { fontFamily: font.text, fontSize: 16, lineHeight: 22 },

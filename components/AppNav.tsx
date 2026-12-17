@@ -1,0 +1,190 @@
+import { router, usePathname } from 'expo-router';
+import { type ReactNode, useRef, useState } from 'react';
+import { type LayoutChangeEvent, type LayoutRectangle, Platform, Pressable, StyleSheet, Text, type DimensionValue, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GummyIcon, SlidingPill } from '@/components/Gummy';
+import { Logo } from '@/components/Logo';
+import { QuickAddSheet } from '@/components/QuickAdd';
+import { Icon, Mono, useIsDesktop, usePalette, type IconName } from '@/components/ui';
+import { font, radius, size, space } from '@/constants/theme';
+import { t, tnav } from '@/lib/i18n';
+import { isModalPath, isTabPath, sectionOf, type TabPath } from '@/lib/nav';
+
+const TABS: { href: TabPath; label: string; icon: IconName; iconOn: IconName }[] = [
+  { href: '/', label: t.today, icon: 'sunny-outline', iconOn: 'sunny' },
+  { href: '/stock', label: t.stock, icon: 'cube-outline', iconOn: 'cube' },
+  { href: '/plan', label: tnav.plan, icon: 'calendar-outline', iconOn: 'calendar' },
+  { href: '/follow', label: t.follow, icon: 'pulse-outline', iconOn: 'pulse' },
+];
+
+/** Frosted bar on the web (content scrolls under it); react-native-web passes it through. */
+const frost = Platform.OS === 'web' ? ({ backdropFilter: 'blur(18px) saturate(1.4)', WebkitBackdropFilter: 'blur(18px) saturate(1.4)' } as object) : null;
+
+/**
+ * The app's navigation around every screen: the bottom bar on phones, the
+ * sidebar on wide windows. It lives above the root stack, so pushed screens
+ * keep it; only true modals go without the bar.
+ */
+export function AppNav({ children }: { children: ReactNode }) {
+  const c = usePalette();
+  const desk = useIsDesktop();
+  const path = usePathname();
+  const insets = useSafeAreaInsets();
+  const [adding, setAdding] = useState(false);
+  // The tab last visited: screens of no section (settings, circle) keep it lit.
+  const last = useRef<TabPath>('/');
+  if (isTabPath(path)) last.current = path;
+  const section = sectionOf(path, last.current);
+  // The bar clears the iPhone home indicator; on web only CSS knows the inset.
+  const barBottom =
+    Platform.OS === 'web'
+      ? (`max(env(safe-area-inset-bottom), ${space.sm}px)` as DimensionValue)
+      : Math.max(insets.bottom, space.sm);
+  // Between tabs, navigate. From a pushed screen, close what is above the tab.
+  const go = (href: TabPath) => (isTabPath(path) ? router.navigate(href) : router.dismissTo(href));
+
+  // Where each row (sidebar) and each tab (bottom bar) sits, for the sliding pill.
+  const [rows, setRows] = useState<Partial<Record<TabPath, LayoutRectangle>>>({});
+  const [tabs, setTabs] = useState<Partial<Record<TabPath, LayoutRectangle>>>({});
+  const [icon, setIcon] = useState<LayoutRectangle>();
+  const [taps, setTaps] = useState<Partial<Record<TabPath, number>>>({});
+  const keep = (set: typeof setRows, href: TabPath) => (e: LayoutChangeEvent) => {
+    const rect = e.nativeEvent.layout;
+    set((all) => ({ ...all, [href]: rect }));
+  };
+  // Navigate first: the animation never holds it back.
+  const press = (href: TabPath) => {
+    go(href);
+    setTaps((all) => ({ ...all, [href]: (all[href] ?? 0) + 1 }));
+  };
+  const tab = tabs[section];
+  const pill = tab && icon ? { x: tab.x + icon.x, y: tab.y + icon.y, width: icon.width, height: icon.height } : undefined;
+
+  // One tree for both layouts, so resizing never remounts the screens.
+  return (
+    <View style={{ flex: 1, flexDirection: desk ? 'row' : 'column', backgroundColor: c.bg }}>
+      {desk && (
+        <View accessibilityRole="tablist" style={[st.sidebar, { borderRightColor: c.line, backgroundColor: c.surface }]}>
+          <View style={{ paddingHorizontal: space.md, paddingVertical: space.lg }}>
+            <Logo />
+          </View>
+          <SlidingPill target={rows[section]} style={{ borderRadius: radius.md, backgroundColor: c.accentSoft }} />
+          {TABS.map((tab) => {
+            const on = tab.href === section;
+            return (
+              <Pressable
+                key={tab.href}
+                accessibilityRole="tab"
+                aria-selected={on}
+                accessibilityState={{ selected: on }}
+                onPress={() => press(tab.href)}
+                onLayout={keep(setRows, tab.href)}
+                style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
+                  st.side,
+                  { backgroundColor: !on && (hovered || pressed) ? c.bgMuted : 'transparent' },
+                ]}>
+                <GummyIcon on={on} tap={taps[tab.href] ?? 0}>
+                  <Icon name={on ? tab.iconOn : tab.icon} size={20} color={on ? c.accentText : c.ink2} />
+                </GummyIcon>
+                <Text style={{ fontFamily: on ? font.textSemi : font.text, fontSize: 15, color: on ? c.ink : c.ink2 }}>{tab.label}</Text>
+              </Pressable>
+            );
+          })}
+          <View style={{ flex: 1 }} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={tnav.quickAdd}
+            aria-haspopup="dialog"
+            onPress={() => setAdding(true)}
+            style={({ pressed }) => [st.sideAdd, { backgroundColor: pressed ? c.accentPress : c.accent, boxShadow: c.shadowAccent }]}>
+            <Icon name="add" size={20} color={c.onAccent} />
+            <Text style={{ fontFamily: font.textMedium, color: c.onAccent, fontSize: 15 }}>{tnav.quickTitle}</Text>
+          </Pressable>
+          <Mono style={{ fontSize: 11, color: c.muted, padding: space.md }}>v0.1 · local</Mono>
+        </View>
+      )}
+      <View style={{ flex: 1 }}>{children}</View>
+      {!desk && !isModalPath(path) && (
+      <View accessibilityRole="tablist" style={[st.bar, frost, { paddingBottom: barBottom, backgroundColor: c.bar, borderTopColor: c.line }]}>
+        <SlidingPill target={pill} style={{ borderRadius: radius.pill, backgroundColor: c.accentSoft }} />
+        {TABS.slice(0, 2).map((tab) => (
+          <TabBtn key={tab.href} {...tab} on={tab.href === section} tap={taps[tab.href] ?? 0} onPress={() => press(tab.href)} onLayout={keep(setTabs, tab.href)} onIconLayout={setIcon} />
+        ))}
+        <View style={st.fabSlot}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={tnav.quickAdd}
+            aria-haspopup="dialog"
+            aria-expanded={adding}
+            onPress={() => setAdding(true)}
+            style={({ pressed }) => [
+              st.fab,
+              { backgroundColor: pressed ? c.accentPress : c.accent, borderColor: c.bg, boxShadow: c.shadowAccent },
+              pressed && { transform: [{ scale: 0.96 }] },
+            ]}>
+            <Icon name="add" size={30} color={c.onAccent} />
+          </Pressable>
+        </View>
+        {TABS.slice(2).map((tab) => (
+          <TabBtn key={tab.href} {...tab} on={tab.href === section} tap={taps[tab.href] ?? 0} onPress={() => press(tab.href)} onLayout={keep(setTabs, tab.href)} onIconLayout={setIcon} />
+        ))}
+      </View>
+      )}
+      <QuickAddSheet open={adding} onClose={() => setAdding(false)} />
+    </View>
+  );
+}
+
+type TabBtnProps = (typeof TABS)[number] & {
+  on: boolean;
+  tap: number;
+  onPress: () => void;
+  onLayout: (e: LayoutChangeEvent) => void;
+  onIconLayout: (rect: LayoutRectangle) => void;
+};
+
+function TabBtn({ label, icon, iconOn, on, tap, onPress, onLayout, onIconLayout }: TabBtnProps) {
+  const c = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityLabel={label}
+      aria-selected={on}
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      onLayout={onLayout}
+      style={st.tab}>
+      {/* The sliding pill sits behind the active tab's icon. */}
+      <View style={st.indicator} onLayout={(e) => onIconLayout(e.nativeEvent.layout)}>
+        <GummyIcon on={on} tap={tap}>
+          <Icon name={on ? iconOn : icon} size={22} color={on ? c.accentText : c.muted} />
+        </GummyIcon>
+      </View>
+      <Text numberOfLines={1} style={{ fontFamily: on ? font.textSemi : font.textMedium, fontSize: 11, color: on ? c.ink : c.muted }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+const st = StyleSheet.create({
+  sidebar: { width: size.sidebar, borderRightWidth: 1, padding: space.md, gap: 2 },
+  side: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, height: 44, borderRadius: radius.md },
+  sideAdd: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, height: size.tap, borderRadius: radius.md },
+  bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    borderTopWidth: 1,
+    paddingTop: 6,
+    paddingHorizontal: space.xs,
+  },
+  tab: { flex: 1, alignItems: 'center', gap: 3, minHeight: 52, justifyContent: 'center' },
+  indicator: { width: 56, height: 30, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  fabSlot: { width: 76, alignItems: 'center' },
+  // Raised above the bar, ringed with the page colour so it reads as one shape.
+  fab: { width: 60, height: 60, marginTop: -22, borderRadius: radius.pill, borderWidth: 4, alignItems: 'center', justifyContent: 'center' },
+});

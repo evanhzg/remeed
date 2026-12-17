@@ -6,13 +6,12 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { AppNav } from '@/components/AppNav';
 import { useColorScheme } from '@/components/useColorScheme';
 import { dark, light } from '@/constants/theme';
 import { startSync } from '@/lib/sync';
 
 export { ErrorBoundary } from 'expo-router';
-
-export const unstable_settings = { anchor: '(tabs)' };
 
 SplashScreen.preventAutoHideAsync();
 
@@ -45,14 +44,16 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={{ ...base, colors: { ...base.colors, background: p.bg, card: p.bg, primary: p.accent, text: p.ink, border: p.line } }}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.bg } }}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="add" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="log" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="reminder" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="item/[id]" />
-        <Stack.Screen name="meals" />
-      </Stack>
+      <AppNav>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.bg } }}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="add" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="log" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="reminder" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="item/[id]" />
+          <Stack.Screen name="meals" />
+        </Stack>
+      </AppNav>
     </ThemeProvider>
   );
 }

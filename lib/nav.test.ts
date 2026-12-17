@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { isModalPath, sectionOf } from './nav';
+
+describe('sectionOf', () => {
+  it('keeps a tab on itself', () => {
+    expect(sectionOf('/', '/plan')).toBe('/');
+    expect(sectionOf('/follow')).toBe('/follow');
+  });
+  it('gives pushed screens their section', () => {
+    expect(sectionOf('/item/abc', '/')).toBe('/stock');
+    expect(sectionOf('/lists/abc')).toBe('/plan');
+    expect(sectionOf('/goals/abc')).toBe('/plan');
+    expect(sectionOf('/meals')).toBe('/follow');
+    expect(sectionOf('/diabetes-settings')).toBe('/follow');
+  });
+  it('reads the kind of a thread, encoded or not', () => {
+    expect(sectionOf('/thread/item%3Aa1')).toBe('/stock');
+    expect(sectionOf('/thread/item:a1')).toBe('/stock');
+    expect(sectionOf('/thread/goal%3Aa1')).toBe('/plan');
+  });
+  it('keeps the last tab on screens of no section', () => {
+    expect(sectionOf('/settings', '/follow')).toBe('/follow');
+    expect(sectionOf('/circle/x', '/plan')).toBe('/plan');
+    expect(sectionOf('/join')).toBe('/');
+  });
+  it('knows the modals', () => {
+    expect(isModalPath('/log')).toBe(true);
+    expect(isModalPath('/settings')).toBe(false);
+  });
+});

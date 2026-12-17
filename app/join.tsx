@@ -3,11 +3,11 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Chip } from '@/components/diabetes';
 import { ScopeChips } from '@/components/CircleCard';
-import { Body, Button, Card, Field, Muted, Row, Screen, Title, usePalette } from '@/components/ui';
+import { Body, Button, Card, Field, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { canSignUp, isInviteCode, type Scope, allowedNotify } from '@/lib/circle';
 import { acceptInvite, CircleError, type InviteInfo, type Joined, peekInvite, signUpWithInvite, updateShare, useMe } from '@/lib/circleApi';
-import { tcircle, ts, tsync } from '@/lib/i18n';
+import { tcircle, tsync } from '@/lib/i18n';
 import { signIn } from '@/lib/sync';
 
 const home = () => router.replace('/');
@@ -29,10 +29,7 @@ export default function Join() {
 
   return (
     <Screen>
-      <Row>
-        <Button variant="soft" icon="chevron-back" accessibilityLabel={ts.back} onPress={home} />
-        <Title>{tcircle.joinTitle}</Title>
-      </Row>
+      <PageHeader back title={tcircle.joinTitle} onClose={home} />
 
       {!valid ? (
         <Body testID="join-problem">{tcircle.noCode}</Body>
