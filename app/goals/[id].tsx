@@ -5,11 +5,12 @@ import { DiscussionRow } from '@/components/CircleDiscussion';
 import { AddSteps } from '@/components/GoalsAddSteps';
 import { GoalSharing } from '@/components/GoalsSharing';
 import { GoalShareSheet } from '@/components/GoalsShareSheet';
+import { Prop3D } from '@/components/Prop3D';
 import { AccentDot, AccentPicker, fmtDay, PriorityMark, PriorityPicker, ProgressBar } from '@/components/GoalsBits';
 import { GroupedSteps } from '@/components/GoalsGroups';
 import { PeopleLegend, PersonColorsProvider, useOwnPersonColors } from '@/components/PersonColors';
 import { DateField } from '@/components/Reminders';
-import { Button, Card, Field, Mono, Muted, PageHeader, Row, SaveBar, Screen, Title, usePalette } from '@/components/ui';
+import { Body, Button, Card, Field, Mono, Muted, PageHeader, Row, SaveBar, Screen, Title, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { tg, tgs, tgsh } from '@/lib/i18n';
 import { type Accent, chapterList, type Goal, goalProgress, isDay, isStepDone, localDay, type Priority, stepsOf } from '@/lib/goals';
@@ -77,10 +78,14 @@ export default function GoalScreen() {
       {goal.archived ? (
         <Button variant="soft" icon="refresh" label={tg.unarchive} onPress={() => useGoals.getState().archiveGoal(goal.id, false)} style={{ alignSelf: 'flex-start' }} />
       ) : allDone ? (
-        <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-          <Muted>{tg.allDone}</Muted>
-          <Button compact variant="soft" icon="checkmark-done" label={tg.archive} onPress={() => useGoals.getState().archiveGoal(goal.id, true)} />
-        </Row>
+        // The shower of the welcome tour, for the goal that is reached.
+        <Card testID="goal-done" style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+          <Prop3D scene="party" size={112} />
+          <View style={{ flex: 1, gap: space.sm }}>
+            <Body>{tg.allDone}</Body>
+            <Button compact variant="soft" icon="checkmark-done" label={tg.archive} onPress={() => useGoals.getState().archiveGoal(goal.id, true)} style={{ alignSelf: 'flex-start' }} />
+          </View>
+        </Card>
       ) : null}
 
       <PersonColorsProvider value={colors}>

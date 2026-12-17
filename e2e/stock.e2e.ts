@@ -33,12 +33,12 @@ test('add a sensor, an insulin and a medication, count them and change the senso
   await expect(card(page, 'NovoRapid')).toContainText('stylos');
   await expect(card(page, 'Metformine')).toContainText('2 × 1 cp/j');
 
-  // The long "open a new one" action and the stepper stay inside the card.
+  // The "open one" action and the stepper stay inside the card.
   const insulin = card(page, 'NovoRapid');
   const box = (await insulin.boundingBox())!;
   const plus = (await insulin.getByRole('button', { name: '+1' }).boundingBox())!;
   expect(plus.x + plus.width).toBeLessThanOrEqual(box.x + box.width);
-  const open = (await insulin.getByRole('button', { name: 'Ouvrir un nouveau' }).boundingBox())!;
+  const open = (await insulin.getByRole('button', { name: 'En ouvrir un' }).boundingBox())!;
   expect(open.height).toBeGreaterThanOrEqual(44);
 
   const pills = card(page, 'Metformine');

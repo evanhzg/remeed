@@ -6,6 +6,7 @@ import { Chip } from '@/components/diabetes';
 import { Body, Button, Eyebrow, Field, Muted, Row, SaveBar, Screen, useDirty, useLeaveGuard, usePalette, type IconName, PageHeader, goBack, pressedState } from '@/components/ui';
 import { font, radius, space } from '@/constants/theme';
 import { isFr, t, tit, tName } from '@/lib/i18n';
+import { useBasalWords } from '@/lib/usePump';
 import {
   FORMAT_UNITS,
   INSULINS,
@@ -48,6 +49,7 @@ const defaults = (x: ItemType): Record<string, string> =>
       : { qty: '' };
 
 export default function Add() {
+  const words = useBasalWords();
   const c = usePalette();
   const add = useStore((s) => s.add);
   const [type, setType] = useState<ItemType | null>(null);
@@ -186,7 +188,7 @@ export default function Add() {
               {chips(
                 <>
                   <Chip label={tit.rapid} on={f.kind !== 'basal'} onPress={() => set('kind')('rapid')} />
-                  <Chip label={tit.basal} on={f.kind === 'basal'} onPress={() => set('kind')('basal')} />
+                  <Chip label={words.basal} on={f.kind === 'basal'} onPress={() => set('kind')('basal')} />
                 </>,
               )}
               {chips(

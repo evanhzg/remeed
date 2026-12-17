@@ -77,7 +77,7 @@ const en = {
   changeIn: (n: number) => (n <= 0 ? 'change now' : n === 1 ? 'change tomorrow' : `change in ${n} d`),
   expiresIn: (n: number) => (n <= 0 ? 'expired' : `expires in ${n} d`),
   dayShort: 'd',
-  low: 'low',
+  low: 'Low stock',
   restockSoon: 'Restock soon',
   dueNow: 'Due now',
   changed: 'Changed',
@@ -240,7 +240,7 @@ const fr: typeof en = {
   changeIn: (n) => (n <= 0 ? 'à changer' : n === 1 ? 'à changer demain' : `à changer dans ${n} j`),
   expiresIn: (n) => (n <= 0 ? 'périmé' : `périme dans ${n} j`),
   dayShort: ' j',
-  low: 'bas',
+  low: 'Stock bas',
   restockSoon: 'À racheter',
   dueNow: 'Maintenant',
   changed: 'Changé',
@@ -496,7 +496,7 @@ const syncEn = {
   error: 'Something went wrong. Check the email and the password (10+ characters).',
   privacy: 'Only your account can read your data. It stays on this phone too, and works offline.',
   deleteAccount: 'Delete my account',
-  deleteConfirm: 'Delete your account and everything stored online (synced data, notifications, widgets, CareLink link)? This cannot be undone. The data on this phone stays.',
+  deleteConfirm: 'Delete your account and everything stored online (synced data, notifications, widgets, sensor account)? This cannot be undone. The data on this phone stays.',
   deleteFailed: 'Could not delete the account. Try again.',
 };
 
@@ -518,7 +518,7 @@ const syncFr: typeof syncEn = {
   error: "Ça n'a pas marché. Vérifiez l'e-mail et le mot de passe (10 caractères ou plus).",
   privacy: 'Seul votre compte peut lire vos données. Elles restent aussi sur ce téléphone et marchent hors connexion.',
   deleteAccount: 'Supprimer mon compte',
-  deleteConfirm: 'Supprimer votre compte et tout ce qui est stocké en ligne (données synchronisées, notifications, widgets, lien CareLink) ? Impossible à annuler. Les données de ce téléphone restent.',
+  deleteConfirm: 'Supprimer votre compte et tout ce qui est stocké en ligne (données synchronisées, notifications, widgets, compte du capteur) ? Impossible à annuler. Les données de ce téléphone restent.',
   deleteFailed: "Impossible de supprimer le compte. Réessayez.",
 };
 
@@ -543,7 +543,7 @@ const pushEn = {
 
 const pushFr: typeof pushEn = {
   title: 'Notifications',
-  intro: "Insuline lente pas notée à l'heure, glycémies, changement de capteur ou de cathéter, rendez-vous, et un recontrôle 15 min après une glycémie basse.",
+  intro: "Insuline du jour pas notée à l'heure, glycémies, changement de capteur ou de cathéter, rendez-vous, et un recontrôle 15 min après une glycémie basse.",
   enable: 'Activer les notifications',
   disable: 'Désactiver sur cet appareil',
   test: 'Envoyer un test',
@@ -561,10 +561,8 @@ export const tpush = isFr ? pushFr : pushEn;
 
 // CareLink
 const clEn = {
-  title: 'Medtronic CareLink',
   intro: 'Brings your sensor glucose (every 5 minutes) and pump status into remeed, from your MiniMed Mobile uploads. Read-only: remeed never sends anything to the pump.',
   unofficial: 'Uses the same unofficial access as Nightscout: Medtronic can break it at any time. Your manual logs keep working either way.',
-  signInFirst: 'Sign in above first: CareLink is read by the server, for your account.',
   computer: 'Do this once, on a computer with Chrome (iPhone hides the address you need):',
   step1: '1. Open remeed on the computer and sign in, then come back here.',
   step2: '2. Open the CareLink sign-in, then press F12 in that tab and choose Console.',
@@ -596,15 +594,14 @@ const clEn = {
   iob: 'Active insulin',
   autoMode: 'SmartGuard',
   suspended: 'Pump suspended',
+  sensorShort: (h: number): string => (h >= 24 ? `${Math.floor(h / 24)} d ${h % 24} h` : `${h} h`),
   sensorLeft: (h: number): string => (h >= 24 ? `${Math.floor(h / 24)} d ${h % 24} h left` : `${h} h left`),
   fromSensor: 'sensor',
 };
 
 const clFr: typeof clEn = {
-  title: 'Medtronic CareLink',
   intro: 'Affiche votre glycémie capteur (toutes les 5 minutes) et l’état de la pompe, depuis les envois de MiniMed Mobile. En lecture seule : remeed n’envoie jamais rien à la pompe.',
   unofficial: 'Utilise le même accès non officiel que Nightscout : Medtronic peut le casser à tout moment. Vos saisies manuelles continuent de marcher.',
-  signInFirst: "Connectez-vous d'abord ci-dessus : CareLink est lu par le serveur, pour votre compte.",
   computer: "À faire une fois, sur un ordinateur avec Chrome (l'iPhone cache l'adresse nécessaire) :",
   step1: "1. Ouvrez remeed sur l'ordinateur et connectez-vous, puis revenez ici.",
   step2: '2. Ouvrez la connexion CareLink, puis appuyez sur F12 dans cet onglet et choisissez Console.',
@@ -636,6 +633,7 @@ const clFr: typeof clEn = {
   iob: 'Insuline active',
   autoMode: 'SmartGuard',
   suspended: 'Pompe suspendue',
+  sensorShort: (h) => (h >= 24 ? `${Math.floor(h / 24)} j ${h % 24} h` : `${h} h`),
   sensorLeft: (h) => (h >= 24 ? `encore ${Math.floor(h / 24)} j ${h % 24} h` : `encore ${h} h`),
   fromSensor: 'capteur',
 };
@@ -750,6 +748,8 @@ const titEn = {
   openedOn: 'Opened on',
   openDays: 'Discard after (days)',
   openNew: 'Open a new one',
+  openOne: 'Open one',
+  inStock: 'In stock',
   unitsLeft: (n: number): string => `≈ ${n} U left`,
   usageFromLog: (u: string, c: string, days: number): string => `${u} U/day from your logged doses (${days} d) ≈ ${c} per day`,
   usageManual: 'No dose logged: enter the use per day below.',
@@ -837,6 +837,8 @@ const titFr: typeof titEn = {
   openedOn: 'Ouvert le',
   openDays: 'Jeter après (jours)',
   openNew: 'Ouvrir un nouveau',
+  openOne: 'En ouvrir un',
+  inStock: 'En stock',
   unitsLeft: (n) => `≈ ${n} U restantes`,
   usageFromLog: (u, c, days) => `${u} U/jour d'après vos doses notées (${days} j) ≈ ${c} par jour`,
   usageManual: 'Aucune dose notée : saisissez la consommation par jour ci-dessous.',
@@ -908,7 +910,7 @@ const widgetEn = {
 
 const widgetFr: typeof widgetEn = {
   title: "Widget d'écran d'accueil",
-  intro: "Glycémie, lente du jour, prochains rappels et stock bas, sur l'écran d'accueil de l'iPhone. Gratuit, avec l'app Scriptable.",
+  intro: "Glycémie, insuline du jour, prochains rappels et stock bas, sur l'écran d'accueil de l'iPhone. Gratuit, avec l'app Scriptable.",
   signInFirst: "Connectez-vous d'abord ci-dessus : le widget lit vos données synchronisées.",
   create: 'Créer un widget',
   copied: 'Script copié.',
@@ -1689,6 +1691,8 @@ const stockViewEn = {
   categoryHint: 'Your own group, such as "Travel" or "Pharmacy".',
   categoryPlaceholder: 'None',
   usual: 'Your categories',
+  toDo: 'To plan for',
+  fine: 'Well stocked',
   summary: (total: number, low: number): string => `${total} item${total === 1 ? '' : 's'}${low ? ` · ${low} to watch` : ''}`,
   open: (name: string): string => `Open ${name}`,
 };
@@ -1704,6 +1708,8 @@ const stockViewFr: typeof stockViewEn = {
   categoryHint: 'Votre propre groupe, comme « Voyage » ou « Pharmacie ».',
   categoryPlaceholder: 'Aucune',
   usual: 'Vos catégories',
+  toDo: 'À prévoir',
+  fine: 'En réserve',
   summary: (total, low) => `${total} article${total === 1 ? '' : 's'}${low ? ` · ${low} à surveiller` : ''}`,
   open: (name) => `Ouvrir ${name}`,
 };
@@ -2163,3 +2169,131 @@ export const ttr = isFr ? tourFr : tourEn;
 function oneOf(n: string, unit: string): string {
   return parseFloat(n.replace(',', '.')) <= 1 && unit.length > 4 ? unit.replace(/s$/i, '') : unit;
 }
+
+/* ---------- Long-acting insulin: pens or a pump ---------- */
+
+const basalEn = {
+  basal: t.basal,
+  today: t.basalToday,
+  name: t.basalName,
+  ofToday: tcircle.basalToday,
+  /** Under today's total. */
+  taken: t.taken,
+  notTaken: t.basalNotTaken,
+  therapy: 'Treatment',
+  pens: 'Pens',
+  pump: 'Pump',
+};
+type BasalWords = typeof basalEn;
+const basalFr: BasalWords = { ...basalEn, therapy: 'Traitement', pens: 'Stylos', pump: 'Pompe' };
+const basalPumpFr: BasalWords = { ...basalFr, basal: 'Basale', today: "Basale aujourd'hui", name: 'Insuline basale', ofToday: 'Basale du jour', notTaken: 'Insuline basale pas encore notée', taken: 'Délivrée' };
+const basalPumpEn: BasalWords = { ...basalEn, taken: 'Delivered' };
+
+/** In French, long-acting insulin is "la lente" with pens and "la basale" with a pump. */
+export const basalWords = (pump: boolean): BasalWords => (isFr ? (pump ? basalPumpFr : basalFr) : pump ? basalPumpEn : basalEn);
+
+/* ---------- Sensor accounts: CareLink, Dexcom, FreeStyle ---------- */
+
+const sensorEn = {
+  title: 'Sensor and pump',
+  intro: 'Your sensor readings every 5 minutes, on the curve, in averages and in the widget. Read only. Which one do you use?',
+  signInFirst: 'Sign in above first: the sensor is read by the server, for your account.',
+  names: { carelink: 'Medtronic', dexcom: 'Dexcom', libre: 'FreeStyle Libre' },
+  region: 'Dexcom account created in',
+  regions: { ous: 'Europe and elsewhere', us: 'United States', jp: 'Japan' },
+  password: 'Password',
+  who: 'Whose readings?',
+  connect: 'Connect',
+  connecting: 'Connecting…',
+  connected: 'Connected',
+  reconnect: 'The connection stopped (password changed, or new terms to accept). Sign in again.',
+  last: (ago: string): string => `Last reading ${ago}`,
+  late: (min: number): string => `No new reading for ${min} min: is the sensor app open and online?`,
+  imported: (n: number): string => `Connected: ${n} reading${n === 1 ? '' : 's'} imported.`,
+  disconnect: 'Disconnect',
+  disconnectConfirm: 'Disconnect this sensor account? Readings already imported stay.',
+  unofficial: 'Not an official connection: the maker can break it at any time. Keep the alarms of its own app on: remeed does not replace them.',
+  dexcom: {
+    username: 'Dexcom username, email or phone',
+    steps: [
+      '1. In the Dexcom app, turn on Share and add at least one follower: without one, Dexcom sends nothing.',
+      "2. Sign in with your own Dexcom account, not a follower's.",
+    ] as string[],
+    credentials: "Dexcom refused this sign-in. Check the account, the password and the region, and that Share is on. Dexcom gives the same answer for all of these.",
+    nothing: 'Connected, but no reading in the last 24 hours. In the Dexcom app, check that Share is on with at least one follower.',
+    privacy: 'Dexcom asks for the password again about every day, so the server keeps it, encrypted. Disconnecting erases it.',
+  },
+  libre: {
+    username: 'LibreLinkUp email',
+    steps: [
+      '1. In your sensor app: Menu → Connected apps → LibreLinkUp, and invite an email address (yours is fine).',
+      '2. Install LibreLinkUp, create an account with that address and accept the invitation.',
+      '3. Sign in here with the LibreLinkUp account.',
+    ] as string[],
+    credentials: 'LibreLinkUp refused this sign-in. Check the email and password in the LibreLinkUp app.',
+    nothing: 'Connected, but no reading yet. Check that the glucose shows in the LibreLinkUp app.',
+    privacy: 'The password is used once and not kept: the server only keeps an access key, encrypted, that lasts about 6 months. Disconnecting erases it.',
+  },
+  errors: {
+    credentials: 'Sign-in refused.',
+    locked: 'Too many attempts. Wait an hour before trying again.',
+    terms: 'New terms or a confirmation are waiting in the LibreLinkUp app: open it, accept, then come back.',
+    'no-person': 'This LibreLinkUp account follows nobody yet: accept the invitation in the LibreLinkUp app first.',
+    outdated: 'The sensor maker changed its service: remeed needs an update.',
+    busy: 'Another sensor account is connected: disconnect it first.',
+    server: 'The sensor service did not answer. Try again in a moment.',
+  },
+};
+
+const sensorFr: typeof sensorEn = {
+  title: 'Capteur et pompe',
+  intro: "Vos glycémies capteur toutes les 5 minutes, sur la courbe, dans les moyennes et dans le widget. En lecture seule. Lequel utilisez-vous ?",
+  signInFirst: "Connectez-vous d'abord ci-dessus : le capteur est lu par le serveur, pour votre compte.",
+  names: { carelink: 'Medtronic', dexcom: 'Dexcom', libre: 'FreeStyle Libre' },
+  region: 'Compte Dexcom créé en',
+  regions: { ous: 'Europe et ailleurs', us: 'États-Unis', jp: 'Japon' },
+  password: 'Mot de passe',
+  who: 'De qui voulez-vous les glycémies ?',
+  connect: 'Connecter',
+  connecting: 'Connexion…',
+  connected: 'Connecté',
+  reconnect: "La connexion s'est arrêtée (mot de passe changé, ou nouvelles conditions à accepter). Reconnectez-vous.",
+  last: (ago) => `Dernière lecture ${ago}`,
+  late: (min) => `Aucune nouvelle lecture depuis ${min} min : l'app du capteur est-elle ouverte et en ligne ?`,
+  imported: (n) => `Connecté : ${n} lecture${n === 1 ? '' : 's'} importée${n === 1 ? '' : 's'}.`,
+  disconnect: 'Déconnecter',
+  disconnectConfirm: 'Déconnecter ce compte capteur ? Les lectures déjà importées restent.',
+  unofficial: "Ce n'est pas une connexion officielle : le fabricant peut la casser à tout moment. Gardez les alarmes de son app activées : remeed ne les remplace pas.",
+  dexcom: {
+    username: 'Identifiant, e-mail ou téléphone Dexcom',
+    steps: [
+      "1. Dans l'app Dexcom, activez Partager (Share) et ajoutez au moins un abonné : sans cela, Dexcom n'envoie rien.",
+      "2. Connectez-vous avec votre propre compte Dexcom, pas celui d'un abonné.",
+    ],
+    credentials: 'Dexcom a refusé la connexion. Vérifiez le compte, le mot de passe, la région, et que Partager est activé : Dexcom répond la même chose dans tous ces cas.',
+    nothing: "Connecté, mais aucune lecture dans les dernières 24 heures. Dans l'app Dexcom, vérifiez que Partager est activé avec au moins un abonné.",
+    privacy: 'Dexcom redemande le mot de passe environ chaque jour : le serveur le garde donc, chiffré. Déconnecter l’efface.',
+  },
+  libre: {
+    username: 'E-mail LibreLinkUp',
+    steps: [
+      "1. Dans l'app de votre capteur : Menu → Applications connectées → LibreLinkUp, et invitez une adresse e-mail (la vôtre convient).",
+      "2. Installez LibreLinkUp, créez un compte avec cette adresse et acceptez l'invitation.",
+      '3. Connectez-vous ici avec le compte LibreLinkUp.',
+    ],
+    credentials: "LibreLinkUp a refusé la connexion. Vérifiez l'e-mail et le mot de passe dans l'app LibreLinkUp.",
+    nothing: "Connecté, mais pas encore de lecture. Vérifiez que la glycémie s'affiche dans l'app LibreLinkUp.",
+    privacy: "Le mot de passe sert une fois et n'est pas gardé : le serveur ne garde qu'une clé d'accès, chiffrée, valable environ 6 mois. Déconnecter l'efface.",
+  },
+  errors: {
+    credentials: 'Connexion refusée.',
+    locked: 'Trop de tentatives. Attendez une heure avant de réessayer.',
+    terms: "De nouvelles conditions ou une confirmation attendent dans l'app LibreLinkUp : ouvrez-la, acceptez, puis revenez.",
+    'no-person': "Ce compte LibreLinkUp ne suit encore personne : acceptez d'abord l'invitation dans l'app LibreLinkUp.",
+    outdated: 'Le fabricant du capteur a changé son service : remeed doit être mis à jour.',
+    busy: "Un autre compte capteur est connecté : déconnectez-le d'abord.",
+    server: "Le service du capteur n'a pas répondu. Réessayez dans un instant.",
+  },
+};
+
+export const tsen = isFr ? sensorFr : sensorEn;

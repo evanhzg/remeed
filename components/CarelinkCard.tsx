@@ -1,27 +1,13 @@
 import { useState } from 'react';
-import { Body, Button, Card, Eyebrow, Field, Mono, Muted, Row, usePalette } from '@/components/ui';
+import { Body, Button, Field, Mono, Muted, Row, usePalette } from '@/components/ui';
 import { clock, useNow } from '@/components/diabetes';
-import { space } from '@/constants/theme';
+import { usePumpFacts } from '@/components/PumpStrip';
 import { carelinkDisconnect, carelinkFinish, carelinkLoginUrl } from '@/lib/carelink';
 import { warmup } from '@/lib/cgm';
 import { useCgm } from '@/lib/cgmStore';
-import { num, t, tcl } from '@/lib/i18n';
-import { useSync } from '@/lib/sync';
+import { t, tcl } from '@/lib/i18n';
 
 const minutesSince = (iso: string | undefined, now: number) => (iso ? Math.max(0, Math.floor((now - Date.parse(iso)) / 60_000)) : undefined);
-
-/** Pump and sensor facts from the last CareLink read, as label/value pairs. */
-export function usePumpFacts(): [string, string][] {
-  const s = useCgm((x) => x.status);
-  if (!s || s.status !== 'connected') return [];
-  const out: [string, string][] = [];
-  if (s.pumpSuspended) out.push([tcl.suspended, '⏸']);
-  if (s.reservoirUnits !== undefined) out.push([tcl.reservoir, `${num(Math.round(s.reservoirUnits))} U`]);
-  if (s.pumpBatteryPercent !== undefined) out.push([tcl.battery, `${s.pumpBatteryPercent} %`]);
-  if (s.sensorHoursLeft !== undefined) out.push([tcl.sensor, tcl.sensorLeft(Math.round(s.sensorHoursLeft))]);
-  if (s.activeInsulin !== undefined) out.push([tcl.iob, `${num(Math.round(s.activeInsulin * 10) / 10)} U`]);
-  return out;
-}
 
 /** "Capteur en mise en route", with the times, while a new sensor has no reading yet. */
 export function useWarmup(): string | null {
@@ -32,10 +18,9 @@ export function useWarmup(): string | null {
   return w && tcl.warmupSince(clock(w.since), w.until && clock(w.until));
 }
 
-/** Réglages: connect the account to CareLink, and see what it last read. */
-export function CarelinkCard() {
+/** Connect the account to CareLink, and see what it last read (inside components/SensorCard). */
+export function CarelinkBody() {
   const c = usePalette();
-  const signedIn = useSync((s) => s.status !== 'off');
   const status = useCgm((s) => s.status);
   const now = useNow().getTime();
   const facts = usePumpFacts();
@@ -80,8 +65,7 @@ export function CarelinkCard() {
   const since = minutesSince(status?.lastReading, now);
 
   let body;
-  if (!signedIn) body = <Muted>{tcl.signInFirst}</Muted>;
-  else if (connected)
+  if (connected)
     body = (
       <>
         <Body style={{ color: c.success }}>{tcl.connected}</Body>
@@ -95,10 +79,10 @@ export function CarelinkCard() {
         ) : (
           <Muted>{`${tcl.lastReading(t.ago(since))}${status?.lastValue ? ` · ${status.lastValue} mg/dL` : ''}`}</Muted>
         )}
-        {facts.map(([k, v]) => (
-          <Row key={k} style={{ justifyContent: 'space-between' }}>
-            <Muted>{k}</Muted>
-            <Mono>{v}</Mono>
+        {facts.map(({ key, label, value }) => (
+          <Row key={key} style={{ justifyContent: 'space-between' }}>
+            <Muted>{label}</Muted>
+            <Mono>{value}</Mono>
           </Row>
         ))}
         <Row>
@@ -117,7 +101,7 @@ export function CarelinkCard() {
   else
     body = (
       <>
-        {status?.status === 'error' ? <Body style={{ color: c.warn }}>{tcl.reconnect}</Body> : null}
+        {status?.status === 'error' && !status.provider ? <Body style={{ color: c.warn }}>{tcl.reconnect}</Body> : null}
         <Muted>{tcl.computer}</Muted>
         <Muted>{tcl.step1}</Muted>
         <Muted>{tcl.step2}</Muted>
@@ -134,12 +118,11 @@ export function CarelinkCard() {
     );
 
   return (
-    <Card style={{ gap: space.md }}>
-      <Eyebrow>{tcl.title}</Eyebrow>
+    <>
       <Muted>{tcl.intro}</Muted>
       {body}
       {note ? <Muted>{note}</Muted> : null}
       <Muted style={{ fontSize: 13 }}>{tcl.unofficial}</Muted>
-    </Card>
+    </>
   );
 }

@@ -29,6 +29,8 @@ export type Settings = {
   veryHigh: number;
   rapidName: string;
   basalName: string;
+  /** Pens or a pump, when chosen; unset = read from the data (lib/pump.ts). */
+  therapy?: 'pens' | 'pump';
 };
 
 export const DEFAULT_SETTINGS: Settings = {

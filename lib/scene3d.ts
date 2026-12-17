@@ -1,12 +1,13 @@
-// The 3D objects of the welcome tour, drawn with three.js. Loaded on demand
-// (components/Stage3D.web.tsx) and left out of the offline precache: the rest of
-// the app never needs it. Everything is built here in code, there are no model files.
+// The app's 3D objects (welcome tour, empty screens, glucose, finished goals), drawn
+// with three.js. Loaded on demand (components/Stage3D.web.tsx) and left out of the
+// offline precache: every place that shows one has a flat stand-in. Everything is built here in code, there are no model files.
 import {
   AmbientLight,
   CanvasTexture,
   CapsuleGeometry,
   Color,
   DirectionalLight,
+  DoubleSide,
   ExtrudeGeometry,
   Group,
   LatheGeometry,
@@ -31,7 +32,7 @@ import {
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { BRAND, BRAND_CREAM } from './brand';
 
-export type SceneId = 'tablet' | 'drop' | 'blister' | 'bell' | 'circle' | 'party';
+export type SceneId = 'tablet' | 'drop' | 'blister' | 'bell' | 'circle' | 'party' | 'flag' | 'dumbbell';
 export type StageColors = { dark: boolean; accent: string; warm: string; surface: string; line: string; people: readonly string[] };
 export type Stage = {
   show: (id: SceneId) => void;
@@ -507,7 +508,120 @@ function partyProp(colors: StageColors): Prop {
   };
 }
 
+/* ---------- Goals: a flag on its hill ---------- */
+
+function flagProp(colors: StageColors): Prop {
+  const root = new Group();
+  const hill = new Mesh(new SphereGeometry(0.9, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), paint(colors.dark ? '#2f7d5c' : '#57a583', { rough: 0.75, coat: 0.1 }));
+  hill.scale.set(1, 0.36, 0.8);
+  hill.position.y = -1.14;
+  const pole = new Mesh(new CapsuleGeometry(0.035, 1.85, 8, 16), paint(BRAND_CREAM, { rough: 0.35 }));
+  pole.position.set(-0.42, 0.05, 0);
+  const knob = new Mesh(new SphereGeometry(0.075, 20, 14), paint('#f0a63a', { rough: 0.25, metal: 0.3, coat: 1 }));
+  knob.position.set(-0.42, 1.05, 0);
+  const cloth = new PlaneGeometry(1.2, 0.74, 28, 10).translate(0.6, 0, 0);
+  const rest = Float32Array.from(cloth.attributes.position.array);
+  const ink = paint(colors.accent, { rough: 0.45, coat: 0.3 });
+  ink.side = DoubleSide;
+  const flag = new Mesh(cloth, ink);
+  flag.position.set(-0.39, 0.6, 0);
+  root.add(hill, pole, knob, flag);
+  const up = new Spring(1, 1, 60, 8);
+  const gust = new Spring(0, 0, 30, 3);
+  const wave = (t: number) => {
+    const p = cloth.attributes.position;
+    const force = 1 + Math.min(1.4, Math.abs(gust.x));
+    for (let i = 0; i < p.count; i++) {
+      const x = rest[i * 3];
+      p.setZ(i, Math.sin(x * 4.6 - t * 4.2) * 0.11 * x * force);
+      p.setY(i, rest[i * 3 + 1] + Math.sin(x * 3.1 - t * 2.6) * 0.03 * x * force);
+    }
+    p.needsUpdate = true;
+    cloth.computeVertexNormals();
+  };
+  return {
+    root,
+    enter() {
+      up.x = 0;
+      gust.v = 5;
+    },
+    poke() {
+      gust.v += 7;
+    },
+    tick(t, dt) {
+      flag.position.y = -0.55 + 1.15 * up.step(dt);
+      gust.step(dt);
+      wave(t);
+      root.rotation.y = -0.2 + 0.14 * Math.sin(t * 0.6);
+    },
+    settle() {
+      up.settle();
+      gust.settle();
+      flag.position.y = 0.6;
+      wave(0.6);
+    },
+  };
+}
+
+/* ---------- Workouts: a dumbbell to lift ---------- */
+
+function dumbbellProp(colors: StageColors): Prop {
+  const root = new Group();
+  const bar = new Group();
+  root.add(bar);
+  const steel = paint(colors.dark ? '#aab0c8' : '#c9cedd', { rough: 0.25, metal: 0.8, coat: 0.6 });
+  bar.add(new Mesh(new CapsuleGeometry(0.075, 1.9, 8, 24).rotateZ(Math.PI / 2), steel));
+  // A plate with rounded edges, its axis along the bar.
+  const plate = (r: number, w: number) => {
+    const p = [new Vector2(0, -w / 2)];
+    for (let i = 0; i <= 10; i++) {
+      const a = -Math.PI / 2 + (i / 10) * Math.PI;
+      p.push(new Vector2(r - w * 0.3 + Math.cos(a) * w * 0.3, (Math.sin(a) * w) / 2));
+    }
+    p.push(new Vector2(0, w / 2));
+    return new LatheGeometry(p, 48).rotateZ(Math.PI / 2);
+  };
+  const big = plate(0.56, 0.2);
+  const small = plate(0.4, 0.16);
+  const inks = [paint(colors.accent, { rough: 0.35 }), paint(colors.warm, { rough: 0.35 })];
+  for (const side of [-1, 1]) {
+    const a = new Mesh(big, inks[0]);
+    a.position.x = side * 0.6;
+    const b = new Mesh(small, inks[1]);
+    b.position.x = side * 0.8;
+    bar.add(a, b);
+  }
+  bar.rotation.z = 0.35;
+  const lift = new Spring(0, 0, 70, 5);
+  const roll = new Spring(0, 0, 30, 5);
+  return {
+    root,
+    enter() {
+      lift.x = -1.2;
+      roll.x = -Math.PI;
+    },
+    poke() {
+      lift.v += 4.5;
+      roll.to += Math.PI;
+    },
+    tick(t, dt) {
+      root.position.y = 0.03 * Math.sin(t * 1.4) + lift.step(dt) * 0.6;
+      bar.rotation.x = roll.step(dt);
+      root.rotation.set(0.18, 0.5 + 0.18 * Math.sin(t * 0.7), 0);
+    },
+    settle() {
+      lift.settle();
+      roll.settle();
+      root.position.y = 0;
+      root.rotation.set(0.18, 0.5, 0);
+    },
+  };
+}
+
 /* ---------- The stage ---------- */
+
+/** How long an object in a screen keeps moving once nobody touches it. */
+const REST_S = 6;
 
 function softShadow(dark: boolean) {
   const c = document.createElement('canvas');
@@ -523,8 +637,11 @@ function softShadow(dark: boolean) {
   return m;
 }
 
-/** Throws when the browser has no WebGL: the caller then shows the flat mark. */
-export function createStage(canvas: HTMLCanvasElement, colors: StageColors, reduced: boolean): Stage {
+/**
+ * Throws when the browser has no WebGL: the caller then shows the flat mark.
+ * `rest`: stop drawing after a few quiet seconds, so an object left on a screen costs no battery.
+ */
+export function createStage(canvas: HTMLCanvasElement, colors: StageColors, reduced: boolean, rest = false): Stage {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   // Neutral keeps the app's own colours (the glucose ranges above all).
@@ -557,6 +674,8 @@ export function createStage(canvas: HTMLCanvasElement, colors: StageColors, redu
     bell: bellProp,
     circle: () => circleProp(colors),
     party: () => partyProp(colors),
+    flag: () => flagProp(colors),
+    dumbbell: () => dumbbellProp(colors),
   };
   const made = new Map<SceneId, { prop: Prop; size: Spring }>();
   let calm = reduced;
@@ -598,9 +717,11 @@ export function createStage(canvas: HTMLCanvasElement, colors: StageColors, redu
       return;
     }
     cancelAnimationFrame(frame);
+    frame = 0;
     calm = true;
     still();
   };
+  let awake = REST_S;
   const loop = (now: number) => {
     frame = requestAnimationFrame(loop);
     // A long pause is a tab in the background, not a slow phone.
@@ -608,7 +729,10 @@ export function createStage(canvas: HTMLCanvasElement, colors: StageColors, redu
     if (calm) return;
     const dt = Math.min(0.04, (now - before) / 1000 || 0.016);
     before = now;
-    time += dt;
+    if (rest && !drag) awake -= dt;
+    // Slows to a stop instead of freezing mid-swing.
+    const pace = rest ? Math.min(1, Math.max(0, awake / 1.5)) : 1;
+    time += dt * pace;
     if (!drag) {
       yaw.step(dt);
       pitch.step(dt);
@@ -622,6 +746,16 @@ export function createStage(canvas: HTMLCanvasElement, colors: StageColors, redu
       s.prop.tick(time, dt);
     }
     render();
+    if (rest && awake <= 0) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
+  };
+  const wake = () => {
+    awake = REST_S;
+    if (calm || frame) return;
+    before = 0;
+    frame = requestAnimationFrame(loop);
   };
 
   const resize = () => {
@@ -641,11 +775,14 @@ export function createStage(canvas: HTMLCanvasElement, colors: StageColors, redu
   watch.observe(canvas);
 
   const poke = () => {
-    if (!calm) current?.prop.poke?.();
+    if (calm) return;
+    current?.prop.poke?.();
+    wake();
   };
   const down = (e: PointerEvent) => {
     drag = { x: e.clientX, y: e.clientY, yaw: yaw.x, pitch: pitch.x, at: e.timeStamp, moved: false };
     canvas.setPointerCapture(e.pointerId);
+    wake();
   };
   const move = (e: PointerEvent) => {
     if (!drag) return;
@@ -668,6 +805,15 @@ export function createStage(canvas: HTMLCanvasElement, colors: StageColors, redu
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', up);
 
+  // iOS drops the picture of an app left in the background for long.
+  const back = () => {
+    if (document.visibilityState !== 'visible') return;
+    if (calm) still();
+    else wake();
+  };
+  canvas.addEventListener('webglcontextrestored', back);
+  document.addEventListener('visibilitychange', back);
+
   if (!calm) frame = requestAnimationFrame(loop);
 
   return {
@@ -683,15 +829,20 @@ export function createStage(canvas: HTMLCanvasElement, colors: StageColors, redu
       current = next;
       next.size.to = 1;
       if (calm) still();
-      else next.prop.enter?.();
+      else {
+        next.prop.enter?.();
+        wake();
+      }
     },
     setCount(n) {
       current?.prop.count?.(n);
       if (calm) still();
+      else wake();
     },
     setTint(color) {
       current?.prop.tint?.(color);
       if (calm) still();
+      else wake();
     },
     poke,
     dispose() {
@@ -701,6 +852,8 @@ export function createStage(canvas: HTMLCanvasElement, colors: StageColors, redu
       canvas.removeEventListener('pointermove', move);
       canvas.removeEventListener('pointerup', up);
       canvas.removeEventListener('pointercancel', up);
+      canvas.removeEventListener('webglcontextrestored', back);
+      document.removeEventListener('visibilitychange', back);
       scene.traverse((o: Object3D) => {
         if (!(o instanceof Mesh)) return;
         o.geometry.dispose();

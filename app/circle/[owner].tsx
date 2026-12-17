@@ -11,7 +11,8 @@ import { myShareIn, names, ownerRecords, type Rec, useMe, watchOwner, writeRecor
 import { withReadings, type Reading } from '@/lib/cgm';
 import { DEFAULT_SETTINGS, dayKey, type Entry, formatGlucose, latest, type Settings } from '@/lib/diabetes';
 import type { Goal, Step } from '@/lib/goals';
-import { dateLocale, num, t, tcircle, th, tk, tName, tpk, ts } from '@/lib/i18n';
+import { basalWords, dateLocale, num, t, tcircle, th, tk, tName, tpk, ts } from '@/lib/i18n';
+import { usesPump } from '@/lib/pump';
 import { type List, type ListItem, nextOrder, parseEntry, PUT_BACK, qtyLabel, sortLists, splitEntries, swapOf, takenPatch } from '@/lib/lists';
 import { boxWord } from '@/lib/packs';
 import { type Item, status } from '@/lib/predict';
@@ -92,13 +93,16 @@ function Space({ owner, me, goal, back }: { owner: string; me: string; goal?: st
   const name = data?.name || tcircle.someone;
   const of = <T,>(store: string) => (data?.recs ?? []).filter((r) => r.store === store).map((r) => r.data as T);
 
+  const setting = (id: string) => data?.recs.find((r) => r.store === 'settings' && r.id === id)?.data;
+  const pump = usesPump({ settings: setting('diabetes') as Partial<Settings> | undefined, entries: of<Entry>('entry'), items: of<Item>('item'), carelink: setting('carelink') as { provider?: string } | undefined });
+
   return (
     <Screen>
       <PageHeader back title={data ? name : ''} onClose={back} />
       {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
       {data && !share && <Body>{tcircle.noAccess}</Body>}
-      {!goal && share?.scopes.includes('diabetes') && <Today entries={of<Entry>('entry')} readings={of<Reading>('cgm')} settings={data!.recs.find((r) => r.store === 'settings' && r.id === 'diabetes')?.data as Partial<Settings> | undefined} />}
-      {!goal && share?.scopes.includes('reminders') && <Reminders owner={owner} share={share} reminders={of<Reminder>('reminder')} items={of<Item>('item')} moves={of<Move>('move')} entries={of<Entry>('entry')} write={write} />}
+      {!goal && share?.scopes.includes('diabetes') && <Today pump={pump} entries={of<Entry>('entry')} readings={of<Reading>('cgm')} settings={data!.recs.find((r) => r.store === 'settings' && r.id === 'diabetes')?.data as Partial<Settings> | undefined} />}
+      {!goal && share?.scopes.includes('reminders') && <Reminders pump={pump} owner={owner} share={share} reminders={of<Reminder>('reminder')} items={of<Item>('item')} moves={of<Move>('move')} entries={of<Entry>('entry')} write={write} />}
       {!goal && share?.scopes.includes('stock') && <Stock owner={owner} share={share} items={of<Item>('item')} write={write} />}
       {!goal && share?.scopes.includes('lists') && <Lists owner={owner} me={me} share={share} lists={of<List>('list')} entries={of<ListItem>('listItem')} write={write} />}
       {share?.scopes.includes('goals') && <SharedGoals owner={owner} me={me} share={share} goals={of<Goal>('goal').filter((g) => !goal || g.id === goal)} steps={of<Step>('step')} write={write} />}
@@ -112,7 +116,7 @@ function Discuss({ owner, thread, title }: { owner: string; thread: string; titl
   return <Button compact variant="ghost" icon="chatbubbles-outline" accessibilityLabel={`${tcircle.discussion} · ${title}`} onPress={() => router.push(threadPath(owner, thread, title) as Href)} />;
 }
 
-function Today({ entries, readings, settings }: { entries: Entry[]; readings: Reading[]; settings?: Partial<Settings> }) {
+function Today({ pump, entries, readings, settings }: { pump: boolean; entries: Entry[]; readings: Reading[]; settings?: Partial<Settings> }) {
   const s = { ...DEFAULT_SETTINGS, ...settings };
   const now = Date.now();
   const all = withReadings(entries, readings);
@@ -135,23 +139,23 @@ function Today({ entries, readings, settings }: { entries: Entry[]; readings: Re
       ) : (
         <Body>{tcircle.noGlucose}</Body>
       )}
-      <Muted>{tcircle.basalToday}</Muted>
+      <Muted>{basalWords(pump).ofToday}</Muted>
       <Body>{basalToday ? tcircle.basalDone(clock(basalToday.at)) : tcircle.basalNot}</Body>
     </Card>
   );
 }
 
-function Reminders({ owner, share, reminders, items, moves, entries, write }: { owner: string; share: Share; reminders: Reminder[]; items: Item[]; moves: Move[]; entries: Entry[]; write: Write }) {
+function Reminders({ pump, owner, share, reminders, items, moves, entries, write }: { pump: boolean; owner: string; share: Share; reminders: Reminder[]; items: Item[]; moves: Move[]; entries: Entry[]; write: Write }) {
   const [title, setTitle] = useState('');
   const [day, setDay] = useState(dayKey(new Date()));
   const due = useMemo(
     () =>
-      resolveAll(reminders.filter((r) => r.enabled !== false), { now: Date.now(), items, entries })
+      resolveAll(reminders.filter((r) => r.enabled !== false), { now: Date.now(), items, entries, pump })
         // Late or coming up, the next few first.
         .filter((r) => r.dueAt !== null && r.state !== 'done' && r.state !== 'unscheduled')
         .sort((a, b) => (a.dueAt ?? 0) - (b.dueAt ?? 0))
         .slice(0, 6),
-    [reminders, items, entries],
+    [reminders, items, entries, pump],
   );
   const editor = canWrite(share, 'reminder');
   const stockEditor = canWrite(share, 'item') && canWrite(share, 'move');

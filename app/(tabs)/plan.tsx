@@ -13,6 +13,7 @@ import { isFr, t, tappt, tg, tl, tName, tnav } from '@/lib/i18n';
 import { hasAt, PRESETS, type Resolved, resolve } from '@/lib/reminders';
 import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
+import { usePump } from '@/lib/usePump';
 
 const PLAN_TABS = ['reminders', 'lists', 'goals'] as const;
 type PlanTab = (typeof PLAN_TABS)[number];
@@ -54,17 +55,19 @@ function RemindersPanel() {
   const list = useResolvedReminders();
   const reminders = useReminders((s) => s.reminders);
   const dismissed = useReminders((s) => s.dismissed);
+  // A pump gives the basal by itself: no daily dose to suggest a reminder for.
+  const pump = usePump();
   const items = useStore((s) => s.items);
   const entries = useDiabetes((s) => s.entries);
 
   const off = useMemo(
-    () => reminders.filter((r) => !r.enabled).map((r) => resolve(r, { items, entries })),
-    [reminders, items, entries],
+    () => reminders.filter((r) => !r.enabled).map((r) => resolve(r, { items, entries, pump })),
+    [reminders, items, entries, pump],
   );
 
   const suggestions = useMemo<Suggestion[]>(() => {
     const { addPreset, add } = useReminders.getState();
-    const fromPresets = PRESETS.filter((p) => !dismissed.includes(p.preset) && !reminders.some((r) => r.preset === p.preset)).map((p) => ({
+    const fromPresets = PRESETS.filter((p) => !(pump && p.kind === 'basal') && !dismissed.includes(p.preset) && !reminders.some((r) => r.preset === p.preset)).map((p) => ({
       key: p.preset,
       title: isFr ? p.title.fr : p.title.en,
       hint: reminderRepeat(p),
@@ -83,7 +86,7 @@ function RemindersPanel() {
         add: () => add({ kind: 'change', title: i.name, itemId: i.id, enabled: true, preset: `change:${i.id}` }),
       }));
     return [...fromStock, ...fromPresets];
-  }, [reminders, dismissed, items]);
+  }, [reminders, dismissed, items, pump]);
 
   const groups: { key: string; label: string; list: Resolved[] }[] = [
     { key: 'late', label: t.overdue, list: list.filter((r) => r.state === 'overdue') },
@@ -97,7 +100,7 @@ function RemindersPanel() {
     <View style={{ gap: space.lg }}>
 
       {reminders.length === 0 && suggestions.length === 0 && (
-        <Empty icon="notifications-outline" title={t.noReminders} action={
+        <Empty icon="notifications-outline" scene="bell" title={t.noReminders} action={
             <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
               <Button icon="add" label={t.addReminder} onPress={() => openEditor()} />
               <Button variant="soft" icon="medkit-outline" label={tappt.add} onPress={() => openEditor(undefined, 'appointment')} />

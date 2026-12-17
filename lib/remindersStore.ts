@@ -8,6 +8,7 @@ import { linkIntakes } from './consume';
 import { type Preset, type Reminder, resolveAll } from './reminders';
 import type { Item } from './predict';
 import { useStore } from './store';
+import { usePump } from './usePump';
 
 async function savedItems() {
   try {
@@ -76,9 +77,10 @@ export function useResolvedReminders(now?: number) {
   const reminders = useReminders((s) => s.reminders);
   const items = useStore((s) => s.items);
   const entries = useDiabetes((s) => s.entries);
+  const pump = usePump();
   // Drop links to deleted stock items.
   return useMemo(
-    () => resolveAll(reminders.filter((r) => r.kind !== 'change' || items.some((i) => i.id === r.itemId)), { now, items, entries }),
-    [reminders, items, entries, now],
+    () => resolveAll(reminders.filter((r) => r.kind !== 'change' || items.some((i) => i.id === r.itemId)), { now, items, entries, pump }),
+    [reminders, items, entries, now, pump],
   );
 }

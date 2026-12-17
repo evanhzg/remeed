@@ -8,6 +8,7 @@ import { dayKey, formatGlucose, groupByDay, stats, toCsv, type Entry, type Setti
 import { useGlucoseEntries } from '@/lib/cgmStore';
 import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
 import { dateLocale, num, t, tpump } from '@/lib/i18n';
+import { useBasalWords } from '@/lib/usePump';
 
 const PERIODS = [7, 14, 30];
 const PAGE = 14;
@@ -44,6 +45,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 export default function Follow() {
   const c = usePalette();
   const ready = useDiabetesReady();
+  const words = useBasalWords();
   const entries = useDiabetes((s) => s.entries);
   const settings = useDiabetes((s) => s.settings);
   const [period, setPeriod] = useState(14);
@@ -68,7 +70,7 @@ export default function Follow() {
       />
 
       {ready && !entries.length ? (
-        <Empty icon="pulse-outline" title={t.firstLog} hint={t.firstLogHint} action={<Button icon="add" label={t.logAction} onPress={() => router.push('/log')} />} />
+        <Empty icon="pulse-outline" scene="drop" title={t.firstLog} hint={t.firstLogHint} action={<Button icon="add" label={t.logAction} onPress={() => router.push('/log')} />} />
       ) : (
         <>
           <Row style={{ gap: space.sm }}>
@@ -114,7 +116,7 @@ export default function Follow() {
                 {[
                   summary.avg !== undefined && `${t.average} ${g(summary.avg)} (${g(summary.min!)}–${g(summary.max!)})`,
                   `${t.rapid} ${num(summary.rapid)} U`,
-                  `${t.basal} ${num(summary.basal)} U`,
+                  `${words.basal} ${num(summary.basal)} U`,
                   `${num(summary.carbs)} g`,
                 ]
                   .filter(Boolean)

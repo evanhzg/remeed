@@ -6,7 +6,8 @@ import { space } from '@/constants/theme';
 import { BLOCKS, type Block, type BolusSettings, isComplete } from '@/lib/bolus';
 import { formatGlucose, fromUnit, isPlausible, parseNumber, type Settings, type Unit } from '@/lib/diabetes';
 import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
-import { num, t } from '@/lib/i18n';
+import { basalWords, num, t } from '@/lib/i18n';
+import { usePump } from '@/lib/usePump';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/follow' as Href));
 const KEYS = ['veryLow', 'low', 'high', 'veryHigh'] as const;
@@ -45,6 +46,9 @@ function Form() {
   const [targets, setTargets] = useState(() => texts(settings.unit, settings));
   const [rapidName, setRapidName] = useState(settings.rapidName);
   const [basalName, setBasalName] = useState(settings.basalName);
+  const onPump = usePump();
+  const [therapy, setTherapy] = useState(settings.therapy ?? (onPump ? 'pump' : 'pens'));
+  const words = basalWords(therapy === 'pump');
 
   const initial = texts(unit, settings);
   const values = Object.fromEntries(
@@ -70,8 +74,8 @@ function Form() {
   const bolus = useDiabetes((s) => s.bolus);
   const [draft, setDraft] = useState(() => bolusTexts(bolus, settings.unit));
   // What the screen opened with, to grey Save until something changes.
-  const [start] = useState(() => ({ unit, targets, rapidName, basalName, draft }));
-  const dirty = useDirty(start, { unit, targets, rapidName, basalName, draft });
+  const [start] = useState(() => ({ unit, targets, rapidName, basalName, therapy, draft }));
+  const dirty = useDirty(start, { unit, targets, rapidName, basalName, therapy, draft });
   const { leave, dialog } = useLeaveGuard(dirty);
   const set = (patch: Partial<typeof draft>) => setDraft({ ...draft, ...patch });
   // Like the targets: an untouched glucose-unit value keeps its exact stored number.
@@ -103,7 +107,7 @@ function Form() {
     if (!canSave) return;
     // Switching it off keeps the saved parameters.
     useDiabetes.getState().setBolus(draft.enabled ? nextBolus : { enabled: false });
-    const patch: Partial<Settings> = { ...values, unit, rapidName: rapidName.trim(), basalName: basalName.trim() };
+    const patch: Partial<Settings> = { ...values, unit, rapidName: rapidName.trim(), basalName: basalName.trim(), ...(therapy === start.therapy ? {} : { therapy }) };
     setSettings(patch);
     close();
   };
@@ -125,10 +129,16 @@ function Form() {
       </Row>
       {!valid && <Muted style={{ color: c.danger }}>{t.targetsOrder}</Muted>}
       <Muted style={{ fontSize: 12 }}>{t.disclaimer}</Muted>
+      <Eyebrow>{words.therapy}</Eyebrow>
+      <Row style={{ gap: space.sm }}>
+        {(['pens', 'pump'] as const).map((k) => (
+          <Chip key={k} label={words[k]} on={k === therapy} onPress={() => setTherapy(k)} />
+        ))}
+      </Row>
       <Eyebrow>{t.insulinNames}</Eyebrow>
       <Row style={{ flexWrap: 'wrap' }}>
         <Field label={t.rapidName} value={rapidName} onChangeText={setRapidName} />
-        <Field label={t.basalName} value={basalName} onChangeText={setBasalName} />
+        <Field label={words.name} value={basalName} onChangeText={setBasalName} />
       </Row>
 
       <Eyebrow>{t.bolus.title}</Eyebrow>

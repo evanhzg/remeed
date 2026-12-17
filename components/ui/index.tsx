@@ -20,6 +20,7 @@ import {
 import Svg, { Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Backdrop } from '@/components/Backdrop';
+import { Prop3D } from '@/components/Prop3D';
 import { useKeyboardInset } from '@/components/useKeyboardInset';
 import { footerLift } from '@/lib/keyboard';
 import { useColorScheme } from '@/components/useColorScheme';
@@ -28,6 +29,7 @@ import type { Range } from '@/lib/diabetes';
 import { isDirty } from '@/lib/dirty';
 import { tnav, tsb } from '@/lib/i18n';
 import type { Level } from '@/lib/predict';
+import type { SceneId } from '@/lib/scene3d';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -540,13 +542,17 @@ export function Eyebrow({ n, children }: { n?: string; children: ReactNode }) {
   );
 }
 
-export function Empty({ icon, title, hint, action }: { icon: IconName; title: string; hint?: string; action?: ReactNode }) {
+/** Nothing here yet. `scene`: the 3D object that goes with the subject, the icon standing in until it is drawn. */
+export function Empty({ icon, scene, title, hint, action }: { icon: IconName; scene?: SceneId; title: string; hint?: string; action?: ReactNode }) {
   const c = usePalette();
+  const badge = (
+    <View style={[s.emptyIcon, { backgroundColor: c.accentSoft }]}>
+      <Icon name={icon} size={28} color={c.accentText} />
+    </View>
+  );
   return (
     <Card style={{ alignItems: 'center', paddingVertical: space.xxl, gap: space.md }}>
-      <View style={[s.emptyIcon, { backgroundColor: c.accentSoft }]}>
-        <Icon name={icon} size={28} color={c.accentText} />
-      </View>
+      {scene ? <Prop3D scene={scene} size={132} fallback={badge} /> : badge}
       <H2 style={{ textAlign: 'center' }}>{title}</H2>
       {hint ? <Muted style={{ textAlign: 'center' }}>{hint}</Muted> : null}
       {action}

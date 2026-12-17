@@ -3,6 +3,7 @@
 
 import { dayKey, type Entry } from './diabetes';
 import { DAY_MS, type Item } from './predict';
+import { basalTitle } from './pump';
 
 export type ReminderKind = 'basal' | 'check' | 'change' | 'appointment' | 'custom';
 
@@ -54,9 +55,11 @@ export type Resolved = Reminder & {
   days: number | null;
   /** Timed appointment already past with a repeat: the proposed next moment (epoch ms). */
   next?: number | null;
+  /** A basal reminder of someone on a pump. */
+  pump?: boolean;
 };
 
-export type Context = { now?: number; items?: Item[]; entries?: Entry[] };
+export type Context = { now?: number; items?: Item[]; entries?: Entry[]; /** On an insulin pump: the long-acting reminder is the "basale" one. */ pump?: boolean };
 
 /* ---------- Dates ---------- */
 
@@ -160,7 +163,7 @@ export function resolve(r: Reminder, ctx: Context = {}): Resolved {
   const now = ctx.now ?? Date.now();
   const today = startOfDay(now);
   let dueAt: number | null;
-  let r2 = r;
+  let r2 = r.kind === 'basal' ? { ...r, title: basalTitle(r.title, !!ctx.pump), pump: ctx.pump } : r;
 
   if (r.kind === 'change') {
     const item = ctx.items?.find((i) => i.id === r.itemId);

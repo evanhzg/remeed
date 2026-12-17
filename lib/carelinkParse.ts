@@ -8,6 +8,8 @@ export type Reading = { id: string; at: string; value: number };
 
 export type CarelinkStatus = {
   status: 'connected' | 'error';
+  /** Whose account the readings come from; unset = CareLink (the function in supabase/functions/sensor sets it). */
+  provider?: 'dexcom' | 'libre';
   error?: string;
   lastFetch: string;
   lastReading?: string;

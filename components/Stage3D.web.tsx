@@ -9,7 +9,7 @@ import { PERSON_PALETTE } from '@/lib/personColors';
 import type { Stage } from '@/lib/scene3d';
 
 /** The 3D object of the welcome tour. Without WebGL, or offline on a first visit, the flat mark. */
-export function Stage3D({ scene, count, tint, pokes = 0, onReady }: Stage3DProps) {
+export function Stage3D({ scene, count, tint, pokes = 0, rest, onReady }: Stage3DProps) {
   const c = usePalette();
   const dark = useColorScheme() === 'dark';
   const reduced = useReducedMotion();
@@ -23,13 +23,13 @@ export function Stage3D({ scene, count, tint, pokes = 0, onReady }: Stage3DProps
     import('@/lib/scene3d')
       .then(({ createStage }) => {
         if (!live || !canvas.current) return;
-        made = createStage(canvas.current, { dark, accent: c.accent, warm: c.warm, surface: c.surface, line: c.line, people: PERSON_PALETTE }, reduced);
+        made = createStage(canvas.current, { dark, accent: c.accent, warm: c.warm, surface: c.surface, line: c.line, people: PERSON_PALETTE }, reduced, rest);
         setStage(made);
       })
       .catch(() => {
         if (!live) return;
         setFlat(true);
-        onReady?.();
+        onReady?.(true);
       });
     return () => {
       live = false;
@@ -48,7 +48,7 @@ export function Stage3D({ scene, count, tint, pokes = 0, onReady }: Stage3DProps
   useEffect(() => {
     if (!stage) return;
     // Two frames: the first picture is on screen.
-    const id = requestAnimationFrame(() => requestAnimationFrame(() => onReady?.()));
+    const id = requestAnimationFrame(() => requestAnimationFrame(() => onReady?.(false)));
     return () => cancelAnimationFrame(id);
   }, [stage]);
 

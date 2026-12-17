@@ -7,8 +7,8 @@ export type ScriptOptions = { feedUrl: string; token: string; appUrl: string; la
 
 const BODY = String.raw`
 const T = LANG === 'fr'
-  ? { offline: 'Hors ligne', basalDone: 'Lente faite', basalDoneShort: 'Lente ✓', basal: 'Lente', nothing: 'Rien de prévu', stockOk: 'Stock au complet', noSpark: 'Pas de courbe', sensor: 'Capteur à changer', ago: 'il y a ', agoEnd: '', updated: 'maj ', iob: 'Insuline active', reservoir: 'Réservoir', battery: 'Pile pompe', active: 'actives', notice: 'Rappel, pas un avis médical.' }
-  : { offline: 'Offline', basalDone: 'Basal done', basalDoneShort: 'Basal ✓', basal: 'Basal', nothing: 'Nothing due', stockOk: 'Stock is fine', noSpark: 'No curve', sensor: 'Change sensor', ago: '', agoEnd: ' ago', updated: 'updated ', iob: 'Active insulin', reservoir: 'Reservoir', battery: 'Pump battery', active: 'active', notice: 'A reminder, not medical advice.' };
+  ? { offline: 'Hors ligne', basal: 'Lente', basalPump: 'Basale', basalDone: ' faite', nothing: 'Rien de prévu', stockOk: 'Stock au complet', noSpark: 'Pas de courbe', sensor: 'Capteur à changer', ago: 'il y a ', agoEnd: '', updated: 'maj ', iob: 'Insuline active', reservoir: 'Réservoir', battery: 'Pile pompe', active: 'actives', notice: 'Rappel, pas un avis médical.' }
+  : { offline: 'Offline', basal: 'Basal', basalPump: 'Basal', basalDone: ' done', nothing: 'Nothing due', stockOk: 'Stock is fine', noSpark: 'No curve', sensor: 'Change sensor', ago: '', agoEnd: ' ago', updated: 'updated ', iob: 'Active insulin', reservoir: 'Reservoir', battery: 'Pump battery', active: 'active', notice: 'A reminder, not medical advice.' };
 
 const fm = FileManager.local();
 const cachePath = fm.joinPath(fm.cacheDirectory(), 'remeed-widget.json');
@@ -186,12 +186,14 @@ function sparkline(parent, feed, width, height) {
   box.addSpacer();
 }
 
+const basalName = (feed) => (feed.basal.pump ? T.basalPump : T.basal);
+
 function basalRow(parent, feed, size) {
   const r = row(parent, 'plan');
   const done = feed.basal.done;
   icon(r, done ? 'checkmark.circle.fill' : 'clock.fill', size, done ? C.ok : C.warm);
   r.addSpacer(4);
-  text(r, done ? T.basalDone : T.basal + (feed.basal.due ? ' ' + feed.basal.due : ''), size, done ? C.ok : C.warm, 'bold');
+  text(r, basalName(feed) + (done ? T.basalDone : feed.basal.due ? ' ' + feed.basal.due : ''), size, done ? C.ok : C.warm, 'bold');
 }
 
 const nextLines = (feed) => feed.next.map((n) => ({ icon: 'calendar', title: n.title, when: n.when, hot: n.late, path: 'plan' }));
@@ -292,7 +294,7 @@ function large(w, feed, offline) {
   top.addSpacer();
   const tiles = column(top, 140);
   const b = feed.basal;
-  tile(tiles, T.basal, b.done ? '✓' : b.due || '—', b.done ? C.ok : C.warm, 'plan');
+  tile(tiles, basalName(feed), b.done ? '✓' : b.due || '—', b.done ? C.ok : C.warm, 'plan');
   for (const f of pumpFacts(feed)) {
     tiles.addSpacer(3);
     tile(tiles, f.label, f.value, feed.pump.stale ? C.warn : C.ink, '');
@@ -345,8 +347,8 @@ function rectangular(w, feed, offline) {
   else if (g) since(age, (offline ? T.offline + ' · ' : '') + T.ago, readingTime(feed), 12, Color.white());
   const first = feed.next[0];
   const line = feed.basal.done
-    ? first ? first.when + ' · ' + first.title : T.basalDoneShort
-    : T.basal + (feed.basal.due ? ' ' + feed.basal.due : '');
+    ? first ? first.when + ' · ' + first.title : basalName(feed) + ' ✓'
+    : basalName(feed) + (feed.basal.due ? ' ' + feed.basal.due : '');
   text(row(w), line, 12, Color.white(), 'semi');
 }
 

@@ -4,6 +4,9 @@ import type { Entry, Trend } from './diabetes';
 
 export type Reading = { id: string; at: string; value: number };
 
+/** A reading written by the server from a sensor account (CareLink, Dexcom or FreeStyle), not typed by hand. */
+export const isSensorId = (id: string) => id.startsWith('cl-');
+
 /** How long the phone keeps sensor readings (the server keeps them all). */
 export const KEEP_DAYS = 30;
 const DAY_MS = 86_400_000;

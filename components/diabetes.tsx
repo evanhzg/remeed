@@ -7,6 +7,7 @@ import { Icon, Mono, Muted, pressedState, Row, usePalette, type IconName } from 
 import { font, radius, space, type Palette } from '@/constants/theme';
 import { classify, type Entry, formatGlucose, type Range, type Settings, type Trend } from '@/lib/diabetes';
 import { dateLocale, num, t, tpump } from '@/lib/i18n';
+import { useBasalWords } from '@/lib/usePump';
 
 export const TREND_ARROW: Record<Trend, string> = { upFast: '↑↑', up: '↗', flat: '→', down: '↘', downFast: '↓↓' };
 
@@ -48,6 +49,7 @@ export function Chip({ label, on, onPress }: { label: string; on?: boolean; onPr
 
 export function EntryRow({ entry, settings }: { entry: Entry; settings: Settings }) {
   const c = usePalette();
+  const words = useBasalWords();
   let icon: IconName = 'water';
   let color = c.ink;
   let value: string;
@@ -62,7 +64,7 @@ export function EntryRow({ entry, settings }: { entry: Entry; settings: Settings
   } else {
     icon = 'eyedrop';
     const basal = entry.insulin === 'basal';
-    label = (basal ? settings.basalName : settings.rapidName) || `${t.insulin} · ${basal ? t.basal : t.rapid}`;
+    label = (basal ? settings.basalName : settings.rapidName) || `${t.insulin} · ${basal ? words.basal : t.rapid}`;
     value = `${num(entry.value)} U`;
   }
   return (

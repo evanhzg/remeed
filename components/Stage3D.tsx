@@ -10,13 +10,15 @@ export type Stage3DProps = {
   tint?: string;
   /** Each change pokes the object, like a tap on it. */
   pokes?: number;
-  /** Called once: the first picture is there, or there will be none. */
-  onReady?: () => void;
+  /** Stop drawing once nothing has moved for a few seconds (a picture inside a screen, not the tour). */
+  rest?: boolean;
+  /** Called once: the first picture is there, or (`flat`) there will be none. */
+  onReady?: (flat: boolean) => void;
 };
 
 /** Native has no WebGL canvas here: the flat mark stands in (the 3D version is Stage3D.web.tsx). */
 export function Stage3D({ onReady }: Stage3DProps) {
-  useEffect(() => onReady?.(), []);
+  useEffect(() => onReady?.(true), []);
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
       <BrandMark size={140} />

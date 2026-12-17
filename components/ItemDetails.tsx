@@ -5,6 +5,7 @@ import { Body, Button, Field, Mono, Muted, usePalette } from '@/components/ui';
 import { font, radius, space } from '@/constants/theme';
 import type { Entry } from '@/lib/diabetes';
 import { dateLocale, isFr, num, t, tcs, tit } from '@/lib/i18n';
+import { useBasalWords } from '@/lib/usePump';
 import {
   DEFAULT_OPEN_DAYS,
   DEFAULT_RX_LEAD_DAYS,
@@ -238,6 +239,7 @@ export function TypeEditor({
   onReminders: () => void;
   remindersMsg: string | null;
 }) {
+  const words = useBasalWords();
   const c = usePalette();
   if (type === 'sensor' || type === 'pumpSite') {
     const sensor = type === 'sensor';
@@ -289,7 +291,7 @@ export function TypeEditor({
           <Label>{tit.kind}</Label>
           <Chips>
             <Chip label={tit.rapid} on={form.kind !== 'basal'} onPress={() => set('kind')('rapid')} />
-            <Chip label={tit.basal} on={form.kind === 'basal'} onPress={() => set('kind')('basal')} />
+            <Chip label={words.basal} on={form.kind === 'basal'} onPress={() => set('kind')('basal')} />
           </Chips>
         </View>
         <View style={{ gap: 6 }}>
