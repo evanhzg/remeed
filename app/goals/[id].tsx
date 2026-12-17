@@ -4,12 +4,13 @@ import { View } from 'react-native';
 import { DiscussionRow } from '@/components/CircleDiscussion';
 import { AddSteps } from '@/components/GoalsAddSteps';
 import { GoalSharing } from '@/components/GoalsSharing';
+import { GoalShareSheet } from '@/components/GoalsShareSheet';
 import { AccentDot, AccentPicker, fmtDay, PriorityMark, PriorityPicker, ProgressBar } from '@/components/GoalsBits';
 import { GroupedSteps } from '@/components/GoalsGroups';
 import { DateField } from '@/components/Reminders';
 import { Button, Card, Field, Mono, Muted, PageHeader, Row, Screen, Title, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
-import { tg, tgs } from '@/lib/i18n';
+import { tg, tgs, tgsh } from '@/lib/i18n';
 import { type Accent, chapterList, type Goal, goalProgress, isDay, isStepDone, localDay, type Priority, stepsOf } from '@/lib/goals';
 import { useGoals, useGoalsReady } from '@/lib/goalsStore';
 
@@ -21,6 +22,7 @@ export default function GoalScreen() {
   const all = useGoals((s) => s.steps);
   const steps = useMemo(() => stepsOf(all, id), [all, id]);
   const [editing, setEditing] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const today = localDay();
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/plan?tab=goals' as Href));
@@ -42,7 +44,12 @@ export default function GoalScreen() {
         back
         scrollTitle={goal.title}
         onClose={back}
-        right={<Button variant="ghost" icon="ellipsis-horizontal" accessibilityLabel={tg.options(goal.title)} aria-expanded={editing} onPress={() => setEditing(!editing)} />}
+        right={
+          <Row>
+            {!goal.archived && <Button variant="ghost" icon="share-outline" accessibilityLabel={tgsh.button} onPress={() => setSharing(true)} />}
+            <Button variant="ghost" icon="ellipsis-horizontal" accessibilityLabel={tg.options(goal.title)} aria-expanded={editing} onPress={() => setEditing(!editing)} />
+          </Row>
+        }
       />
 
       <View style={{ gap: space.sm }}>
@@ -59,6 +66,8 @@ export default function GoalScreen() {
           {[tg.steps(done, steps.length), goal.target ? tg.by(fmtDay(goal.target, today)) : '', goal.shared ? tgs.sharedTag : ''].filter(Boolean).join(' · ')}
         </Mono>
       </View>
+
+      <GoalShareSheet goal={goal} open={sharing} onClose={() => setSharing(false)} />
 
       {editing && <GoalEditor goal={goal} onClose={() => setEditing(false)} />}
 

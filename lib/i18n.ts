@@ -1914,3 +1914,67 @@ const chapterDatesFr: typeof chapterDatesEn = {
 };
 
 export const tgd = isFr ? chapterDatesFr : chapterDatesEn;
+
+/* ---------- Goal share button ---------- */
+
+const goalShareEn = {
+  button: 'Share',
+  title: (goal: string): string => `Share “${goal}”`,
+  on: 'Visible to my circle',
+  onHint: 'The people of your circle who have the goals see this goal.',
+  scopeHint: 'The invitation gives access to all your shared goals, not only this one.',
+  who: 'Who sees it',
+  nobody: 'No one yet.',
+  canEdit: 'can edit',
+  canView: 'can view',
+  invite: 'Invite someone',
+  role: 'They can',
+  editor: 'Edit',
+  viewer: 'View',
+  send: 'Create the invitation and share',
+  again: 'Share the link again',
+  linkHint: 'Works once, for 7 days. Send it only to that person.',
+  shareText: (name: string, goal: string): string => `${name} invites you to follow “${goal}” on remeed`,
+  copied: 'Link copied.',
+  shared: 'Invitation sent.',
+  manage: 'Manage my circle',
+  signIn: 'Sign in (Settings) to share a goal.',
+  errors: {
+    unauthorized: 'Sign in again, then retry.',
+    too_many: 'Too many invitations waiting (20 at most). Wait for them to be used or to expire.',
+    form: 'This invitation is not valid. Try again.',
+    other: 'Something went wrong. Try again.',
+  },
+};
+
+const goalShareFr: typeof goalShareEn = {
+  button: 'Partager',
+  title: (goal) => `Partager « ${goal} »`,
+  on: 'Visible par mon cercle',
+  onHint: 'Les personnes de votre cercle qui ont les objectifs voient cet objectif.',
+  scopeHint: "L'invitation donne accès à tous vos objectifs partagés, pas seulement celui-ci.",
+  who: 'Qui le voit',
+  nobody: 'Personne pour le moment.',
+  canEdit: 'peut modifier',
+  canView: 'peut voir',
+  invite: "Inviter quelqu'un",
+  role: 'Cette personne peut',
+  editor: 'Modifier',
+  viewer: 'Voir',
+  send: "Créer l'invitation et partager",
+  again: 'Partager à nouveau le lien',
+  linkHint: "Valable une fois, 7 jours. Ne l'envoyez qu'à cette personne.",
+  shareText: (name, goal) => `${name} vous invite à suivre « ${goal} » sur remeed`,
+  copied: 'Lien copié.',
+  shared: 'Invitation envoyée.',
+  manage: 'Gérer mon cercle',
+  signIn: 'Connectez-vous (Réglages) pour partager un objectif.',
+  errors: {
+    unauthorized: 'Reconnectez-vous, puis réessayez.',
+    too_many: "Trop d'invitations en attente (20 au plus). Attendez qu'elles soient utilisées ou expirent.",
+    form: "Cette invitation n'est pas valide. Réessayez.",
+    other: "Un problème est survenu. Réessayez.",
+  },
+};
+
+export const tgsh = isFr ? goalShareFr : goalShareEn;
