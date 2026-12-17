@@ -11,11 +11,13 @@ import { myShareIn, names, ownerRecords, type Rec, useMe, watchOwner, writeRecor
 import { withReadings, type Reading } from '@/lib/cgm';
 import { DEFAULT_SETTINGS, dayKey, type Entry, formatGlucose, latest, type Settings } from '@/lib/diabetes';
 import type { Goal, Step } from '@/lib/goals';
-import { dateLocale, num, tcircle, th, tk, tName, tpk, ts } from '@/lib/i18n';
+import { dateLocale, num, t, tcircle, th, tk, tName, tpk, ts } from '@/lib/i18n';
 import { type List, type ListItem, nextOrder, parseEntry, PUT_BACK, qtyLabel, sortLists, splitEntries, swapOf, takenPatch } from '@/lib/lists';
 import { boxWord } from '@/lib/packs';
 import { type Item, status } from '@/lib/predict';
-import { type Reminder, resolveAll } from '@/lib/reminders';
+import { consumes, doneOn, type Reminder, resolveAll } from '@/lib/reminders';
+import { occurrenceKey, occurrenceOf, planUse } from '@/lib/consume';
+import type { Move } from '@/lib/store';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 const clock = (at: string | number) => new Date(at).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' });
@@ -49,7 +51,7 @@ function Space({ owner, me, goal, back }: { owner: string; me: string; goal?: st
       const stores = [
         ...(share.scopes.includes('diabetes') ? ['entry', 'cgm', 'settings'] : []),
         ...(share.scopes.includes('reminders') ? ['reminder'] : []),
-        ...(share.scopes.includes('stock') ? ['item'] : []),
+        ...(share.scopes.includes('stock') ? ['item', 'move'] : []),
         ...(share.scopes.includes('lists') ? ['list', 'listItem'] : []),
         ...(share.scopes.includes('goals') ? ['goal', 'step'] : []),
       ];
@@ -96,7 +98,7 @@ function Space({ owner, me, goal, back }: { owner: string; me: string; goal?: st
       {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
       {data && !share && <Body>{tcircle.noAccess}</Body>}
       {!goal && share?.scopes.includes('diabetes') && <Today entries={of<Entry>('entry')} readings={of<Reading>('cgm')} settings={data!.recs.find((r) => r.store === 'settings' && r.id === 'diabetes')?.data as Partial<Settings> | undefined} />}
-      {!goal && share?.scopes.includes('reminders') && <Reminders owner={owner} share={share} reminders={of<Reminder>('reminder')} items={of<Item>('item')} entries={of<Entry>('entry')} write={write} />}
+      {!goal && share?.scopes.includes('reminders') && <Reminders owner={owner} share={share} reminders={of<Reminder>('reminder')} items={of<Item>('item')} moves={of<Move>('move')} entries={of<Entry>('entry')} write={write} />}
       {!goal && share?.scopes.includes('stock') && <Stock owner={owner} share={share} items={of<Item>('item')} write={write} />}
       {!goal && share?.scopes.includes('lists') && <Lists owner={owner} me={me} share={share} lists={of<List>('list')} entries={of<ListItem>('listItem')} write={write} />}
       {share?.scopes.includes('goals') && <SharedGoals owner={owner} me={me} share={share} goals={of<Goal>('goal').filter((g) => !goal || g.id === goal)} steps={of<Step>('step')} write={write} />}
@@ -139,7 +141,7 @@ function Today({ entries, readings, settings }: { entries: Entry[]; readings: Re
   );
 }
 
-function Reminders({ owner, share, reminders, items, entries, write }: { owner: string; share: Share; reminders: Reminder[]; items: Item[]; entries: Entry[]; write: Write }) {
+function Reminders({ owner, share, reminders, items, moves, entries, write }: { owner: string; share: Share; reminders: Reminder[]; items: Item[]; moves: Move[]; entries: Entry[]; write: Write }) {
   const [title, setTitle] = useState('');
   const [day, setDay] = useState(dayKey(new Date()));
   const due = useMemo(
@@ -152,6 +154,22 @@ function Reminders({ owner, share, reminders, items, entries, write }: { owner: 
     [reminders, items, entries],
   );
   const editor = canWrite(share, 'reminder');
+  const stockEditor = canWrite(share, 'item') && canWrite(share, 'move');
+  // Done here, like on the owner's phone: the reminder, and its dose out of the owner's stock (once).
+  const markDone = (id: string) => {
+    const raw = reminders.find((x) => x.id === id);
+    if (!raw) return;
+    const now = Date.now();
+    void write('reminder', id, { ...raw, ...doneOn(raw, now) });
+    const at = consumes(raw) ? occurrenceOf(raw, now) : null;
+    if (!stockEditor || at === null || !raw.itemId || !raw.uses) return;
+    const plan = planUse(items, moves, { id: uid(), itemId: raw.itemId, uses: raw.uses, reminderId: raw.id, occurrence: occurrenceKey(at), at: now });
+    const item = plan?.items.find((i) => i.id === raw.itemId);
+    if (plan && item) {
+      void write('move', plan.move.id, plan.move as unknown as Record<string, unknown>);
+      void write('item', item.id, item as unknown as Record<string, unknown>);
+    }
+  };
   return (
     <Card style={{ gap: space.sm }}>
       <Eyebrow>{tcircle.remindersDue}</Eyebrow>
@@ -162,6 +180,9 @@ function Reminders({ owner, share, reminders, items, entries, write }: { owner: 
             <Body>{r.title}</Body>
             {r.dueAt ? <Muted>{new Date(r.dueAt).toLocaleString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short', ...(r.at || r.time ? { hour: '2-digit', minute: '2-digit' } : {}) })}</Muted> : null}
           </View>
+          {editor && r.kind !== 'basal' && r.kind !== 'check' && r.kind !== 'change' && (
+            <Button compact variant="warm" icon="checkmark" label={t.markDone} accessibilityLabel={`${t.markDone} · ${r.title}`} onPress={() => markDone(r.id)} />
+          )}
           <Discuss owner={owner} thread={threadKey('reminder', r.id)} title={r.title} />
         </Row>
       ))}

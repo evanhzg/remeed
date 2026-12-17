@@ -144,7 +144,7 @@ describe('stock, prescription and open insulin', () => {
     expect(at('2026-12-15T21:05:00', { items: [strips] })).toEqual([]);
     const first = at('2026-12-15T09:00:00', { items: [strips] });
     expect(first).toEqual([
-      { key: 's:low:0', title: 'Bientôt à court : Bandelettes', body: "Plus que ~5 jours de Bandelettes. Pensez à l'ordonnance / la pharmacie.", url: '/remeed/item/s', category: 'stock' },
+      { key: 's:low:0', title: 'Bientôt à court : Bandelettes', body: "Plus que ~5 jours de Bandelettes. Pensez à l'ordonnance / la pharmacie.", url: '/remeed/lists/pharmacy', category: 'stock' },
     ]);
     expect(at('2026-12-17T14:00:00', { items: [{ ...strips, qty: 12 }] })[0].key).toBe(first[0].key);
   });
