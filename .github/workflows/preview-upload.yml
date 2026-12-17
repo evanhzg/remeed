@@ -1,0 +1,49 @@
+name: Preview upload
+
+# One try at uploading the preview, from a fresh machine. Some of GitHub's machines can't
+# reach the server at all: preview.yml then calls this again, which gets another one.
+on:
+  workflow_call:
+    inputs:
+      last:
+        description: The last try fails the run; the others only say they didn't make it.
+        type: boolean
+        default: false
+    outputs:
+      done:
+        value: ${{ jobs.upload.outputs.done }}
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      done: ${{ steps.send.outputs.done }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview
+          path: dist
+      - id: send
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          PREVIEW_HOST: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
+          PREVIEW_PORT: ${{ secrets.VPS_PORT || '22' }}
+          PREVIEW_TRIES: '2'
+          LAST: ${{ inputs.last }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          if PREVIEW_KEY=~/.ssh/id_deploy sh scripts/preview.sh upload; then
+            echo "done=true" >> "$GITHUB_OUTPUT"
+          elif [ "$LAST" = true ]; then
+            exit 1
+          else
+            echo "::notice::This machine can't reach the server: trying from another one."
+          fi

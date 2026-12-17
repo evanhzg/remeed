@@ -15,12 +15,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  preview:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
-    environment:
-      name: preview
-      url: https://dev.remeed.fr
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,14 +29,34 @@ jobs:
         env:
           BRANCH: ${{ github.ref_name }}
           EXPO_OFFLINE: '1'
-      - name: Upload
-        env:
-          KEY: ${{ secrets.VPS_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
-          PREVIEW_HOST: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
-          PREVIEW_PORT: ${{ secrets.VPS_PORT || '22' }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          PREVIEW_KEY=~/.ssh/id_deploy sh scripts/preview.sh upload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview
+          path: dist
+          include-hidden-files: true
+          retention-days: 1
+
+  upload:
+    needs: build
+    uses: ./.github/workflows/preview-upload.yml
+    secrets: inherit
+
+  upload-2:
+    needs: upload
+    if: needs.upload.outputs.done != 'true'
+    uses: ./.github/workflows/preview-upload.yml
+    secrets: inherit
+
+  upload-3:
+    needs: upload-2
+    if: needs.upload-2.outputs.done != 'true'
+    uses: ./.github/workflows/preview-upload.yml
+    secrets: inherit
+
+  upload-4:
+    needs: upload-3
+    if: needs.upload-3.outputs.done != 'true'
+    uses: ./.github/workflows/preview-upload.yml
+    secrets: inherit
+    with:
+      last: true

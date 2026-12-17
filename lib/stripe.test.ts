@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { checkoutForm, outcomeOf, signatureOk } from './stripe';
+import { canOrder, checkoutForm, originOf, outcomeOf, signatureOk } from './stripe';
 
 const NOW = 1_797_500_000_000;
 const t = NOW / 1000;
@@ -23,10 +23,10 @@ describe('signature', () => {
 });
 
 describe('events', () => {
-  const session = { id: 'cs_1', payment_status: 'paid', payment_intent: 'pi_1', client_reference_id: user, metadata: { product: 'remeed-design' }, amount_total: 499, currency: 'usd' };
+  const session = { id: 'cs_1', payment_status: 'paid', payment_intent: 'pi_1', client_reference_id: user, metadata: { product: 'remeed-design' }, amount_total: 499, currency: 'eur' };
   const ev = (type: string, object: object) => ({ type, data: { object } });
   it('a paid session of ours gives a year', () => {
-    expect(outcomeOf(ev('checkout.session.completed', session))).toEqual({ kind: 'paid', session: 'cs_1', intent: 'pi_1', user, amount: 499, currency: 'usd' });
+    expect(outcomeOf(ev('checkout.session.completed', session))).toEqual({ kind: 'paid', session: 'cs_1', intent: 'pi_1', user, amount: 499, currency: 'eur' });
     expect(outcomeOf(ev('checkout.session.async_payment_succeeded', session))?.kind).toBe('paid');
   });
   it('nothing else does', () => {
@@ -43,7 +43,24 @@ describe('events', () => {
 it('asks for one payment of 4.99, not a subscription, and sends no email', () => {
   const f = checkoutForm(user, 'https://remeed.fr', 'fr');
   expect(f.get('mode')).toBe('payment');
+  expect(f.getAll('allowed_payment_method_types[0]')).toEqual(['card']);
+  expect(f.has('allowed_payment_method_types[1]')).toBe(false);
   expect(f.get('line_items[0][price_data][unit_amount]')).toBe('499');
+  expect(f.get('line_items[0][price_data][currency]')).toBe('eur');
   expect(f.get('success_url')).toBe('https://remeed.fr/design?paid=1');
   expect(f.toString()).not.toContain('email');
+});
+
+it('takes real money only during the sale, test cards only from testers before it', () => {
+  expect(canOrder('sk_live_x', true, false)).toBe(true);
+  expect(canOrder('sk_live_x', false, true)).toBe(false);
+  expect(canOrder('sk_test_x', false, true)).toBe(true);
+  expect(canOrder('sk_test_x', false, false)).toBe(false);
+  for (const tester of [true, false]) expect(canOrder('sk_test_x', true, tester)).toBe(false);
+  for (const key of ['', 'pk_live_x', 'x_sk_live_']) expect(canOrder(key, true, true)).toBe(false);
+});
+
+it('sends people back to our own addresses only', () => {
+  expect(originOf('https://dev.remeed.fr')).toBe('https://dev.remeed.fr');
+  for (const o of [null, 'https://evil.example', 'https://remeed.fr.evil.example']) expect(originOf(o)).toBe('https://remeed.fr');
 });

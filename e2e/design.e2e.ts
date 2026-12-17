@@ -17,9 +17,9 @@ test('without the plan: looks can be tried, nothing is kept, nothing is sold yet
   const usual = await accent(page);
   await page.getByTestId('design-link').tap();
   await expect(page).toHaveURL(/design$/);
-  await expect(page.getByTestId('design-state')).toContainText('4,99 $ par an');
+  await expect(page.getByTestId('design-state')).toContainText('4,99 € par an');
   await expect(page.getByTestId('design-state')).toContainText('Bientôt disponible');
-  await expect(button(page, 'Prendre une année')).toHaveCount(0);
+  await expect(button(page, 'Commander avec obligation de paiement')).toHaveCount(0);
   await button(page, 'Prune').tap();
   await expect.poll(() => accent(page)).not.toBe(usual);
   await button(page, 'Machine').tap();
@@ -79,8 +79,18 @@ test('an ended plan: back to the usual look and order, and the choices are not l
   await expect(page.getByTestId('glucose-panel')).toBeVisible();
   await expect(page.getByTestId('today-tiles')).toHaveCount(0);
   await page.goto('design');
-  // On sale: the account comes first.
-  await expect(page.getByTestId('design-state')).toContainText("Connectez-vous d'abord");
+  // The server says it is on sale, but the app doesn't know who sells: no order.
+  await expect(page.getByTestId('design-state')).toContainText('Bientôt disponible');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('remeed-design')!).look.colors);
   expect(saved).toBe('prune');
+});
+
+test('the legal texts can be read before the set-up, and say they are a draft', async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem('remeed-nav-prefs'));
+  await page.goto('legal');
+  await expect(page.getByTestId('legal-draft')).toBeVisible();
+  await expect(page.getByText('Renoncer au contrat ici')).toBeVisible();
+  await button(page, 'Vos données').tap();
+  await expect(page.getByText(/réclamation à la CNIL/)).toBeVisible();
+  await expect(page).toHaveURL(/legal/);
 });

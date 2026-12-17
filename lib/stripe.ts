@@ -30,7 +30,19 @@ export async function signatureOk(body: string, header: string | null, secret: s
 
 /** Marks our own sessions: the same Stripe account may sell other things. */
 export const PRODUCT = 'remeed-design';
-export const PRICE = { amount: 499, currency: 'usd' } as const;
+/** In euros, all taxes included: what French law asks of a price shown to consumers. */
+export const PRICE = { amount: 499, currency: 'eur' } as const;
+
+/** Where the payment page may send the person back. */
+const ORIGINS = ['https://remeed.fr', 'https://dev.remeed.fr'];
+export const originOf = (header: string | null): string => (header && ORIGINS.includes(header) ? header : ORIGINS[0]);
+
+/** Real money only during the sale, test cards only for testers before it: a test card must never buy a plan on sale. */
+export function canOrder(key: string, selling: boolean, tester: boolean): boolean {
+  if (/^(sk|rk)_live_/.test(key)) return selling;
+  if (/^(sk|rk)_test_/.test(key)) return !selling && tester;
+  return false;
+}
 
 export type Outcome = { kind: 'paid'; session: string; intent: string | null; user: string; amount: number; currency: string } | { kind: 'refunded'; intent: string } | null;
 
@@ -56,6 +68,8 @@ export function outcomeOf(event: unknown): Outcome {
 export function checkoutForm(user: string, origin: string, lang: 'fr' | 'en'): URLSearchParams {
   return new URLSearchParams({
     mode: 'payment',
+    // Cards, with Apple Pay and Google Pay. Pay-later and bank schemes make no sense at this price.
+    'allowed_payment_method_types[0]': 'card',
     client_reference_id: user,
     'metadata[product]': PRODUCT,
     'line_items[0][quantity]': '1',

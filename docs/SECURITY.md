@@ -8,7 +8,7 @@ Review of 17 December 2026: database rules, server functions, stored secrets, th
 - **Check-ins, questionnaires and the support plan** (store `track`, `settings/care`) have no scope at all: no circle member can read them, whatever is ticked (`supabase/tests/care.sql`). The evening reminder's title says nothing of what is followed, and settings show how many measures, not which.
 - **Server functions** check the caller themselves: a session, the cron secret, or a widget token of which only the SHA-256 is stored.
 - **Sensor accounts:** Dexcom, LibreLinkUp and CareLink keys are encrypted (AES-GCM, `SENSOR_KEY`, bound to their account) in tables only the service role can read.
-- **The paid plan** (`plans`, `payments`, `app_config`): no signed-in user can read or write these tables; the app only gets its own state from `design_state()`. A plan is written by the `design` function alone, after checking the payment provider's signature. No card, name or email is stored.
+- **The paid plan** (`plans`, `payments`, `app_config`): no signed-in user can read or write these tables; the app only gets its own state from `design_state()`. A plan is written by the `design` function alone, after checking the payment provider's signature. No card, name or email is stored. Test cards only work for listed testers and never during the sale; a withdrawal only reaches the caller's own last order.
 - **The preview** (dev.remeed.fr) is behind a password checked by nginx before any file is sent, and uses the same accounts and rules as remeed.fr (`docs/DEPLOY.md`).
 - **The page** runs only its own files and talks only to its Supabase project (Content-Security-Policy written by `scripts/stamp-sw.js`).
 - **One device, one person:** a device that holds data synced with one account never syncs it with another (`lib/localData.ts`). Signing out stops its notifications and offers to erase it.
@@ -36,4 +36,4 @@ Review of 17 December 2026: database rules, server functions, stored secrets, th
 - **Forgotten password:** no reset by e-mail, since no mail server is set up.
 - **Leaked-password check** needs a paid Supabase plan.
 - **npm audit:** 6 moderate reports, in build tools and in an SVG feature the app does not use.
-- **Opening remeed to the public** would need certified health-data hosting (HDS) in France and a data-protection review.
+- **Opening remeed to the public** most likely needs certified health-data hosting (HDS) in France, which Supabase does not claim, and a data-protection review. See `docs/REMEED-DESIGN.md`.

@@ -19,6 +19,9 @@ type Tab = { href: TabPath; label: string; icon: IconName; iconOn: IconName };
 /** Frosted bar on the web (content scrolls under it); react-native-web passes it through. */
 const frost = Platform.OS === 'web' ? ({ backdropFilter: 'blur(18px) saturate(1.4)', WebkitBackdropFilter: 'blur(18px) saturate(1.4)' } as object) : null;
 
+/** Readable before the set-up: an invitation, and the legal texts (French law: one tap from anywhere). */
+const opensFirst = (path: string) => path.startsWith('/join') || path === '/legal';
+
 /**
  * The app's navigation around every screen: the bottom bar on phones, the
  * sidebar on wide windows. It lives above the root stack, so pushed screens
@@ -37,11 +40,11 @@ export function AppNav({ children }: { children: ReactNode }) {
   const seen = useNavPrefs((p) => p.seen);
   const navKey = useRootNavigationState()?.key;
   useEffect(() => {
-    if (prefsReady && navKey && seen < ONBOARDING_VERSION && path !== '/welcome' && !path.startsWith('/join')) router.replace('/welcome');
+    if (prefsReady && navKey && seen < ONBOARDING_VERSION && path !== '/welcome' && !opensFirst(path)) router.replace('/welcome');
   }, [prefsReady, navKey, seen, path]);
   // The loader of public/index.html goes once the first screen is there; the tour lifts it itself.
   useEffect(() => {
-    if (prefsReady && navKey && path !== '/welcome' && (seen >= ONBOARDING_VERSION || path.startsWith('/join'))) dismissBoot();
+    if (prefsReady && navKey && path !== '/welcome' && (seen >= ONBOARDING_VERSION || opensFirst(path))) dismissBoot();
   }, [prefsReady, navKey, seen, path]);
   const bare = path === '/welcome';
   const [adding, setAdding] = useState(false);

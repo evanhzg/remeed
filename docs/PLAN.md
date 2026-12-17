@@ -167,7 +167,7 @@ See `docs/SECURITY.md`.
 
 1. **Conditions (shipped):** `lib/care.ts` lists the conditions and what each one suggests measuring; `useHasDiabetes()` decides whether the diabetes side shows. Check-ins and questionnaires are the private store `track`; the choices and the support plan are the optional record `settings/care`. To add a condition: one line in `CONDITIONS`, its name in `careText.ts`, and if useful a follow-up in `PRESETS` (`only`).
 2. **Widget and Today (shipped):** Réglages → Widget picks what the widget shows, the order of its lists, its colours and a discreet mode (`lib/widgetPrefs.ts`, record `settings/widget`). The server reads the choice, so the script is copied once more and then never for a change; hidden data is not sent to the phone. A widget's own "Parameter" gives it one subject. Réglages → Page Aujourd'hui hides blocks (`lib/todayLayout.ts`, record `settings/today`); the recheck after a low and the support card always show.
-3. **"remeed design" (built, not on sale):** US$4.99 for one year, without automatic renewal: looks, a Today page laid out freely, a circle of several people. One switch opens the sale; what must be settled first (who sells, health-data hosting, terms, Stripe) is in `docs/REMEED-DESIGN.md`.
+3. **"remeed design" (built, not on sale):** €4.99 for one year, without automatic renewal: looks, a Today page laid out freely, a circle of several people. One switch opens the sale; what must be settled first (who sells, health-data hosting, terms, Stripe) is in `docs/REMEED-DESIGN.md`.
 
 ## 6. Risks and limits to know now
 - **iOS for free:** native widgets mean re-signing every 7 days. The Scriptable + PWA route is the zero-cost path.
