@@ -25,7 +25,13 @@ Give the plan to someone: `insert into public.plans (user_id, until, source) val
 - **Legal texts:** `lib/legalText.ts`, shown on `/legal` (linked from the plan's page and from Réglages → Données). Who sells is in `lib/seller.ts`: while one field is empty, the order button stays hidden, whatever the switch says.
 - **Test mode:** before the sale, the accounts listed in `app_config.design.testers` can order with Stripe's test cards. A test key never works during the sale, and a live key never before it (`canOrder` in `lib/stripe.ts`).
 
+## Its name and its mark
+
+In the app, "design" is always drawn in the metallic accent (`components/DesignName.tsx`): electric blue, or the colours of the look drawn (`metal` in `constants/theme.ts`, readable as text in every look). Its mark is the app's, with the broken-off piece in the same metal (`<BrandMark design />`). The app's own logo in the sidebar takes that colour too once the plan runs; the icon on the home screen doesn't change.
+
 ## Opening the sale
+
+Not planned for now (December 2026): a later update, once everything below is settled.
 
 **Where it stands (December 2026):** Stripe is connected in test mode, and an order, its payment, a withdrawal and its refund were tried for real on dev.remeed.fr. The owner sells in their own name and has no SIRET yet.
 

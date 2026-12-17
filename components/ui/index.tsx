@@ -608,7 +608,7 @@ export function TopBar({ title, eyebrow, actions }: { title: string; eyebrow?: s
  * for screens whose content already starts with the title: it shows in the bar
  * only once that has scrolled away.
  */
-export function PageHeader({ title, scrollTitle, onClose, back, right }: { title?: string; scrollTitle?: string; onClose: () => void; back?: boolean; right?: ReactNode }) {
+export function PageHeader({ title, scrollTitle, onClose, back, right }: { title?: string; scrollTitle?: ReactNode; onClose: () => void; back?: boolean; right?: ReactNode }) {
   const c = usePalette();
   const scrolled = useContext(Scrolled);
   const text = title ?? (scrolled ? scrollTitle : undefined);

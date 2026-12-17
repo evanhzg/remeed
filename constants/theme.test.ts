@@ -20,6 +20,7 @@ describe.each(COLORS)('the look %s', (name) => {
       if (c < min) bad.push(`${what} ${fg} on ${bg}: ${c.toFixed(2)}`);
     };
     for (const on of ['bg', 'surface'] as const) for (const k of ['ink', 'ink2', 'muted', 'accentText', 'danger', 'warn', 'success', 'warm'] as const) need(`${k}/${on}`, p[k], p[on]);
+    for (const m of p.metal) for (const on of ['bg', 'surface', 'accentSoft'] as const) need(`metal/${on}`, m, p[on], on === 'accentSoft' ? 4 : 4.5);
     need('accentText/accentSoft', p.accentText, p.accentSoft);
     need('ink/bgMuted', p.ink, p.bgMuted);
     for (const k of ['accent', 'accentHover', 'accentPress'] as const) need(`onAccent/${k}`, p.onAccent, p[k]);

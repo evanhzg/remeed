@@ -1,9 +1,11 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { BrandMark } from '@/components/BrandMark';
+import { DesignName } from '@/components/DesignName';
 import { LookEditor } from '@/components/LookEditor';
 import { SignInFirst } from '@/components/SignInFirst';
-import { Body, Button, Card, Display, Eyebrow, goBack, Icon, type IconName, Muted, PageHeader, Screen, usePalette } from '@/components/ui';
+import { Body, Button, Card, Display, Eyebrow, goBack, Icon, type IconName, Muted, PageHeader, Screen, Title, usePalette } from '@/components/ui';
 import { font, space } from '@/constants/theme';
 import { saveFile } from '@/lib/backup';
 import { checkoutUrl, refreshDesign, useDesign, useDesignStore, withdraw } from '@/lib/designStore';
@@ -18,7 +20,15 @@ export default function Design() {
   const active = useDesign();
   return (
     <Screen>
-      <PageHeader back title="remeed design" onClose={() => goBack('/settings')} />
+      <PageHeader back scrollTitle={<DesignName>remeed design</DesignName>} onClose={() => goBack('/settings')} />
+      <View testID="design-hero" style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
+        <View aria-hidden>
+          <BrandMark size={72} design />
+        </View>
+        <Title style={{ flex: 1, fontSize: 32, lineHeight: 38 }}>
+          <DesignName>remeed design</DesignName>
+        </Title>
+      </View>
       <State />
       <Withdraw />
       {/* Remounted when the plan opens: the tried look gives way to the kept one. */}
@@ -96,7 +106,9 @@ function State() {
         <View style={{ gap: space.sm }}>
           {test ? <Body style={{ color: c.warn }}>{tde.test}</Body> : null}
           {tde.order.map((line) => (
-            <Body key={line}>{line}</Body>
+            <Body key={line}>
+              <DesignName>{line}</DesignName>
+            </Body>
           ))}
           <Button compact variant="ghost" icon="document-text-outline" label={tde.readTerms} onPress={() => router.push('/legal' as Href)} style={{ alignSelf: 'flex-start' }} />
           <Button label={busy ? tde.paying : tde.buy} disabled={busy} onPress={() => void buy()} />

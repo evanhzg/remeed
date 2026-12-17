@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Segments } from '@/components/GoalsBits';
+import { DesignName } from '@/components/DesignName';
 import { Body, Card, goBack, Muted, PageHeader, Screen } from '@/components/ui';
 import { font, space } from '@/constants/theme';
 import { isFr } from '@/lib/i18n';
@@ -32,7 +33,7 @@ export default function Legal() {
             </Body>
             {s.lines.map((l) => (
               <Muted key={l} selectable>
-                {l}
+                <DesignName>{l}</DesignName>
               </Muted>
             ))}
           </View>

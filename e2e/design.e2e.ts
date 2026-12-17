@@ -17,6 +17,7 @@ test('without the plan: looks can be tried, nothing is kept, nothing is sold yet
   const usual = await accent(page);
   await page.getByTestId('design-link').tap();
   await expect(page).toHaveURL(/design$/);
+  await expect(page.getByRole('heading', { name: 'remeed design' })).toBeVisible();
   await expect(page.getByTestId('design-state')).toContainText('4,99 € par an');
   await expect(page.getByTestId('design-state')).toContainText('Bientôt disponible');
   await expect(button(page, 'Commander avec obligation de paiement')).toHaveCount(0);
