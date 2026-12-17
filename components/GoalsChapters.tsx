@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { dim, fmtDay, ProgressBar, Sheet } from '@/components/GoalsBits';
+import { fmtDay, ProgressBar, Sheet } from '@/components/GoalsBits';
 import { DateField } from '@/components/Reminders';
-import { Body, Button, Field, Icon, Mono, Muted, Row, usePalette } from '@/components/ui';
+import { Body, Button, Field, Icon, Mono, Muted, Row, SaveBar, usePalette } from '@/components/ui';
 import { font, size, space } from '@/constants/theme';
 import { foldKey, useChapterFold } from '@/lib/chapterFold';
 import { type Accent, cleanChapter, type Goal, isDay, MAX_CHAPTER, type StepGroup } from '@/lib/goals';
 import { useGoals } from '@/lib/goalsStore';
-import { tg, tgc, tgd } from '@/lib/i18n';
+import { tgc, tgd } from '@/lib/i18n';
 
 /** A chapter's collapsible header: chevron, name, due day (tinted when late), progress, n/m. */
 export function ChapterHeader({ group, folded, onToggle, onEdit, accent, today }: { group: StepGroup; folded: boolean; onToggle: () => void; onEdit?: () => void; accent?: Accent; today: string }) {
@@ -101,8 +101,8 @@ function ChapterForm({ goal, name, siblings, onClose }: { goal: Goal; name: stri
         ) : (
           <View />
         )}
-        <Button compact icon="checkmark" label={tg.save} disabled={!clean || taken || !changed} onPress={save} style={dim(!clean || taken || !changed)} />
       </Row>
+      <SaveBar inline icon="checkmark" onSave={save} disabled={!clean || taken || !changed} />
     </View>
   );
 }

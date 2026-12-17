@@ -7,9 +7,6 @@ import { font, type Palette, radius, size, space } from '@/constants/theme';
 import { dateLocale, tg, tnav } from '@/lib/i18n';
 import { type Accent, ACCENTS, dueState, type Priority, PRIORITIES, type Step } from '@/lib/goals';
 
-/** A save button that has nothing to save yet looks greyed. */
-export const dim = (off: boolean) => (off ? { opacity: 0.45 } : undefined);
-
 export const accentOf = (c: Palette, a: Accent | undefined) => c.goal[a ?? 'blue'] ?? c.goal.blue;
 
 /** "jeu. 17 déc." (the year only when it isn't this one). */

@@ -5,11 +5,11 @@ import { DiscussionRow } from '@/components/CircleDiscussion';
 import { AddSteps } from '@/components/GoalsAddSteps';
 import { GoalSharing } from '@/components/GoalsSharing';
 import { GoalShareSheet } from '@/components/GoalsShareSheet';
-import { AccentDot, AccentPicker, dim, fmtDay, PriorityMark, PriorityPicker, ProgressBar } from '@/components/GoalsBits';
+import { AccentDot, AccentPicker, fmtDay, PriorityMark, PriorityPicker, ProgressBar } from '@/components/GoalsBits';
 import { GroupedSteps } from '@/components/GoalsGroups';
 import { PeopleLegend, PersonColorsProvider, useOwnPersonColors } from '@/components/PersonColors';
 import { DateField } from '@/components/Reminders';
-import { Button, Card, Field, Mono, Muted, PageHeader, Row, Screen, Title, usePalette } from '@/components/ui';
+import { Button, Card, Field, Mono, Muted, PageHeader, Row, SaveBar, Screen, Title, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { tg, tgs, tgsh } from '@/lib/i18n';
 import { type Accent, chapterList, type Goal, goalProgress, isDay, isStepDone, localDay, type Priority, stepsOf } from '@/lib/goals';
@@ -153,8 +153,8 @@ function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void }) {
             router.replace('/plan?tab=goals' as Href);
           }}
         />
-        <Button compact icon="checkmark" label={tg.save} disabled={!title.trim() || !dirty} onPress={save} style={dim(!title.trim() || !dirty)} />
       </Row>
+      <SaveBar inline icon="checkmark" onSave={save} disabled={!title.trim() || !dirty} />
     </Card>
   );
 }

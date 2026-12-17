@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
-import { dim, fmtDay, Label, PriorityPicker, Segments, Sheet } from '@/components/GoalsBits';
+import { fmtDay, Label, PriorityPicker, Segments, Sheet } from '@/components/GoalsBits';
 import { DateField } from '@/components/Reminders';
-import { Body, Button, Field, Icon, Mono, Muted, Row, usePalette } from '@/components/ui';
+import { Body, Button, Field, Icon, Mono, Muted, Row, SaveBar, usePalette } from '@/components/ui';
 import { radius, size, space } from '@/constants/theme';
 import { num, tg, tgc, tgd, tgt } from '@/lib/i18n';
 import { durationText, parseDuration } from '@/lib/timers';
@@ -245,8 +245,8 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
             removeStep(step.id);
           }}
         />
-        <Button compact icon="checkmark" label={tg.save} disabled={!valid || !dirty} onPress={save} style={dim(!valid || !dirty)} />
       </Row>
+      <SaveBar inline icon="checkmark" onSave={save} disabled={!valid || !dirty} />
     </View>
   );
 }
