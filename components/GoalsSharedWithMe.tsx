@@ -2,6 +2,7 @@ import { type Href, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AccentDot, ProgressBar, whenLabel } from '@/components/GoalsBits';
+import { usePersonColors, useViewer } from '@/components/PersonColors';
 import { Body, Card, Eyebrow, Icon, Mono, Row, usePalette } from '@/components/ui';
 import { size, space } from '@/constants/theme';
 import { circlesIBelong, ownerRecords, useMe, watchOwner } from '@/lib/circleApi';
@@ -87,6 +88,8 @@ function Shared({ me }: { me: string }) {
 
 function SharedCard({ owner, goal, steps }: { owner: string; goal: Goal; steps: Step[] }) {
   const c = usePalette();
+  const viewer = useViewer();
+  const colors = usePersonColors({ owner, viewer, steps, shared: true });
   const today = localDay();
   const next = nextDue(steps);
   const facts = tg.steps(steps.filter(isStepDone).length, steps.length);
@@ -104,7 +107,7 @@ function SharedCard({ owner, goal, steps }: { owner: string; goal: Goal; steps: 
           </Body>
           <Icon name="chevron-forward" size={18} color={c.muted} />
         </Row>
-        <ProgressBar value={goalProgress(steps)} accent={goal.accent} />
+        <ProgressBar value={goalProgress(steps)} accent={goal.accent} segments={colors.bar(steps)} />
         <Mono style={{ color: c.muted, fontSize: 12 }}>{facts}</Mono>
         {next && (
           <Mono numberOfLines={1} style={{ color: c.ink2, fontSize: 12 }}>

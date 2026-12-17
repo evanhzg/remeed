@@ -49,11 +49,77 @@ test('a step takes a chapter from its sheet, and new steps from the add form', a
   await page.goto('goals/g1');
   await page.getByRole('button', { name: 'Détails de Inscription', exact: true }).tap();
   const sheet = page.getByTestId('step-sheet');
-  await sheet.getByRole('button', { name: 'Chapitre: Matériel' }).tap();
-  await expect(field(page, 'Chapitre')).toHaveValue('Matériel');
+  // A dropdown of the goal's chapters; Save stays off until something changed.
+  await expect(sheet.getByRole('button', { name: 'Enregistrer', exact: true })).toBeDisabled();
+  await sheet.getByRole('button', { name: 'Chapitre : Sans chapitre' }).tap();
+  await sheet.getByRole('radio', { name: 'Matériel' }).tap();
   await sheet.getByRole('button', { name: 'Enregistrer', exact: true }).tap();
 
   await button(page, 'Chapitres').tap();
   await expect(page.getByTestId('step-group')).toHaveCount(2);
   await expect(page.getByTestId('step-group').first()).toContainText('1/3');
+});
+
+test('a new chapter from a step\'s dropdown', async ({ page }) => {
+  await page.goto('goals/g1');
+  await page.getByRole('button', { name: 'Détails de Inscription', exact: true }).tap();
+  const sheet = page.getByTestId('step-sheet');
+  await sheet.getByRole('button', { name: 'Chapitre : Sans chapitre' }).tap();
+  await sheet.getByRole('button', { name: 'Nouveau chapitre…' }).tap();
+  await field(page, 'Nom').fill('Administratif');
+  await button(page, 'OK').tap();
+  await sheet.getByRole('button', { name: 'Enregistrer', exact: true }).tap();
+  await button(page, 'Chapitres').tap();
+  await expect(page.getByTestId('step-group').last()).toContainText('Administratif');
+});
+
+test('chapters roll up and down, remembered on this device, with a date and an editor', async ({ page }) => {
+  await page.goto('goals/g1');
+  await button(page, 'Chapitres').tap();
+  const groups = page.getByTestId('step-group');
+  await expect(page.getByTestId('goal-step')).toHaveCount(4);
+
+  await button(page, 'Replier Matériel').tap();
+  await expect(page.getByTestId('goal-step')).toHaveCount(2);
+  await expect(groups.first()).toContainText('1/2 · 50 %');
+  await page.reload();
+  await expect(page.getByTestId('goal-step')).toHaveCount(2);
+  await button(page, 'Tout replier').tap();
+  await expect(page.getByTestId('goal-step')).toHaveCount(0);
+  await button(page, 'Tout déplier').tap();
+  await expect(page.getByTestId('goal-step')).toHaveCount(4);
+  await button(page, 'Tout replier').tap();
+  await button(page, 'Déplier Entraînement').tap();
+  await expect(page.getByTestId('goal-step')).toHaveCount(1);
+
+  // Edit: rename and date; the steps follow the new name.
+  await button(page, 'Modifier le chapitre Matériel').tap();
+  const sheet = page.getByTestId('chapter-sheet');
+  await expect(sheet.getByRole('button', { name: 'Enregistrer', exact: true })).toBeDisabled();
+  await field(page, 'Nom').fill('Équipement');
+  await sheet.getByRole('button', { name: 'Enregistrer', exact: true }).tap();
+  await expect(groups.first()).toContainText('Équipement');
+  await button(page, 'Déplier Équipement').tap();
+  await expect(page.getByTestId('goal-step').filter({ hasText: 'Montre' })).toBeVisible();
+});
+
+test('a chapter date shows in the time grouping and once on Today', async ({ page }) => {
+  await page.addInitScript(() => {
+    const raw = JSON.parse(localStorage.getItem('remeed-goals')!);
+    if (!raw.state.goals[0].chapters) {
+      raw.state.goals[0].chapters = [{ name: 'Matériel', due: '2026-12-14' }];
+      localStorage.setItem('remeed-goals', JSON.stringify(raw));
+    }
+  });
+  await page.goto('goals/g1');
+  await button(page, 'Chapitres').tap();
+  await expect(page.getByTestId('step-group').first()).toContainText('en retard');
+  await button(page, 'Par date').tap();
+  await expect(page.getByTestId('chapter-mark')).toHaveCount(1);
+  await expect(page.getByTestId('chapter-mark')).toContainText('Chapitre Matériel');
+
+  await page.goto('./');
+  const today = page.getByTestId('today-steps');
+  await expect(today).toContainText('Chapitre Matériel');
+  await expect(today).toContainText('1 étape à faire');
 });

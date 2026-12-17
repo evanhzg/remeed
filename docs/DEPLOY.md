@@ -52,6 +52,7 @@ rsync -az --delete dist/ deploy@YOUR_VPS_IP:/var/www/tools.evanhz.fr/remeed/
 The app syncs with the Supabase project `remeed` (eu-central-1). Merging to `main` deploys only the web app: the database and the push function are deployed by hand.
 
 - **Database:** apply each file of `supabase/migrations/` in order (SQL editor, or the Management API's `database/query`). The cron and chat push migrations name the project ref as `<project-ref>`: replace it before running.
+- **Push cron:** `20261220000000_push_every_minute.sql` moves the `remeed-push` job to every minute (timer pushes); the push function's other notifications stay once-only through `push_log`.
 - **Push function:** run `scripts/build-functions.sh`, which copies the shared `lib/` code into each function's `_shared/`. Then deploy `supabase/functions/push` with JWT verification **off**, because the function checks the caller itself: `supabase functions deploy push --no-verify-jwt`, or the Management API's `functions/deploy`.
 - **Secrets:**
   - Function secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` and `PUSH_CRON_SECRET`.

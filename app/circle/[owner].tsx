@@ -99,7 +99,7 @@ function Space({ owner, me, goal, back }: { owner: string; me: string; goal?: st
       {!goal && share?.scopes.includes('reminders') && <Reminders owner={owner} share={share} reminders={of<Reminder>('reminder')} items={of<Item>('item')} entries={of<Entry>('entry')} write={write} />}
       {!goal && share?.scopes.includes('stock') && <Stock owner={owner} share={share} items={of<Item>('item')} write={write} />}
       {!goal && share?.scopes.includes('lists') && <Lists owner={owner} me={me} share={share} lists={of<List>('list')} entries={of<ListItem>('listItem')} write={write} />}
-      {share?.scopes.includes('goals') && <SharedGoals owner={owner} share={share} goals={of<Goal>('goal').filter((g) => !goal || g.id === goal)} steps={of<Step>('step')} write={write} />}
+      {share?.scopes.includes('goals') && <SharedGoals owner={owner} me={me} share={share} goals={of<Goal>('goal').filter((g) => !goal || g.id === goal)} steps={of<Step>('step')} write={write} />}
     </Screen>
   );
 }

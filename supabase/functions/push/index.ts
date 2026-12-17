@@ -1,4 +1,4 @@
-// remeed push: every 5 minutes (pg_cron, with x-cron-secret) it sends each
+// remeed push: every minute (pg_cron, with x-cron-secret) it sends each
 // account the notifications due now; with a signed-in user's token it sends
 // that user a test notification. The planning logic is lib/pushPlan.ts (with
 // lib/goals.ts) and lib/circle.ts, copied into _shared/ by scripts/build-functions.sh before deploying.
@@ -9,7 +9,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
 import { planPushes, type Push } from './_shared/pushPlan.ts';
-import { memberPushes, type Message, messagePushes, LATE_REMINDER_MS, NEW_MESSAGE_MS, parseThread, type Share } from './_shared/circle.ts';
+import { memberPushes, type Message, messagePushes, LATE_REMINDER_MS, NEW_MESSAGE_MS, parseThread, type Share, TIMER_PUSH_MS, type TimerPushInput, timerPushes } from './_shared/circle.ts';
 
 type Sub = { endpoint: string; user_id: string; p256dh: string; auth: string; tz: string; lang: 'fr' | 'en' };
 type Rec = { store: string; id: string; data: Record<string, unknown> };
@@ -121,6 +121,54 @@ async function scan() {
     sent += await scanMessages();
   } catch (e) {
     console.error('message pushes failed', e);
+  }
+  try {
+    sent += await scanTimers(byUser);
+  } catch (e) {
+    console.error('timer pushes failed', e);
+  }
+  return sent;
+}
+
+/** Timer steps that ran out in the last minutes, to their owner and the followers of the goal's chat. */
+async function scanTimers(byUser: Map<string, Sub[]>) {
+  const now = Date.now();
+  // endsAt is epoch ms, always 13 digits: text order is numeric order.
+  const { data, error } = await db
+    .from('records')
+    .select('user_id,id,data')
+    .eq('store', 'step')
+    .eq('deleted', false)
+    .eq('data->>kind', 'timer')
+    .gte('data->>endsAt', String(now - TIMER_PUSH_MS))
+    .lte('data->>endsAt', String(now));
+  if (error) throw error;
+  const steps = (data as { user_id: string; id: string; data: { goalId: string; title: string; kind?: string; done?: boolean; endsAt?: number } }[])
+    .filter((r) => r.data.done !== true)
+    .map((r) => ({ owner: r.user_id, id: r.id, goalId: r.data.goalId, title: r.data.title, kind: r.data.kind, done: r.data.done, endsAt: r.data.endsAt }));
+  if (!steps.length) return 0;
+
+  const owners = [...new Set(steps.map((s) => s.owner))];
+  const [goalRows, follows, shares] = await Promise.all([
+    db.from('records').select('user_id,id,data').eq('store', 'goal').eq('deleted', false).in('user_id', owners).in('id', [...new Set(steps.map((s) => s.goalId))]),
+    db.from('thread_follows').select('user_id,owner_id,thread').in('owner_id', owners),
+    db.from('shares').select('owner_id,member_id,scopes').in('owner_id', owners),
+  ]);
+  if (goalRows.error) throw goalRows.error;
+  if (follows.error) throw follows.error;
+  if (shares.error) throw shares.error;
+  const goals: TimerPushInput['goals'] = {};
+  for (const g of goalRows.data as { user_id: string; id: string; data: { title: string; shared?: boolean; archived?: boolean } }[]) {
+    goals[`${g.user_id}|${g.id}`] = { title: g.data.title, shared: g.data.shared };
+  }
+  // Members' subscriptions are not in `byUser` unless they have devices there: it holds every subscriber.
+  const langs: Record<string, 'fr' | 'en'> = {};
+  for (const [u, subs] of byUser) langs[u] = subs[0].lang;
+  const out = timerPushes({ now, steps, goals, follows: follows.data as TimerPushInput['follows'], shares: shares.data as TimerPushInput['shares'], langs });
+  let sent = 0;
+  for (const { userId, push } of out) {
+    const subs = byUser.get(userId);
+    if (subs) sent += await sendOnce(userId, subs, push);
   }
   return sent;
 }

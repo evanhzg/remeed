@@ -165,6 +165,60 @@ export function messagePushes(input: MessagePushInput): { userId: string; push: 
   return out;
 }
 
+/* ---------- Timers that ran out ---------- */
+
+/** A finished timer is announced if it ended at most this long ago when the cron runs (every minute). */
+export const TIMER_PUSH_MS = 150_000;
+
+const TIMER_TEXT = {
+  fr: { ended: (t: string) => `⏱ ${t} terminé` },
+  en: { ended: (t: string) => `⏱ ${t} finished` },
+};
+
+export type TimerPushInput = {
+  now: number;
+  /** Candidate steps with the account they belong to. */
+  steps: { owner: string; id: string; goalId: string; title: string; kind?: string; done?: boolean; endsAt?: number }[];
+  /** `${owner}|${goalId}` → the goal's title and whether it is shared. */
+  goals: Record<string, { title: string; shared?: boolean }>;
+  follows: Follow[];
+  shares: Pick<Share, 'owner_id' | 'member_id' | 'scopes'>[];
+  langs: Record<string, 'fr' | 'en'>;
+};
+
+/**
+ * "⏱ <step> terminé" for running timers that ran out in the last ~2 minutes and
+ * are not done: to the goal's owner and to those who follow its chat thread
+ * (members who still see the goal). Key `timer:<id>:<endsAt>`, once per timer.
+ */
+export function timerPushes(input: TimerPushInput): { userId: string; push: Push }[] {
+  const out: { userId: string; push: Push }[] = [];
+  for (const st of input.steps) {
+    if (st.kind !== 'timer' || st.done || typeof st.endsAt !== 'number') continue;
+    const late = input.now - st.endsAt;
+    if (late < 0 || late > TIMER_PUSH_MS) continue;
+    const goal = input.goals[`${st.owner}|${st.goalId}`];
+    if (!goal) continue;
+    const thread = threadKey('goal', st.goalId);
+    const hidden = goal.shared ? undefined : new Set([`${st.owner}|${thread}`]);
+    const users = new Set([st.owner, ...input.follows.filter((f) => f.owner_id === st.owner && f.thread === thread).map((f) => f.user_id)]);
+    for (const userId of users) {
+      if (!canSeeThread(userId, st.owner, thread, input.shares, hidden)) continue;
+      const tx = TIMER_TEXT[input.langs[userId] ?? 'fr'];
+      out.push({
+        userId,
+        push: {
+          key: `timer:${st.id}:${st.endsAt}`,
+          title: tx.ended(st.title),
+          body: goal.title,
+          url: userId === st.owner ? `${BASE}/goals/${st.goalId}` : `${BASE}/circle/${st.owner}?goal=${st.goalId}`,
+        },
+      });
+    }
+  }
+  return out;
+}
+
 /* ---------- Invites ---------- */
 
 export const PASSWORD_MIN = 10;

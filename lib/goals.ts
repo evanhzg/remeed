@@ -24,12 +24,14 @@ export type Goal = {
   shared?: boolean;
   /** How the steps are grouped on the goal's page; none saved = a plain list. */
   groupBy?: GroupMode;
+  /** What the goal knows about its chapters, keyed by name (a chapter exists as soon as a step names it). */
+  chapters?: Chapter[];
   createdAt: number;
   updatedAt: number;
   order?: number;
 };
 
-export const STEP_KINDS = ['check', 'slider', 'counter', 'number'] as const;
+export const STEP_KINDS = ['check', 'slider', 'counter', 'number', 'timer'] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 
 export type Step = {
@@ -48,6 +50,14 @@ export type Step = {
   target?: number;
   /** number only: "km", "€"… */
   unit?: string;
+  /** Who did what (see attribution.ts): ids of the acting users, 'me' when signed out. */
+  doneBy?: string;
+  stopBy?: string[];
+  contrib?: Record<string, number>;
+  /** timer: its length, then while running when it ends (epoch ms) or, paused, what is left. */
+  durationSec?: number;
+  endsAt?: number;
+  leftSec?: number;
   /** Due day, 'YYYY-MM-DD'. */
   due?: string;
   priority?: Priority;
@@ -73,6 +83,8 @@ export const MAX_STOPS = 10;
 export function stepProgress(s: Step): number {
   switch (s.kind) {
     case 'check':
+    case 'timer':
+      // A timer counts 0 until it is done (finished or quick-ended), then 1.
       return s.done ? 1 : 0;
     case 'slider': {
       const n = s.stops?.length ?? 0;
@@ -142,6 +154,9 @@ export function sortByDue(steps: Step[]): Step[] {
 export const GROUP_MODES = ['all', 'chapter', 'time', 'priority'] as const;
 export type GroupMode = (typeof GROUP_MODES)[number];
 
+/** A chapter's own data; its steps carry its name in `chapter`. */
+export type Chapter = { name: string; /** 'YYYY-MM-DD' */ due?: string; /** Explicit position; chapters without one follow, by their first step. */ order?: number };
+
 export const MAX_CHAPTER = 40;
 /** A chapter name as stored: trimmed, one line, bounded. Empty means no chapter. */
 export const cleanChapter = (s: string | undefined): string | undefined => s?.replace(/\s+/g, ' ').trim().slice(0, MAX_CHAPTER) || undefined;
@@ -153,6 +168,65 @@ export function chapterNames(steps: Step[]): string[] {
   return seen;
 }
 
+/**
+ * The goal's chapters in display order: those with an explicit position first
+ * (by position), then the others by their first step; chapters that have
+ * metadata but no step yet come last of the others.
+ */
+export function chapterList(chapters: Chapter[] | undefined, steps: Step[]): Chapter[] {
+  const inUse = chapterNames(steps);
+  const meta = new Map((chapters ?? []).map((c) => [c.name, c]));
+  const names = [...inUse, ...(chapters ?? []).map((c) => c.name).filter((n) => !inUse.includes(n))];
+  const all = names.map((name, i) => ({ c: { ...meta.get(name), name } as Chapter, i }));
+  return all
+    .sort((a, b) => (a.c.order !== undefined ? 0 : 1) - (b.c.order !== undefined ? 0 : 1) || (a.c.order ?? 0) - (b.c.order ?? 0) || a.i - b.i)
+    .map((x) => x.c);
+}
+
+/** Sets or creates a chapter's data (name, due day, position); empty fields are dropped. */
+export function saveChapter(chapters: Chapter[] | undefined, name: string, patch: { due?: string; order?: number }): Chapter[] {
+  const rest = (chapters ?? []).filter((c) => c.name !== name);
+  const old = (chapters ?? []).find((c) => c.name === name);
+  const next: Chapter = { name };
+  const due = 'due' in patch ? patch.due : old?.due;
+  const order = 'order' in patch ? patch.order : old?.order;
+  if (isDay(due)) next.due = due;
+  if (order !== undefined) next.order = order;
+  return [...rest, next];
+}
+
+/**
+ * Renames a chapter on the goal and on its steps. Renaming onto an existing
+ * chapter merges into it (the target keeps its own data, the source's fills gaps).
+ */
+export function renameChapter(chapters: Chapter[] | undefined, steps: Step[], from: string, to: string): { chapters: Chapter[] | undefined; stepIds: string[] } {
+  const name = cleanChapter(to);
+  if (!name || name === from) return { chapters, stepIds: [] };
+  const stepIds = steps.filter((s) => s.chapter === from).map((s) => s.id);
+  const src = (chapters ?? []).find((c) => c.name === from);
+  const dst = (chapters ?? []).find((c) => c.name === name);
+  const merged: Chapter | undefined = src || dst ? { ...src, ...dst, name } : undefined;
+  if (merged?.due === undefined) delete merged?.due;
+  const list = (chapters ?? []).filter((c) => c.name !== from && c.name !== name);
+  return { chapters: merged ? [...list, merged] : chapters?.length ? list : chapters, stepIds };
+}
+
+/** Drops a chapter's data (its steps are moved to no chapter by the caller). */
+export const removeChapter = (chapters: Chapter[] | undefined, name: string): Chapter[] | undefined => {
+  const next = (chapters ?? []).filter((c) => c.name !== name);
+  return next.length ? next : undefined;
+};
+
+/** The display order written as explicit positions, with one chapter moved. */
+export function moveChapter(list: Chapter[], name: string, dir: -1 | 1): Chapter[] {
+  const i = list.findIndex((c) => c.name === name);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return list.map((c, k) => ({ ...c, order: k }));
+  const next = [...list];
+  [next[i], next[j]] = [next[j], next[i]];
+  return next.map((c, k) => ({ ...c, order: k }));
+}
+
 export type StepGroup = {
   /** A chapter's name ('' for the steps outside any chapter), a time bucket or a priority. */
   key: string;
@@ -160,6 +234,10 @@ export type StepGroup = {
   done: number;
   /** Mean progress of its steps, 0 to 1. */
   progress: number;
+  /** Chapter groups: its due day. */
+  due?: string;
+  /** Time groups: the chapters falling due in the bucket, one mark each. */
+  marks?: { name: string; due: string }[];
 };
 
 export const TIME_BUCKETS = ['late', 'today', 'week', 'later', 'none'] as const;
@@ -172,28 +250,58 @@ export function timeBucket(due: string | undefined, today: string): TimeBucket {
   return d < 0 ? 'late' : d === 0 ? 'today' : d <= 7 ? 'week' : 'later';
 }
 
-const makeGroup = (key: string, steps: Step[]): StepGroup => ({ key, steps, done: steps.filter(isStepDone).length, progress: goalProgress(steps) });
+const makeGroup = (key: string, steps: Step[], extra: Partial<StepGroup> = {}): StepGroup => ({ ...extra, ...baseGroup(key, steps) });
+const baseGroup = (key: string, steps: Step[]): StepGroup => ({ key, steps, done: steps.filter(isStepDone).length, progress: goalProgress(steps) });
 
 /**
  * A goal's steps split into sub-groups, each with its own progress. Empty
  * groups are left out. 'all' is a single group. Chapters keep the order of
  * their first step, the steps outside any chapter come last (key '').
  */
-export function groupSteps(steps: Step[], mode: GroupMode, today: string): StepGroup[] {
+export function groupSteps(steps: Step[], mode: GroupMode, today: string, chapters?: Chapter[]): StepGroup[] {
   const ordered = [...steps].sort(byOrder);
   if (mode === 'all') return ordered.length ? [makeGroup('all', ordered)] : [];
   if (mode === 'chapter') {
-    const named = chapterNames(ordered).map((name) => makeGroup(name, ordered.filter((s) => s.chapter === name)));
+    const named = chapterList(chapters, ordered).map((c) => makeGroup(c.name, ordered.filter((s) => s.chapter === c.name), { due: c.due }));
     const loose = ordered.filter((s) => !s.chapter);
     return loose.length ? [...named, makeGroup('', loose)] : named;
   }
   if (mode === 'time') {
-    return TIME_BUCKETS.map((k) => makeGroup(k, sortByDue(ordered.filter((s) => timeBucket(s.due, today) === k)))).filter((g) => g.steps.length);
+    const open = chapterList(chapters, ordered).filter((c) => c.due && !chapterDone(c.name, ordered));
+    return TIME_BUCKETS.map((k) =>
+      makeGroup(k, sortByDue(ordered.filter((s) => timeBucket(s.due, today) === k)), {
+        marks: open.filter((c) => timeBucket(c.due, today) === k).map((c) => ({ name: c.name, due: c.due! })),
+      }),
+    ).filter((g) => g.steps.length || g.marks?.length);
   }
   return PRIORITIES.slice()
     .sort((a, b) => priorityRank(a) - priorityRank(b))
     .map((p) => makeGroup(p, ordered.filter((s) => (s.priority ?? 'none') === p)))
     .filter((g) => g.steps.length);
+}
+
+/** A chapter with steps, all done. */
+export function chapterDone(name: string, steps: Step[]): boolean {
+  const own = steps.filter((s) => s.chapter === name);
+  return own.length > 0 && own.every(isStepDone);
+}
+
+/**
+ * Chapters of active goals that fall due today or are overdue and not finished:
+ * soonest first, one per chapter (not per step), however many steps it has.
+ */
+export function dueChapters(goals: Goal[], steps: Step[], today: string): { goalId: string; name: string; due: string; left: number }[] {
+  const out: { goalId: string; name: string; due: string; left: number }[] = [];
+  for (const g of goals) {
+    if (g.archived) continue;
+    const own = steps.filter((s) => s.goalId === g.id);
+    for (const c of g.chapters ?? []) {
+      if (!isDay(c.due) || c.due > today || chapterDone(c.name, own)) continue;
+      const left = own.filter((s) => s.chapter === c.name && !isStepDone(s)).length;
+      out.push({ goalId: g.id, name: c.name, due: c.due, left });
+    }
+  }
+  return out.sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : a.name.localeCompare(b.name)));
 }
 
 /* ---------- Calendar days ---------- */
@@ -327,6 +435,7 @@ export function parseAmount(text: string): number | undefined {
 /** Fields for a new step of a kind, with sensible starting values. */
 export function kindDefaults(kind: StepKind, stops: string[]): Partial<Step> {
   if (kind === 'check') return { done: false };
+  if (kind === 'timer') return { done: false, durationSec: 300 };
   if (kind === 'slider') return { stops, stop: 0 };
   if (kind === 'counter') return { value: 0, target: 5 };
   return { value: 0, target: 10 };
@@ -334,12 +443,16 @@ export function kindDefaults(kind: StepKind, stops: string[]): Partial<Step> {
 
 /** The fields a kind does not use, cleared when a step changes kind. */
 export function clearOtherKinds(kind: StepKind): Partial<Step> {
-  const all: Partial<Step> = { done: undefined, stops: undefined, stop: undefined, value: undefined, target: undefined, unit: undefined };
+  const all: Partial<Step> = {
+    done: undefined, stops: undefined, stop: undefined, value: undefined, target: undefined, unit: undefined,
+    durationSec: undefined, endsAt: undefined, leftSec: undefined, doneBy: undefined, stopBy: undefined, contrib: undefined,
+  };
   const keep: Record<StepKind, (keyof Step)[]> = {
-    check: ['done'],
-    slider: ['stops', 'stop'],
-    counter: ['value', 'target'],
-    number: ['value', 'target', 'unit'],
+    check: ['done', 'doneBy'],
+    slider: ['stops', 'stop', 'stopBy'],
+    counter: ['value', 'target', 'contrib'],
+    number: ['value', 'target', 'unit', 'contrib'],
+    timer: ['done', 'doneBy', 'durationSec', 'endsAt', 'leftSec'],
   };
   for (const k of keep[kind]) delete all[k];
   return all;

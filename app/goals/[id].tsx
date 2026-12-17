@@ -4,13 +4,15 @@ import { View } from 'react-native';
 import { DiscussionRow } from '@/components/CircleDiscussion';
 import { AddSteps } from '@/components/GoalsAddSteps';
 import { GoalSharing } from '@/components/GoalsSharing';
+import { GoalShareSheet } from '@/components/GoalsShareSheet';
 import { AccentDot, AccentPicker, fmtDay, PriorityMark, PriorityPicker, ProgressBar } from '@/components/GoalsBits';
 import { GroupedSteps } from '@/components/GoalsGroups';
+import { PeopleLegend, PersonColorsProvider, useOwnPersonColors } from '@/components/PersonColors';
 import { DateField } from '@/components/Reminders';
-import { Button, Card, Field, Mono, Muted, PageHeader, Row, Screen, Title, usePalette } from '@/components/ui';
+import { Button, Card, Field, Mono, Muted, PageHeader, Row, SaveBar, Screen, Title, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
-import { tg, tgs } from '@/lib/i18n';
-import { type Accent, chapterNames, type Goal, goalProgress, isDay, isStepDone, localDay, type Priority, stepsOf } from '@/lib/goals';
+import { tg, tgs, tgsh } from '@/lib/i18n';
+import { type Accent, chapterList, type Goal, goalProgress, isDay, isStepDone, localDay, type Priority, stepsOf } from '@/lib/goals';
 import { useGoals, useGoalsReady } from '@/lib/goalsStore';
 
 export default function GoalScreen() {
@@ -20,7 +22,9 @@ export default function GoalScreen() {
   const goal = useGoals((s) => s.goals.find((g) => g.id === id));
   const all = useGoals((s) => s.steps);
   const steps = useMemo(() => stepsOf(all, id), [all, id]);
+  const colors = useOwnPersonColors(steps, goal?.shared);
   const [editing, setEditing] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const today = localDay();
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/plan?tab=goals' as Href));
@@ -42,7 +46,12 @@ export default function GoalScreen() {
         back
         scrollTitle={goal.title}
         onClose={back}
-        right={<Button variant="ghost" icon="ellipsis-horizontal" accessibilityLabel={tg.options(goal.title)} aria-expanded={editing} onPress={() => setEditing(!editing)} />}
+        right={
+          <Row>
+            {!goal.archived && <Button variant="ghost" icon="share-outline" accessibilityLabel={tgsh.button} onPress={() => setSharing(true)} />}
+            <Button variant="ghost" icon="ellipsis-horizontal" accessibilityLabel={tg.options(goal.title)} aria-expanded={editing} onPress={() => setEditing(!editing)} />
+          </Row>
+        }
       />
 
       <View style={{ gap: space.sm }}>
@@ -54,11 +63,14 @@ export default function GoalScreen() {
           <PriorityMark priority={goal.priority} />
         </Row>
         {goal.note ? <Muted>{goal.note}</Muted> : null}
-        <ProgressBar value={goalProgress(steps)} accent={goal.accent} />
+        <ProgressBar value={goalProgress(steps)} accent={goal.accent} segments={colors.bar(steps)} />
+        <PeopleLegend value={colors} />
         <Mono style={{ color: c.muted, fontSize: 13 }}>
           {[tg.steps(done, steps.length), goal.target ? tg.by(fmtDay(goal.target, today)) : '', goal.shared ? tgs.sharedTag : ''].filter(Boolean).join(' · ')}
         </Mono>
       </View>
+
+      <GoalShareSheet goal={goal} open={sharing} onClose={() => setSharing(false)} />
 
       {editing && <GoalEditor goal={goal} onClose={() => setEditing(false)} />}
 
@@ -71,9 +83,11 @@ export default function GoalScreen() {
         </Row>
       ) : null}
 
-      <GroupedSteps steps={steps} mode={goal.groupBy ?? 'all'} onMode={(m) => useGoals.getState().editGoal(goal.id, { groupBy: m })} accent={goal.accent} today={today} />
+      <PersonColorsProvider value={colors}>
+      <GroupedSteps goal={goal} steps={steps} mode={goal.groupBy ?? 'all'} onMode={(m) => useGoals.getState().editGoal(goal.id, { groupBy: m })} today={today} />
+      </PersonColorsProvider>
 
-      {!goal.archived && <AddSteps goalId={goal.id} autoOpen={add === '1'} chapters={chapterNames(steps)} />}
+      {!goal.archived && <AddSteps goalId={goal.id} autoOpen={add === '1'} chapters={chapterList(goal.chapters, steps).map((c) => c.name)} />}
       <DiscussionRow kind="goal" id={goal.id} title={goal.title} />
     </Screen>
   );
@@ -88,6 +102,7 @@ function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void }) {
   const [target, setTarget] = useState(goal.target ?? '');
   const [armed, setArmed] = useState(false);
   const { editGoal, archiveGoal, removeGoal } = useGoals.getState();
+  const dirty = title !== goal.title || note !== (goal.note ?? '') || accent !== goal.accent || priority !== (goal.priority ?? 'none') || target !== (goal.target ?? '');
   const save = () => {
     editGoal(goal.id, {
       title,
@@ -138,8 +153,8 @@ function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void }) {
             router.replace('/plan?tab=goals' as Href);
           }}
         />
-        <Button compact icon="checkmark" label={tg.save} disabled={!title.trim()} onPress={save} />
       </Row>
+      <SaveBar inline icon="checkmark" onSave={save} disabled={!title.trim() || !dirty} />
     </Card>
   );
 }

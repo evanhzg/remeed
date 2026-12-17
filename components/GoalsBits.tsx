@@ -49,8 +49,8 @@ export function PriorityMark({ priority }: { priority?: Priority }) {
   );
 }
 
-/** Thin bar in the goal's colour. */
-export function ProgressBar({ value, accent }: { value: number; accent?: Accent }) {
+/** Thin bar in the goal's colour; with `segments`, each person's share in their own colour (uncoloured = the goal's). */
+export function ProgressBar({ value, accent, segments, height = 4 }: { value: number; accent?: Accent; segments?: { color?: string; frac: number }[]; height?: number }) {
   const c = usePalette();
   const pct = Math.round(Math.max(0, Math.min(1, value)) * 100);
   return (
@@ -61,8 +61,12 @@ export function ProgressBar({ value, accent }: { value: number; accent?: Accent 
       aria-valuenow={pct}
       aria-valuemin={0}
       aria-valuemax={100}
-      style={{ height: 4, borderRadius: radius.pill, backgroundColor: c.bgMuted, overflow: 'hidden' }}>
-      <View style={{ height: 4, width: `${pct}%`, backgroundColor: accentOf(c, accent) }} />
+      style={{ height, borderRadius: radius.pill, backgroundColor: c.bgMuted, overflow: 'hidden', flexDirection: 'row' }}>
+      {segments?.length ? (
+        segments.map((sg, i) => <View key={i} style={{ height, width: `${Math.max(0, Math.min(sg.frac, 1)) * 100}%`, backgroundColor: sg.color ?? accentOf(c, accent) }} />)
+      ) : (
+        <View style={{ height, width: `${pct}%`, backgroundColor: accentOf(c, accent) }} />
+      )}
     </View>
   );
 }

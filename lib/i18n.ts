@@ -1322,7 +1322,7 @@ const goalsEn = {
   noDate: 'No date',
   addStep: 'New step',
   addStepPlaceholder: 'Call, book, run…',
-  kinds: { check: 'Checkbox', slider: 'Stops', counter: 'Counter', number: 'Number' },
+  kinds: { check: 'Checkbox', slider: 'Stops', counter: 'Counter', number: 'Number', timer: 'Timer' },
   stops: 'Stops, one per line',
   defaultStops: ['To do', 'Started', 'Done'],
   stopsHint: (min: number, max: number): string => `From ${min} to ${max} stops.`,
@@ -1396,7 +1396,7 @@ const goalsFr: typeof goalsEn = {
   noDate: 'Sans date',
   addStep: 'Nouvelle étape',
   addStepPlaceholder: 'Appeler, réserver, courir…',
-  kinds: { check: 'Case', slider: 'Paliers', counter: 'Compteur', number: 'Nombre' },
+  kinds: { check: 'Case', slider: 'Paliers', counter: 'Compteur', number: 'Nombre', timer: 'Minuteur' },
   stops: 'Paliers, un par ligne',
   defaultStops: ['À faire', 'Commencé', 'Fait'],
   stopsHint: (min, max) => `De ${min} à ${max} paliers.`,
@@ -1824,3 +1824,181 @@ const saveBarFr: typeof saveBarEn = {
 };
 
 export const tsb = isFr ? saveBarFr : saveBarEn;
+
+/* ---------- Goal timers ---------- */
+
+const timersEn = {
+  duration: 'Duration (minutes, or mm:ss)',
+  durationHint: '25 = 25 minutes, 1:30 = one minute thirty, 1:00:00 = one hour.',
+  start: 'Start',
+  pause: 'Pause',
+  resume: 'Resume',
+  finish: 'Finish',
+  reset: 'Reset',
+  stop: 'Stop',
+  left: (title: string, clock: string): string => `${title}: ${clock} left`,
+  ended: (title: string): string => `⏱ ${title} finished`,
+  pushBody: (goal: string): string => goal,
+};
+
+const timersFr: typeof timersEn = {
+  duration: 'Durée (minutes, ou mm:ss)',
+  durationHint: '25 = 25 minutes, 1:30 = une minute trente, 1:00:00 = une heure.',
+  start: 'Démarrer',
+  pause: 'Pause',
+  resume: 'Reprendre',
+  finish: 'Terminer',
+  reset: 'Remettre à zéro',
+  stop: 'Arrêter',
+  left: (title, clock) => `${title} : ${clock} restant`,
+  ended: (title) => `⏱ ${title} terminé`,
+  pushBody: (goal) => goal,
+};
+
+export const tgt = isFr ? timersFr : timersEn;
+
+/* ---------- Goal chapters: dates and roll-ups ---------- */
+
+const chapterDatesEn = {
+  foldAll: 'Collapse all',
+  unfoldAll: 'Expand all',
+  fold: (name: string): string => `Collapse ${name}`,
+  unfold: (name: string): string => `Expand ${name}`,
+  edit: (name: string): string => `Edit chapter ${name}`,
+  newChapter: 'New chapter…',
+  addChapter: 'Add a chapter',
+  editorTitle: (name: string): string => (name ? `Chapter ${name}` : 'New chapter'),
+  name: 'Name',
+  due: 'Due date',
+  noDue: 'No date',
+  order: 'Position',
+  up: 'Move up',
+  down: 'Move down',
+  remove: 'Delete the chapter',
+  confirmRemove: 'Tap again to delete',
+  removeHint: 'Its steps are kept, under "No chapter".',
+  by: (day: string): string => `by ${day}`,
+  late: (day: string): string => `late · ${day}`,
+  noneYet: 'No step in it yet.',
+  dropdown: 'Chapter',
+  chosen: (name: string): string => `Chapter: ${name}`,
+  mark: (name: string): string => `Chapter ${name}`,
+  todayLine: (goal: string, left: number): string => `${goal} · ${left} step${left === 1 ? '' : 's'} left`,
+};
+
+const chapterDatesFr: typeof chapterDatesEn = {
+  foldAll: 'Tout replier',
+  unfoldAll: 'Tout déplier',
+  fold: (name) => `Replier ${name}`,
+  unfold: (name) => `Déplier ${name}`,
+  edit: (name) => `Modifier le chapitre ${name}`,
+  newChapter: 'Nouveau chapitre…',
+  addChapter: 'Ajouter un chapitre',
+  editorTitle: (name) => (name ? `Chapitre ${name}` : 'Nouveau chapitre'),
+  name: 'Nom',
+  due: 'Pour le',
+  noDue: 'Sans date',
+  order: 'Position',
+  up: 'Monter',
+  down: 'Descendre',
+  remove: 'Supprimer le chapitre',
+  confirmRemove: 'Toucher encore pour supprimer',
+  removeHint: 'Ses étapes sont gardées, sous « Sans chapitre ».',
+  by: (day) => `pour le ${day}`,
+  late: (day) => `en retard · ${day}`,
+  noneYet: 'Aucune étape pour le moment.',
+  dropdown: 'Chapitre',
+  chosen: (name) => `Chapitre : ${name}`,
+  mark: (name) => `Chapitre ${name}`,
+  todayLine: (goal, left) => `${goal} · ${left} étape${left > 1 ? 's' : ''} à faire`,
+};
+
+export const tgd = isFr ? chapterDatesFr : chapterDatesEn;
+
+/* ---------- Goal share button ---------- */
+
+const goalShareEn = {
+  button: 'Share',
+  title: (goal: string): string => `Share “${goal}”`,
+  on: 'Visible to my circle',
+  onHint: 'The people of your circle who have the goals see this goal.',
+  scopeHint: 'The invitation gives access to all your shared goals, not only this one.',
+  who: 'Who sees it',
+  nobody: 'No one yet.',
+  canEdit: 'can edit',
+  canView: 'can view',
+  invite: 'Invite someone',
+  role: 'They can',
+  editor: 'Edit',
+  viewer: 'View',
+  send: 'Create the invitation and share',
+  again: 'Share the link again',
+  linkHint: 'Works once, for 7 days. Send it only to that person.',
+  shareText: (name: string, goal: string): string => `${name} invites you to follow “${goal}” on remeed`,
+  copied: 'Link copied.',
+  shared: 'Invitation sent.',
+  manage: 'Manage my circle',
+  signIn: 'Sign in (Settings) to share a goal.',
+  errors: {
+    unauthorized: 'Sign in again, then retry.',
+    too_many: 'Too many invitations waiting (20 at most). Wait for them to be used or to expire.',
+    form: 'This invitation is not valid. Try again.',
+    other: 'Something went wrong. Try again.',
+  },
+};
+
+const goalShareFr: typeof goalShareEn = {
+  button: 'Partager',
+  title: (goal) => `Partager « ${goal} »`,
+  on: 'Visible par mon cercle',
+  onHint: 'Les personnes de votre cercle qui ont les objectifs voient cet objectif.',
+  scopeHint: "L'invitation donne accès à tous vos objectifs partagés, pas seulement celui-ci.",
+  who: 'Qui le voit',
+  nobody: 'Personne pour le moment.',
+  canEdit: 'peut modifier',
+  canView: 'peut voir',
+  invite: "Inviter quelqu'un",
+  role: 'Cette personne peut',
+  editor: 'Modifier',
+  viewer: 'Voir',
+  send: "Créer l'invitation et partager",
+  again: 'Partager à nouveau le lien',
+  linkHint: "Valable une fois, 7 jours. Ne l'envoyez qu'à cette personne.",
+  shareText: (name, goal) => `${name} vous invite à suivre « ${goal} » sur remeed`,
+  copied: 'Lien copié.',
+  shared: 'Invitation envoyée.',
+  manage: 'Gérer mon cercle',
+  signIn: 'Connectez-vous (Réglages) pour partager un objectif.',
+  errors: {
+    unauthorized: 'Reconnectez-vous, puis réessayez.',
+    too_many: "Trop d'invitations en attente (20 au plus). Attendez qu'elles soient utilisées ou expirent.",
+    form: "Cette invitation n'est pas valide. Réessayez.",
+    other: "Un problème est survenu. Réessayez.",
+  },
+};
+
+export const tgsh = isFr ? goalShareFr : goalShareEn;
+
+/* ---------- Colours of people on shared goals ---------- */
+
+const personEn = {
+  title: 'My colour',
+  hint: 'On shared goals, what you did shows in this colour, so everyone sees who did what. If two people pick the same one, the owner keeps it and the other gets a nearby tone.',
+  auto: 'Automatic',
+  swatches: ['Blue', 'Green', 'Clay', 'Plum', 'Ochre', 'Teal', 'Rose', 'Slate'],
+  you: 'Me',
+  legend: 'Who did what',
+  by: (name: string): string => `by ${name}`,
+};
+
+const personFr: typeof personEn = {
+  title: 'Ma couleur',
+  hint: "Sur les objectifs partagés, ce que vous faites apparaît dans cette couleur : chacun voit qui a fait quoi. Si deux personnes choisissent la même, le propriétaire la garde et l'autre reçoit une teinte voisine.",
+  auto: 'Automatique',
+  swatches: ['Bleu', 'Vert', 'Argile', 'Prune', 'Ocre', 'Turquoise', 'Rose', 'Ardoise'],
+  you: 'Moi',
+  legend: 'Qui a fait quoi',
+  by: (name) => `par ${name}`,
+};
+
+export const tpc = isFr ? personFr : personEn;
