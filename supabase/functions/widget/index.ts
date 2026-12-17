@@ -25,15 +25,17 @@ Deno.serve(async (req) => {
     const now = Date.now();
     const days = (n: number) => new Date(now - n * 86_400_000).toISOString();
     const base = () => db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false);
-    const [rest, entries, cgm] = await Promise.all([
+    const [rest, entries, cgm, checks] = await Promise.all([
       base().in('store', ['reminder', 'item', 'settings', 'goal', 'step']),
       // 15 days: insulin use per day is averaged over the last 14.
       // Newest first: a read is capped at 1000 rows, and the pump adds up to some 50 a day.
       base().eq('store', 'entry').gte('data->>at', days(15)).order('data->>at', { ascending: false }),
       // 3 h for the sparkline.
       base().eq('store', 'cgm').gte('data->>at', new Date(now - 3 * 3_600_000).toISOString()),
+      // Only when the last check-in was: what it says never leaves the account.
+      db.from('records').select('at:data->>at').eq('user_id', userId).eq('deleted', false).eq('store', 'track').eq('data->>kind', 'check').order('data->>at', { ascending: false }).limit(1),
     ]);
-    for (const r of [rest, entries, cgm]) if (r.error) throw r.error;
+    for (const r of [rest, entries, cgm, checks]) if (r.error) throw r.error;
     const all = [...(rest.data as Rec[]), ...(entries.data as Rec[]), ...(cgm.data as Rec[])];
     const of = (store: string) => all.filter((r) => r.store === store).map((r) => r.data);
     const setting = (id: string) => all.find((r) => r.store === 'settings' && r.id === id)?.data;
@@ -58,6 +60,10 @@ Deno.serve(async (req) => {
       steps: of('step') as any,
       // deno-lint-ignore no-explicit-any
       carelink: setting('carelink') as any,
+      prefs: setting('widget'),
+      // deno-lint-ignore no-explicit-any
+      care: setting('care') as any,
+      lastCheck: (checks.data as { at: string }[])[0]?.at,
     });
     await db.from('widget_tokens').update({ last_used_at: new Date(now).toISOString() }).eq('hash', await sha256(token));
     return json(feed);

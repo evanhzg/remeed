@@ -5,7 +5,7 @@ import { widgetScript } from './widgetScript';
 
 const app = 'https://remeed.fr/';
 const code = widgetScript({ feedUrl: 'https://x/functions/v1/widget', token: 'tok', appUrl: app, lang: 'fr' });
-const { full: feed, empty } = samples(Date.parse('2026-12-16T17:00:00.000Z'));
+const { full: feed, empty, plain } = samples(Date.parse('2026-12-16T17:00:00.000Z'));
 // What a script pasted before this redesign had cached.
 const { spark: _s, target: _t, steps: _p, ...oldFeed } = feed;
 
@@ -67,5 +67,22 @@ describe('widget script', () => {
     expect(s.drawn).toEqual(expect.arrayContaining(['142', 'Hors ligne · maj il y a']));
     const none = await run({ status: 401, body: { error: 'unauthorized' } });
     expect(none.drawn).toEqual(['remeed', 'Hors ligne']);
+  });
+
+  it.each(['small', 'medium', 'large', 'accessoryCircular', 'accessoryRectangular'])('%s without glucose shows what there is to do, in the chosen order', async (family) => {
+    const s = await run(ok(plain), family);
+    expect(s.curves).toBe(0);
+    expect(s.drawn.join()).not.toMatch(/mg\/dL|Pas de courbe|Lente/);
+    if (family === 'accessoryCircular') expect(s.drawn).toEqual(['10', 'à faire']);
+    else expect(s.drawn.findIndex((t) => t === 'Faire le point')).toBeLessThan(s.drawn.findIndex((t) => t.includes('Psychiatre')));
+  });
+
+  it('each widget can have its own subject, through its Parameter field', async () => {
+    const r = await runWidget(code, { response: ok(feed), family: 'medium', token: 'tok', parameter: 'Stock' });
+    const drawn = nodes(r.widget).flatMap((n) => (n.kind === 'text' ? [n.text!] : []));
+    expect(drawn).toContain('Aiguilles 4 mm');
+    expect(drawn.join()).not.toMatch(/142|Psychiatre/);
+    const odd = await runWidget(code, { response: ok(feed), family: 'medium', token: 'tok', parameter: 'zzz' });
+    expect(nodes(odd.widget).some((n) => n.text === '142')).toBe(true);
   });
 });

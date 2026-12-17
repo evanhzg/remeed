@@ -166,7 +166,7 @@ See `docs/SECURITY.md`.
 ## 5f. Every condition, not only diabetes
 
 1. **Conditions (shipped):** `lib/care.ts` lists the conditions and what each one suggests measuring; `useHasDiabetes()` decides whether the diabetes side shows. Check-ins and questionnaires are the private store `track`; the choices and the support plan are the optional record `settings/care`. To add a condition: one line in `CONDITIONS`, its name in `careText.ts`, and if useful a follow-up in `PRESETS` (`only`).
-2. **Widget and Today (next):** choose what the widget shows, per condition; put Today's blocks in the order you want, hide some.
+2. **Widget and Today (shipped):** Réglages → Widget picks what the widget shows, the order of its lists, its colours and a discreet mode (`lib/widgetPrefs.ts`, record `settings/widget`). The server reads the choice, so the script is copied once more and then never for a change; hidden data is not sent to the phone. A widget's own "Parameter" gives it one subject. Réglages → Page Aujourd'hui hides blocks (`lib/todayLayout.ts`, record `settings/today`); the recheck after a low and the support card always show.
 3. **"remeed design" (then):** a yearly plan (US$4.99) that funds the Apple fees: several looks for the app, a Today page laid out freely, a circle of more than one person. Never behind it: anything about health or safety, export, and the people already in someone's circle. Before selling: certified health-data hosting and terms of sale (section 6).
 
 ## 6. Risks and limits to know now

@@ -12,7 +12,7 @@ const SIZES = {
   wide: { small: [170, 170], medium: [364, 170], large: [364, 382], accessoryRectangular: [172, 76], accessoryCircular: [76, 76] },
   narrow: { small: [158, 158], medium: [338, 158], large: [338, 354] },
 };
-const SYMBOLS = { calendar: '▦', 'shippingbox.fill': '▣', target: '◎', 'checkmark.circle.fill': '✔', 'checkmark.circle': '✓', 'clock.fill': '◷' };
+const SYMBOLS = { calendar: '▦', 'shippingbox.fill': '▣', target: '◎', 'checkmark.circle.fill': '✔', 'checkmark.circle': '✓', 'clock.fill': '◷', 'square.and.pencil': '✎' };
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const css = (c, dark) => {

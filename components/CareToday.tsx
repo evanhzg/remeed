@@ -25,6 +25,23 @@ function Ask() {
   );
 }
 
+function Hard() {
+  return (
+    <View testID="low-spell" style={{ gap: space.sm }}>
+      <Body style={{ fontSize: 15 }}>{tca.hard}</Body>
+      <Button compact variant="soft" icon="heart-outline" label={tca.toPlan} onPress={() => router.push('/support' as Href)} style={{ alignSelf: 'flex-start' }} />
+    </View>
+  );
+}
+
+/** The same hand held out when the check-in is hidden from Today but still done elsewhere. */
+export function HardSpell() {
+  const ready = useCareReady();
+  const checks = useChecks();
+  const now = useNow(60_000).getTime();
+  return ready && lowSpell(checks, now) ? <Card><Hard /></Card> : null;
+}
+
 /** How the person is today: one tap on a face notes it; the rest of the check-in is behind "Détails". */
 export function CareToday() {
   const c = usePalette();
@@ -63,9 +80,8 @@ export function CareToday() {
         </>
       )}
       {lowSpell(checks, now) ? (
-        <View testID="low-spell" style={{ gap: space.sm, paddingTop: space.md, borderTopWidth: 1, borderTopColor: c.line }}>
-          <Body style={{ fontSize: 15 }}>{tca.hard}</Body>
-          <Button compact variant="soft" icon="heart-outline" label={tca.toPlan} onPress={() => router.push('/support' as Href)} style={{ alignSelf: 'flex-start' }} />
+        <View style={{ paddingTop: space.md, borderTopWidth: 1, borderTopColor: c.line }}>
+          <Hard />
         </View>
       ) : null}
     </Card>

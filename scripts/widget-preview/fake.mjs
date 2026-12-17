@@ -131,7 +131,7 @@ const fontOf = (weight) => (size) => ({ size, weight });
  * Runs `code` as Scriptable would. `response` is what the feed answers
  * ({ status, body }) or 'fail' for no network.
  */
-export async function runWidget(code, { response, family = 'medium', cache = {}, dark = false, token, screen = 390 } = {}) {
+export async function runWidget(code, { response, family = 'medium', cache = {}, dark = false, token, screen = 390, parameter = null } = {}) {
   let widget;
   class Request {
     headers = {};
@@ -171,6 +171,7 @@ export async function runWidget(code, { response, family = 'medium', cache = {},
     SFSymbol: { named: (name) => ({ image: { symbol: name } }) },
     Device: { isUsingDarkAppearance: () => dark, screenSize: () => new Size(screen, 844) },
     ListWidget,
+    args: { widgetParameter: parameter },
     config: { runsInWidget: true, widgetFamily: family },
     Script: { setWidget: (w) => (widget = w), complete() {} },
   };

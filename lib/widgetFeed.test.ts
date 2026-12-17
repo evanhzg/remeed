@@ -101,3 +101,36 @@ describe('goal steps', () => {
     expect(buildFeed(input({ goals: [{ ...goal, archived: true }], steps })).steps).toEqual([]);
   });
 });
+
+describe('what the person chose to show', () => {
+  const appt: Reminder = { id: 'a', kind: 'appointment', title: 'Psychiatre', at: iso('2026-12-17T14:30:00'), enabled: true };
+  const pen: Item = { id: 'n', name: 'Aiguilles', icon: 'cube', unit: 'pcs', leadDays: 7, createdAt: NOW, minQty: 0, qty: 0, usagePerDay: 4, type: 'supply' };
+  const all = { reminders: [basal, appt], items: [pen], readings: [reading('2026-12-16T17:55:00', 140), reading('2026-12-16T17:50:00', 135)] };
+
+  it('keeps showing everything to someone who never chose', () => {
+    const f = buildFeed(input(all));
+    expect(f.show).toEqual(['glucose', 'basal', 'pump', 'next', 'stock', 'steps']);
+    expect(f.glucose?.text).toBe('140');
+    expect(f.check).toBeUndefined();
+  });
+  it('leaves hidden data out of the answer, not just off the screen', () => {
+    const f = buildFeed(input({ ...all, prefs: { show: ['stock'], look: 'dark' } }));
+    expect(f).toMatchObject({ glucose: null, spark: [], next: [], pump: null, show: ['stock'], look: 'dark' });
+    expect(JSON.stringify(f)).not.toContain('Psychiatre');
+  });
+  it('without diabetes: the check-in first, done or not, never what it says', () => {
+    const care = { conditions: ['depression'], measures: ['mood'] };
+    expect(buildFeed(input({ ...all, care })).show).toEqual(['check', 'next', 'stock', 'steps']);
+    expect(buildFeed(input({ care, lastCheck: iso('2026-12-16T08:00:00') })).check).toEqual({ done: true });
+    expect(buildFeed(input({ care, lastCheck: iso('2026-12-15T23:30:00') })).check).toEqual({ done: false });
+  });
+  it('discreet: no title of a reminder, no name of an item', () => {
+    const f = buildFeed(input({ ...all, prefs: { show: ['next', 'stock'], look: 'auto', discreet: true } }));
+    expect(f.next[0].title).toBe('Rendez-vous');
+    expect(JSON.stringify(f)).not.toMatch(/Psychiatre|Aiguilles/);
+  });
+  it('ignores a damaged choice', () => {
+    expect(buildFeed(input({ ...all, prefs: { show: 'x' } })).show).toContain('glucose');
+    expect(buildFeed(input({ ...all, prefs: { show: ['stock', 'nope', 'stock'], look: 3 } }))).toMatchObject({ show: ['stock'], look: 'auto' });
+  });
+});
