@@ -85,7 +85,9 @@ self.addEventListener('push', (event) => {
 // Tapping one opens the screen it is about, in the open app if there is one.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const asked = new URL(event.notification.data?.url || BASE, self.location.origin);
+  // The server names pages as remeed.fr has them, without /remeed.
+  const path = event.notification.data?.url || BASE;
+  const asked = new URL(path.startsWith('/') && !path.startsWith(BASE) ? BASE + path.slice(1) : path, self.location.origin);
   // Only ever one of our own pages.
   const url = asked.origin === self.location.origin && asked.pathname.startsWith(BASE) ? asked.href : self.location.origin + BASE;
   event.waitUntil(

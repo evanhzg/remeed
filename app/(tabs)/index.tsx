@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 import { GlucosePanel } from '@/components/GlucosePanel';
 import { GoalsToday } from '@/components/GoalsToday';
+import { MovedCard } from '@/components/MovedCard';
 import { Prop3D } from '@/components/Prop3D';
 import { PharmacyTrip } from '@/components/PharmacyTrip';
 import { WorkoutToday } from '@/components/WorkoutToday';
@@ -40,6 +41,7 @@ export default function Today() {
     <Screen>
       <TopBar eyebrow={date} title={t.today} />
 
+      <MovedCard />
       <GlucosePanel />
       <TodayReminders />
       <PharmacyTrip />

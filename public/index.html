@@ -19,6 +19,16 @@
       // Which app icon the phone takes when remeed is added to the home screen: "relief" or "plat".
       // Chosen in Réglages, or by a ?icone=plat link. Before anything reads the links above.
       (function () {
+        // The app lives at remeed.fr now: without data here, go straight there (invitation links too).
+        try {
+          var mine = Object.keys(localStorage).some(function (k) {
+            return /^remeed-/.test(k) && !/^remeed-(icon|theme|lang)$/.test(k);
+          });
+          if (location.hostname === 'tools.evanhz.fr' && !mine && !navigator.standalone) {
+            location.replace('https://remeed.fr' + location.pathname.replace(/^\/remeed/, '') + location.search);
+            return;
+          }
+        } catch (e) {}
         var icon = null;
         try {
           var asked = new URLSearchParams(location.search).get('icone');
