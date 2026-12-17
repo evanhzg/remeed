@@ -9,7 +9,7 @@ import { clock } from '@/components/diabetes';
 import { completeReminder, uncompleteReminder } from '@/lib/consumeActions';
 import { basalWords, dateLocale, num, t, tappt, tcs, tl, tName } from '@/lib/i18n';
 import { tin } from '@/lib/insistText';
-import { CHECK_IN, consumes, cycleDays, hasAt, isRoutine, type Reminder, type Resolved } from '@/lib/reminders';
+import { CHECK_IN, consumes, cycleDays, hasAt, isRoutine, type Reminder, type Resolved, isOnce, typeTime } from '@/lib/reminders';
 import { typeOf } from '@/lib/itemTypes';
 import { listKindFor } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
@@ -50,11 +50,11 @@ export function appointmentWhen(r: Resolved): string {
 }
 
 export function reminderLabel(r: Resolved): string {
+  if (r.skipped) return tin.skipped;
+  if (r.laterAt) return tin.again(clock(new Date(r.laterAt).toISOString()));
   if (hasAt(r)) return appointmentWhen(r);
   if (r.state === 'unscheduled') return t.setLastDate;
-  if (r.skipped) return tin.skipped;
   if (r.state === 'done') return t.doneToday;
-  if (r.laterAt) return tin.again(clock(new Date(r.laterAt).toISOString()));
   if (r.kind === 'change') return t.changeIn(r.days ?? 0);
   if (isRoutine(r) && r.days === 0) return r.time!;
   return t.dueIn(r.days ?? 0);
@@ -116,7 +116,7 @@ export function targetListName(item: Item): string {
 export const canUndo = (r: Resolved) => r.state === 'done' && isRoutine(r) && (consumes(r) || !!r.skipped);
 
 /** Its time has come and it waits for an answer. */
-const canLater = (r: Resolved) => isRoutine(r) && r.state === 'overdue' && r.preset !== CHECK_IN;
+const canLater = (r: Resolved) => (isRoutine(r) || isOnce(r)) && r.state === 'overdue' && r.preset !== CHECK_IN;
 const openDue = (id: string) => router.push(`/due?id=${encodeURIComponent(id)}` as Href);
 
 /** Export from a tap; a failure is said out loud instead of doing nothing. */
@@ -241,29 +241,17 @@ export function DateField({ label, value, onChange }: { label: string; value: st
 }
 
 /** A time-of-day input (HH:mm): the browser's time input on web, text on native. */
-export function TimeField({ label, value, onChange }: { label: string; value: string; onChange: (time: string) => void }) {
-  const c = usePalette();
-  if (Platform.OS !== 'web') return <Field label={label} value={value} onChangeText={onChange} keyboardType="numbers-and-punctuation" placeholder="14:30" />;
+export function TimeField({ label, value, onChange, onSubmitEditing }: { label: string; value: string; onChange: (time: string) => void; onSubmitEditing?: () => void }) {
   return (
-    <View style={{ gap: 6, flex: 1, minWidth: 120 }}>
-      <Mono style={{ fontSize: 11, color: c.muted, textTransform: 'uppercase', letterSpacing: 1 }}>{label}</Mono>
-      {createElement('input', {
-        type: 'time',
-        'aria-label': label,
-        value,
-        onChange: (e: { target: { value: string } }) => onChange(e.target.value),
-        style: {
-          minHeight: size.tap,
-          padding: `0 ${space.md}px`,
-          borderRadius: radius.md,
-          border: `1px solid ${c.lineDefault}`,
-          background: c.surface,
-          color: c.ink,
-          fontSize: 16,
-          fontFamily: font.text,
-          colorScheme: 'light dark',
-        },
-      })}
-    </View>
+    <Field
+      label={label}
+      value={value}
+      onChangeText={(next) => onChange(typeTime(next, value))}
+      inputMode="numeric"
+      keyboardType="number-pad"
+      maxLength={5}
+      placeholder={tin.hhmm}
+      onSubmitEditing={onSubmitEditing}
+    />
   );
 }

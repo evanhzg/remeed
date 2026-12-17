@@ -93,6 +93,20 @@ export const consumes = (r: Pick<Reminder, 'kind' | 'itemId' | 'uses'>): boolean
 export const hasAt = (r: Pick<Reminder, 'kind' | 'at'>) => (r.kind === 'appointment' || r.kind === 'custom') && !!r.at && !Number.isNaN(Date.parse(r.at));
 
 export const isRoutine = (r: Pick<Reminder, 'time' | 'kind' | 'at'>) => r.kind !== 'change' && !hasAt(r) && parseTime(r.time) !== null;
+/** Once, at a set moment ("call Marc on Friday at 9:00"): rings then, and stays late until done. */
+export const isOnce = (r: Pick<Reminder, 'kind' | 'at'>) => r.kind === 'custom' && hasAt(r);
+
+/** "HH:MM" as it is typed, digits only: 9 → "09:", 930 → "09:30". Deleting never adds the colon back. */
+export function typeTime(next: string, prev = ''): string {
+  let d = next.replace(/\D/g, '').slice(0, 4);
+  // A first digit above 2, or 24 to 29, is an hour on its own.
+  if (d && (+d[0] > 2 || (d.length >= 2 && +d.slice(0, 2) > 23))) d = `0${d}`.slice(0, 4);
+  // Minutes start with 0 to 5.
+  if (d.length >= 3 && +d[2] > 5) d = d.slice(0, 2);
+  if (d.length < 2) return d;
+  if (d.length === 2) return next.length < prev.length && !next.endsWith(':') ? d : `${d}:`;
+  return `${d.slice(0, 2)}:${d.slice(2)}`;
+}
 
 /** Repeat cycle in days from everyWeeks or everyDays; 0 when it doesn't repeat. */
 export function cycleDays(r: Pick<Reminder, 'everyDays' | 'everyWeeks'>): number {
@@ -202,6 +216,15 @@ export function resolve(r: Reminder, ctx: Context = {}): Resolved {
       const laterAt = answer ? Date.parse(answer.until!) : 0;
       return { ...r2, state: now >= dueAt ? 'overdue' : 'today', dueAt, days: 0, ...(laterAt > now ? { laterAt } : {}) };
     }
+  } else if (isOnce(r)) {
+    const when = Date.parse(r.at!);
+    const days = dayDiff(now, when);
+    const day = dayKey(new Date(when));
+    if (r.lastDone && Date.parse(r.lastDone) >= when - HOUR_MS) return { ...r2, state: 'done', dueAt: when, days };
+    if (r.later?.day === day && !r.later.until) return { ...r2, state: 'done', skipped: true, dueAt: when, days };
+    const laterAt = r.later?.day === day && r.later.until ? Date.parse(r.later.until) : 0;
+    // Not done by itself: late until it is marked done.
+    return { ...r2, state: now >= when ? 'overdue' : days === 0 ? 'today' : days === 1 ? 'soon' : 'later', dueAt: when, days, ...(laterAt > now ? { laterAt } : {}) };
   } else if (hasAt(r)) {
     const when = Date.parse(r.at!);
     const days = dayDiff(now, when);
@@ -239,7 +262,8 @@ export const needsAttention = (r: Resolved) =>
 /** Patch for "done" on a dated reminder: next = done day + cycle, or off if one-off. */
 export function doneOn(r: Reminder, when: number): Partial<Reminder> {
   const lastDone = new Date(when).toISOString();
-  if (isRoutine(r)) return { lastDone };
+  // A routine comes back by itself; a reminder once stays, done, with the past ones.
+  if (isRoutine(r) || isOnce(r)) return { lastDone };
   if (hasAt(r)) {
     const next = nextAppointment(r, when);
     return next === null ? { lastDone, enabled: false } : { lastDone, at: new Date(next).toISOString() };

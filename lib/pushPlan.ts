@@ -13,7 +13,7 @@ import { listKindFor } from './lists';
 import { usesPump } from './pump';
 import { alerting, ringing, scopeOf, waiting } from './insist';
 import { type AlertPrefs, quietAt } from './quiet';
-import { CHECK_IN, hasAt, isRoutine, type Reminder, resolveAll } from './reminders';
+import { CHECK_IN, hasAt, isOnce, isRoutine, type Reminder, resolveAll } from './reminders';
 import { lowStock, openDue, rxDue } from './upcoming';
 
 /** What a push is about: a member of the owner's circle gets it only if this is shared with them and chosen. */
@@ -146,7 +146,7 @@ const wallClock = (tz: string) => {
  * follow-ups went unanswered. Once per ring. The push function checks that each is still in the
  * circle and that this is shared with them (`scope`).
  */
-export function planAlerts(input: Pick<PushInput, 'now' | 'tz' | 'reminders' | 'entries' | 'carelink'>): { to: string[]; scope: PushCategory; reminder: Reminder; key: string }[] {
+export function planAlerts(input: Pick<PushInput, 'now' | 'tz' | 'reminders' | 'entries' | 'carelink'>): { to: string[]; scope: PushCategory; reminder: Reminder; key: string; time: string }[] {
   const { shift, shiftIso, reminder } = wallClock(input.tz);
   const now = shift(input.now);
   const entries = input.entries.map((e) => ({ ...e, at: shiftIso(e.at)! }));
@@ -154,7 +154,7 @@ export function planAlerts(input: Pick<PushInput, 'now' | 'tz' | 'reminders' | '
   for (const raw of input.reminders) {
     const r = reminder(raw);
     const o = waiting(r, now, entries);
-    if (o && alerting(r, o, now)) out.push({ to: [...new Set(r.alert)], scope: scopeOf(r), reminder: raw, key: `undone:${r.id}:${o.day}` });
+    if (o && alerting(r, o, now)) out.push({ to: [...new Set(r.alert)], scope: scopeOf(r), reminder: raw, key: `undone:${r.id}:${o.day}`, time: `${String(new Date(o.at).getHours()).padStart(2, '0')}:${String(new Date(o.at).getMinutes()).padStart(2, '0')}` });
   }
   return out;
 }
@@ -163,7 +163,7 @@ export function planAlerts(input: Pick<PushInput, 'now' | 'tz' | 'reminders' | '
 export function alertPush(a: ReturnType<typeof planAlerts>[number], owner: { id: string; name: string }, lang: 'fr' | 'en', pump: boolean): Push {
   const tx = TEXT[lang] ?? TEXT.fr;
   const title = a.reminder.kind === 'basal' ? tx.basal(pump) : a.reminder.title;
-  return { key: `circle:${owner.id}:${a.key}`, title: tx.late(owner.name), body: tx.lateBody(title, a.reminder.time!), url: `${BASE}circle/${owner.id}` };
+  return { key: `circle:${owner.id}:${a.key}`, title: tx.late(owner.name), body: tx.lateBody(title, a.time), url: `${BASE}circle/${owner.id}` };
 }
 
 export function planPushes(input: PushInput): Push[] {
@@ -189,23 +189,24 @@ export function planPushes(input: PushInput): Push[] {
 
   for (const r of resolveAll(reminders, { now, items, entries })) {
     if (r.dueAt === null) continue;
-    if (isRoutine(r)) {
+    if (isRoutine(r) || isOnce(r)) {
       // Rings once its time has passed and it isn't done (a late cron run still sends within 3 h),
       // then again if it insists or was put off.
       const o = waiting(r, now, entries);
       const ring = o && ringing(r, o, now);
       if (!ring) continue;
       const { key, again } = ring;
+      const time = r.time ?? `${String(new Date(o.at).getHours()).padStart(2, '0')}:${String(new Date(o.at).getMinutes()).padStart(2, '0')}`;
       const title = r.kind === 'basal' ? tx.basal(usesPump(input)) : r.title;
       // The question "done, or later?" comes with the reminders that insist.
       const ask = (url: string) => (r.insist || again ? `${BASE}?due=${encodeURIComponent(r.id)}&day=${o.day}` : url);
       // Asking again is between the app and the person: no category, so the circle never gets it.
-      if (again) out.push({ key, title, body: tx.again(r.time!), url: r.preset === CHECK_IN ? `${BASE}check` : ask('') });
-      else if (r.kind === 'basal') out.push({ key, title, body: tx.basalBody(r.time!), url: ask(`${BASE}log?insulin=basal`), category: 'diabetes' });
+      if (again) out.push({ key, title, body: tx.again(time), url: r.preset === CHECK_IN ? `${BASE}check` : ask('') });
+      else if (r.kind === 'basal') out.push({ key, title, body: tx.basalBody(time), url: ask(`${BASE}log?insulin=basal`), category: 'diabetes' });
       else if (r.kind === 'check') out.push({ key, title, body: tx.check, url: ask(`${BASE}log`), category: 'diabetes' });
       // The check-in is the person's own affair: no category either.
-      else if (r.preset === CHECK_IN) out.push({ key, title, body: r.time!, url: `${BASE}check` });
-      else out.push({ key, title, body: r.time!, url: ask(BASE), category: 'reminders' });
+      else if (r.preset === CHECK_IN) out.push({ key, title, body: time, url: `${BASE}check` });
+      else out.push({ key, title, body: time, url: ask(BASE), category: 'reminders' });
     } else if (r.kind === 'change') {
       const title = tx.change(r.title);
       if (r.state === 'overdue' && now - r.dueAt <= 12 * HOUR && !calm) out.push({ key: `${r.id}:${r.dueAt}`, title, body: tx.changeNow, url: `${BASE}stock`, category: 'reminders' });
