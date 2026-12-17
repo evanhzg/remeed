@@ -40,3 +40,52 @@ test('a daily reminder and a timed appointment are grouped and can be done', asy
   await page.reload();
   await expect(row(page, 'Boire de l’eau')).toContainText("Fait aujourd'hui");
 });
+
+const daily = async (page: Page, title: string, time: string, insist: boolean) => {
+  await page.goto('reminder');
+  await field(page, 'Titre').fill(title);
+  await expect(page.getByTestId('insist')).toHaveCount(0); // needs a time
+  await field(page, 'Heure').fill(time);
+  if (insist) await button(page, "Me relancer tant que ce n'est pas fait").tap();
+  await button(page, 'Enregistrer').tap();
+};
+
+test('a reminder that rings can be put off, skipped, or done', async ({ page }) => {
+  await daily(page, 'Comprimé', '09:30', true);
+  // What a notification opens.
+  await page.goto('.');
+  const id = await page.evaluate(() => (JSON.parse(localStorage.getItem('remeed-reminders')!) as { state: { reminders: { id: string; insist?: boolean }[] } }).state.reminders.find((r) => r.insist)!.id);
+  await page.goto(`?due=${id}&day=2027-01-12`);
+  await expect(page).toHaveURL(/\/due\?id=/);
+  await expect(page.getByTestId('due')).toContainText('Prévu à 09:30');
+
+  await button(page, '30 min').tap();
+  await expect(page.getByText('Sonne de nouveau à 10:30').first()).toBeVisible();
+  await expect(row(page, 'Comprimé')).toContainText('Rappel 10:30');
+
+  await row(page, 'Comprimé').getByRole('button', { name: 'Plus tard' }).tap();
+  await button(page, 'Pas cette fois').tap();
+  await expect(row(page, 'Comprimé')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Annuler', exact: true }).tap();
+  await expect(row(page, 'Comprimé')).toBeVisible();
+
+  await row(page, 'Comprimé').getByRole('button', { name: 'Plus tard' }).tap();
+  await page.getByTestId('due').getByRole('button', { name: 'Fait' }).tap();
+  await expect(row(page, 'Comprimé')).toHaveCount(0);
+  await page.goto(`due?id=${id}`);
+  await expect(page.getByText('Déjà fait. Rien de plus à faire.')).toBeVisible();
+  // Kept in the reminder.
+  await page.goto(`reminder?id=${id}`);
+  await expect(button(page, "Me relancer tant que ce n'est pas fait")).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('quiet hours are kept', async ({ page }) => {
+  await page.goto('settings/push');
+  const card = page.getByTestId('quiet-hours');
+  await expect(card.getByLabel('De', { exact: true })).toHaveCount(0);
+  await card.getByRole('button', { name: 'Rester discret la nuit' }).tap();
+  await card.getByLabel('De', { exact: true }).fill('23:00');
+  await page.reload();
+  await expect(card.getByLabel('De', { exact: true })).toHaveValue('23:00');
+  await expect(card.getByLabel('À', { exact: true })).toHaveValue('07:30');
+});

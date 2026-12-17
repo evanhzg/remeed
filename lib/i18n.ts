@@ -538,7 +538,7 @@ const pushEn = {
   unsupported: 'This browser does not support notifications.',
   signInFirst: 'Sign in first: notifications are sent from your synced data.',
   error: 'Something went wrong. Try again.',
-  delay: 'Sent within 5 minutes of the time. Reminder, not medical advice.',
+  delay: 'Sent within a minute of the time. Reminder, not medical advice.',
 };
 
 const pushFr: typeof pushEn = {
@@ -554,7 +554,7 @@ const pushFr: typeof pushEn = {
   unsupported: 'Ce navigateur ne gère pas les notifications.',
   signInFirst: "Connectez-vous d'abord : les notifications partent de vos données synchronisées.",
   error: "Ça n'a pas marché. Réessayez.",
-  delay: "Envoyées dans les 5 minutes suivant l'heure. Rappel, pas un avis médical.",
+  delay: "Envoyées dans la minute qui suit l'heure. Rappel, pas un avis médical.",
 };
 
 export const tpush = isFr ? pushFr : pushEn;

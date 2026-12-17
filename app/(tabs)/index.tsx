@@ -1,5 +1,5 @@
-import { type Href, router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { type Href, router, useLocalSearchParams } from 'expo-router';
+import { type ReactNode, useEffect } from 'react';
 import { CareToday, HardSpell } from '@/components/CareToday';
 import { GlucosePanel, RecheckCard } from '@/components/GlucosePanel';
 import { GoalsToday } from '@/components/GoalsToday';
@@ -26,6 +26,13 @@ const BLOCK: Record<TodayBlock, () => ReactNode> = {
 };
 
 export default function Today() {
+  // A reminder that rings opens Today with its id: an app not updated yet still opens, on Today.
+  const { due } = useLocalSearchParams<{ due?: string }>();
+  useEffect(() => {
+    if (!due) return;
+    router.setParams({ due: undefined, day: undefined });
+    router.push(`/due?id=${encodeURIComponent(due)}` as Href);
+  }, [due]);
   const diabetes = useHasDiabetes();
   const layout = drawnLayout(useTodayLayout(), useDesign());
   const long = new Date().toLocaleDateString(isFr ? 'fr-FR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });

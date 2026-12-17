@@ -4,12 +4,14 @@ import { DiscussionRow } from '@/components/CircleDiscussion';
 import { Chip } from '@/components/diabetes';
 import { DateField, openUrl, TimeField } from '@/components/Reminders';
 import { View } from 'react-native';
+import { InsistFields } from '@/components/InsistFields';
 import { Button, Eyebrow, Field, Muted, PageHeader, Row, SaveBar, Screen, useDirty, useLeaveGuard } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { dayKey } from '@/lib/diabetes';
 import { intakeUses } from '@/lib/consume';
 import { num as fmtNum, t, tappt, tcs, tName } from '@/lib/i18n';
-import { addDays, DEFAULT_DURATION_MIN, DOCTOLIB_BOOK_URL, DOCTOLIB_URL, hasAt, parseTime, type Reminder } from '@/lib/reminders';
+import { canAlert } from '@/lib/insist';
+import { addDays, CHECK_IN, DEFAULT_DURATION_MIN, DOCTOLIB_BOOK_URL, DOCTOLIB_URL, hasAt, parseTime, type Reminder } from '@/lib/reminders';
 import { useReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
 import { typeOf } from '@/lib/itemTypes';
@@ -145,6 +147,8 @@ function Form({ r }: { r?: Reminder }) {
     done: r?.lastDone && !r.time ? dayKey(r.lastDone) : '',
     stock: r?.kind === 'change' ? '' : (r?.itemId ?? ''),
     uses: r?.uses ? String(r.uses) : '',
+    insist: !!r?.insist,
+    alert: r?.alert ?? [],
   }));
   const items = useStore((s) => s.items);
   const [title, setTitle] = useState(start.title);
@@ -155,7 +159,9 @@ function Form({ r }: { r?: Reminder }) {
   const [armed, setArmed] = useState(false);
   const [stock, setStock] = useState(start.stock);
   const [uses, setUses] = useState(start.uses);
-  const dirty = useDirty(start, { title, time, every, next, done, stock, uses });
+  const [insist, setInsist] = useState(start.insist);
+  const [alert, setAlert] = useState(start.alert);
+  const dirty = useDirty(start, { title, time, every, next, done, stock, uses, insist, alert });
   const { leave, dialog } = useLeaveGuard(dirty);
   const linked = items.find((i) => i.id === stock);
   const usesN = parseFloat(uses.replace(',', '.'));
@@ -186,6 +192,9 @@ function Form({ r }: { r?: Reminder }) {
       everyDays: timed ? (everyDays ?? 1) : everyDays,
       nextDue: isDay(next) ? next : timed ? undefined : r?.nextDue,
     };
+    const insists = timed && insist && kind !== 'change';
+    patch.insist = insists || undefined;
+    patch.alert = insists && alert.length ? alert : undefined;
     if (isDay(done)) patch.lastDone = new Date(`${done}T12:00:00`).toISOString();
     if (kind !== 'change') {
       patch.itemId = linked ? linked.id : undefined;
@@ -221,6 +230,9 @@ function Form({ r }: { r?: Reminder }) {
         </Row>
       )}
       {timed && <DateField label={t.nextDueLabel} value={next} onChange={setNext} />}
+      {timed && kind !== 'change' && r?.preset !== CHECK_IN && (
+        <InsistFields kind={kind} canTell={canAlert({ kind, time, preset: r?.preset })} insist={insist} onInsist={setInsist} alert={alert} onAlert={setAlert} />
+      )}
 
       {kind === 'custom' && items.length > 0 && (
         <View style={{ gap: space.sm }}>

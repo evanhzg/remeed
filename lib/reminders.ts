@@ -22,6 +22,12 @@ export type Reminder = {
   /** Stock units removed each time it is marked done (needs `itemId`). */
   uses?: number;
   enabled: boolean;
+  /** Rings again until it is done (see insist.ts). Only reminders with a set time. */
+  insist?: boolean;
+  /** Account ids of relatives told when it stays undone. They must still be in the circle, with this shared. */
+  alert?: string[];
+  /** The answer to one ring: "later" (`until`), or without `until`, "not this time". */
+  later?: { day: string; until?: string };
   /** Last time it was marked done (ISO). */
   lastDone?: string;
   /** Which suggestion it came from, so it isn't offered twice. */
@@ -55,6 +61,10 @@ export type Resolved = Reminder & {
   days: number | null;
   /** Timed appointment already past with a repeat: the proposed next moment (epoch ms). */
   next?: number | null;
+  /** "Not this time": nothing more today, though it wasn't done. */
+  skipped?: boolean;
+  /** "Later": when it rings again (epoch ms). */
+  laterAt?: number;
   /** A basal reminder of someone on a pump. */
   pump?: boolean;
 };
@@ -130,10 +140,17 @@ export function nextRoutine(r: Reminder, from: number): number | null {
   return at(d.getTime(), time);
 }
 
+/** A dose taken this soon after yesterday's ring was yesterday's, even past midnight. */
+const AFTER_MIDNIGHT_MS = 3 * HOUR_MS;
+
 function autoDone(r: Reminder, occurrence: number, entries: Entry[]): boolean {
   if (r.kind === 'basal') {
     const day = dayKey(new Date(occurrence));
-    return entries.some((e) => e.kind === 'insulin' && e.insulin === 'basal' && dayKey(e.at) === day);
+    const before = new Date(occurrence);
+    before.setDate(before.getDate() - Math.max(1, Math.round(r.everyDays ?? 1)));
+    // At 00:20, the dose of 23:30 must not count for tonight's too.
+    const lastNights = (at: number) => at - before.getTime() <= AFTER_MIDNIGHT_MS && occurrence - at > AFTER_MIDNIGHT_MS;
+    return entries.some((e) => e.kind === 'insulin' && e.insulin === 'basal' && dayKey(e.at) === day && (e.auto || !lastNights(Date.parse(e.at))));
   }
   if (r.kind === 'check') {
     const from = occurrence - 60 * 60_000;
@@ -142,6 +159,12 @@ function autoDone(r: Reminder, occurrence: number, entries: Entry[]): boolean {
   }
   return false;
 }
+
+/** Logged since: the ring at `occurrence` is answered by the diabetes log, also when that is past midnight. */
+export const coveredBy = (r: Reminder, occurrence: number, entries: Entry[]): boolean =>
+  autoDone(r, occurrence, entries) ||
+  ((r.kind === 'basal' || r.kind === 'check') &&
+    entries.some((e) => (r.kind === 'basal' ? e.kind === 'insulin' && e.insulin === 'basal' : e.kind === 'glucose') && Date.parse(e.at) >= occurrence));
 
 /** Proposed next moment of a repeating appointment: same wall-clock time (DST-safe), first one after `now`. */
 export function nextAppointment(r: Reminder, now: number): number | null {
@@ -174,7 +197,10 @@ export function resolve(r: Reminder, ctx: Context = {}): Resolved {
     if (dueAt !== null && startOfDay(dueAt) === today) {
       const done = (r.lastDone && startOfDay(Date.parse(r.lastDone)) === today) || autoDone(r, dueAt, ctx.entries ?? []);
       if (done) return { ...r2, state: 'done', dueAt, days: 0 };
-      return { ...r2, state: now >= dueAt ? 'overdue' : 'today', dueAt, days: 0 };
+      const answer = r.later?.day === dayKey(new Date(dueAt)) ? r.later : undefined;
+      if (answer && !answer.until) return { ...r2, state: 'done', skipped: true, dueAt, days: 0 };
+      const laterAt = answer ? Date.parse(answer.until!) : 0;
+      return { ...r2, state: now >= dueAt ? 'overdue' : 'today', dueAt, days: 0, ...(laterAt > now ? { laterAt } : {}) };
     }
   } else if (hasAt(r)) {
     const when = Date.parse(r.at!);

@@ -58,6 +58,7 @@ test.describe('goal steps', () => {
     await expect(groups.nth(3).getByTestId('goal-step')).toHaveCount(2);
 
     // New steps can go in every chapter at once.
+    await expect(page.getByRole('dialog')).toHaveCount(0); // closing, the sheet still holds the focus
     await button(page, 'Ajouter des étapes').tap();
     await field(page, 'Étapes, une par ligne').fill('Bilan');
     await button(page, 'Chapitre : Sans chapitre').tap();

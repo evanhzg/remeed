@@ -1,0 +1,78 @@
+// Reminders that can't be missed: follow-ups until it is done, "later", "not this time",
+// and an alert to a relative. Pure and unit-tested; the push function runs it on the phone's
+// wall clock (see pushPlan.ts), the app on local time.
+
+import type { Entry } from './diabetes';
+import { dayKey } from './diabetes';
+import { CHECK_IN, coveredBy, isRoutine, nextRoutine, type Reminder, startOfDay } from './reminders';
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+
+/** Minutes after the ring (or after "later") at which it rings again while not done. */
+export const FOLLOW_UPS = [15, 30, 60] as const;
+/** A relative is told this long after the ring, once the follow-ups have gone unanswered. */
+export const ALERT_AFTER = 90;
+/** "Later", in minutes. */
+export const LATER = [10, 30, 60] as const;
+/** A ring, or the alert, missed by more than this is dropped. */
+const LATE = 3 * HOUR;
+const ALERT_LATE = 4 * HOUR;
+
+/** A set time and something to do: only these can insist. The check-in is a personal affair and never reaches anyone. */
+export const canInsist = (r: Pick<Reminder, 'time' | 'kind' | 'at'>) => isRoutine(r);
+export const canAlert = (r: Pick<Reminder, 'time' | 'kind' | 'at' | 'preset'>) => canInsist(r) && r.preset !== CHECK_IN;
+/** What must be shared with a relative for them to be told of this reminder. */
+export const scopeOf = (r: Pick<Reminder, 'kind'>): 'diabetes' | 'reminders' => (r.kind === 'basal' || r.kind === 'check' ? 'diabetes' : 'reminders');
+
+export type Occurrence = { at: number; day: string };
+
+/**
+ * The ring still waiting for an answer: today's once its time has come, or yesterday's just after
+ * midnight (a dose of 23:30 is still missing at 00:15). Null when done, skipped or too old.
+ */
+export function waiting(r: Reminder, now: number, entries: Entry[] = []): Occurrence | null {
+  if (!r.enabled || !canInsist(r)) return null;
+  const today = startOfDay(now);
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  for (const from of [today, yesterday.getTime()]) {
+    const at = nextRoutine(r, from);
+    if (at === null || startOfDay(at) !== from || at > now) continue;
+    const day = dayKey(new Date(at));
+    const done = !!r.lastDone && (dayKey(r.lastDone) === day || Date.parse(r.lastDone) >= at);
+    if (done || skipped(r, day) || coveredBy(r, at, entries)) return null;
+    return now - Math.max(at, laterUntil(r, day) ?? 0) > ALERT_LATE ? null : { at, day };
+  }
+  return null;
+}
+
+export const skipped = (r: Pick<Reminder, 'later'>, day: string) => r.later?.day === day && !r.later.until;
+
+/** "Later" chosen for that day's ring: when it rings again. */
+export function laterUntil(r: Pick<Reminder, 'later'>, day: string): number | null {
+  const t = r.later?.day === day && r.later.until ? Date.parse(r.later.until) : NaN;
+  return Number.isNaN(t) ? null : t;
+}
+
+export const ringLater = (o: Occurrence, minutes: number, now: number): Partial<Reminder> => ({ later: { day: o.day, until: new Date(now + minutes * MIN).toISOString() } });
+export const notThisTime = (o: Occurrence): Partial<Reminder> => ({ later: { day: o.day } });
+
+/** What rings now: `key` names this very ring, so each is sent once. Null while nothing is due. */
+export function ringing(r: Reminder, o: Occurrence, now: number): { key: string; again: boolean } | null {
+  const until = laterUntil(r, o.day);
+  const from = until ?? o.at;
+  const late = now - from;
+  if (late < 0 || late > LATE) return null;
+  const step = r.insist ? FOLLOW_UPS.filter((m) => late >= m * MIN).length : 0;
+  // Yesterday's plain reminders stay quiet after midnight, as they always have.
+  if (!r.insist && until === null && startOfDay(now) !== startOfDay(o.at)) return null;
+  return { key: `${r.id}:${o.day}${until === null ? '' : `:l${until}`}${step ? `:${step}` : ''}`, again: step > 0 || until !== null };
+}
+
+/** Time to tell the chosen relatives: the follow-ups have had no answer. */
+export function alerting(r: Reminder, o: Occurrence, now: number): boolean {
+  if (!r.insist || !r.alert?.length || !canAlert(r)) return false;
+  const late = now - Math.max(o.at, laterUntil(r, o.day) ?? 0);
+  return late >= ALERT_AFTER * MIN && late <= ALERT_LATE;
+}
