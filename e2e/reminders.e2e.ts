@@ -72,6 +72,7 @@ test('a reminder that rings can be put off, skipped, or done', async ({ page }) 
   await row(page, 'Comprimé').getByRole('button', { name: 'Plus tard' }).tap();
   await page.getByTestId('due').getByRole('button', { name: 'Fait' }).tap();
   await expect(row(page, 'Comprimé')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/); // going back, unfinished, would cancel the next address
   await page.goto(`due?id=${id}`);
   await expect(page.getByText('Déjà fait. Rien de plus à faire.')).toBeVisible();
   // Kept in the reminder.
