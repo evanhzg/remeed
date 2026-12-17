@@ -4,10 +4,19 @@ import { expect, type Page, test as base } from '@playwright/test';
  * Every test runs signed out, can't reach Supabase, and fails on a console
  * error or an uncaught exception.
  */
-export const test = base.extend<{ guard: void }>({
+export const test = base.extend<{ guard: void; skipSetup: boolean }>({
+  // The first-launch set-up would stand in front of every test: mark it as seen, unless a test is about it.
+  skipSetup: [true, { option: true }],
   guard: [
-    async ({ context, page }, use) => {
+    async ({ context, page, skipSetup }, use) => {
       const problems: string[] = [];
+      if (skipSetup) {
+        await context.addInitScript(() => {
+          if (!localStorage.getItem('remeed-nav-prefs')) {
+            localStorage.setItem('remeed-nav-prefs', JSON.stringify({ state: { tabs: ['today', 'stock', 'plan', 'follow'], topics: [], seen: 1, stockList: false, stockSort: 'urgency' }, version: 0 }));
+          }
+        });
+      }
       await context.route(/supabase\.(co|in)/, (route) => {
         problems.push(`request to Supabase: ${route.request().url()}`);
         return route.abort();

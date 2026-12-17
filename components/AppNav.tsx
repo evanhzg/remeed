@@ -1,5 +1,5 @@
-import { router, usePathname } from 'expo-router';
-import { type ReactNode, useRef, useState } from 'react';
+import { router, usePathname, useRootNavigationState } from 'expo-router';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type LayoutChangeEvent, type LayoutRectangle, Platform, Pressable, StyleSheet, Text, type DimensionValue, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GummyIcon, SlidingPill } from '@/components/Gummy';
@@ -7,15 +7,12 @@ import { Logo } from '@/components/Logo';
 import { QuickAddSheet } from '@/components/QuickAdd';
 import { Icon, Mono, useIsDesktop, usePalette, type IconName } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
-import { t, tnav } from '@/lib/i18n';
+import { NAV_META } from '@/components/navMeta';
+import { tnav } from '@/lib/i18n';
+import { useNavPrefs, useNavPrefsReady, ONBOARDING_VERSION } from '@/lib/navPrefsStore';
 import { isModalPath, isTabPath, sectionOf, type TabPath } from '@/lib/nav';
 
-const TABS: { href: TabPath; label: string; icon: IconName; iconOn: IconName }[] = [
-  { href: '/', label: t.today, icon: 'sunny-outline', iconOn: 'sunny' },
-  { href: '/stock', label: t.stock, icon: 'cube-outline', iconOn: 'cube' },
-  { href: '/plan', label: tnav.plan, icon: 'calendar-outline', iconOn: 'calendar' },
-  { href: '/follow', label: t.follow, icon: 'pulse-outline', iconOn: 'pulse' },
-];
+type Tab = { href: TabPath; label: string; icon: IconName; iconOn: IconName };
 
 /** Frosted bar on the web (content scrolls under it); react-native-web passes it through. */
 const frost = Platform.OS === 'web' ? ({ backdropFilter: 'blur(18px) saturate(1.4)', WebkitBackdropFilter: 'blur(18px) saturate(1.4)' } as object) : null;
@@ -30,11 +27,22 @@ export function AppNav({ children }: { children: ReactNode }) {
   const desk = useIsDesktop();
   const path = usePathname();
   const insets = useSafeAreaInsets();
+  const pinned = useNavPrefs((p) => p.tabs);
+  const TABS: Tab[] = pinned.map((id) => ({ href: NAV_META[id].href, label: NAV_META[id].label, icon: NAV_META[id].icon, iconOn: NAV_META[id].iconOn }));
+  const bar = TABS.map((x) => x.href);
+  // First launch (and any new set-up version): the set-up screen, before anything else.
+  const prefsReady = useNavPrefsReady();
+  const seen = useNavPrefs((p) => p.seen);
+  const navKey = useRootNavigationState()?.key;
+  useEffect(() => {
+    if (prefsReady && navKey && seen < ONBOARDING_VERSION && path !== '/welcome' && !path.startsWith('/join')) router.replace('/welcome');
+  }, [prefsReady, navKey, seen, path]);
+  const bare = path === '/welcome';
   const [adding, setAdding] = useState(false);
   // The tab last visited: screens of no section (settings, circle) keep it lit.
   const last = useRef<TabPath>('/');
   if (isTabPath(path)) last.current = path;
-  const section = sectionOf(path, last.current);
+  const section = sectionOf(path, last.current, bar);
   // The bar clears the iPhone home indicator; on web only CSS knows the inset.
   const barBottom =
     Platform.OS === 'web'
@@ -63,7 +71,7 @@ export function AppNav({ children }: { children: ReactNode }) {
   // One tree for both layouts, so resizing never remounts the screens.
   return (
     <View style={{ flex: 1, flexDirection: desk ? 'row' : 'column', backgroundColor: c.bg }}>
-      {desk && (
+      {desk && !bare && (
         <View accessibilityRole="tablist" style={[st.sidebar, { borderRightColor: c.line, backgroundColor: c.surface }]}>
           <View style={{ paddingHorizontal: space.md, paddingVertical: space.lg }}>
             <Logo />
@@ -135,7 +143,7 @@ export function AppNav({ children }: { children: ReactNode }) {
   );
 }
 
-type TabBtnProps = (typeof TABS)[number] & {
+type TabBtnProps = Tab & {
   on: boolean;
   tap: number;
   onPress: () => void;

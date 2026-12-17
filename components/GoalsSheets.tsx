@@ -4,9 +4,9 @@ import { fmtDay, PriorityPicker, Segments, Sheet } from '@/components/GoalsBits'
 import { DateField } from '@/components/Reminders';
 import { Body, Button, Field, Icon, Mono, Muted, Row, usePalette } from '@/components/ui';
 import { size, space } from '@/constants/theme';
-import { num, tg } from '@/lib/i18n';
+import { num, tg, tgc } from '@/lib/i18n';
 import {
-  clearOtherKinds, isDay, isStepDone, kindDefaults, localDay, MAX_STOPS, MIN_STOPS, parseAmount, parseStops, postponeDay, type PostponeChoice, type Priority,
+  chapterNames, clearOtherKinds, cleanChapter, isDay, isStepDone, kindDefaults, localDay, MAX_CHAPTER, MAX_STOPS, MIN_STOPS, parseAmount, parseStops, postponeDay, type PostponeChoice, type Priority,
   type Step, type StepKind, STEP_KINDS,
 } from '@/lib/goals';
 import { useGoals } from '@/lib/goalsStore';
@@ -85,6 +85,7 @@ type Form = {
   unit: string;
   due: string;
   priority: Priority;
+  chapter: string;
   remind: boolean;
 };
 
@@ -98,6 +99,7 @@ const formOf = (s: Step): Form => ({
   unit: s.unit ?? '',
   due: s.due ?? '',
   priority: s.priority ?? 'none',
+  chapter: s.chapter ?? '',
   remind: !!s.remind,
 });
 
@@ -145,6 +147,7 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
       note: f.note.trim() || undefined,
       due: isDay(f.due) ? f.due : undefined,
       priority: f.priority === 'none' ? undefined : f.priority,
+      chapter: cleanChapter(f.chapter),
       remind: f.remind && isDay(f.due) ? true : undefined,
     });
     onClose();
@@ -202,6 +205,8 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
 
       <PriorityPicker value={f.priority} onChange={set('priority')} />
 
+      <ChapterField value={f.chapter} onChange={set('chapter')} existing={chapterNames(siblings)} />
+
       {siblings.length > 1 && (
         <Row style={{ gap: space.sm }}>
           <Button compact variant="soft" icon="arrow-up" label={tg.up} disabled={at <= 0} onPress={() => moveStep(step.id, -1)} />
@@ -223,6 +228,26 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
         />
         <Button compact icon="checkmark" label={tg.save} disabled={!valid} onPress={save} />
       </Row>
+    </View>
+  );
+}
+
+/** A free-text chapter, with the existing ones one tap away. */
+export function ChapterField({ value, onChange, existing }: { value: string; onChange: (v: string) => void; existing: string[] }) {
+  const c = usePalette();
+  return (
+    <View style={{ gap: space.sm }}>
+      <Row>
+        <Field label={tgc.chapter} value={value} onChangeText={onChange} placeholder={tgc.chapterPlaceholder} maxLength={MAX_CHAPTER} />
+      </Row>
+      {existing.length > 0 && (
+        <Row style={{ flexWrap: 'wrap', gap: space.xs }}>
+          {existing.map((name) => (
+            <Button key={name} compact variant={name === value.trim() ? 'primary' : 'soft'} label={name} accessibilityLabel={`${tgc.chapter}: ${name}`} onPress={() => onChange(name === value.trim() ? '' : name)} />
+          ))}
+        </Row>
+      )}
+      <Muted style={{ fontSize: 13, color: c.muted }}>{tgc.chapterHint}</Muted>
     </View>
   );
 }

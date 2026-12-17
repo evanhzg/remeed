@@ -5,12 +5,12 @@ import { DiscussionRow } from '@/components/CircleDiscussion';
 import { AddSteps } from '@/components/GoalsAddSteps';
 import { GoalSharing } from '@/components/GoalsSharing';
 import { AccentDot, AccentPicker, fmtDay, PriorityMark, PriorityPicker, ProgressBar } from '@/components/GoalsBits';
-import { StepRow } from '@/components/GoalsStepRow';
+import { GroupedSteps } from '@/components/GoalsGroups';
 import { DateField } from '@/components/Reminders';
 import { Button, Card, Field, Mono, Muted, PageHeader, Row, Screen, Title, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { tg, tgs } from '@/lib/i18n';
-import { type Accent, type Goal, goalProgress, isDay, isStepDone, localDay, type Priority, stepsOf } from '@/lib/goals';
+import { type Accent, chapterNames, type Goal, goalProgress, isDay, isStepDone, localDay, type Priority, stepsOf } from '@/lib/goals';
 import { useGoals, useGoalsReady } from '@/lib/goalsStore';
 
 export default function GoalScreen() {
@@ -71,13 +71,9 @@ export default function GoalScreen() {
         </Row>
       ) : null}
 
-      <View>
-        {steps.map((s) => (
-          <StepRow key={s.id} step={s} accent={goal.accent} today={today} siblings={steps} />
-        ))}
-      </View>
+      <GroupedSteps steps={steps} mode={goal.groupBy ?? 'all'} onMode={(m) => useGoals.getState().editGoal(goal.id, { groupBy: m })} accent={goal.accent} today={today} />
 
-      {!goal.archived && <AddSteps goalId={goal.id} autoOpen={add === '1'} />}
+      {!goal.archived && <AddSteps goalId={goal.id} autoOpen={add === '1'} chapters={chapterNames(steps)} />}
       <DiscussionRow kind="goal" id={goal.id} title={goal.title} />
     </Screen>
   );

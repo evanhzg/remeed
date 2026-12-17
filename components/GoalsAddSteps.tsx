@@ -3,12 +3,13 @@ import { Platform, Pressable, TextInput, View } from 'react-native';
 import { Segments } from '@/components/GoalsBits';
 import { Body, Button, Field, FieldLabel, Icon, inputLook, Muted, Row, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
+import { ChapterField } from '@/components/GoalsSheets';
 import { tg, tgs } from '@/lib/i18n';
-import { kindDefaults, MAX_BULK_STEPS, MAX_STOPS, MIN_STOPS, parseAmount, parseStepLines, parseStops, type StepKind, STEP_KINDS } from '@/lib/goals';
+import { cleanChapter, kindDefaults, MAX_BULK_STEPS, MAX_STOPS, MIN_STOPS, parseAmount, parseStepLines, parseStops, type StepKind, STEP_KINDS } from '@/lib/goals';
 import { useGoals } from '@/lib/goalsStore';
 
 /** "Ajouter des étapes": folded away until tapped; one step per line, all of the chosen kind. */
-export function AddSteps({ goalId, autoOpen }: { goalId: string; autoOpen: boolean }) {
+export function AddSteps({ goalId, autoOpen, chapters = [] }: { goalId: string; autoOpen: boolean; chapters?: string[] }) {
   const c = usePalette();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [open, setOpen] = useState(autoOpen);
@@ -18,6 +19,7 @@ export function AddSteps({ goalId, autoOpen }: { goalId: string; autoOpen: boole
   const [stops, setStops] = useState(tg.defaultStops.join('\n'));
   const [target, setTarget] = useState('');
   const [unit, setUnit] = useState('');
+  const [chapter, setChapter] = useState('');
   const titles = parseStepLines(text);
   const parsedStops = parseStops(stops);
   const parsedTarget = parseAmount(target);
@@ -38,6 +40,7 @@ export function AddSteps({ goalId, autoOpen }: { goalId: string; autoOpen: boole
         ...fields,
         title,
         kind,
+        chapter: cleanChapter(chapter),
         ...(kind === 'counter' ? { target: Math.max(1, Math.round(parsedTarget!)) } : {}),
         ...(kind === 'number' ? { target: parsedTarget, unit: unit.trim() || undefined } : {}),
       });
@@ -96,6 +99,7 @@ export function AddSteps({ goalId, autoOpen }: { goalId: string; autoOpen: boole
               {kind === 'number' && <Field label={tg.unit} value={unit} onChangeText={setUnit} placeholder="km" />}
             </Row>
           )}
+          <ChapterField value={chapter} onChange={setChapter} existing={chapters} />
           <Button icon="add" label={tgs.add(titles.length)} disabled={!ok} onPress={submit} />
         </View>
       )}

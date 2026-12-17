@@ -28,3 +28,17 @@ describe('sectionOf', () => {
     expect(isModalPath('/settings')).toBe(false);
   });
 });
+
+describe('sectionOf with a chosen bar', () => {
+  const bar = ['/', '/stock', '/objectives', '/groceries'] as const;
+  it('sends goals and lists to their own tab when pinned', () => {
+    expect(sectionOf('/goals/a', '/', bar)).toBe('/objectives');
+    expect(sectionOf('/lists/a', '/', bar)).toBe('/groceries');
+    expect(sectionOf('/thread/goal%3Aa', '/', bar)).toBe('/objectives');
+  });
+  it('falls back to Plan, then to the last tab', () => {
+    expect(sectionOf('/goals/a', '/stock', ['/', '/stock', '/plan', '/follow'])).toBe('/plan');
+    expect(sectionOf('/meals', '/stock', bar)).toBe('/stock');
+  });
+  it('knows the set-up is a modal', () => expect(isModalPath('/welcome')).toBe(true));
+});

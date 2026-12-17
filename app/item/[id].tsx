@@ -5,10 +5,11 @@ import { BoxRestock } from '@/components/BoxRestock';
 import { DiscussionRow } from '@/components/CircleDiscussion';
 import { cardInfo } from '@/components/ItemCard';
 import { buildDetails, formChangedAt, initDetailsForm, TypeEditor, TypeSummary } from '@/components/ItemDetails';
-import { Button, Card, Eyebrow, Field, Mono, Pill, Ring, Row, Screen, Stepper, Title, usePalette, type IconName, PageHeader } from '@/components/ui';
+import { Button, Card, Eyebrow, Field, Mono, Muted, Pill, Ring, Row, Screen, Stepper, Title, usePalette, type IconName, PageHeader } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
-import { isFr, num as fmtNum, t, tit, tName, tpk, ts } from '@/lib/i18n';
+import { isFr, num as fmtNum, t, tit, tName, tpk, ts, tsv } from '@/lib/i18n';
+import { categoriesOf, cleanCategory, MAX_CATEGORY } from '@/lib/stockView';
 import { boxSuggestion, intakeReminders, nextSite, posologyUsage, resolveItem, sitesFor, typeOf } from '@/lib/itemTypes';
 import { boxWord } from '@/lib/packs';
 import { fill, type Item } from '@/lib/predict';
@@ -26,6 +27,7 @@ export default function ItemScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const item = useStore((s) => s.items.find((i) => i.id === id));
   const allMoves = useStore((s) => s.moves);
+  const allItems = useStore((s) => s.items);
   const moves = useMemo(() => allMoves.filter((m) => m.itemId === id).slice(0, 12), [allMoves, id]);
   const entries = useDiabetes((st) => st.entries);
   const { update, remove, bump, markChanged } = useStore.getState();
@@ -45,6 +47,7 @@ export default function ItemScreen() {
       leadDays: item.leadDays.toString(),
       boxSize: item.box?.size.toString() ?? '',
       boxLabel: item.box?.label ?? '',
+      category: item.category ?? '',
       ...initDetailsForm(item),
     });
     setTimes(item.details?.times ?? []);
@@ -59,6 +62,7 @@ export default function ItemScreen() {
     );
   }
 
+  const categories = categoriesOf(allItems);
   const type = typeOf(item);
   const now = Date.now();
   const resolved = resolveItem(item, entries, now);
@@ -83,6 +87,7 @@ export default function ItemScreen() {
       // Medication use follows the posologie (stored, so sync and push see it too).
       usagePerDay: posology ?? (showPerDay ? num(form.usagePerDay ?? '') : item.usagePerDay),
       changeEveryDays: showChangeEvery ? num(form.changeEveryDays ?? '') : item.changeEveryDays,
+      category: cleanCategory(form.category),
       minQty: Math.max(0, parseInt(form.minQty ?? '', 10) || 0),
       leadDays: Math.max(0, parseInt(form.leadDays ?? '', 10) || 0),
       box: boxSize ? { size: boxSize, label: form.boxLabel?.trim() || undefined } : undefined,
@@ -174,6 +179,19 @@ export default function ItemScreen() {
           <Field label={t.minQty} value={form.minQty} onChangeText={set('minQty')} keyboardType="number-pad" />
           <Field label={t.lead} value={form.leadDays} onChangeText={set('leadDays')} keyboardType="number-pad" />
         </Row>
+        <View style={{ gap: space.sm }}>
+          <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+            <Field label={tsv.category} value={form.category} onChangeText={set('category')} placeholder={tsv.categoryPlaceholder} maxLength={MAX_CATEGORY} />
+          </Row>
+          {categories.length > 0 && (
+            <Row style={{ flexWrap: 'wrap', gap: space.xs }}>
+              {categories.map((name) => (
+                <Button key={name} compact variant={name === (form.category ?? '').trim() ? 'primary' : 'soft'} label={name} accessibilityLabel={`${tsv.category}: ${name}`} onPress={() => set('category')(name === (form.category ?? '').trim() ? '' : name)} />
+              ))}
+            </Row>
+          )}
+          <Muted style={{ fontSize: 13 }}>{tsv.categoryHint}</Muted>
+        </View>
         <View style={{ gap: space.sm }}>
           <Eyebrow>{tpk.packaging}</Eyebrow>
           <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>

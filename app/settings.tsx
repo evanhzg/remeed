@@ -8,11 +8,15 @@ import { CircleCard } from '@/components/CircleCard';
 import { PushCard } from '@/components/PushCard';
 import { WidgetCard } from '@/components/WidgetCard';
 import { SyncCard } from '@/components/SyncCard';
+import { NAV_META } from '@/components/navMeta';
+import { NavPicker, TopicsPicker } from '@/components/NavPicker';
+import { hiddenTabs } from '@/lib/navPrefs';
+import { useNavPrefs } from '@/lib/navPrefsStore';
 import { useSync } from '@/lib/sync';
 import { Body, Button, Card, Eyebrow, Muted, Screen, usePalette, PageHeader, goBack, pressedState } from '@/components/ui';
 import { eraseData, exportData, isIos, pickFile, restoreData } from '@/lib/backup';
 import { LAST_EXPORT_KEY, needsBackup, parseBackup } from '@/lib/backup-format';
-import { isFr, tm, ts, tsync } from '@/lib/i18n';
+import { isFr, tm, ts, tsu, tsync } from '@/lib/i18n';
 import { LANG_KEY, usePrefs, type ThemePref } from '@/lib/prefs';
 import { space } from '@/constants/theme';
 
@@ -31,6 +35,8 @@ export default function Settings() {
   const syncedAs = useSync((st) => (st.status !== 'off' ? st.email : undefined));
   const c = usePalette();
   const { theme, setTheme } = usePrefs();
+  const tabs = useNavPrefs((p) => p.tabs);
+  const topics = useNavPrefs((p) => p.topics);
   const [lastExport, setLastExport] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState('');
 
@@ -77,6 +83,23 @@ export default function Settings() {
   return (
     <Screen>
       <PageHeader back title={ts.title} onClose={() => goBack('/')} />
+
+      <Card style={{ gap: space.md }} testID="nav-settings">
+        <Eyebrow>{tsu.settings}</Eyebrow>
+        <Muted>{tsu.settingsHint}</Muted>
+        <TopicsPicker topics={topics} onChange={(t) => useNavPrefs.getState().setTopics(t)} />
+        <NavPicker tabs={tabs} onChange={(t) => useNavPrefs.getState().setTabs(t)} />
+        {hiddenTabs(tabs).length > 0 && (
+          <View style={{ gap: space.sm }}>
+            <Eyebrow>{tsu.others}</Eyebrow>
+            <Muted>{tsu.othersHint}</Muted>
+            {hiddenTabs(tabs).map((id) => (
+              <Button key={id} variant="soft" icon={NAV_META[id].icon} label={NAV_META[id].label} accessibilityLabel={tsu.open(NAV_META[id].label)} onPress={() => router.push(NAV_META[id].href as Href)} />
+            ))}
+          </View>
+        )}
+        <Button variant="ghost" icon="options-outline" label={tsu.redo} onPress={() => router.push('/welcome' as Href)} />
+      </Card>
 
       <SyncCard />
       <CircleCard />
