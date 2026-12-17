@@ -48,6 +48,7 @@ export default function Due() {
   }
 
   const late = o.day !== dayKey(new Date(now));
+  const hm = new Date(o.at).toTimeString().slice(0, 5);
   const shown = resolve(r, { now: o.at, items, entries, pump });
   const { update } = useReminders.getState();
   const answer = (patch: ReturnType<typeof notThisTime>) => {
@@ -74,7 +75,7 @@ export default function Due() {
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Display style={{ fontSize: 24, lineHeight: 30 }}>{reminderTitle({ ...shown, state: 'done' })}</Display>
-            <Muted>{late ? tin.yesterday(r.time!) : tin.due(r.time!)}</Muted>
+            <Muted>{late ? tin.yesterday(hm) : tin.due(hm)}</Muted>
           </View>
         </Row>
         <Button icon="checkmark" label={r.kind === 'basal' ? tin.logDose : r.kind === 'check' ? tin.logGlucose : t.markDone} onPress={done} />

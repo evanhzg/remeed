@@ -9,6 +9,7 @@ test('a daily reminder and a timed appointment are grouped and can be done', asy
   await page.goto('plan');
   await button(page, 'Ajouter un rappel').tap();
   await field(page, 'Titre').fill('Boire de l’eau');
+  await button(page, 'Répéter').tap();
   await field(page, 'Heure').fill('09:00');
   await button(page, 'Enregistrer').tap();
 
@@ -44,6 +45,7 @@ test('a daily reminder and a timed appointment are grouped and can be done', asy
 const daily = async (page: Page, title: string, time: string, insist: boolean) => {
   await page.goto('reminder');
   await field(page, 'Titre').fill(title);
+  await button(page, 'Répéter').tap();
   await expect(page.getByTestId('insist')).toHaveCount(0); // needs a time
   await field(page, 'Heure').fill(time);
   if (insist) await button(page, "Me relancer tant que ce n'est pas fait").tap();
@@ -89,4 +91,31 @@ test('quiet hours are kept', async ({ page }) => {
   await page.reload();
   await expect(card.getByLabel('De', { exact: true })).toHaveValue('23:00');
   await expect(card.getByLabel('À', { exact: true })).toHaveValue('07:30');
+});
+
+test('a reminder once, at a time typed as digits', async ({ page }) => {
+  await page.goto('reminder');
+  await field(page, 'Titre').fill('Appeler Marc');
+  // Once is the default, on today.
+  await expect(button(page, 'Une fois')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Jour', { exact: true })).toHaveValue('2027-01-12');
+  await page.getByLabel('Jour', { exact: true }).fill('2027-01-13');
+  const time = field(page, 'Heure');
+  await expect(time).toHaveAttribute('inputmode', 'numeric');
+  await time.pressSequentially('930');
+  await expect(time).toHaveValue('09:30');
+  await button(page, "Me relancer tant que ce n'est pas fait").tap();
+  await button(page, 'Enregistrer').tap();
+
+  await page.goto('plan');
+  await expect(row(page, 'Appeler Marc')).toContainText('Demain 09:30');
+  await expect(row(page, 'Appeler Marc')).not.toContainText('tous les jours');
+  // The day after, it is late until marked done.
+  await page.clock.runFor(2 * 86_400_000);
+  await page.reload();
+  await expect(page.getByText(/01\s+En retard/)).toBeVisible();
+  await row(page, 'Appeler Marc').getByRole('button', { name: 'Fait' }).tap();
+  await expect(page.getByText(/01\s+En retard/)).toHaveCount(0);
+  await expect(page.getByText(/\d+\s+Passés/)).toBeVisible();
+  await expect(page.getByText('Désactivés')).toHaveCount(0);
 });

@@ -6,7 +6,7 @@
 import { dayKey } from './diabetes';
 import { type Accent, type Goal, isStepDone, type Step } from './goals';
 import { DAY_MS, type Item, status } from './predict';
-import { addDays, changeDue, cycleDays, hasAt, isRoutine, nextRoutine, type Reminder, resolve, startOfDay } from './reminders';
+import { addDays, changeDue, cycleDays, hasAt, isOnce, isRoutine, nextRoutine, type Reminder, resolve, startOfDay } from './reminders';
 
 export type CalKind = 'reminder' | 'appointment' | 'change' | 'runout' | 'step' | 'chapter' | 'goal';
 
@@ -102,6 +102,10 @@ export function calendar(input: CalInput, from: string, to: string): Map<string,
         put({ ...base, title: shown.title, key: `r:${r.id}:${day}`, day, at, daily: every === 1, ...(done ? { done } : {}) });
         at = nextRoutine(r, startOfDay(at) + DAY_MS);
       }
+    } else if (isOnce(r)) {
+      const shown = resolve(r, ctx);
+      const at = Date.parse(r.at!);
+      put({ ...base, key: `o:${r.id}`, day: dayKey(new Date(at)), at, ...(shown.state === 'done' ? { done: true } : shown.state === 'overdue' ? { late: true } : {}) });
     } else if (hasAt(r)) {
       const shown = resolve(r, ctx);
       const at = Date.parse(r.at!);

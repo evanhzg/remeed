@@ -4,7 +4,7 @@
 
 import type { Entry } from './diabetes';
 import { dayKey } from './diabetes';
-import { CHECK_IN, coveredBy, isRoutine, nextRoutine, type Reminder, startOfDay } from './reminders';
+import { CHECK_IN, coveredBy, isOnce, isRoutine, nextRoutine, type Reminder, startOfDay } from './reminders';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -20,7 +20,7 @@ const LATE = 3 * HOUR;
 const ALERT_LATE = 4 * HOUR;
 
 /** A set time and something to do: only these can insist. The check-in is a personal affair and never reaches anyone. */
-export const canInsist = (r: Pick<Reminder, 'time' | 'kind' | 'at'>) => isRoutine(r);
+export const canInsist = (r: Pick<Reminder, 'time' | 'kind' | 'at'>) => isRoutine(r) || isOnce(r);
 export const canAlert = (r: Pick<Reminder, 'time' | 'kind' | 'at' | 'preset'>) => canInsist(r) && r.preset !== CHECK_IN;
 /** What must be shared with a relative for them to be told of this reminder. */
 export const scopeOf = (r: Pick<Reminder, 'kind'>): 'diabetes' | 'reminders' => (r.kind === 'basal' || r.kind === 'check' ? 'diabetes' : 'reminders');
@@ -33,6 +33,12 @@ export type Occurrence = { at: number; day: string };
  */
 export function waiting(r: Reminder, now: number, entries: Entry[] = []): Occurrence | null {
   if (!r.enabled || !canInsist(r)) return null;
+  if (isOnce(r)) {
+    const at = Date.parse(r.at!);
+    const day = dayKey(new Date(at));
+    if (at > now || (r.lastDone && Date.parse(r.lastDone) >= at - 3_600_000) || skipped(r, day)) return null;
+    return now - Math.max(at, laterUntil(r, day) ?? 0) > ALERT_LATE ? null : { at, day };
+  }
   const today = startOfDay(now);
   const yesterday = new Date(today);
   yesterday.setDate(yesterday.getDate() - 1);

@@ -150,3 +150,19 @@ describe('quiet hours', () => {
     expect(keys({ ...all, entries: [], now: paris('2026-12-16T07:31:00') })).toEqual([`c:${paris('2026-12-15T23:00:00') + 3_600_000}`]);
   });
 });
+
+describe('a reminder once, at a set moment', () => {
+  const call: Reminder = { id: 'call', kind: 'custom', title: 'Appeler Marc', at: new Date(paris('2026-12-15T09:00:00')).toISOString(), enabled: true, insist: true, alert: ['ana'] };
+  it('rings at its time, again until done, and tells the relative', () => {
+    expect(keys({ reminders: [call], now: paris('2026-12-15T08:59:00') })).toEqual([]);
+    expect(plan({ reminders: [call], now: paris('2026-12-15T09:00:30') })).toEqual([{ key: 'call:2026-12-15', title: 'Appeler Marc', body: '09:00', url: '/?due=call&day=2026-12-15', category: 'reminders' }]);
+    expect(keys({ reminders: [call], now: paris('2026-12-15T09:31:00') })).toEqual(['call:2026-12-15:2']);
+    expect(keys({ reminders: [{ ...call, lastDone: new Date(paris('2026-12-15T09:10:00')).toISOString() }], now: paris('2026-12-15T09:31:00') })).toEqual([]);
+    const told = planAlerts({ now: paris('2026-12-15T10:31:00'), tz: 'Europe/Paris', reminders: [call], entries: [] });
+    expect(alertPush(told[0], { id: 'o', name: 'Evan' }, 'fr', false).body).toBe('Appeler Marc, prévu à 09:00. Un message ou un appel ?');
+  });
+  it('not the next day, and never on another day', () => {
+    expect(keys({ reminders: [{ ...call, insist: undefined }], now: paris('2026-12-16T09:00:30') })).toEqual([]);
+    expect(keys({ reminders: [call], now: paris('2026-12-16T09:00:30') })).toEqual([]);
+  });
+});

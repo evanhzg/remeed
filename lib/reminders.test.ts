@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Entry } from './diabetes';
 import { DAY_MS, type Item } from './predict';
-import { addDays, doneOn, fold, icsEscape, needsAttention, nextRoutine, type Reminder, resolve, resolveAll, toIcs } from './reminders';
+import { addDays, doneOn, fold, icsEscape, needsAttention, nextRoutine, type Reminder, resolve, resolveAll, toIcs, typeTime } from './reminders';
 
 const local = (s: string) => new Date(s).getTime(); // 'YYYY-MM-DDTHH:mm' parses as local time
 const NOW = local('2026-12-14T18:00');
@@ -167,5 +167,41 @@ describe('belongsTo', () => {
     expect(belongsTo({ kind: 'custom', preset: 'med:i1:08:00' }, 'i1')).toBe(true);
     expect(belongsTo({ kind: 'custom', preset: 'med:i10:08:00' }, 'i1')).toBe(false);
     expect(belongsTo({ kind: 'basal' }, 'i1')).toBe(false);
+  });
+});
+
+describe('a reminder once, at a set moment', () => {
+  const call: Reminder = { id: 'call', kind: 'custom', title: 'Appeler Marc', at: new Date('2027-01-15T09:00:00').toISOString(), enabled: true };
+  const at = (s: string) => new Date(s).getTime();
+  it('is coming, then late until it is done, never done by itself', () => {
+    expect(resolve(call, { now: at('2027-01-14T10:00:00') }).state).toBe('soon');
+    expect(resolve(call, { now: at('2027-01-15T08:00:00') }).state).toBe('today');
+    expect(resolve(call, { now: at('2027-01-17T08:00:00') }).state).toBe('overdue');
+    expect(resolve({ ...call, lastDone: new Date('2027-01-15T09:20:00').toISOString() }, { now: at('2027-01-17T08:00:00') }).state).toBe('done');
+    expect(resolve({ ...call, lastDone: new Date('2027-01-10T09:20:00').toISOString() }, { now: at('2027-01-17T08:00:00') }).state).toBe('overdue');
+    expect(doneOn(call, at('2027-01-15T09:30:00'))).toEqual({ lastDone: new Date('2027-01-15T09:30:00').toISOString() });
+  });
+  it('an appointment is still over an hour after it began', () => {
+    expect(resolve({ ...call, kind: 'appointment' }, { now: at('2027-01-15T10:30:00') }).state).toBe('done');
+  });
+});
+
+describe('typing a time', () => {
+  const typed = (keys: string) => [...keys].reduce((v, k) => typeTime(v + k, v), '');
+  it('digits only, the colon comes by itself', () => {
+    expect(typed('0930')).toBe('09:30');
+    expect(typed('930')).toBe('09:30');
+    expect(typed('2145')).toBe('21:45');
+    expect(typed('27')).toBe('02:');
+    expect(typed('1')).toBe('1');
+    expect(typed('12')).toBe('12:');
+    expect(typed('1290')).toBe('12:0'); // 9 can't start the minutes
+    expect(typed('12:3a0x')).toBe('12:30');
+    expect(typeTime('21:00')).toBe('21:00');
+    expect(typeTime('9h30')).toBe('09:30');
+  });
+  it('deleting never brings the colon back', () => {
+    expect(typeTime('12', '12:')).toBe('12');
+    expect(typeTime('12:', '12:3')).toBe('12:');
   });
 });

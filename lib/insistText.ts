@@ -3,6 +3,11 @@ import { isFr } from './i18n';
 
 const en = {
   heading: 'Reminder',
+  hhmm: 'HH:MM',
+  once: 'Once',
+  repeat: 'Repeat',
+  onDay: 'Day',
+  onceHint: 'Empty time: the whole day.',
   title: "Don't miss it",
   insist: 'Remind me again until it is done',
   insistHint: '15 min, 30 min, then 1 h after the time.',
@@ -39,6 +44,11 @@ const en = {
 
 const fr: typeof en = {
   heading: 'Rappel',
+  hhmm: 'HH:MM',
+  once: 'Une fois',
+  repeat: 'Répéter',
+  onDay: 'Jour',
+  onceHint: 'Sans heure : toute la journée.',
   title: 'Ne pas le rater',
   insist: "Me relancer tant que ce n'est pas fait",
   insistHint: "15 min, 30 min, puis 1 h après l'heure.",

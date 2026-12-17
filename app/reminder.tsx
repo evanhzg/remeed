@@ -11,7 +11,9 @@ import { dayKey } from '@/lib/diabetes';
 import { intakeUses } from '@/lib/consume';
 import { num as fmtNum, t, tappt, tcs, tName } from '@/lib/i18n';
 import { canAlert } from '@/lib/insist';
-import { addDays, CHECK_IN, DEFAULT_DURATION_MIN, DOCTOLIB_BOOK_URL, DOCTOLIB_URL, hasAt, parseTime, type Reminder } from '@/lib/reminders';
+import { addDays, CHECK_IN, cycleDays, DEFAULT_DURATION_MIN, DOCTOLIB_BOOK_URL, DOCTOLIB_URL, hasAt, isOnce, isRoutine, parseTime, type Reminder } from '@/lib/reminders';
+import { tin } from '@/lib/insistText';
+import { Segments } from '@/components/GoalsBits';
 import { useReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
 import { typeOf } from '@/lib/itemTypes';
@@ -141,11 +143,15 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
   const { add, update, remove } = useReminders.getState();
   const kind = r?.kind ?? 'custom';
   const needsTime = kind === 'basal' || kind === 'check';
+  // Only a reminder of one's own can be once; it starts that way, a dose or a check repeats.
+  const canOnce = kind === 'custom' && r?.preset !== CHECK_IN;
+  const onceAt = r && isOnce(r) ? new Date(r.at!) : null;
   const [start] = useState(() => ({
     title: r?.title ?? '',
-    time: r?.time ?? '',
+    repeat: !canOnce || (!!r && !onceAt && (isRoutine(r) || cycleDays(r) > 0)),
+    time: onceAt ? onceAt.toTimeString().slice(0, 5) : (r?.time ?? ''),
     every: r?.everyDays ? String(r.everyDays) : '',
-    next: r?.nextDue ?? (r ? '' : (day ?? dayKey(new Date()))),
+    next: onceAt ? dayKey(onceAt) : (r?.nextDue ?? (r ? '' : (day ?? dayKey(new Date())))),
     done: r?.lastDone && !r.time ? dayKey(r.lastDone) : '',
     stock: r?.kind === 'change' ? '' : (r?.itemId ?? ''),
     uses: r?.uses ? String(r.uses) : '',
@@ -154,6 +160,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
   }));
   const items = useStore((s) => s.items);
   const [title, setTitle] = useState(start.title);
+  const [repeat, setRepeat] = useState(start.repeat);
   const [time, setTime] = useState(start.time);
   const [every, setEvery] = useState(start.every);
   const [next, setNext] = useState(start.next);
@@ -163,7 +170,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
   const [uses, setUses] = useState(start.uses);
   const [insist, setInsist] = useState(start.insist);
   const [alert, setAlert] = useState(start.alert);
-  const dirty = useDirty(start, { title, time, every, next, done, stock, uses, insist, alert });
+  const dirty = useDirty(start, { title, repeat, time, every, next, done, stock, uses, insist, alert });
   const { leave, dialog } = useLeaveGuard(dirty);
   const linked = items.find((i) => i.id === stock);
   const usesN = parseFloat(uses.replace(',', '.'));
@@ -178,7 +185,9 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
 
   const everyDays = Math.round(parseFloat(every.replace(',', '.'))) || undefined;
   const timed = parseTime(time) !== null;
-  const timeOk = time.trim() === '' ? !needsTime : timed;
+  const timeOk = (time.trim() === '' ? !needsTime : timed) && (repeat || isDay(next));
+  const [h, m] = parseTime(time) ?? [0, 0];
+  const at = !repeat && timed && isDay(next) ? new Date(`${next}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`).toISOString() : undefined;
 
   // "Done on" sets the next date from the cycle; the next date stays editable.
   const onDone = (day: string) => {
@@ -188,12 +197,16 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
 
   const save = () => {
     if (!timeOk || (!title.trim() && kind !== 'change')) return;
-    const patch: Partial<Reminder> = {
-      title: title.trim(),
-      time: timed ? time.trim().replace('h', ':').padStart(5, '0') : undefined,
-      everyDays: timed ? (everyDays ?? 1) : everyDays,
-      nextDue: isDay(next) ? next : timed ? undefined : r?.nextDue,
-    };
+    const patch: Partial<Reminder> = repeat
+      ? {
+          title: title.trim(),
+          at: undefined,
+          time: timed ? time.trim().replace('h', ':').padStart(5, '0') : undefined,
+          everyDays: timed ? (everyDays ?? 1) : everyDays,
+          nextDue: isDay(next) ? next : timed ? undefined : r?.nextDue,
+        }
+      : // Once: on a day, at a time or for the whole day. Moved to another moment, it is due again.
+        { title: title.trim(), at, time: undefined, everyDays: undefined, nextDue: next, ...(at !== r?.at || next !== r?.nextDue ? { enabled: true, later: undefined } : {}) };
     const insists = timed && insist && kind !== 'change';
     patch.insist = insists || undefined;
     patch.alert = insists && alert.length ? alert : undefined;
@@ -212,28 +225,36 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
       <PageHeader title={r ? t.editReminder : t.addReminder} onClose={() => leave(close)} />
 
       <Field label={t.reminderTitle} value={title} onChangeText={setTitle} autoFocus={!r} onSubmitEditing={save} />
-      <Row style={{ flexWrap: 'wrap', gap: space.md }}>
-        <Field
-          label={t.timeLabel}
-          value={time}
-          onChangeText={setTime}
-          placeholder={needsTime ? '21:00' : '—'}
-          keyboardType="numbers-and-punctuation"
-          onSubmitEditing={save}
-        />
-        <Field label={t.everyDaysLabel} value={every} onChangeText={setEvery} inputMode="numeric" placeholder={timed ? '1' : '—'} onSubmitEditing={save} />
-      </Row>
-      {!needsTime && <Muted style={{ fontSize: 13 }}>{t.timeHint}</Muted>}
+      {canOnce && (
+        <Segments options={[{ key: 'once', label: tin.once }, { key: 'repeat', label: tin.repeat }]} value={repeat ? 'repeat' : 'once'} onChange={(k) => setRepeat(k === 'repeat')} />
+      )}
+      {!repeat ? (
+        <>
+          <Row style={{ flexWrap: 'wrap', gap: space.md }}>
+            <DateField label={tin.onDay} value={next} onChange={setNext} />
+            <TimeField label={t.timeLabel} value={time} onChange={setTime} onSubmitEditing={save} />
+          </Row>
+          <Muted style={{ fontSize: 13 }}>{tin.onceHint}</Muted>
+        </>
+      ) : (
+        <>
+          <Row style={{ flexWrap: 'wrap', gap: space.md }}>
+            <TimeField label={t.timeLabel} value={time} onChange={setTime} onSubmitEditing={save} />
+            <Field label={t.everyDaysLabel} value={every} onChangeText={(v) => setEvery(v.replace(/\D/g, ''))} inputMode="numeric" keyboardType="number-pad" placeholder={timed ? '1' : '—'} onSubmitEditing={save} />
+          </Row>
+          {!needsTime && <Muted style={{ fontSize: 13 }}>{t.timeHint}</Muted>}
+        </>
+      )}
 
-      {!timed && (
+      {repeat && !timed && (
         <Row style={{ flexWrap: 'wrap', gap: space.md }}>
           {everyDays ? <DateField label={t.doneOn} value={done} onChange={onDone} /> : null}
           <DateField label={t.nextDueLabel} value={next} onChange={setNext} />
         </Row>
       )}
-      {timed && <DateField label={t.nextDueLabel} value={next} onChange={setNext} />}
+      {repeat && timed && <DateField label={t.nextDueLabel} value={next} onChange={setNext} />}
       {timed && kind !== 'change' && r?.preset !== CHECK_IN && (
-        <InsistFields kind={kind} canTell={canAlert({ kind, time, preset: r?.preset })} insist={insist} onInsist={setInsist} alert={alert} onAlert={setAlert} />
+        <InsistFields kind={kind} canTell={canAlert({ kind, time: repeat ? time : undefined, at, preset: r?.preset })} insist={insist} onInsist={setInsist} alert={alert} onAlert={setAlert} />
       )}
 
       {kind === 'custom' && items.length > 0 && (
