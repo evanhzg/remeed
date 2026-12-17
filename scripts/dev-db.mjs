@@ -1,44 +1,62 @@
-// The database of https://dev.remeed.fr: a Supabase project of its own, for test accounts and test data.
-//   npm run dev:db -- setup         once: settings, secrets, then migrate and functions; writes .env.dev.local
+// The database of https://dev.remeed.fr: the small Supabase of deploy/dev-db, for test accounts and test data.
 //   npm run dev:db -- migrate       runs the migrations it doesn't have yet
 //   npm run dev:db -- functions     puts supabase/functions on it
 //   npm run dev:db -- copy EMAIL    replaces that account on dev with its current state on remeed.fr
-// SUPABASE_DEV_TOKEN: a Supabase token that reaches the dev project (and production, for copy).
-// DEV_REF: the dev project, for setup; afterwards it is read from .env.dev.local.
+// Reads ~/.config/remeed/dev.env (written once by deploy/setup-dev.sh's "db" step, see docs/DEPLOY.md) and
+// goes through the deploy user's SSH tunnel. "copy" also needs SUPABASE_ACCESS_TOKEN, to read production.
 // Production is only ever read, and only by "copy". No personal data is printed.
-import { execFileSync } from 'node:child_process';
-import { createECDH, randomBytes } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
-const ENV = '.env.dev.local';
-const REF = /https:\/\/([a-z0-9]+)\.supabase\.co/;
-const PROD = readFileSync('lib/supabase.ts', 'utf8').match(REF)[1];
-const DEV = process.env.DEV_REF || (existsSync(ENV) ? readFileSync(ENV, 'utf8').match(REF)?.[1] : '');
-const TOKEN = process.env.SUPABASE_DEV_TOKEN;
 const fail = (why) => {
   console.error(why);
   process.exit(1);
 };
-if (!TOKEN) fail('SUPABASE_DEV_TOKEN is missing.');
-if (!/^[a-z0-9]{15,30}$/.test(DEV ?? '')) fail(`No dev project: set DEV_REF, or run setup to write ${ENV}.`);
-if (DEV === PROD) fail('That is the production project.');
+const ENV = process.env.REMEED_DEV_ENV || join(homedir(), '.config/remeed/dev.env');
+if (!existsSync(ENV)) fail(`${ENV} is missing: see docs/DEPLOY.md.`);
+const env = Object.fromEntries(readFileSync(ENV, 'utf8').split('\n').filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+// LOCAL=folder: a trial on this computer (docker compose in that folder), without SSH.
+const LOCAL = process.env.DEV_DB_LOCAL;
+const KEY = process.env.PREVIEW_KEY || join(homedir(), '.ssh/remeed_deploy');
+const HOST = process.env.PREVIEW_HOST || 'deploy@213.130.147.107';
+const SSH = ['-i', KEY, '-o', 'StrictHostKeyChecking=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20'];
+const FUNCTIONS = '/srv/remeed-dev/functions/';
 
-async function api(path, method = 'GET', body) {
-  const form = body instanceof FormData;
-  const r = await fetch(`https://api.supabase.com/v1/projects/${path}`, {
-    method,
-    headers: { Authorization: `Bearer ${TOKEN}`, ...(form ? {} : { 'Content-Type': 'application/json' }) },
-    body: form ? body : body && JSON.stringify(body),
-  });
-  const text = await r.text();
-  // The message only: an answer of the database may quote a row.
-  if (!r.ok) throw new Error(`${method} ${path.replace(/^[a-z0-9]+/, 'project')}: ${r.status} ${path.includes('/database/') && path.startsWith(PROD) ? '' : (JSON.parse(text || '{}').message ?? '').split('\n')[0]}`);
-  return text ? JSON.parse(text) : null;
+const open = (port) => new Promise((ok) => {
+  const s = connect(port, '127.0.0.1', () => (s.destroy(), ok(true)));
+  s.on('error', () => ok(false));
+});
+
+let port = 54322;
+let tunnel;
+async function reach() {
+  if (LOCAL) return;
+  port = 54300 + Math.floor(Math.random() * 90) + 100;
+  tunnel = spawn('ssh', [...SSH, '-o', 'ExitOnForwardFailure=yes', '-N', '-L', `127.0.0.1:${port}:127.0.0.1:54322`, HOST], { stdio: ['ignore', 'ignore', 'inherit'] });
+  process.on('exit', () => tunnel.kill());
+  for (let i = 0; i < 60; i++) {
+    if (await open(port)) return;
+    if (tunnel.exitCode !== null) break;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  fail('The server did not open the tunnel.');
 }
-const sql = (query) => api(`${DEV}/database/query`, 'POST', { query });
-const readProd = (query) => api(`${PROD}/database/query/read-only`, 'POST', { query });
+
+/** Runs SQL on dev. Nothing of it reaches the command line or the screen; answers are JSON rows. */
+function sql(query, rows = false) {
+  const text = rows ? `select coalesce(jsonb_agg(q), '[]') from (${query}) q` : query;
+  const r = spawnSync('psql', ['-h', '127.0.0.1', '-p', String(port), '-U', 'postgres', '-d', 'postgres', '-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=terse', '-v', 'SHOW_CONTEXT=never'], {
+    input: text, encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, PGPASSWORD: env.DEV_DB_PASSWORD },
+  });
+  if (r.status !== 0) throw new Error((r.stderr || String(r.error ?? 'psql failed')).split('\n')[0].slice(0, 300));
+  return rows ? JSON.parse(r.stdout) : undefined;
+}
 
 /** A value as an SQL text literal, whatever it contains. */
 const lit = (v) => {
@@ -46,63 +64,48 @@ const lit = (v) => {
   return `${tag}${typeof v === 'string' ? v : JSON.stringify(v)}${tag}`;
 };
 
-async function migrate() {
-  await sql('create schema if not exists dev_ops; revoke all on schema dev_ops from public; create table if not exists dev_ops.applied (name text primary key, at timestamptz not null default now())');
-  const done = new Set((await sql('select name from dev_ops.applied')).map((r) => r.name));
+function migrate() {
+  sql(`set client_min_messages = warning;
+    create schema if not exists dev_ops; revoke all on schema dev_ops from public;
+    create table if not exists dev_ops.applied (name text primary key, at timestamptz not null default now());
+    create extension if not exists pg_cron; create extension if not exists pg_net with schema extensions;
+    delete from vault.secrets where name = 'push_cron_secret';`);
+  sql(`do $do$ begin perform vault.create_secret(${lit(env.DEV_CRON_SECRET)}, 'push_cron_secret'); end $do$;`);
+  const done = new Set(sql('select name from dev_ops.applied', true).map((r) => r.name));
   for (const f of readdirSync('supabase/migrations').filter((n) => n.endsWith('.sql')).sort()) {
     if (done.has(f)) continue;
-    const text = readFileSync(`supabase/migrations/${f}`, 'utf8').replaceAll('<project-ref>', DEV);
-    await sql(`begin;\n${text}\n;insert into dev_ops.applied (name) values (${lit(f)});\ncommit;`);
+    // Its own functions, from inside: never the real ones.
+    const text = readFileSync(`supabase/migrations/${f}`, 'utf8').replaceAll('https://<project-ref>.supabase.co', 'http://gateway:8000');
+    if (text.split('\n').some((l) => l.includes('<project-ref>') && !l.trim().startsWith('--'))) fail(`${f} names the project in a way this script doesn't know.`);
+    sql(`begin;\n${text}\n;insert into dev_ops.applied (name) values (${lit(f)});\nnotify pgrst, 'reload schema';\ncommit;`);
     console.log('migrated', f);
   }
 }
 
-async function functions() {
+function functions() {
   execFileSync('sh', ['scripts/build-functions.sh']);
-  for (const slug of readdirSync('supabase/functions')) {
-    const dir = `supabase/functions/${slug}`;
-    if (!existsSync(`${dir}/index.ts`)) continue;
-    const form = new FormData();
-    form.append('metadata', JSON.stringify({ entrypoint_path: 'index.ts', name: slug, verify_jwt: false }));
-    const shared = existsSync(`${dir}/_shared`) ? readdirSync(`${dir}/_shared`).map((f) => `_shared/${f}`) : [];
-    for (const f of ['index.ts', ...shared]) form.append('file', new Blob([readFileSync(`${dir}/${f}`)], { type: 'application/typescript' }), f);
-    await api(`${DEV}/functions/deploy?slug=${slug}`, 'POST', form);
-    console.log('deployed', slug);
+  const out = mkdtempSync(join(tmpdir(), 'remeed-fn-'));
+  try {
+    execFileSync('cp', ['-r', 'supabase/functions/.', out]);
+    writeFileSync(join(out, 'version'), randomBytes(8).toString('hex'));
+    // --chmod: the temporary folder is closed to others, the server's reader isn't its owner.
+    const args = ['-rlt', '--delete', '--chmod=D755,F644'];
+    if (LOCAL) execFileSync('rsync', [...args, `${out}/`, `${LOCAL}/functions/`]);
+    else execFileSync('rsync', [...args, '-e', ['ssh', ...SSH].join(' '), `${out}/`, `${HOST}:${FUNCTIONS}`]);
+  } finally {
+    rmSync(out, { recursive: true });
   }
+  console.log('functions are up');
 }
 
-async function setup() {
-  // Sign-up is open here: that is what the dev address is for. Production is by invitation.
-  await api(`${DEV}/config/auth`, 'PATCH', {
-    site_url: 'https://dev.remeed.fr/', uri_allow_list: 'https://dev.remeed.fr/**,http://localhost:8081/**',
-    disable_signup: false, mailer_autoconfirm: true, password_min_length: 10,
+async function readProd(query) {
+  const ref = readFileSync('lib/supabase.ts', 'utf8').match(/https:\/\/([a-z0-9]+)\.supabase\.co/)[1];
+  const r = await fetch(`https://api.supabase.com/v1/projects/${ref}/database/query/read-only`, {
+    method: 'POST', headers: { Authorization: `Bearer ${process.env.SUPABASE_ACCESS_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ query }),
   });
-  await sql("create extension if not exists pg_cron; create extension if not exists pg_net with schema extensions; select 1");
-  const keys = await api(`${DEV}/api-keys?reveal=true`);
-  const key = keys.find((k) => k.type === 'publishable')?.api_key ?? keys.find((k) => k.name === 'anon')?.api_key;
-  if (!key) fail('The dev project has no public key.');
-  // Its own secrets. Run again, setup keeps them: phones are subscribed with this key.
-  const has = new Set((await api(`${DEV}/secrets`)).map((s) => s.name));
-  let vapid = existsSync(ENV) ? readFileSync(ENV, 'utf8').match(/^EXPO_PUBLIC_VAPID_KEY=(.+)$/m)?.[1] : '';
-  if (!vapid || !has.has('VAPID_PRIVATE_KEY')) {
-    const pair = createECDH('prime256v1');
-    pair.generateKeys();
-    vapid = pair.getPublicKey('base64url');
-    const cron = randomBytes(32).toString('hex');
-    await api(`${DEV}/secrets`, 'POST', [
-      { name: 'VAPID_PUBLIC_KEY', value: vapid },
-      // Padded: the number may start with zeros.
-      { name: 'VAPID_PRIVATE_KEY', value: Buffer.concat([Buffer.alloc(32), pair.getPrivateKey()]).subarray(-32).toString('base64url') },
-      { name: 'VAPID_SUBJECT', value: 'mailto:contact@remeed.fr' },
-      { name: 'PUSH_CRON_SECRET', value: cron },
-      { name: 'SENSOR_KEY', value: randomBytes(32).toString('base64') },
-    ]);
-    await sql(`delete from vault.secrets where name = 'push_cron_secret'; select 1 from vault.create_secret(${lit(cron)}, 'push_cron_secret')`);
-  }
-  writeFileSync(ENV, `EXPO_PUBLIC_SUPABASE_URL=https://${DEV}.supabase.co\nEXPO_PUBLIC_SUPABASE_KEY=${key}\nEXPO_PUBLIC_VAPID_KEY=${vapid}\n`);
-  await migrate();
-  await functions();
-  console.log(`Ready. ${ENV} is written; its three values go to the repository's secrets (docs/DEPLOY.md).`);
+  // The number only: the message may quote a row.
+  if (!r.ok) throw new Error(`reading production: ${r.status}`);
+  return r.json();
 }
 
 /**
@@ -113,6 +116,7 @@ async function setup() {
  */
 async function copy(email) {
   if (!email?.includes('@')) fail('Which account? npm run dev:db -- copy EMAIL');
+  if (!process.env.SUPABASE_ACCESS_TOKEN) fail('SUPABASE_ACCESS_TOKEN is missing.');
   const q = lit(email.trim().toLowerCase());
   const id = `(select id from auth.users where lower(email) = ${q})`;
   const own = {
@@ -134,19 +138,25 @@ async function copy(email) {
   for (const [table, rows] of Object.entries(got)) {
     if (!rows.length) continue;
     const [schema, name] = table.split('.');
-    const cols = (await sql(`select column_name c from information_schema.columns where table_schema = '${schema}' and table_name = '${name}' and is_generated = 'NEVER'`)).map((r) => r.c).filter((c) => c in rows[0]);
+    const cols = sql(`select column_name c from information_schema.columns where table_schema = '${schema}' and table_name = '${name}' and is_generated = 'NEVER'`, true).map((r) => r.c).filter((c) => c in rows[0]);
     const list = cols.map((c) => `"${c}"`).join(', ');
     run += `insert into ${table} (${list}) select ${list} from jsonb_populate_recordset(null::${table}, ${lit(rows)}::jsonb);\n`;
   }
-  await sql(`${run}alter table public.messages enable trigger user;\ncommit;`);
+  sql(`${run}alter table public.messages enable trigger user;\ncommit;`);
   for (const [table, rows] of Object.entries(got)) {
-    const [{ n }] = await sql(`select count(*)::int n from ${table} t where ${own[table]}`);
+    const [{ n }] = sql(`select count(*)::int n from ${table} t where ${own[table]}`, true);
     console.log(table, `${n}/${rows.length}`);
     if (n !== rows.length) process.exitCode = 1;
   }
 }
 
 const [what, arg] = process.argv.slice(2);
-const job = { setup, migrate, functions, copy: () => copy(arg) }[what];
-if (!job) fail('setup, migrate, functions or copy EMAIL');
-await job().catch((e) => fail(e.message));
+const job = { migrate, functions, copy: () => copy(arg) }[what];
+if (!job) fail('migrate, functions or copy EMAIL');
+try {
+  if (what !== 'functions') await reach();
+  await job();
+} catch (e) {
+  fail(e.message);
+}
+process.exit();

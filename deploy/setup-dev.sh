@@ -3,12 +3,15 @@
 #   sh setup-dev.sh prepare     folders and port 80
 #   sh setup-dev.sh key         reads the password's fingerprint on standard input (64 hex characters)
 #   sh setup-dev.sh https       certificate, then the full config (DNS and key first)
+#   sh setup-dev.sh db          its database (needs the folder dev-db too); run again after changing dev-db
+#   sh setup-dev.sh db-keys     prints what ~/.config/remeed/dev.env holds: send it to that file, not to the screen
 # Only files of dev.remeed.fr are written. The config is tested first, and undone when nginx refuses it.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 site=/etc/nginx/sites-available/dev.remeed.fr
 link=/etc/nginx/sites-enabled/dev.remeed.fr
 key=/etc/nginx/remeed-dev.key
+home=/srv/remeed-dev
 
 nginx -t 2>/dev/null || { echo "nginx's config is already broken: nothing done"; exit 1; }
 before=$(mktemp)
@@ -48,5 +51,22 @@ case "${1:-}" in
     install -m 644 "$here/nginx-dev.conf" "$site"
     apply
     ;;
-  *) echo "usage: $0 prepare|key|https"; exit 2 ;;
+  db)
+    room=$(awk '/MemAvailable/ { print int($2 / 1024) }' /proc/meminfo)
+    [ "$room" -ge 1100 ] || docker compose -p remeed-dev ps -q 2>/dev/null | grep -q . || { echo "only $room MB of memory left on this server: nothing done"; exit 1; }
+    install -d -m 755 $home $home/main $home/init
+    install -d -o deploy -g deploy -m 755 $home/functions
+    install -m 644 "$here/dev-db/compose.yml" "$here/dev-db/gateway.conf" $home/
+    install -m 644 "$here"/dev-db/main/*.ts $home/main/
+    install -m 644 "$here"/dev-db/init/*.sql $home/init/
+    # Once: new keys would shut every account and phone out.
+    [ -s $home/.env ] || (umask 077; node "$here/dev-db/secrets.mjs" > $home/.env)
+    cd $home && docker compose up -d --quiet-pull && docker compose ps --format '{{.Service}} {{.Status}}'
+    ;;
+  db-keys)
+    . $home/.env
+    printf 'EXPO_PUBLIC_SUPABASE_URL=https://dev.remeed.fr\nEXPO_PUBLIC_SUPABASE_KEY=%s\nEXPO_PUBLIC_VAPID_KEY=%s\nDEV_DB_PASSWORD=%s\nDEV_CRON_SECRET=%s\n' \
+      "$ANON_KEY" "$VAPID_PUBLIC_KEY" "$POSTGRES_PASSWORD" "$PUSH_CRON_SECRET"
+    ;;
+  *) echo "usage: $0 prepare|key|https|db|db-keys"; exit 2 ;;
 esac

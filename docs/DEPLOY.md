@@ -57,14 +57,17 @@ Quicker still, from a computer holding the deploy key: `npm run preview` builds 
 
 ### Its database
 
-dev.remeed.fr has its own Supabase project, so test accounts and test data never touch the real ones. Sign-up is open there. Scripts that change it need a Supabase token that reaches both projects, in `SUPABASE_DEV_TOKEN`:
+dev.remeed.fr has a database of its own, so test accounts and test data never touch the real ones: the parts of Supabase that remeed uses, on the same server (`deploy/dev-db`, in `/srv/remeed-dev`, about 700 MB of memory, each part limited). It answers at dev.remeed.fr itself, so nothing of it is reachable without the password, except the widget's function, which checks its own key. Sign-up is open there.
+
+From a computer with the deploy key and `~/.config/remeed/dev.env`:
 
 - `npm run dev:db -- migrate` runs the migrations it doesn't have yet. **Do this before production**: it is where a migration is tried.
 - `npm run dev:db -- functions` puts the functions on it.
-- `npm run dev:db -- copy EMAIL` replaces an account on dev with its current state on remeed.fr (same password). What was changed in it on dev is lost. CareLink and sensor links, notification addresses, the widget and the circle's other people are left out: connect or turn on again what you want to test.
-- `DEV_REF=<ref> npm run dev:db -- setup` prepares a new, empty project and writes `.env.dev.local` (not in git). Then put its three values in the repository's secrets, for the pushes: `DEV_SUPABASE_URL`, `DEV_SUPABASE_KEY`, `DEV_VAPID_KEY`.
+- `npm run dev:db -- copy EMAIL` replaces an account on dev with its current state on remeed.fr (same password); needs `SUPABASE_ACCESS_TOKEN`. What was changed in it on dev is lost. CareLink and sensor links, notification addresses, the widget and the circle's other people are left out: connect or turn on again what you want to test.
 
-Payments are not set up there (no `STRIPE_*` secrets).
+To set it up: as root, `setup-dev.sh db` with the folder `deploy/dev-db` next to it, then `setup-dev.sh db-keys` sent straight to `~/.config/remeed/dev.env` (mode 600). The three `EXPO_PUBLIC_` values also go to the repository's secrets: `DEV_SUPABASE_URL`, `DEV_SUPABASE_KEY`, `DEV_VAPID_KEY`. Then `https` (nginx), `migrate` and `functions`.
+
+Not there: payments (no `STRIPE_*` keys), backups, Supabase's dashboard.
 
 ### Its lock and its server
 
