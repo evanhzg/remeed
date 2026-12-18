@@ -2,9 +2,10 @@ import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { DiscussionRow } from '@/components/CircleDiscussion';
 import { Chip } from '@/components/diabetes';
-import { DateField, openUrl, TimeField } from '@/components/Reminders';
+import { DateField, openUrl, reminderIcon, TimeField } from '@/components/Reminders';
 import { View } from 'react-native';
 import { InsistFields } from '@/components/InsistFields';
+import { IconField } from '@/components/ItemIcon';
 import { Button, Eyebrow, Field, Muted, PageHeader, Row, SaveBar, Screen, useDirty, useLeaveGuard } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { dayKey } from '@/lib/diabetes';
@@ -50,7 +51,9 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
     notes: r?.notes ?? '',
     link: r?.link ?? '',
     weeks: r?.everyWeeks ? String(r.everyWeeks) : r?.everyDays ? String(Math.max(1, Math.round(r.everyDays / 7))) : '',
+    icon: r?.icon,
   }));
+  const [icon, setIcon] = useState(start.icon);
   const [title, setTitle] = useState(start.title);
   const [who, setWho] = useState(start.who);
   const [day, setDay] = useState(start.day);
@@ -61,7 +64,7 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
   const [link, setLink] = useState(start.link);
   const [weeks, setWeeks] = useState(start.weeks);
   const [armed, setArmed] = useState(false);
-  const dirty = useDirty(start, { title, who, day, time, duration, place, notes, link, weeks });
+  const dirty = useDirty(start, { title, who, day, time, duration, place, notes, link, weeks, icon });
   const { leave, dialog } = useLeaveGuard(dirty);
 
   const timed = isDay(day) && parseTime(time) !== null;
@@ -80,6 +83,7 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
       link: link.trim() || undefined,
       durationMin: toInt(duration),
       everyWeeks: toInt(weeks),
+      icon,
       at,
       nextDue: isDay(day) ? day : undefined,
     };
@@ -98,6 +102,7 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
           <Chip key={k} label={k} on={title.trim() === k} onPress={() => setTitle(k)} />
         ))}
       </Row>
+      <IconField value={icon} auto={reminderIcon({ kind: 'appointment' })} onChange={setIcon} />
       <Field label={tappt.practitioner} value={who} onChangeText={setWho} placeholder={tappt.practitionerPh} />
 
       <Row style={{ flexWrap: 'wrap', gap: space.md }}>
@@ -157,7 +162,9 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
     uses: r?.uses ? String(r.uses) : '',
     insist: !!r?.insist,
     alert: r?.alert ?? [],
+    icon: r?.icon,
   }));
+  const [icon, setIcon] = useState(start.icon);
   const items = useStore((s) => s.items);
   const [title, setTitle] = useState(start.title);
   const [repeat, setRepeat] = useState(start.repeat);
@@ -170,7 +177,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
   const [uses, setUses] = useState(start.uses);
   const [insist, setInsist] = useState(start.insist);
   const [alert, setAlert] = useState(start.alert);
-  const dirty = useDirty(start, { title, repeat, time, every, next, done, stock, uses, insist, alert });
+  const dirty = useDirty(start, { title, repeat, time, every, next, done, stock, uses, insist, alert, icon });
   const { leave, dialog } = useLeaveGuard(dirty);
   const linked = items.find((i) => i.id === stock);
   const usesN = parseFloat(uses.replace(',', '.'));
@@ -208,6 +215,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
       : // Once: on a day, at a time or for the whole day. Moved to another moment, it is due again.
         { title: title.trim(), at, time: undefined, everyDays: undefined, nextDue: next, ...(at !== r?.at || next !== r?.nextDue ? { enabled: true, later: undefined } : {}) };
     const insists = timed && insist && kind !== 'change';
+    patch.icon = icon;
     patch.insist = insists || undefined;
     patch.alert = insists && alert.length ? alert : undefined;
     if (isDay(done)) patch.lastDone = new Date(`${done}T12:00:00`).toISOString();
@@ -225,6 +233,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
       <PageHeader title={r ? t.editReminder : t.addReminder} onClose={() => leave(close)} />
 
       <Field label={t.reminderTitle} value={title} onChangeText={setTitle} autoFocus={!r} onSubmitEditing={save} />
+      <IconField value={icon} auto={reminderIcon({ kind, itemId: r?.itemId })} onChange={setIcon} />
       {canOnce && (
         <Segments options={[{ key: 'once', label: tin.once }, { key: 'repeat', label: tin.repeat }]} value={repeat ? 'repeat' : 'once'} onChange={(k) => setRepeat(k === 'repeat')} />
       )}

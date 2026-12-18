@@ -37,6 +37,11 @@ export type ListItem = {
   qty?: number;
   unit?: string;
   note?: string;
+  /** Its own drawn icon (lib/icons); none = the one its name gives. */
+  icon?: string;
+  /** Which one exactly: "Fleur du Pays", "paquet de 40 g". */
+  brand?: string;
+  variant?: string;
   done: boolean;
   doneAt?: number;
   /** Already owned at home: no need to buy it. */

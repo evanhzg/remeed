@@ -4,10 +4,13 @@ import { View } from 'react-native';
 import { BoxRestock } from '@/components/BoxRestock';
 import { Prop3D } from '@/components/Prop3D';
 import { DiscussionRow } from '@/components/CircleDiscussion';
+import { defaultIcon } from '@/lib/icons';
+import { tic } from '@/lib/iconsText';
 import { tscan } from '@/lib/scanText';
 import { cardInfo } from '@/components/ItemCard';
 import { buildDetails, formChangedAt, initDetailsForm, TypeEditor, TypeSummary } from '@/components/ItemDetails';
-import { Button, Card, Eyebrow, Field, Mono, Muted, Pill, Ring, Row, Screen, SaveBar, Stepper, Title, useDirty, useLeaveGuard, usePalette, type IconName, PageHeader } from '@/components/ui';
+import { IconField } from '@/components/ItemIcon';
+import { Button, Card, Eyebrow, Field, Mono, Muted, Pill, Ring, Row, Screen, SaveBar, Stepper, Title, useDirty, useLeaveGuard, usePalette, PageHeader } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { intakeUses, moveSource, staleIntakeDays, todaysIntakes } from '@/lib/consume';
@@ -22,7 +25,7 @@ import { boxWord } from '@/lib/packs';
 import { fill, type Item } from '@/lib/predict';
 import { belongsTo } from '@/lib/reminders';
 import { useReminders } from '@/lib/remindersStore';
-import { useStore } from '@/lib/store';
+import { TEMPLATES, useStore } from '@/lib/store';
 
 const num = (s: string) => {
   const n = parseFloat(s.replace(',', '.'));
@@ -61,6 +64,9 @@ export default function ItemScreen() {
       boxSize: item.box?.size.toString() ?? '',
       boxLabel: item.box?.label ?? '',
       category: item.category ?? '',
+      brand: item.brand ?? '',
+      variant: item.variant ?? '',
+      icon: item.icon,
       ...initDetailsForm(item),
     };
     setForm(loaded);
@@ -93,6 +99,8 @@ export default function ItemScreen() {
   const showChangeEvery = timed || type === 'other' || !!item.changeEveryDays;
   const showPerDay = !timed && !(type === 'medication' && derivedUsage);
   const suggested = boxSuggestion(item);
+  // Without one of its own: the one its name gives, else its kind's.
+  const autoIcon = defaultIcon(form.name ?? item.name) ?? TEMPLATES.find((x) => x.type === type)?.icon ?? 'cube-outline';
   const set = (k: string) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
   const save = () => {
     const details = buildDetails(type, item.details, form, times);
@@ -111,6 +119,9 @@ export default function ItemScreen() {
       minQty: Math.max(0, parseInt(form.minQty ?? '', 10) || 0),
       leadDays: Math.max(0, parseInt(form.leadDays ?? '', 10) || 0),
       box: boxSize ? { size: boxSize, label: form.boxLabel?.trim() || undefined } : undefined,
+      brand: form.brand?.trim() || undefined,
+      variant: form.variant?.trim() || undefined,
+      icon: form.icon || item.icon,
     };
     const typed = timed ? formChangedAt(form) : undefined;
     if (typed) patch.lastChangedAt = typed;
@@ -130,7 +141,7 @@ export default function ItemScreen() {
     for (const r of store.reminders) if (r.preset?.startsWith(`med:${item.id}:`) && r.uses !== uses) store.update(r.id, { itemId: item.id, uses });
     setRemindersMsg(made.length ? tit.remindersDone(made.length) : tit.remindersUpToDate);
   };
-  const ring = <Ring value={fill(resolved)} level={info.level} icon={item.icon as IconName} sizePx={72} />;
+  const ring = <Ring value={fill(resolved)} level={info.level} icon={item.icon} sizePx={72} />;
   // Tablets, capsules…: a blister that empties with the stock. Drops and syrups stay a ring.
   const inBlister = type === 'medication' && !/^(ml|cl|g|mg|gouttes?|drops?|doses?|flacons?)$/i.test(item.unit.trim());
   const tap = (d: number) => {
@@ -258,6 +269,11 @@ export default function ItemScreen() {
           <Field label={t.name} value={form.name} onChangeText={set('name')} />
           <Field label={t.unit} value={form.unit} onChangeText={set('unit')} />
         </Row>
+        <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <Field label={tic.brand} value={form.brand} onChangeText={set('brand')} placeholder="Fleur du Pays" maxLength={60} />
+          <Field label={tic.variant} value={form.variant} onChangeText={set('variant')} placeholder={tic.variantHint} maxLength={60} />
+        </Row>
+        <IconField value={form.icon === autoIcon ? undefined : form.icon} auto={autoIcon} onChange={(n) => set('icon')(n ?? autoIcon)} />
         {(showPerDay || (showChangeEvery && !timed)) && (
           <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
             {showPerDay && <Field label={t.perDay} value={form.usagePerDay} onChangeText={set('usagePerDay')} keyboardType="decimal-pad" inputMode="decimal" placeholder="—" />}

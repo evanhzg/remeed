@@ -17,11 +17,12 @@ import {
   View,
   type ViewProps,
 } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Backdrop } from '@/components/Backdrop';
 import { Prop3D } from '@/components/Prop3D';
 import { useKeyboardInset } from '@/components/useKeyboardInset';
+import { PATHS } from '@/lib/iconPaths';
 import { footerLift } from '@/lib/keyboard';
 import { useColorScheme } from '@/components/useColorScheme';
 import { DESKTOP_BREAKPOINT, font, PALETTES, radius, size, space, type Palette } from '@/constants/theme';
@@ -72,6 +73,24 @@ export const goBack = (fallback: Href = '/') => (router.canGoBack() ? router.bac
 /** An icon glyph: decorative, so screen readers skip it (the control carries the label). */
 export function Icon(p: ComponentProps<typeof Ionicons>) {
   return <Ionicons aria-hidden accessibilityElementsHidden importantForAccessibility="no" {...p} />;
+}
+
+/**
+ * A thing's icon, drawn in gray: one of lib/icons' drawings, or an Ionicons name saved before them.
+ * Decorative: the row or button around it says what it is.
+ */
+export function ItemIcon({ name, size = 22, color }: { name?: string; size?: number; color?: string }) {
+  const c = usePalette();
+  const tint = color ?? c.ink2;
+  if (name && name in PATHS) {
+    return (
+      <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={tint} strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden pointerEvents="none">
+        <Path d={PATHS[name]} />
+      </Svg>
+    );
+  }
+  if (name && name in Ionicons.glyphMap) return <Icon name={name as IconName} size={size} color={tint} />;
+  return null;
 }
 
 /* ---------- Text ---------- */
@@ -510,7 +529,7 @@ export function Stepper({ value, unit, onMinus, onPlus }: { value: number | stri
   );
 }
 
-export function Ring({ value, level, icon, sizePx = 52 }: { value: number; level: Level; icon: IconName; sizePx?: number }) {
+export function Ring({ value, level, icon, sizePx = 52 }: { value: number; level: Level; icon: string; sizePx?: number }) {
   const c = usePalette();
   const { fg, bg } = levelColors(c, level);
   const stroke = 4;
@@ -534,7 +553,7 @@ export function Ring({ value, level, icon, sizePx = 52 }: { value: number; level
           transform={`rotate(-90 ${sizePx / 2} ${sizePx / 2})`}
         />
       </Svg>
-      <Icon name={icon} size={sizePx * 0.4} color={c.ink} />
+      <ItemIcon name={icon} size={sizePx * 0.4} />
     </View>
   );
 }

@@ -33,12 +33,14 @@ type State = {
   dropRedundantSeeds: () => void;
   addList: (name: string, kind: ListKind) => string;
   renameList: (id: string, name: string) => void;
+  /** Its own drawn icon; none = its kind's. */
+  setListIcon: (id: string, icon: string | undefined) => void;
   removeList: (id: string) => void;
   /** The first groceries list, created if there is none. */
   groceriesId: () => string;
   /** Adds what was typed ("2 lait"); returns the new entry's id. */
   add: (listId: string, input: string, extra?: Partial<Pick<ListItem, 'itemId' | 'qty' | 'cat'>>) => string | undefined;
-  edit: (id: string, patch: Partial<Pick<ListItem, 'text' | 'qty' | 'unit' | 'note' | 'ex' | 'chapter' | 'cat' | 'sub'>>) => void;
+  edit: (id: string, patch: Partial<Pick<ListItem, 'text' | 'qty' | 'unit' | 'note' | 'ex' | 'chapter' | 'cat' | 'sub' | 'icon' | 'brand' | 'variant'>>) => void;
   /** Categories and sub-categories: a new name follows on its entries; a removed one leaves them unsorted. */
   addCat: (listId: string, name: string) => void;
   renameCat: (listId: string, from: string, to: string) => void;
@@ -131,6 +133,7 @@ export const useLists = create<State>()(
           if (!name.trim()) return;
           set({ lists: get().lists.map((l) => (l.id === id ? { ...l, name: name.trim(), updatedAt: Date.now() } : l)) });
         },
+        setListIcon: (id, icon) => set({ lists: get().lists.map((l) => (l.id === id ? { ...l, icon, updatedAt: Date.now() } : l)) }),
         removeList: (id) =>
           set({ lists: get().lists.filter((l) => l.id !== id), entries: get().entries.filter((e) => e.listId !== id) }),
         groceriesId: () => {

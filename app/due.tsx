@@ -1,8 +1,9 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { ItemIcon } from '@/components/ItemIcon';
 import { markDone, reminderIcon, reminderTitle } from '@/components/Reminders';
-import { Body, Button, Card, Display, Eyebrow, Icon, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
+import { Body, Button, Card, Display, Eyebrow, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { dayKey } from '@/lib/diabetes';
@@ -71,7 +72,7 @@ export default function Due() {
       <Card testID="due" style={{ gap: space.lg }}>
         <Row style={{ gap: space.md }}>
           <View style={{ width: 52, height: 52, borderRadius: radius.pill, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name={reminderIcon(r)} size={26} color={c.accentText} />
+            <ItemIcon name={reminderIcon(r)} size={26} color={c.accentText} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Display style={{ fontSize: 24, lineHeight: 30 }}>{reminderTitle({ ...shown, state: 'done' })}</Display>

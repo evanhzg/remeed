@@ -6,7 +6,7 @@ import { type Aisle, normalize, parseEntry } from './lists';
 
 export const SHELVES = [
   'veg', 'fruit', 'meat', 'fish', 'dairy', 'bakery', 'frozen', 'pantry', 'breakfast', 'sweets', 'drinks',
-  'hygiene', 'cleaning', 'baby', 'pets', 'garden', 'diy', 'home', 'toys', 'office', 'tech', 'clothes', 'pharmacy',
+  'hygiene', 'cleaning', 'baby', 'pets', 'garden', 'diy', 'home', 'toys', 'office', 'tech', 'clothes', 'pharmacy', 'tobacco',
 ] as const;
 export type Shelf = (typeof SHELVES)[number];
 
@@ -35,6 +35,7 @@ const SHELF: Record<Shelf, { fr: string; en: string; aisle: Aisle; words: string
   tech: { fr: 'High-tech', en: 'Electronics', aisle: 'other', words: 'multimédia, électronique, high tech, informatique, électroménager, tech, electronic' },
   clothes: { fr: 'Vêtements', en: 'Clothes', aisle: 'other', words: 'vêtement, textile, habillement, mode, clothes, clothing, fashion' },
   pharmacy: { fr: 'Pharmacie', en: 'Pharmacy', aisle: 'pharmacy', words: 'pharmacie, parapharmacie, santé, médicament, pharmacy, health, medicine' },
+  tobacco: { fr: 'Tabac', en: 'Tobacco', aisle: 'other', words: 'tabac, buraliste, bureau de tabac, tobacco, tobacconist' },
 };
 
 /** Shelves close enough to share a section: apples where the vegetables are. */
@@ -234,6 +235,7 @@ const RAW = `
 🍫|Chocolat pâtissier|Baking chocolate|pantry
 🍞|Chapelure|Breadcrumbs|pantry
 ☕|Café|Coffee|breakfast|capsules,dosettes,café moulu
+☕|Filtres à café|Coffee filters|breakfast|filtres café
 🫖|Thé|Tea|breakfast|tisane,infusion
 🍫|Chocolat en poudre|Cocoa powder|breakfast|cacao,nesquik
 🥣|Céréales|Cereal|breakfast|corn flakes
@@ -295,7 +297,7 @@ const RAW = `
 🎞️|Film alimentaire|Cling film|home
 🛍️|Sacs congélation|Freezer bags|home|sacs zip
 🕯️|Bougies|Candles|home
-🔥|Allumettes|Matches|home|briquet,lighter
+🔥|Allumettes|Matches|home
 🥤|Gobelets|Cups|home
 🍽️|Assiettes en carton|Paper plates|home
 🧺|Torchons|Tea towels|home
@@ -361,6 +363,11 @@ const RAW = `
 🧴|Crème solaire|Sunscreen|pharmacy
 🦟|Anti-moustique|Insect repellent|pharmacy
 🍬|Pastilles pour la gorge|Throat lozenges|pharmacy
+paper-bag|Tabac à rouler|Rolling tobacco|tobacco|tabac,blague,blague à tabac,pochette de tabac,tobacco pouch
+cigarette|Cigarettes|Cigarettes|tobacco|paquet de cigarettes,cartouche de cigarettes,clopes,cigarette pack
+scroll|Feuilles à rouler|Rolling papers|tobacco|feuilles,feuilles slim,papier à rouler,ocb,rizla
+cylinder|Filtres|Filter tips|tobacco|filtres à cigarette,embouts
+flame|Briquet|Lighter|tobacco|briquets,lighters,zippo
 `;
 
 export type Product = { icon: string; fr: string; en: string; shelf: Shelf; keys: string[] };

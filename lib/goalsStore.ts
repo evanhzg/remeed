@@ -13,7 +13,7 @@ import { copyName, placesOf, type Section } from './outline';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
-export type GoalPatch = Partial<Pick<Goal, 'title' | 'note' | 'accent' | 'priority' | 'target' | 'shared' | 'groupBy' | 'chapters'>>;
+export type GoalPatch = Partial<Pick<Goal, 'title' | 'note' | 'accent' | 'icon' | 'priority' | 'target' | 'shared' | 'groupBy' | 'chapters'>>;
 export type StepFields = Partial<Omit<Step, 'id' | 'goalId' | 'createdAt' | 'updatedAt' | 'order' | 'doneAt'>>;
 
 type State = {

@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { GoalsSharedWithMe } from '@/components/GoalsSharedWithMe';
 import { useOwnPersonColors } from '@/components/PersonColors';
-import { AccentDot, AccentPicker, PriorityMark, ProgressBar, fmtDay, whenLabel } from '@/components/GoalsBits';
+import { AccentPicker, PriorityMark, ProgressBar, fmtDay, whenLabel } from '@/components/GoalsBits';
+import { GoalMark } from '@/components/ItemIcon';
 import { Body, Button, Card, Empty, Field, Icon, Mono, Row, usePalette } from '@/components/ui';
 import { size, space } from '@/constants/theme';
 import { tg } from '@/lib/i18n';
@@ -105,7 +106,7 @@ function GoalCard({ goal }: { goal: Goal }) {
         onPress={() => router.push(`/goals/${goal.id}` as Href)}
         style={({ pressed }) => ({ padding: space.lg, gap: space.sm, minHeight: size.tap, borderRadius: 20, backgroundColor: pressed ? c.bgSubtle : 'transparent' })}>
         <Row style={{ gap: space.sm }}>
-          <AccentDot accent={goal.accent} />
+          <GoalMark goal={goal} />
           <Body numberOfLines={2} style={{ flex: 1, fontSize: 17 }}>
             {goal.title}
           </Body>

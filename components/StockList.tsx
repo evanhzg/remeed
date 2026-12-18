@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
+import { ItemIcon } from '@/components/ItemIcon';
 import { cardInfo } from '@/components/ItemCard';
-import { Body, Eyebrow, Icon, levelColors, Mono, Row, usePalette, type IconName } from '@/components/ui';
+import { Body, Eyebrow, Icon, levelColors, Mono, Row, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { tit, tName, tsv } from '@/lib/i18n';
@@ -59,7 +60,7 @@ export function StockList({ items, sort }: { items: Item[]; sort: StockSort }) {
           {g.items.map((i) => {
             const info = cardInfo(i, entries, now);
             const { fg } = levelColors(c, info.level);
-            const meta = [sort !== 'type' ? tit.types[typeOf(i)] : '', sort !== 'category' ? i.category : '', info.sub].filter(Boolean).join(' · ');
+            const meta = [[i.brand, i.variant].filter(Boolean).join(' '), sort !== 'type' ? tit.types[typeOf(i)] : '', sort !== 'category' ? i.category : '', info.sub].filter(Boolean).join(' · ');
             return (
               <Pressable
                 key={i.id}
@@ -69,7 +70,7 @@ export function StockList({ items, sort }: { items: Item[]; sort: StockSort }) {
                 onPress={() => router.push(`/item/${i.id}`)}
                 style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: c.line, backgroundColor: pressed ? c.bgMuted : 'transparent' }]}>
                 <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: fg }} />
-                <Icon name={i.icon as IconName} size={20} color={c.ink2} />
+                <ItemIcon name={i.icon} size={20} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Body numberOfLines={1} style={{ fontSize: 17 }}>{tName(i.name)}</Body>
                   {meta ? <Mono numberOfLines={1} style={{ color: c.muted, fontSize: 12 }}>{meta}</Mono> : null}

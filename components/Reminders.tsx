@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Href, router } from 'expo-router';
 import { createElement } from 'react';
 import { Linking, Platform, Pressable, Switch, View } from 'react-native';
+import { ItemIcon } from '@/components/ItemIcon';
 import { Body, Button, Card, Field, Mono, Pill, Row, usePalette, type IconName } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import type { Level } from '@/lib/predict';
@@ -27,10 +28,12 @@ const ICONS: Record<Reminder['kind'], IconName> = {
   custom: 'notifications-outline',
 };
 
-export function reminderIcon(r: Reminder): IconName {
+/** Its own icon, else its stock item's (a change), else its kind's: a drawn name or an Ionicons one. */
+export function reminderIcon(r: Pick<Reminder, 'kind' | 'itemId' | 'icon'>): string {
+  if (r.icon) return r.icon;
   if (r.kind === 'change') {
     const item = useStore.getState().items.find((i) => i.id === r.itemId);
-    if (item) return item.icon as IconName;
+    if (item) return item.icon;
   }
   return ICONS[r.kind];
 }
@@ -147,7 +150,7 @@ export function ReminderRow({ r, compact }: { r: Resolved; compact?: boolean }) 
           onPress={() => (r.kind === 'change' && r.itemId ? router.push(`/item/${r.itemId}`) : openEditor(r.id))}
           style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, flex: 1, minHeight: size.tap }}>
           <View style={{ width: 40, height: 40, borderRadius: radius.pill, backgroundColor: r.state === 'done' ? c.warmSoft : c.bgMuted, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons aria-hidden name={r.state === 'done' ? 'checkmark' : reminderIcon(r)} size={20} color={r.state === 'done' ? c.warm : c.ink} />
+            {r.state === 'done' ? <Ionicons aria-hidden name="checkmark" size={20} color={c.warm} /> : <ItemIcon name={reminderIcon(r)} size={20} />}
           </View>
           <View style={{ flex: 1, gap: 4 }}>
             <Body style={{ fontSize: 16 }} numberOfLines={2}>

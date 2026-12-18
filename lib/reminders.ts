@@ -11,6 +11,8 @@ export type Reminder = {
   id: string;
   kind: ReminderKind;
   title: string;
+  /** Its own drawn icon (lib/icons); none = its kind's, or its stock item's. */
+  icon?: string;
   /** Routine reminders ring at this local time, 'HH:mm'. */
   time?: string;
   /** Repeat every N days (routines default to 1; dated reminders without it are one-off). */

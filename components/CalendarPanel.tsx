@@ -2,9 +2,10 @@ import { type Href, router } from 'expo-router';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { accentOf, Segments } from '@/components/GoalsBits';
+import { ItemIcon } from '@/components/ItemIcon';
 import { openEditor, reminderIcon } from '@/components/Reminders';
 import { scrollerOf } from '@/components/Reorder';
-import { Body, Button, Card, Eyebrow, Icon, type IconName, Mono, Muted, Row, useIsDesktop, usePalette } from '@/components/ui';
+import { Body, Button, Card, Eyebrow, Icon, Mono, Muted, Row, useIsDesktop, usePalette } from '@/components/ui';
 import { type Palette, radius, size, space } from '@/constants/theme';
 import { addMonths, calendar, type CalEvent, daysBetween, monthGrid, monthOf, weekOf } from '@/lib/calendar';
 import { moveOf, type Move } from '@/lib/calendarMove';
@@ -61,8 +62,9 @@ function colorOf(c: Palette, e: CalEvent) {
   return c.muted;
 }
 
-function iconOf(e: CalEvent): IconName {
-  if (e.kind === 'goal') return 'flag-outline';
+function iconOf(e: CalEvent): string {
+  const goal = e.goalId && e.kind === 'goal' ? useGoals.getState().goals.find((g) => g.id === e.goalId) : undefined;
+  if (e.kind === 'goal') return goal?.icon ?? 'flag-outline';
   if (e.kind === 'chapter') return 'bookmark-outline';
   if (e.kind === 'step') return e.done ? 'checkmark-circle' : 'ellipse-outline';
   if (e.kind === 'runout') return 'cube-outline';
@@ -371,7 +373,7 @@ function EventRow({ e, first, narrow }: { e: CalEvent; first: boolean; narrow?: 
       style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: size.tap, paddingVertical: space.sm, borderTopWidth: first ? 0 : 1, borderTopColor: c.line, opacity: moving ? 0.35 : pressed ? 0.6 : 1 }, movable && holdable]}>
       <Mono numberOfLines={1} style={{ width: 56, fontSize: 11, color: c.muted }}>{when}</Mono>
       <View style={{ width: 30, height: 30, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: c.bgMuted }}>
-        <Icon aria-hidden name={iconOf(e)} size={16} color={color} />
+        <ItemIcon name={iconOf(e)} size={16} color={color} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Body numberOfLines={2} style={{ fontSize: 15, color: e.done ? c.muted : c.ink, textDecorationLine: e.done ? 'line-through' : 'none', fontStyle: e.proposed ? 'italic' : 'normal' }}>

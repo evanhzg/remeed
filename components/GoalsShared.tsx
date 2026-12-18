@@ -1,6 +1,7 @@
 import { type Href, router } from 'expo-router';
 import { View } from 'react-native';
-import { AccentDot, PriorityMark, ProgressBar, whenLabel } from '@/components/GoalsBits';
+import { PriorityMark, ProgressBar, whenLabel } from '@/components/GoalsBits';
+import { GoalMark } from '@/components/ItemIcon';
 import { CheckBox, StepControl } from '@/components/GoalsStepRow';
 import { PeopleLegend, PersonColorsProvider, usePersonColors } from '@/components/PersonColors';
 import { Body, Button, Card, Eyebrow, Mono, Muted, Row, usePalette } from '@/components/ui';
@@ -43,7 +44,7 @@ function SharedGoal({ owner, me, goal: g, steps: own, editor, today, act }: { ow
   return (
     <View style={{ gap: space.xs }}>
       <Row style={{ gap: space.sm }}>
-        <AccentDot accent={g.accent} />
+        <GoalMark goal={g} />
         <Body style={{ flex: 1, fontSize: 17 }}>{g.title}</Body>
         <PriorityMark priority={g.priority} />
         <Button
