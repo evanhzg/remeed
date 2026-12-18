@@ -1,0 +1,9 @@
+# remeed.fr: the welcome page and the legal page are public; the rest is the app itself.
+User-agent: *
+Allow: /
+Disallow: /auth
+Disallow: /join
+Disallow: /thread/
+Disallow: /settings/
+
+Sitemap: https://remeed.fr/sitemap.xml
