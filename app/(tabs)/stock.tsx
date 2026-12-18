@@ -3,12 +3,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { cardInfo, ItemCard } from '@/components/ItemCard';
 import { PacksSheet } from '@/components/Packs';
+import { ScanSheet } from '@/components/ScanSheet';
 import { SortChips, StockList, ViewToggle } from '@/components/StockList';
-import { Button, Empty, Eyebrow, Mono, Row, Screen, TopBar, useIsDesktop, usePalette } from '@/components/ui';
+import { Button, Empty, Eyebrow, IconButton, Mono, Row, Screen, TopBar, useIsDesktop, usePalette } from '@/components/ui';
 import { UndoToast } from '@/components/UndoToast';
 import { space } from '@/constants/theme';
 import { t, tnav, tpk, tsv } from '@/lib/i18n';
 import { stockSummary } from '@/lib/stockView';
+import { tscan } from '@/lib/scanText';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { sortByUrgency } from '@/lib/predict';
 import { useNavPrefs } from '@/lib/navPrefsStore';
@@ -24,6 +26,7 @@ export default function Stock() {
   const sort = useNavPrefs((p) => p.stockSort);
   const { pack } = useLocalSearchParams<{ pack?: string }>();
   const [packs, setPacks] = useState(false);
+  const [scan, setScan] = useState(false);
   const [added, setAdded] = useState<{ name: string; ids: string[] } | null>(null);
   const hideToast = useCallback(() => setAdded(null), []);
   // Quick add opens /stock?pack=1; dropped at once so the next tap opens it again.
@@ -43,7 +46,7 @@ export default function Stock() {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <TopBar title={t.stock} eyebrow={sorted.length > 0 ? count : undefined} />
+        <TopBar title={t.stock} eyebrow={sorted.length > 0 ? count : undefined} actions={<IconButton icon="barcode-outline" label={tscan.scan} onPress={() => setScan(true)} />} />
         {sorted.length > 0 && (
           <View style={{ gap: space.sm }}>
             <Row style={{ gap: space.sm }}>
@@ -79,6 +82,7 @@ export default function Stock() {
           ))
         )}
       </Screen>
+      <ScanSheet open={scan} onClose={() => setScan(false)} target={{ kind: 'stock' }} />
       <PacksSheet open={packs} onClose={() => setPacks(false)} onAdded={(name, ids) => ids.length && setAdded({ name, ids })} />
       {added ? <UndoToast text={tpk.added(added.name)} action={tpk.undo} onUndo={() => useStore.getState().undoMoves(added.ids)} onDone={hideToast} /> : null}
     </View>

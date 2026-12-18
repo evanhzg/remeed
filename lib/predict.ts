@@ -28,6 +28,8 @@ export type Item = {
   box?: Box;
   /** The person's own category ("Voyage", "Pharmacie"…), free text; none = uncategorised. */
   category?: string;
+  /** Barcodes of its boxes (normalized, see lib/barcodes), latest first: a scan finds it. */
+  codes?: string[];
 };
 
 export type Box = { size: number; label?: string };
