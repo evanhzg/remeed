@@ -30,6 +30,8 @@ jobs:
           name: web
           path: dist
           retention-days: 7
+          # dist/.well-known/assetlinks.json, for the Android app.
+          include-hidden-files: true
 
   e2e:
     needs: build
