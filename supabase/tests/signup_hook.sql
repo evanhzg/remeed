@@ -29,7 +29,7 @@ begin
   if r -> 'error' is null then raise exception 'FAIL user_metadata taken for an invitation'; end if;
   ok := ok + 1;
 
-  foreach r in array array['{"user": {"app_metadata": {"provider": "google"}}}', '{"user": {"app_metadata": {"provider": "facebook"}}}', '{"user": {"app_metadata": {"provider": "custom:simplelogin"}}}']::jsonb[] loop
+  foreach r in array array['{"user": {"app_metadata": {"provider": "google"}}}', '{"user": {"app_metadata": {"provider": "facebook"}}}']::jsonb[] loop
     if public.before_user_created(r) <> '{}'::jsonb then raise exception 'FAIL provider refused: %', r; end if;
     ok := ok + 1;
   end loop;

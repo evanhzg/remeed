@@ -1,5 +1,5 @@
 -- Sign-ups are open on remeed.fr, but only through a provider that vouches for the address
--- (Google, Facebook, SimpleLogin): Supabase has no mail sender here to confirm an e-mail
+-- (Google, Facebook): Supabase has no mail sender here to confirm an e-mail
 -- sign-up, and an unconfirmed address taken first could later be joined by its real
 -- owner signing in with Google (automatic linking by e-mail). Called by Supabase Auth's
 -- "before user created" hook (auth config hook_before_user_created_uri), nobody else.

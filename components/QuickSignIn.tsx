@@ -22,8 +22,8 @@ import {
 import { providerOf } from '@/lib/authCore';
 import { dateLocale, tauth } from '@/lib/i18n';
 
-const ICONS = { google: 'logo-google', facebook: 'logo-facebook', 'custom:simplelogin': 'shield-checkmark-outline' } as const;
-const LABELS: Record<ProviderId, string> = { google: tauth.google, facebook: tauth.facebook, 'custom:simplelogin': tauth.simplelogin };
+const ICONS = { google: 'logo-google', facebook: 'logo-facebook' } as const;
+const LABELS: Record<ProviderId, string> = { google: tauth.google, facebook: tauth.facebook };
 const day = (iso: string) => new Date(iso).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** Above the e-mail form: the providers and passkeys the server offers. Nothing when it offers none. */
@@ -49,7 +49,7 @@ export function SignInOptions({ back }: { back?: string }) {
   return (
     <View style={{ gap: space.sm }}>
       {providers.map((p) => (
-        <Button key={p} testID={`sign-in-${p.replace('custom:', '')}`} variant="outline" icon={ICONS[p]} label={LABELS[p]} disabled={busy} onPress={go(() => signInWith(p, back))} />
+        <Button key={p} testID={`sign-in-${p}`} variant="outline" icon={ICONS[p]} label={LABELS[p]} disabled={busy} onPress={go(() => signInWith(p, back))} />
       ))}
       {keys ? <Button testID="sign-in-passkey" variant="outline" icon="finger-print-outline" label={tauth.passkey} disabled={busy} onPress={go(() => signInWithPasskey(), tauth.passkeyFailed)} /> : null}
       {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
@@ -58,7 +58,7 @@ export function SignInOptions({ back }: { back?: string }) {
   );
 }
 
-/** Réglages → Compte, signed in: passkeys (Face ID, a security key) and the accounts that sign in to this one. */
+/** Réglages → Compte, signed in: passkeys (Face ID, a security key) and the Google or Facebook accounts that sign in to this one. */
 export function QuickSignIn() {
   const c = usePalette();
   const { providers, passkeys: keysOn } = useAuthOptions();
@@ -136,7 +136,7 @@ export function QuickSignIn() {
             {providers
               .filter((p) => !linked.has(p))
               .map((p) => (
-                <Button key={p} testID={`link-${p.replace('custom:', '')}`} variant="outline" icon={ICONS[p]} label={tauth.link(tauth.names[p])} disabled={busy} onPress={act(() => linkWith(p))} />
+                <Button key={p} testID={`link-${p}`} variant="outline" icon={ICONS[p]} label={tauth.link(tauth.names[p])} disabled={busy} onPress={act(() => linkWith(p))} />
               ))}
           </Row>
         </>

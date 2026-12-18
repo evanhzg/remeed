@@ -7,8 +7,6 @@ import { SUPABASE_KEY, SUPABASE_URL, supabase } from './supabase';
 export type { ProviderId } from './authCore';
 
 const BACK_KEY = 'remeed-auth-back';
-// Custom providers set up on this build's server (the settings don't list them): "custom:simplelogin".
-const EXTRA = (process.env.EXPO_PUBLIC_EXTRA_SIGN_IN ?? '').split(',').map((s: string) => s.trim()).filter(Boolean);
 
 /** Which ways to sign in the server offers; read once per launch. */
 export const useAuthOptions = create<AuthOptions & { loaded: boolean }>(() => ({ ...NO_OPTIONS, loaded: false }));
@@ -17,7 +15,7 @@ let loading: Promise<void> | undefined;
 export function loadAuthOptions() {
   loading ??= fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_KEY } })
     .then((r) => (r.ok ? r.json() : null))
-    .then((s) => useAuthOptions.setState({ ...authOptions(s, EXTRA), loaded: true }))
+    .then((s) => useAuthOptions.setState({ ...authOptions(s), loaded: true }))
     .catch(() => {
       loading = undefined;
       useAuthOptions.setState({ loaded: true });
@@ -36,14 +34,14 @@ const origin = () => (Platform.OS === 'web' ? window.location.origin : 'https://
  */
 export async function signInWith(provider: ProviderId, back = '/') {
   if (Platform.OS === 'web') sessionStorage.setItem(BACK_KEY, safeReturn(back));
-  const { error } = await supabase.auth.signInWithOAuth({ provider: provider as never, options: { redirectTo: `${origin()}/auth` } });
+  const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: `${origin()}/auth` } });
   if (error) throw error;
 }
 
 /** Adds a provider's account to the one signed in, to sign in with either. */
 export async function linkWith(provider: ProviderId, back = '/settings/account') {
   if (Platform.OS === 'web') sessionStorage.setItem(BACK_KEY, safeReturn(back));
-  const { error } = await supabase.auth.linkIdentity({ provider: provider as never, options: { redirectTo: `${origin()}/auth` } });
+  const { error } = await supabase.auth.linkIdentity({ provider, options: { redirectTo: `${origin()}/auth` } });
   if (error) throw error;
 }
 

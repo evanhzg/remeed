@@ -36,8 +36,6 @@ jobs:
       - run: npm run build:web
         env:
           EXPO_OFFLINE: '1'
-          # Custom sign-in providers set up on remeed.fr's Supabase (lib/auth.ts): a repository variable.
-          EXPO_PUBLIC_EXTRA_SIGN_IN: ${{ vars.EXTRA_SIGN_IN }}
       - uses: actions/upload-artifact@v4
         with:
           name: web

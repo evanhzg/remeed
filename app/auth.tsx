@@ -6,7 +6,7 @@ import { space } from '@/constants/theme';
 import { finishSignIn } from '@/lib/auth';
 import { tauth } from '@/lib/i18n';
 
-/** Back from Google, Facebook or SimpleLogin: the session is made here, then on to where the person was. */
+/** Back from Google or Facebook: the session is made here, then on to where the person was. */
 export default function AuthReturn() {
   const c = usePalette();
   const params = useLocalSearchParams<{ code?: string; error?: string; error_description?: string }>();
