@@ -8,6 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { AppNav } from '@/components/AppNav';
 import { ConsumeHost } from '@/components/ConsumeHost';
+import { MeedsPop } from '@/components/MeedsPop';
 import { AlarmBanner, TimerWatcher } from '@/components/GoalsTimer';
 import { PersonSync } from '@/components/PersonColors';
 import { useColorScheme } from '@/components/useColorScheme';
@@ -74,6 +75,7 @@ export default function RootLayout() {
         </Stack>
       </AppNav>
       <ConsumeHost />
+      <MeedsPop />
       <PersonSync />
       <TimerWatcher />
       <AlarmBanner />

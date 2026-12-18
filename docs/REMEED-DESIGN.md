@@ -12,6 +12,10 @@
 
 Never behind the plan: anything about health or safety, reminders and notifications, sensors, the widget, export and deletion, and **people already in someone's circle** (they stay when the plan ends or the sale opens). When a plan ends, choices are kept but not drawn.
 
+## The other way in: meeds
+
+Meeds are earned by looking after oneself (a reminder done, a goal step, a check-in, a closed day: `lib/meeds.ts`) and never taken back. 60 of them open one colour set for 30 days: while it is open and chosen, the whole look is drawn as with the plan, then the choice is kept but not drawn. Only the looks: never the tiles, the circle, or anything about health. Like the looks, it is checked in the app only.
+
 ## How it works
 
 - `public.plans` holds one end date per account (no date: a gift); `public.payments` one row per payment, without card, name or email. Only the service role writes them.

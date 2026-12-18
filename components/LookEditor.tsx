@@ -4,32 +4,38 @@ import { Segments } from '@/components/GoalsBits';
 import { useColorScheme } from '@/components/useColorScheme';
 import { Body, Button, Card, Eyebrow, Muted, pressedState, Row, usePalette } from '@/components/ui';
 import { font, LAUNCH_LOOK, PALETTES, RADII, radius, space, TITLE_FONTS } from '@/constants/theme';
-import { saveLook, setPreview, useDesign, useLook } from '@/lib/designStore';
+import { saveLook, setPreview, useDesign, useDesignStore, useLook } from '@/lib/designStore';
 import { tde } from '@/lib/designText';
-import { COLORS, CORNERS, DEFAULT_LOOK, GROUNDS, type Look, TITLES } from '@/lib/look';
+import { COLORS, CORNERS, DEFAULT_LOOK, GROUNDS, isUnlocked, type Look, TITLES } from '@/lib/look';
 
-/** Picks the look. With the plan each choice is kept; without it, the colours are tried on the whole app until the page is left. */
+/** Picks the look. With the plan, or colours opened with meeds, each choice is kept; otherwise the colours are tried on the whole app until the page is left. */
 export function LookEditor() {
   const active = useDesign();
   const drawn = useLook();
   const [look, setLook] = useState<Look>(drawn);
   useEffect(() => () => setPreview(null), []);
+  const saved = useDesignStore();
+  const open = (colors: Look['colors']) => isUnlocked(saved, colors, Date.now());
+  // While colours opened with meeds are in use, going back to Ink is kept too.
+  const keeps = (colors: Look['colors']) => active || open(colors) || (colors === 'encre' && !!saved.look && open(saved.look.colors));
 
   const pick = (patch: Partial<Look>) => {
     const next = { ...look, ...patch };
     setLook(next);
-    if (active) void saveLook(next);
-    else setPreview(next);
+    if (keeps(next.colors)) {
+      setPreview(null);
+      void saveLook(next);
+    } else setPreview(next);
   };
   // Style sheets hold the titles and corners of the launch.
-  const restart = active && Platform.OS === 'web' && (look.titles !== LAUNCH_LOOK.titles || look.corners !== LAUNCH_LOOK.corners);
+  const restart = keeps(look.colors) && Platform.OS === 'web' && (look.titles !== LAUNCH_LOOK.titles || look.corners !== LAUNCH_LOOK.corners);
   const names = <K extends string>(list: readonly K[], of: Record<K, string>) => list.map((key) => ({ key, label: of[key] }));
 
   return (
     <Card testID="look-editor" style={{ gap: space.lg }}>
       <View style={{ gap: space.sm }}>
         <Eyebrow>{tde.look}</Eyebrow>
-        {active ? null : <Muted>{tde.trying}</Muted>}
+        {keeps(look.colors) ? null : <Muted>{tde.trying}</Muted>}
         <Sample look={look} />
       </View>
       <View style={{ gap: space.sm }}>
