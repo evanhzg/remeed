@@ -10,6 +10,7 @@ import { copyName, placesOf, type Section } from './outline';
 import { boxWord } from './packs';
 import { useStore } from './store';
 import {
+  addCat, addSub, type Cat, freeName, moveCat, subFor,
   type List, type ListItem, type ListKind, listKindFor, moveOrder, needsPharmacy, PHARMACY_SEED_ID, nextOrder, type Parsed, parseEntry, pendingFor, PUT_BACK, redundantSeeds, remember, SEED_PREFIX, sortLists, type Swap, takenPatch,
 } from './lists';
 import { blockList, type Exercise, exercisesOf, newWeights, type Session } from './workout';
@@ -36,8 +37,16 @@ type State = {
   /** The first groceries list, created if there is none. */
   groceriesId: () => string;
   /** Adds what was typed ("2 lait"); returns the new entry's id. */
-  add: (listId: string, input: string, extra?: Partial<Pick<ListItem, 'itemId' | 'qty'>>) => string | undefined;
-  edit: (id: string, patch: Partial<Pick<ListItem, 'text' | 'qty' | 'unit' | 'note' | 'ex' | 'chapter'>>) => void;
+  add: (listId: string, input: string, extra?: Partial<Pick<ListItem, 'itemId' | 'qty' | 'cat'>>) => string | undefined;
+  edit: (id: string, patch: Partial<Pick<ListItem, 'text' | 'qty' | 'unit' | 'note' | 'ex' | 'chapter' | 'cat' | 'sub'>>) => void;
+  /** Categories and sub-categories: a new name follows on its entries; a removed one leaves them unsorted. */
+  addCat: (listId: string, name: string) => void;
+  renameCat: (listId: string, from: string, to: string) => void;
+  removeCat: (listId: string, name: string) => void;
+  moveCat: (listId: string, name: string, dir: -1 | 1) => void;
+  addSub: (listId: string, cat: string, name: string) => void;
+  renameSub: (listId: string, cat: string, from: string, to: string) => void;
+  removeSub: (listId: string, cat: string, name: string) => void;
   /** Ticks an entry, optionally noting what was taken instead. */
   tick: (id: string, swap?: Swap) => void;
   /** A taken entry (ticked or at home) goes back to buy. */
@@ -77,6 +86,12 @@ export const useLists = create<State>()(
         set({ entries: get().entries.map((e) => (e.id === id ? { ...e, ...p, updatedAt: Date.now() } : e)) });
       const patchList = (id: string, p: (l: List) => Partial<List>) =>
         set({ lists: get().lists.map((l) => (l.id === id ? { ...l, ...p(l), updatedAt: Date.now() } : l)) });
+      const catsOf = (listId: string): Cat[] => get().lists.find((l) => l.id === listId)?.cats ?? [];
+      /** Changes the entries of one list matching `when`. */
+      const patchWhere = (listId: string, when: (e: ListItem) => boolean, p: Partial<ListItem>) => {
+        const now = Date.now();
+        set({ entries: get().entries.map((e) => (e.listId === listId && when(e) ? { ...e, ...p, updatedAt: now } : e)) });
+      };
       const newList = (id: string, name: string, kind: ListKind): List => {
         const now = Date.now();
         return { id, name, kind, createdAt: now, updatedAt: now, order: nextOrder(get().lists) };
@@ -128,9 +143,13 @@ export const useLists = create<State>()(
           const id = uid();
           const now = Date.now();
           const { entries, history, lists } = get();
+          const cat = extra?.cat ? catsOf(listId).find((c) => c.name === extra.cat) : undefined;
+          const sub = subFor(parsed.text, cat);
           const entry: ListItem = {
             ...parsed,
             ...extra,
+            cat: cat?.name,
+            ...(sub ? { sub } : {}),
             id,
             listId,
             done: false,
@@ -147,6 +166,31 @@ export const useLists = create<State>()(
           return id;
         },
         edit: (id, p) => patch(id, p),
+        addCat: (listId, name) => patchList(listId, (l) => ({ cats: addCat(l.cats, name) })),
+        renameCat: (listId, from, to) => {
+          const cats = catsOf(listId);
+          const name = freeName(cats.map((c) => c.name), from, to);
+          if (!name) return;
+          patchList(listId, () => ({ cats: cats.map((c) => (c.name === from ? { ...c, name } : c)) }));
+          patchWhere(listId, (e) => e.cat === from, { cat: name });
+        },
+        removeCat: (listId, name) => {
+          patchList(listId, (l) => ({ cats: (l.cats ?? []).filter((c) => c.name !== name) }));
+          patchWhere(listId, (e) => e.cat === name, { cat: undefined, sub: undefined });
+        },
+        moveCat: (listId, name, dir) => patchList(listId, (l) => ({ cats: moveCat(l.cats, name, dir) })),
+        addSub: (listId, cat, name) => patchList(listId, (l) => ({ cats: addSub(l.cats, cat, name) })),
+        renameSub: (listId, cat, from, to) => {
+          const subs = catsOf(listId).find((c) => c.name === cat)?.subs ?? [];
+          const name = freeName(subs, from, to);
+          if (!name) return;
+          patchList(listId, (l) => ({ cats: (l.cats ?? []).map((c) => (c.name === cat ? { ...c, subs: subs.map((x) => (x === from ? name : x)) } : c)) }));
+          patchWhere(listId, (e) => e.cat === cat && e.sub === from, { sub: name });
+        },
+        removeSub: (listId, cat, name) => {
+          patchList(listId, (l) => ({ cats: (l.cats ?? []).map((c) => (c.name === cat ? { ...c, subs: (c.subs ?? []).filter((x) => x !== name) } : c)) }));
+          patchWhere(listId, (e) => e.cat === cat && e.sub === name, { sub: undefined });
+        },
         tick: (id, swap) => patch(id, takenPatch(Date.now(), swap)),
         putBack: (id) => patch(id, PUT_BACK),
         clearSwap: (id) => patch(id, { swap: undefined }),

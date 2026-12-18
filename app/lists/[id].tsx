@@ -1,14 +1,16 @@
 import { useLocalSearchParams } from 'expo-router';
 import { type ComponentRef, useMemo, useRef, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { DiscussionRow } from '@/components/CircleDiscussion';
+import { CatBar, CatSheet, useCatScope } from '@/components/ListCats';
 import { ListEntryRow } from '@/components/ListEntryRow';
 import { Reorder } from '@/components/Reorder';
 import { RoutineScreen } from '@/components/Routine';
 import { Body, Button, Eyebrow, goBack, Muted, PageHeader, Row, Screen, Title, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
-import { t, tcs, tk, tl, tst } from '@/lib/i18n';
-import { groupByAisle, sections, sortLists, suggest } from '@/lib/lists';
+import { iconOf, productName, productOf, suggestProducts } from '@/lib/groceries';
+import { isFr, t, tcs, tk, tl, tst } from '@/lib/i18n';
+import { catGroups, normalize, parseEntry, sections, sortLists, suggest } from '@/lib/lists';
 import { useLists, useListsReady } from '@/lib/listsStore';
 import { useLiveSync } from '@/lib/liveSync';
 
@@ -25,11 +27,20 @@ export default function ListScreen() {
   const history = useLists((s) => s.history[id]);
   const [typed, setTyped] = useState('');
   const [ordering, setOrdering] = useState(false);
+  const [catsOpen, setCatsOpen] = useState(false);
+  const [scope, setScope] = useCatScope(list);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const { toBuy, taken } = useMemo(() => sections(all, id), [all, id]);
-  const chips = suggest(history ?? [], [...toBuy, ...taken.filter((e) => !e.done)], typed);
+  const onList = [...toBuy, ...taken.filter((e) => !e.done)];
+  const chips = suggestions(history ?? [], onList.map((e) => e.text), typed, list?.kind === 'workout' || list?.kind === 'todo');
 
-  const header = <PageHeader back onClose={() => goBack('/plan?tab=lists')} />;
+  const header = (
+    <PageHeader
+      back
+      onClose={() => goBack('/plan?tab=lists')}
+      right={list && list.kind !== 'workout' ? <Button variant="ghost" icon="pricetags-outline" accessibilityLabel={tl.cats} onPress={() => setCatsOpen(true)} /> : undefined}
+    />
+  );
   if (!ready) return null;
   if (!list) {
     return (
@@ -43,19 +54,26 @@ export default function ListScreen() {
   if (list.kind === 'workout') return <RoutineScreen list={list} />;
 
   const submit = (text: string) => {
-    useLists.getState().add(list.id, text);
+    useLists.getState().add(list.id, text, scope ? { cat: scope } : undefined);
     setTyped('');
     input.current?.focus();
   };
   // Groceries are walked aisle by aisle; other lists keep one manual order.
   const numbered = list.kind === 'todo' || list.kind === 'custom';
-  const canOrder = list.kind !== 'groceries' && toBuy.length > 1;
-  const groups = list.kind === 'groceries' ? groupByAisle(toBuy) : [{ aisle: undefined, entries: toBuy }];
+  const cats = list.cats ?? [];
+  const canOrder = list.kind !== 'groceries' && toBuy.length > 1 && !cats.length;
+  const groups = catGroups(toBuy, cats, { aisles: list.kind === 'groceries', only: scope });
+  const icons = list.kind !== 'todo';
+  // "2 lait" then a suggestion: the suggestion, with the 2.
+  const parsed = parseEntry(typed);
+  const withQty = (text: string) => (parsed.qty && parsed.text !== typed.trim() ? `${parsed.qty}${parsed.unit ? ` ${parsed.unit}` : ''} ${text}` : text);
 
   return (
     <Screen>
       {header}
       <Title numberOfLines={2}>{list.name}</Title>
+      <CatSheet list={list} open={catsOpen} onClose={() => setCatsOpen(false)} />
+      {cats.length > 0 && <CatBar cats={cats} scope={scope} onScope={setScope} />}
 
       <Row style={{ gap: space.sm }}>
         <TextInput
@@ -69,7 +87,7 @@ export default function ListScreen() {
           autoFocus={add === '1'}
           enterKeyHint="done"
           accessibilityLabel={tl.addItem}
-          placeholder={list.kind === 'pharmacy' ? tcs.pharmacyPlaceholder : tl.addPlaceholder}
+          placeholder={scope ? tl.addTo(scope) : list.kind === 'pharmacy' ? tcs.pharmacyPlaceholder : tl.addPlaceholder}
           placeholderTextColor={c.muted}
           style={{ flex: 1, minWidth: 0, minHeight: size.tap, borderWidth: 1, borderColor: c.lineDefault, borderRadius: radius.md, paddingHorizontal: space.md, fontFamily: font.text, fontSize: 17, color: c.ink, backgroundColor: c.bg }}
         />
@@ -78,14 +96,17 @@ export default function ListScreen() {
 
       {chips.length > 0 && (
         <View style={{ gap: space.sm }}>
-          <Eyebrow>{tk.usual}</Eyebrow>
+          <Eyebrow>{typed.trim() ? tl.suggest : tk.usual}</Eyebrow>
           <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-            {chips.map((text) => (
+            {chips.map(({ text, icon }) => (
               <Pressable
                 key={text}
+                testID="suggestion"
                 accessibilityRole="button"
-                onPress={() => submit(text)}
-                style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: c.bgMuted }}>
+                accessibilityLabel={text}
+                onPress={() => submit(withQty(text))}
+                style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: c.bgMuted }}>
+                {icons && icon ? <Text aria-hidden style={{ fontSize: 16 }}>{icon}</Text> : null}
                 <Body style={{ fontSize: 14 }}>{text}</Body>
               </Pressable>
             ))}
@@ -117,15 +138,49 @@ export default function ListScreen() {
         )}
         {toBuy.length > 0 && !(canOrder && ordering) &&
           groups.map((g) => (
-            <View key={g.aisle ?? 'all'}>
-              {g.aisle && <Eyebrow>{tl.aisles[g.aisle]}</Eyebrow>}
-              {g.entries.map((e, i) => (
-                <ListEntryRow key={e.id} entry={e} siblings={g.entries} n={numbered ? String(i + 1) : undefined} />
-              ))}
+            <View key={g.cat ?? '_none'} testID="cat-group" style={{ gap: space.sm }}>
+              {cats.length > 0 && (!scope || !g.cat) && (
+                <Row style={{ gap: space.sm, paddingTop: space.xs }}>
+                  <Body style={{ fontFamily: font.textMedium, fontSize: 17, flexShrink: 1 }}>{g.cat ?? tl.noCat}</Body>
+                  <Text style={{ fontFamily: font.mono, fontSize: 12, color: c.muted }}>{g.parts.reduce((n, p) => n + p.entries.length, 0)}</Text>
+                </Row>
+              )}
+              {g.parts.map((p) => {
+                const heading = p.sub ?? (p.aisle ? tl.aisles[p.aisle] : p.other ? tl.otherSub : undefined);
+                return (
+                  <View key={p.sub ?? p.aisle ?? (p.other ? '_other' : '_all')}>
+                    {heading && <Eyebrow>{heading}</Eyebrow>}
+                    {p.entries.map((e, i) => (
+                      <ListEntryRow key={e.id} entry={e} siblings={p.entries} n={numbered ? String(i + 1) : undefined} icons={icons} />
+                    ))}
+                  </View>
+                );
+              })}
             </View>
           ))}
       </View>
       <DiscussionRow kind="list" id={list.id} title={list.name} />
     </Screen>
   );
+}
+
+type Chip = { text: string; icon?: string };
+
+/**
+ * Empty field: what this list usually has. Typing: its past entries that match,
+ * then common products (none on to-do and workout lists), each once.
+ */
+function suggestions(history: string[], onList: string[], typed: string, plain: boolean, max = 8): Chip[] {
+  const own = suggest(history, onList.map((text) => ({ text })), typed, max);
+  const chips: Chip[] = own.map((text) => ({ text, icon: iconOf(text) }));
+  if (!typed.trim() || plain) return chips;
+  const seen = new Set(own.map((x) => productOf(x)).filter(Boolean));
+  const names = new Set(own.map(normalize));
+  for (const p of suggestProducts(typed, onList, isFr, max)) {
+    const text = productName(p, isFr);
+    if (chips.length >= max) break;
+    if (seen.has(p) || names.has(normalize(text))) continue;
+    chips.push({ text, icon: p.icon });
+  }
+  return chips;
 }
