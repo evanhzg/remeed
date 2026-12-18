@@ -50,11 +50,11 @@ export function TimerControl({ step, accent, readOnly, onPatch }: Act) {
   const tint = state === 'done' ? (people.active ? people.colorOf(step.doneBy) : undefined) ?? c.muted : state === 'running' ? accentOf(c, accent) : c.ink;
   const go = (p: Partial<Step>) => onPatch(p);
   return (
-    <View style={{ gap: space.sm, paddingLeft: space.xs }}>
+    <Row style={{ gap: space.md, paddingLeft: space.xs, flexWrap: 'wrap' }}>
       <Mono
         accessibilityLabel={tgt.left(step.title, formatClock(left))}
         accessibilityRole="timer"
-        style={{ fontFamily: font.monoMedium, fontSize: 40, lineHeight: 48, color: tint }}>
+        style={{ fontFamily: font.monoMedium, fontSize: 26, lineHeight: 32, color: tint, minWidth: 84 }}>
         {formatClock(left)}
       </Mono>
       {!readOnly && (
@@ -64,6 +64,7 @@ export function TimerControl({ step, accent, readOnly, onPatch }: Act) {
           ) : state !== 'done' ? (
             <Button
               compact
+              variant="soft"
               icon="play"
               label={state === 'paused' ? tgt.resume : tgt.start}
               disabled={left <= 0}
@@ -80,7 +81,7 @@ export function TimerControl({ step, accent, readOnly, onPatch }: Act) {
           )}
         </Row>
       )}
-    </View>
+    </Row>
   );
 }
 

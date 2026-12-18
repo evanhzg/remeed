@@ -34,11 +34,11 @@ export function ChapterHeader({ group, n, folded, onToggle, onEdit, accent, toda
               <Mono style={{ fontSize: 12, color: late ? c.warn : c.muted }}>{late ? tgd.late(fmtDay(group.due, today)) : tgd.by(fmtDay(group.due, today))}</Mono>
             ) : null}
           </View>
-          <Mono style={{ color: c.muted, fontSize: 13 }}>{`${tgc.groupDone(group.done, group.steps.length)} · ${Math.round(group.progress * 100)} %`}</Mono>
+          <Mono style={{ color: c.muted, fontSize: 12, opacity: 0.85 }}>{`${tgc.groupDone(group.done, group.steps.length)} · ${Math.round(group.progress * 100)} %`}</Mono>
         </Pressable>
         {onEdit && <Button compact variant="ghost" icon="create-outline" accessibilityLabel={tgd.edit(name)} onPress={onEdit} />}
       </Row>
-      <ProgressBar value={group.progress} accent={accent} />
+      <ProgressBar value={group.progress} accent={accent} height={3} />
     </View>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, StyleSheet } from 'react-native';
 import { accentOf, PriorityMark, ProgressBar, whenLabel } from '@/components/GoalsBits';
 import { usePersonColorsContext } from '@/components/PersonColors';
 import { PostponeSheet, StepSheet } from '@/components/GoalsSheets';
@@ -31,7 +31,7 @@ export function StepRow({ step, n, accent, today, siblings }: Props) {
   ].filter(Boolean);
 
   return (
-    <View testID="goal-step" style={{ borderBottomWidth: 1, borderBottomColor: c.line, paddingVertical: space.xs, gap: space.xs }}>
+    <View testID="goal-step" style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line, paddingVertical: space.sm, gap: space.sm }}>
       <Row style={{ gap: space.sm, alignItems: 'flex-start' }}>
         {step.kind === 'check' && <CheckBox step={step} accent={accent} onPatch={(p) => useGoals.getState().editStep(step.id, p)} />}
         <Pressable
@@ -40,7 +40,7 @@ export function StepRow({ step, n, accent, today, siblings }: Props) {
           onPress={() => setSheet('details')}
           style={{ flex: 1, minHeight: size.icon, justifyContent: 'center', gap: 2, paddingLeft: step.kind === 'check' ? 0 : space.xs }}>
           <Row style={{ gap: 6, alignItems: 'baseline' }}>
-            {n ? <Mono style={{ fontSize: 13, color: c.muted }}>{n}</Mono> : null}
+            {n ? <Mono style={{ fontSize: 12, color: c.muted, opacity: 0.7 }}>{n}</Mono> : null}
             <Body style={[{ flexShrink: 1 }, done && { color: c.muted, textDecorationLine: 'line-through' }]}>{step.title}</Body>
             <PriorityMark priority={step.priority} />
           </Row>
