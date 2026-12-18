@@ -93,7 +93,7 @@ export function memberPushes(pushes: Push[], share: Pick<Share, 'owner_id' | 'sc
     }));
 }
 
-export type Message = { id: string; owner_id: string; thread: string; author_id: string; body: string; remind_at: string | null; created_at: string };
+export type Message = { id: string; owner_id: string; thread: string; author_id: string; body: string; remind_at: string | null; created_at: string; photo?: boolean };
 export type Follow = { user_id: string; owner_id: string; thread: string };
 
 export type MessagePushInput = {
@@ -121,11 +121,13 @@ const CLOCK_SKEW_MS = 60_000;
 export const LATE_REMINDER_MS = 60 * 60_000;
 
 const TEXT = {
-  fr: { someone: "Quelqu'un", reminder: 'Rappel', element: 'Discussion', several: (n: number) => `${n} nouveaux messages`, overnight: 'Pendant vos heures calmes.' },
-  en: { someone: 'Someone', reminder: 'Reminder', element: 'Discussion', several: (n: number) => `${n} new messages`, overnight: 'During your quiet hours.' },
+  fr: { someone: "Quelqu'un", reminder: 'Rappel', element: 'Discussion', several: (n: number) => `${n} nouveaux messages`, overnight: 'Pendant vos heures calmes.', photo: 'Photo' },
+  en: { someone: 'Someone', reminder: 'Reminder', element: 'Discussion', several: (n: number) => `${n} new messages`, overnight: 'During your quiet hours.', photo: 'Photo' },
 };
 
 const clip = (s: string, n = 180) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+/** A message's text in a notification: a photo is named, never sent. */
+const said = (m: Message, tx: (typeof TEXT)['fr']) => clip(m.photo ? (m.body.trim() ? `📷 ${m.body}` : `📷 ${tx.photo}`) : m.body);
 
 /**
  * Chat notifications due now: a new message goes to the thread's followers
@@ -165,7 +167,7 @@ export function messagePushes(input: MessagePushInput): { userId: string; push: 
         send(u, (tx) => ({
           key: `msg:${m.id}`,
           title: `${input.names[m.author_id] ?? tx.someone} · ${title ?? tx.element}`,
-          body: clip(m.body),
+          body: said(m, tx),
         }), how === 'together');
       }
     }
@@ -173,7 +175,7 @@ export function messagePushes(input: MessagePushInput): { userId: string; push: 
     const at = m.remind_at ? Date.parse(m.remind_at) : NaN;
     if (Number.isFinite(at) && at <= input.now && input.now - at <= LATE_REMINDER_MS) {
       for (const u of new Set([m.author_id, ...followers])) {
-        send(u, (tx) => ({ key: `rem:${m.id}:${at}`, title: `${tx.reminder} · ${title ?? tx.element}`, body: clip(m.body) }));
+        send(u, (tx) => ({ key: `rem:${m.id}:${at}`, title: `${tx.reminder} · ${title ?? tx.element}`, body: said(m, tx) }));
       }
     }
   }

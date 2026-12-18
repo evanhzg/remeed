@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { cleanScopes, type Message, type Role, type Scope, type Share } from './circle';
 import { useMyColor } from './myColor';
 import { supabase } from './supabase';
+import type { Photo } from './photo';
 
 // The sharing circle, online: everything here talks to Supabase directly
 // (row-level security decides what comes back). Nothing in it runs signed out.
@@ -177,7 +178,7 @@ export function watchOwner(owner: string, onChange: () => void, channel = `recor
 
 export async function loadMessages(owner: string, thread: string): Promise<Message[]> {
   return check(
-    await supabase.from('messages').select('id,owner_id,thread,author_id,body,remind_at,created_at').eq('owner_id', owner).eq('thread', thread).order('created_at').limit(500),
+    await supabase.from('messages').select('id,owner_id,thread,author_id,body,remind_at,created_at,photo').eq('owner_id', owner).eq('thread', thread).order('created_at').limit(500),
   ) as Message[];
 }
 
@@ -185,6 +186,32 @@ export async function loadMessages(owner: string, thread: string): Promise<Messa
 export async function sendMessage(me: string, owner: string, thread: string, body: string, remindAt?: string | null) {
   check(await supabase.from('messages').insert({ owner_id: owner, thread, author_id: me, body: body.trim(), remind_at: remindAt ?? null }));
   await setFollow(me, owner, thread, true).catch(() => undefined);
+}
+
+/** Sends a photo (from lib/photo.ts), with or without words, as one message. */
+export async function sendPhoto(me: string, owner: string, thread: string, body: string, photo: Photo, remindAt?: string | null) {
+  const { error } = await supabase.rpc('send_photo', {
+    p_owner: owner, p_thread: thread, p_body: body.trim(), p_data: photo.data, p_width: photo.width, p_height: photo.height, p_remind_at: remindAt ?? null,
+  });
+  if (error) throw error;
+  await setFollow(me, owner, thread, true).catch(() => undefined);
+}
+
+const photos = new Map<string, Promise<Photo | null>>();
+/** A message's photo, kept for the session once read. null: gone, or no longer readable. */
+export function loadPhoto(messageId: string): Promise<Photo | null> {
+  let p = photos.get(messageId);
+  if (!p) {
+    p = Promise.resolve(supabase.from('message_photos').select('data,width,height').eq('message_id', messageId).maybeSingle()).then(({ data, error }) => {
+      if (error) {
+        photos.delete(messageId);
+        throw error;
+      }
+      return (data as Photo | null) ?? null;
+    });
+    photos.set(messageId, p);
+  }
+  return p;
 }
 
 export async function setReminder(id: string, remindAt: string | null) {

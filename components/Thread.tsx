@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Image, Modal, Pressable, View } from 'react-native';
 import { DateField, TimeField } from '@/components/Reminders';
 import { Body, Button, Card, Field, Icon, Muted, Row, usePalette } from '@/components/ui';
 import { radius, size, space } from '@/constants/theme';
 import type { Message } from '@/lib/circle';
-import { deleteMessage, isFollowing, loadMessages, names, sendMessage, setFollow, setReminder, useMe, watchThread } from '@/lib/circleApi';
+import { deleteMessage, isFollowing, loadMessages, loadPhoto, names, sendMessage, sendPhoto, setFollow, setReminder, useMe, watchThread } from '@/lib/circleApi';
 import { dayKey } from '@/lib/diabetes';
 import { dateLocale, tcircle, t, th } from '@/lib/i18n';
+import { type Photo, photoUri, pickImage, shrinkPhoto } from '@/lib/photo';
 import { parseTime } from '@/lib/reminders';
 
 const when = (iso: string) => new Date(iso).toLocaleString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -69,6 +70,44 @@ function FollowSwitch({ on, disabled, onPress }: { on: boolean; disabled: boolea
   );
 }
 
+/** A message's photo, loaded on its own; a tap shows it whole. */
+function MessagePhoto({ id, onOpen }: { id: string; onOpen: (p: Photo) => void }) {
+  const c = usePalette();
+  const [photo, setPhoto] = useState<Photo | null | undefined>(undefined);
+  useEffect(() => {
+    let alive = true;
+    loadPhoto(id).then(
+      (p) => alive && setPhoto(p),
+      () => alive && setPhoto(null),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+  const box = { width: 240, maxWidth: '100%' as const, borderRadius: radius.md, backgroundColor: c.lineDefault };
+  if (photo === undefined) return <View style={{ ...box, height: 160 }} />;
+  if (photo === null) return <Muted style={{ fontSize: 13 }}>📷 {tcircle.photoGone}</Muted>;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={tcircle.openPhoto} testID="message-photo" onPress={() => onOpen(photo)}>
+      <Image source={{ uri: photoUri(photo) }} style={{ ...box, aspectRatio: photo.width / photo.height }} resizeMode="cover" />
+    </Pressable>
+  );
+}
+
+/** A photo over the whole screen. */
+function PhotoViewer({ photo, onClose }: { photo: Photo | null; onClose: () => void }) {
+  return (
+    <Modal visible={!!photo} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t.close} onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center', padding: space.md }}>
+        {photo ? <Image testID="photo-full" source={{ uri: photoUri(photo) }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /> : null}
+      </Pressable>
+      <View style={{ position: 'absolute', top: space.lg, right: space.lg }}>
+        <Button compact variant="soft" icon="close" accessibilityLabel={t.close} onPress={onClose} />
+      </View>
+    </Modal>
+  );
+}
+
 /** The chat on one element of `owner`'s space. Signed out it only says to sign in. */
 export function Thread({ owner, thread }: { owner: string; thread: string }) {
   const me = useMe();
@@ -84,6 +123,8 @@ function Signed({ me, owner, thread }: { me: string; owner: string; thread: stri
   /** null until loaded, so the switch never shows a wrong state. */
   const [following, setFollowing] = useState<boolean | null>(null);
   const [text, setText] = useState('');
+  const [photo, setPhoto] = useState<Photo | null>(null);
+  const [viewing, setViewing] = useState<Photo | null>(null);
   const [remind, setRemind] = useState<string | null>(null);
   const [picking, setPicking] = useState<string | null>(null); // message id, or 'new'
   const [error, setError] = useState('');
@@ -113,8 +154,8 @@ function Signed({ me, owner, thread }: { me: string; owner: string; thread: stri
     try {
       await fn();
       await load();
-    } catch {
-      setError(tcircle.error);
+    } catch (e) {
+      setError(String((e as { message?: unknown })?.message ?? '').includes('photo_limit') ? tcircle.photoLimit : tcircle.error);
     } finally {
       setBusy(false);
     }
@@ -142,7 +183,8 @@ function Signed({ me, owner, thread }: { me: string; owner: string; thread: stri
             <Muted style={{ fontSize: 12 }}>
               {mine ? tcircle.you : who[m.author_id] || tcircle.someone} · {when(m.created_at)}
             </Muted>
-            <Body selectable>{m.body}</Body>
+            {m.photo ? <MessagePhoto id={m.id} onOpen={setViewing} /> : null}
+            {m.body ? <Body selectable>{m.body}</Body> : null}
             {m.remind_at ? (
               <Muted style={{ fontSize: 13, color: c.accent }}>
                 ⏰ {tcircle.remindAt(when(m.remind_at))}
@@ -165,15 +207,44 @@ function Signed({ me, owner, thread }: { me: string; owner: string; thread: stri
         );
       })}
 
-      {/* The button stays level with the last line as the message grows. */}
+      {photo ? (
+        <Row style={{ gap: space.sm, alignItems: 'flex-start' }}>
+          <Image testID="photo-preview" source={{ uri: photoUri(photo) }} style={{ width: 96, height: 96, borderRadius: radius.md }} resizeMode="cover" />
+          <View style={{ flex: 1, gap: space.xs }}>
+            <Button compact variant="ghost" icon="close" label={tcircle.removePhoto} onPress={() => setPhoto(null)} style={{ alignSelf: 'flex-start' }} />
+            <Muted style={{ fontSize: 13 }}>{tcircle.photoHint}</Muted>
+          </View>
+        </Row>
+      ) : null}
+      {/* The buttons stay level with the last line as the message grows. */}
       <Row style={{ alignItems: 'flex-end', gap: space.sm }}>
+        <Button
+          variant="soft"
+          icon="image-outline"
+          accessibilityLabel={tcircle.addPhoto}
+          disabled={busy}
+          onPress={() => {
+            // Opened in the tap itself: browsers refuse a picker opened later.
+            void pickImage().then(async (file) => {
+              if (!file) return;
+              try {
+                setPhoto(await shrinkPhoto(file));
+                setError('');
+              } catch {
+                setError(tcircle.photoFailed);
+              }
+            });
+          }}
+        />
         <Field label={tcircle.message} value={text} onChangeText={setText} multiline maxLength={2000} />
         <Button
           icon="send"
           accessibilityLabel={tcircle.send}
-          disabled={busy || !text.trim()}
+          disabled={busy || (!text.trim() && !photo)}
           onPress={act(async () => {
-            await sendMessage(me, owner, thread, text, remind);
+            if (photo) await sendPhoto(me, owner, thread, text, photo, remind);
+            else await sendMessage(me, owner, thread, text, remind);
+            setPhoto(null);
             setText('');
             setRemind(null);
             setFollowing(true);
@@ -197,6 +268,7 @@ function Signed({ me, owner, thread }: { me: string; owner: string; thread: stri
       )}
       {!remind && picking !== 'new' && <Button variant="soft" icon="alarm-outline" label={tcircle.remindMe} onPress={() => setPicking('new')} style={{ alignSelf: 'flex-start' }} />}
       {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
+      <PhotoViewer photo={viewing} onClose={() => setViewing(null)} />
     </View>
   );
 }

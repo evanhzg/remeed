@@ -180,6 +180,14 @@ describe('messagePushes', () => {
     ]);
   });
 
+  it('names a photo instead of sending it', () => {
+    const follows = [{ user_id: O, owner_id: O, thread: 'reminder:r1' }];
+    const bodies = [msg({ body: '', photo: true }), msg({ id: 'm2', body: 'La boîte', photo: true })].map(
+      (m) => messagePushes({ ...base, messages: [m], follows })[0].push.body,
+    );
+    expect(bodies).toEqual(['📷 Photo', '📷 La boîte']);
+  });
+
   it('ignores old messages', () => {
     const out = messagePushes({ ...base, messages: [msg({ created_at: '2026-12-16T09:30:00Z' })], follows: [{ user_id: O, owner_id: O, thread: 'reminder:r1' }] });
     expect(out).toEqual([]);
