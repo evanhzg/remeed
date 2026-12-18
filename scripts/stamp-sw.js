@@ -121,6 +121,8 @@ const fonts = new Set([...theme.matchAll(/'(\w+_\d{3}\w+)'/g)].map((m) => m[1]).
 
 const precache = files
   .filter((f) => f !== 'sw.js' && f !== 'metadata.json')
+  // For search engines, share previews and Android: never needed offline.
+  .filter((f) => !['og.png', 'robots.txt', 'sitemap.xml'].includes(f) && !f.startsWith('.well-known') && !/^google[0-9a-f]+\.html$/.test(f))
   // The welcome tour's 3D code: big, and needed once. It loads (and is then cached) when the tour opens.
   .filter((f) => !path.basename(f).startsWith('scene3d-'))
   // The barcode reader (1 MB): loaded, then cached, the first time something is scanned.
