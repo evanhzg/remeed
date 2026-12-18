@@ -22,7 +22,7 @@ type Props = {
 const keyOf = (r: Row) => (r.type === 'item' ? `i:${r.id}` : `s:${r.key}`);
 
 /** The nearest scrolling box around an element (web). */
-function scrollerOf(el: HTMLElement | null): HTMLElement | null {
+export function scrollerOf(el: HTMLElement | null): HTMLElement | null {
   for (let x = el?.parentElement ?? null; x; x = x.parentElement) {
     if (x.scrollHeight > x.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(x).overflowY)) return x;
   }
