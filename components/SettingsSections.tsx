@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { Image, Platform, Pressable, View } from 'react-native';
 import { CareSettings } from '@/components/CareSettings';
 import { CircleCard } from '@/components/CircleCard';
+import { DayPushCard } from '@/components/DayPushCard';
 import { DesignLink } from '@/components/DesignLink';
 import { MeedsLink } from '@/components/MeedsLink';
 import { NavPicker, TopicsPicker } from '@/components/NavPicker';
@@ -58,6 +59,7 @@ export const SECTION: Record<Section, () => ReactNode> = {
     <>
       <PushCard />
       <QuietHours />
+      <DayPushCard />
     </>
   ),
   widget: () => <WidgetCard />,

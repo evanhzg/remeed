@@ -4,6 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { getActor } from './actor';
 import { useCare } from './careStore';
 import { saveLook, saveUnlocked, useDesignStore } from './designStore';
+import { useDays } from './daysStore';
 import { useDiabetes } from './diabetesStore';
 import { useGoals } from './goalsStore';
 import { DEFAULT_LOOK } from './look';
@@ -27,8 +28,8 @@ export const useMeeds = create<State>()(
   }),
 );
 
-/** Days closed by the person, once the app keeps them (settings/days, lib/daysStore.ts): none until then. */
-export const closedDays = (): string[] => [];
+/** Days closed by the person (settings/days, lib/daysStore.ts). Reopening one never takes its meeds back. */
+export const closedDays = (): string[] => useDays.getState().days?.closed ?? [];
 
 /** The account's record, put together with this device's. */
 export function mergeMeeds(other: Meeds) {
@@ -59,7 +60,7 @@ const publish = () => {
 
 /** What happened just now is celebrated; what arrives from the past is only counted. */
 const FRESH_MS = 2 * 60_000;
-const sources = [useReminders, useStore, useDiabetes, useGoals, useCare] as const;
+const sources = [useReminders, useStore, useDiabetes, useGoals, useCare, useDays] as const;
 let pops = 0;
 let first = true;
 

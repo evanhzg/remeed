@@ -2,7 +2,7 @@ import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { CareFollow } from '@/components/CareFollow';
 import { GlucoseFollow } from '@/components/GlucoseFollow';
-import { Body, IconButton, Screen, TopBar, usePalette } from '@/components/ui';
+import { Body, Button, IconButton, Screen, TopBar, usePalette } from '@/components/ui';
 import { radius } from '@/constants/theme';
 import { useCare, useHasDiabetes } from '@/lib/careStore';
 import { tca } from '@/lib/careText';
@@ -42,6 +42,7 @@ export default function Follow() {
         </View>
       ) : null}
       {current === 'care' ? <CareFollow /> : <GlucoseFollow />}
+      <Button variant="soft" icon="calendar-outline" label={t.dayWeek.weekTitle} onPress={() => router.push('/week' as Href)} style={{ alignSelf: 'center' }} />
     </Screen>
   );
 }

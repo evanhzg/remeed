@@ -14,14 +14,18 @@ import { PersonSync } from '@/components/PersonColors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { usePalette } from '@/components/ui';
 import { dismissBoot } from '@/lib/boot';
+import { startDayTally } from '@/lib/daysStore';
 import { startSync } from '@/lib/sync';
 
 export { ErrorBoundary } from 'expo-router';
 
 SplashScreen.preventAutoHideAsync();
 
-// Background sync with the account, when signed in (Réglages).
-if (typeof window !== 'undefined') startSync();
+// Background sync with the account, when signed in (Réglages), and today's dose count for the weekly review.
+if (typeof window !== 'undefined') {
+  startSync();
+  startDayTally();
+}
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
