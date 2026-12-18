@@ -1,0 +1,142 @@
+// Meeds: the small reward for taking care of oneself (remeed = re + remedy + meed).
+// Earned from what really happened, never stored as a running total: each thing
+// done has one key, so seeing it twice (sync, reopening) never counts it twice.
+// The keys already seen are kept, so a meed is never taken back when its source
+// changes (a reminder only remembers its last time, a step can be deleted).
+// Pure: no React Native here.
+
+import { dayKey, type Entry } from './diabetes';
+import { isStepDone, type Step } from './goals';
+import type { Track } from './care';
+import { type Reminder, resolve } from './reminders';
+import { COLORS, type Look } from './look';
+
+export const COST = 60;
+export const UNLOCK_DAYS = 30;
+
+/** What one of each brings, and how many count in a day ('r' reminder, 's' step, 'c' check-in, 'd' closed day). */
+export const KINDS = {
+  r: { each: 1, cap: 5 },
+  s: { each: 1, cap: 5 },
+  c: { each: 1, cap: 3 },
+  d: { each: 3, cap: 1 },
+} as const;
+export type Kind = keyof typeof KINDS;
+
+export type Color = Look['colors'];
+/** The colour sets meeds can open: all but the app's own. */
+export const UNLOCKABLE: readonly Color[] = COLORS.filter((c) => c !== 'encre');
+
+export type Spend = { at: string; what: Color; cost: number; until: string };
+/** The synced record settings/meeds. `kept`: key of each thing done → its local day. */
+export type Meeds = { spent: Spend[]; kept: Record<string, string> };
+export const EMPTY_MEEDS: Meeds = { spent: [], kept: {} };
+
+/** One thing done. `at`: when, if known (only used to celebrate what just happened). */
+export type Event = { key: string; day: string; at?: number };
+
+export type History = {
+  reminders: Reminder[];
+  moves: { reason: string; reminderId?: string; at: number }[];
+  entries: Entry[];
+  steps: Step[];
+  tracks: Track[];
+  closed: string[];
+  /** Whose ticks count on a step; 'me' always does. */
+  actor: string;
+  now: number;
+};
+
+const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+
+/** Everything the stores still remember having been done. */
+export function history(h: History): Event[] {
+  const out: Event[] = [];
+  const add = (kind: Kind, id: string, at: number) => {
+    if (!Number.isFinite(at) || at > h.now + 60_000) return;
+    const day = dayKey(new Date(at));
+    out.push({ key: kind === 'r' ? `r:${id}:${day}` : `${kind}:${id}`, day, at });
+  };
+  for (const r of h.reminders) {
+    if (r.lastDone) add('r', r.id, Date.parse(r.lastDone));
+    // A dose or a reading in the log answers its reminder without a tap.
+    if (r.enabled && (r.kind === 'basal' || r.kind === 'check')) {
+      const now = resolve(r, { now: h.now, entries: h.entries });
+      if (now.state === 'done' && !now.skipped) add('r', r.id, h.now);
+    }
+  }
+  for (const m of h.moves) if (m.reason === 'use' && m.reminderId) add('r', m.reminderId, m.at);
+  for (const s of h.steps) {
+    if (s.doneAt && isStepDone(s) && (!s.doneBy || s.doneBy === 'me' || s.doneBy === h.actor)) add('s', s.id, s.doneAt);
+  }
+  for (const t of h.tracks) if (t.kind === 'check') add('c', t.id, Date.parse(t.at));
+  for (const day of h.closed) if (isDay(day) && day <= dayKey(new Date(h.now))) out.push({ key: `d:${day}`, day });
+  return out;
+}
+
+/** The record with these events remembered; the same object when there is nothing new. */
+export function keep(m: Meeds, events: Event[]): Meeds {
+  let kept: Meeds['kept'] | null = null;
+  for (const e of events) {
+    if ((kept ?? m.kept)[e.key]) continue;
+    kept ??= { ...m.kept };
+    kept[e.key] = e.day;
+  }
+  return kept ? { ...m, kept } : m;
+}
+
+/** A valid record from whatever was saved or synced. */
+export function cleanMeeds(raw: unknown): Meeds {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Meeds>;
+  const spent = (Array.isArray(r.spent) ? r.spent : []).filter(
+    (s): s is Spend => !!s && typeof s.at === 'string' && UNLOCKABLE.includes(s.what) && Number.isFinite(s.cost) && s.cost >= 0 && !Number.isNaN(Date.parse(s.until)),
+  );
+  const kept: Meeds['kept'] = {};
+  if (r.kept && typeof r.kept === 'object') {
+    for (const [k, day] of Object.entries(r.kept)) if (k[0] in KINDS && k[1] === ':' && isDay(day)) kept[k] = day;
+  }
+  return { spent, kept };
+}
+
+/** Two devices' records put together: nothing earned or spent is lost, nothing counts twice. */
+export function merge(a: Meeds, b: Meeds): Meeds {
+  const spent = new Map([...a.spent, ...b.spent].map((s) => [`${s.at} ${s.what}`, s]));
+  const kept = { ...a.kept };
+  // The same step seen on two days counts once, on the first.
+  for (const [k, day] of Object.entries(b.kept)) if (!kept[k] || day < kept[k]) kept[k] = day;
+  return { spent: [...spent.values()].sort((x, y) => x.at.localeCompare(y.at) || x.what.localeCompare(y.what)), kept };
+}
+
+export type DayEarned = { day: string; total: number } & Record<Kind, number>;
+
+/** What each day brought (within the daily caps), newest first. */
+export function byDay(m: Meeds): DayEarned[] {
+  const days = new Map<string, DayEarned>();
+  for (const [key, day] of Object.entries(m.kept)) {
+    const kind = key[0] as Kind;
+    let d = days.get(day);
+    if (!d) days.set(day, (d = { day, total: 0, r: 0, s: 0, c: 0, d: 0 }));
+    if (d[kind] >= KINDS[kind].cap) continue;
+    d[kind] += 1;
+    d.total += KINDS[kind].each;
+  }
+  return [...days.values()].sort((a, b) => b.day.localeCompare(a.day));
+}
+
+export const earned = (m: Meeds) => byDay(m).reduce((n, d) => n + d.total, 0);
+/** Never below zero, even if two offline devices spent the same meeds. */
+export const balance = (m: Meeds) => Math.max(0, earned(m) - m.spent.reduce((n, s) => n + s.cost, 0));
+
+/** Until when this colour set is open, or null. */
+export function unlockedUntil(m: Meeds, what: Color, now: number): string | null {
+  const until = m.spent.filter((s) => s.what === what && Date.parse(s.until) > now).map((s) => s.until);
+  return until.length ? until.sort()[until.length - 1] : null;
+}
+
+/** Opens a colour set for 30 days; null when it is already open or there aren't enough meeds. */
+export function unlock(m: Meeds, what: Color, now: number): Meeds | null {
+  if (!UNLOCKABLE.includes(what) || unlockedUntil(m, what, now) || balance(m) < COST) return null;
+  const until = new Date(now);
+  until.setDate(until.getDate() + UNLOCK_DAYS);
+  return { ...m, spent: [...m.spent, { at: new Date(now).toISOString(), what, cost: COST, until: until.toISOString() }] };
+}

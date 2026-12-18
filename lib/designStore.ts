@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
-import { DESIGN_KEY, type Look, lookOf, parseSaved, planActive, type Saved } from './look';
+import { DESIGN_KEY, type Look, lookOf, parseSaved, planActive, type Saved, type Unlock } from './look';
 import { supabase } from './supabase';
 
 // "remeed design" on this device: the chosen look, and the plan as last heard
@@ -27,11 +27,13 @@ if (Platform.OS !== 'web') AsyncStorage.getItem(DESIGN_KEY).then((v) => useDesig
 
 async function save(patch: Partial<Saved>) {
   useDesignStore.setState(patch);
-  const { look, plan, selling } = useDesignStore.getState();
-  await AsyncStorage.setItem(DESIGN_KEY, JSON.stringify({ look, plan, selling } satisfies Saved));
+  const { look, plan, selling, unlocked } = useDesignStore.getState();
+  await AsyncStorage.setItem(DESIGN_KEY, JSON.stringify({ look, plan, selling, unlocked } satisfies Saved));
 }
 
 export const saveLook = (look: Look) => save({ look });
+/** What meeds have opened, kept here so the first frame has the right look. */
+export const saveUnlocked = (unlocked: Unlock[]) => save({ unlocked });
 export const setPreview = (preview: Look | null) => useDesignStore.setState({ preview });
 
 /** The plan is running. */

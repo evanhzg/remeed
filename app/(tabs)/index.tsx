@@ -1,6 +1,7 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useEffect } from 'react';
 import { CareToday, HardSpell } from '@/components/CareToday';
+import { EveningWrap, WeekCard } from '@/components/DayWrap';
 import { GlucosePanel, RecheckCard } from '@/components/GlucosePanel';
 import { GoalsToday } from '@/components/GoalsToday';
 import { PharmacyTrip } from '@/components/PharmacyTrip';
@@ -44,6 +45,8 @@ export default function Today() {
       <TopBar eyebrow={date} title={t.today} />
       {diabetes ? <RecheckCard /> : null}
       {layout.hidden.includes('care') || layout.tiles?.includes('care') ? <HardSpell /> : null}
+      <WeekCard />
+      <EveningWrap />
       {groupsOf(layout, diabetes).map((r) => {
         if ('tiles' in r) return <Tiles key={r.tiles.join()} blocks={r.tiles} />;
         const Block = BLOCK[r.block];

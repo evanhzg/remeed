@@ -26,7 +26,15 @@ describe('time zones', () => {
 describe('basal', () => {
   it('rings after 21:00 Paris time when no basal dose is logged', () => {
     expect(planPushes(input({ reminders: [basal] }))).toEqual([
-      { key: 'b:2026-12-15', title: 'Insuline lente', body: "Pas encore notée aujourd'hui (21:00).", url: '/log?insulin=basal', category: 'diabetes' },
+      {
+        key: 'b:2026-12-15',
+        title: 'Insuline lente',
+        body: "Pas encore notée aujourd'hui (21:00).",
+        url: '/log?insulin=basal',
+        category: 'diabetes',
+        // "Fait" opens the log, as in the app: a dose is never written from a notification.
+        act: { reminder: 'b', day: '2026-12-15', occurrence: '2026-12-15 21:00', at: paris('2026-12-15T21:00:00'), done: '/log?insulin=basal', due: '/?due=b&day=2026-12-15' },
+      },
     ]);
   });
 
