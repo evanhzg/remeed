@@ -7,8 +7,8 @@ export type ScriptOptions = { feedUrl: string; token: string; appUrl: string; la
 
 const BODY = String.raw`
 const T = LANG === 'fr'
-  ? { offline: 'Hors ligne', basal: 'Lente', basalPump: 'Basale', basalDone: ' faite', nothing: 'Rien de prévu', stockOk: 'Stock au complet', noSpark: 'Pas de courbe', sensor: 'Capteur à changer', ago: 'il y a ', agoEnd: '', updated: 'maj ', check: 'Faire le point', checkDone: 'Point du jour fait', due: 'à faire', today: "Aujourd'hui", iob: 'Insuline active', reservoir: 'Réservoir', battery: 'Pile pompe', active: 'actives', notice: 'Rappel, pas un avis médical.' }
-  : { offline: 'Offline', basal: 'Basal', basalPump: 'Basal', basalDone: ' done', nothing: 'Nothing due', stockOk: 'Stock is fine', noSpark: 'No curve', sensor: 'Change sensor', ago: '', agoEnd: ' ago', updated: 'updated ', check: 'Check in', checkDone: 'Checked in today', due: 'to do', today: 'Today', iob: 'Active insulin', reservoir: 'Reservoir', battery: 'Pump battery', active: 'active', notice: 'A reminder, not medical advice.' };
+  ? { offline: 'Hors ligne', basal: 'Lente', basalPump: 'Basale', basalDone: ' faite', nothing: 'Rien de prévu', stockOk: 'Stock au complet', noSpark: 'Pas de courbe', sensor: 'Capteur à changer', tir: 'dans la cible · 24 h', tirShort: 'cible 24 h', ago: 'il y a ', agoEnd: '', updated: 'maj ', check: 'Faire le point', checkDone: 'Point du jour fait', due: 'à faire', today: "Aujourd'hui", iob: 'Insuline active', reservoir: 'Réservoir', battery: 'Pile pompe', active: 'actives', notice: 'Rappel, pas un avis médical.' }
+  : { offline: 'Offline', basal: 'Basal', basalPump: 'Basal', basalDone: ' done', nothing: 'Nothing due', stockOk: 'Stock is fine', noSpark: 'No curve', sensor: 'Change sensor', tir: 'in range · 24 h', tirShort: 'in range 24 h', ago: '', agoEnd: ' ago', updated: 'updated ', check: 'Check in', checkDone: 'Checked in today', due: 'to do', today: 'Today', iob: 'Active insulin', reservoir: 'Reservoir', battery: 'Pump battery', active: 'active', notice: 'A reminder, not medical advice.' };
 
 const fm = FileManager.local();
 const cachePath = fm.joinPath(fm.cacheDirectory(), 'remeed-widget.json');
@@ -127,6 +127,17 @@ function glucose(parent, feed, size, offline) {
   if (sensorDue(feed)) text(age, T.sensor, 11, C.warm, 'semi');
   else if (g) since(age, g.unit + ' · ' + T.ago, readingTime(feed), 11, C.muted);
   else text(age, offline ? T.offline : 'mg/dL', 11, C.muted);
+  tirRow(box, feed, size < 50);
+}
+
+// Time in range over the last day; 70 % is the usual aim.
+function tirRow(parent, feed, short) {
+  if (typeof feed.tir !== 'number') return;
+  const r = row(parent, '');
+  text(r, feed.tir + ' %', 11, feed.tir >= 70 ? C.ok : feed.tir >= 50 ? C.warn : C.warm, 'bold');
+  r.addSpacer(4);
+  text(r, short ? T.tirShort : T.tir, 11, C.muted);
+  r.addSpacer();
 }
 
 // The last 3 h. Drawn in mid tones that read on both backgrounds: Scriptable
@@ -306,7 +317,7 @@ function small(w, feed, offline) {
   }
   glucose(w, feed, 40, offline);
   w.addSpacer();
-  sparkline(w, feed, 134, 34);
+  sparkline(w, feed, 134, typeof feed.tir === 'number' ? 24 : 34);
   w.addSpacer();
   if (show.includes('basal')) {
     basalRow(w, feed, 12);

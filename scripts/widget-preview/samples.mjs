@@ -22,6 +22,7 @@ export function samples(now = Date.now()) {
     pump: { reservoir: 124, battery: 80, iob: 1.3, sensorHours: 52, stale: false },
     spark,
     target: [70, 180],
+    tir: 78,
     steps: [
       { title: 'Courir 20 minutes', late: true },
       { title: "Appeler l'assurance", late: false },

@@ -127,3 +127,16 @@ test('someone who already uses the app keeps their bar through the set-up', asyn
   await button(page, 'Commencer').tap();
   for (const name of ["Aujourd'hui", 'Stock', 'Plan', 'Suivi']) await expect(tab(page, name)).toBeVisible();
 });
+
+test('signed in for the first time after a tour without an account: only the end of the tour, then the bar is kept with the account', async ({ page }) => {
+  await page.goto('welcome?part=end');
+  await expect(page.getByRole('heading', { name: "Qu'est-ce qui compte le plus pour vous ?" })).toBeVisible();
+  await button(page, 'Suivant').tap();
+  await expect(page.getByRole('heading', { name: 'Votre barre de navigation' })).toBeVisible();
+  await button(page, 'Suivant').tap();
+  await expect(page.getByRole('heading', { name: "C'est prêt" })).toBeVisible();
+  await button(page, 'Commencer').tap();
+  await expect(page).toHaveURL(/\/$/);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('remeed-nav-prefs') ?? '{}').state);
+  expect(saved.setupDone).toBe(true);
+});

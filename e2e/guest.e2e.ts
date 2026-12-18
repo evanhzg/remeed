@@ -41,8 +41,8 @@ test.describe('the welcome tour', () => {
     await expect(button(page, 'Se connecter')).toBeVisible();
     await expect(button(page, 'Créer mon compte')).toBeVisible();
     await button(page, 'Continuer sans compte').tap();
-    await button(page, 'Suivant').tap();
-    await button(page, 'Suivant').tap();
+    // No bar to choose without an account: straight to the end.
+    await expect(page.getByRole('heading', { name: "Qu'est-ce qui compte le plus pour vous ?" })).toHaveCount(0);
     await button(page, 'Commencer').tap();
     await expect(page).toHaveURL(/\/plan$/);
   });

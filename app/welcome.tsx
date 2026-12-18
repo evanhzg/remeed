@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,7 +21,7 @@ import { tca } from '@/lib/careText';
 import { classify, formatGlucose } from '@/lib/diabetes';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { useGoals } from '@/lib/goalsStore';
-import { num, tmenu, tsu, ttr } from '@/lib/i18n';
+import { num, tmenu, tsu, tsync, ttr } from '@/lib/i18n';
 import { suggestTabs } from '@/lib/navPrefs';
 import { useNavPrefs } from '@/lib/navPrefsStore';
 import type { SceneId } from '@/lib/scene3d';
@@ -47,17 +47,52 @@ export default function Welcome() {
   const saved = useNavPrefs.getState();
   const settings = useDiabetes((s) => s.settings);
   const [at, setAt] = useState(0);
+  const signedIn = useSignedIn();
+  const email = useSync((s) => s.email);
+  // Just signed in: the account's choices are on their way, wait for them before what follows.
+  const syncing = useSync((s) => s.status === 'syncing');
+  // Without an account, the app is Plan and Stock: the tour ends there. "Passer" keeps the bar as it is.
+  const leave = () => {
+    const prefs = useNavPrefs.getState();
+    prefs.finish();
+    if (signedIn) prefs.endSetup();
+    router.replace(signedIn ? '/' : '/plan');
+  };
   // What they live with decides which of the two health screens follow.
   const knew = useHasDiabetes();
   const [conditions, setConditions] = useState<ConditionId[]>(() => useCare.getState().care?.conditions ?? (knew ? ['diabetes'] : []));
   const [chose, setChose] = useState(false);
   const [mood, setMood] = useState<number | undefined>(undefined);
   const diabetes = conditions.includes('diabetes');
-  const STEPS = ALL.filter((s) => (s === 'glucose' ? diabetes : s === 'feel' ? !diabetes || conditions.length > 1 : true));
-  const step = STEPS[at];
+  // The bar is chosen once per account: never without one (it is Plan and Stock), and not again on a new device.
+  // `?part=end`: someone signed in for the first time after a tour without an account, only that part.
+  const end = useLocalSearchParams<{ part?: string }>().part === 'end';
+  const setupDone = useNavPrefs((p) => p.setupDone);
+  const chooses = signedIn && !setupDone;
+  const STEPS = ALL.filter((s) =>
+    end
+      ? s === 'topics' || s === 'bar' || s === 'done'
+      : s === 'glucose'
+        ? diabetes
+        : s === 'feel'
+          ? !diabetes || conditions.length > 1
+          : s === 'topics' || s === 'bar'
+            ? chooses
+            : true,
+  );
+  // Finishing marks the set-up done, which takes the bar steps out: stay on the last one meanwhile.
+  const step = STEPS[Math.min(at, STEPS.length - 1)];
   const [topics, setTopics] = useState(saved.topics);
   const [tabs, setTabs] = useState(saved.tabs);
   const [touched, setTouched] = useState(false);
+  // The account's choices may arrive during the tour (signed in on the account step): start from them.
+  const savedTabs = useNavPrefs((p) => p.tabs);
+  const savedTopics = useNavPrefs((p) => p.topics);
+  useEffect(() => {
+    if (touched) return;
+    setTabs(savedTabs);
+    setTopics(savedTopics);
+  }, [savedTabs, savedTopics]);
   const [pokes, setPokes] = useState(0);
   const [glucose, setGlucose] = useState(110);
   const [left, setLeft] = useState(BLISTER);
@@ -70,19 +105,15 @@ export default function Welcome() {
     return () => clearTimeout(id);
   }, []);
 
-  const signedIn = useSignedIn();
-  const email = useSync((s) => s.email);
-  // Without an account, the app is Plan and Stock: the tour ends there.
-  const leave = () => {
-    useNavPrefs.getState().finish();
-    router.replace(signedIn ? '/' : '/plan');
-  };
+
   const next = () => {
     if (step === 'done') {
       const prefs = useNavPrefs.getState();
       if (chose) useCare.getState().setConditions(conditions);
-      prefs.setTopics(topics);
-      prefs.setTabs(tabs);
+      if (STEPS.includes('bar')) {
+        prefs.setTopics(topics);
+        prefs.setTabs(tabs);
+      }
       return leave();
     }
     // New picks propose a bar; an untouched list leaves the current bar alone.
@@ -139,7 +170,7 @@ export default function Welcome() {
     ),
     topics: <TopicsPicker diabetes={diabetes} topics={topics} onChange={(t) => { setTopics(t); setTouched(true); }} />,
     bar: <NavPicker tabs={tabs} onChange={setTabs} />,
-    done: <BarPreview tabs={tabs} />,
+    done: <BarPreview tabs={signedIn ? tabs : ['stock', 'plan']} />,
   };
   const text: Record<Step, [title: string, body: string]> = {
     ...ttr.story,
@@ -204,7 +235,8 @@ export default function Welcome() {
             style={{ flex: 1 }}
             icon={step === 'done' ? 'checkmark' : undefined}
             variant={step === 'account' && !signedIn ? 'soft' : undefined}
-            label={step === 'hello' ? ttr.go : step === 'done' ? tsu.finish : step === 'account' && !signedIn ? ttr.noAccount : step === 'topics' && !touched && existing ? tsu.keep : tsu.next}
+            disabled={step === 'account' && signedIn && syncing}
+            label={step === 'hello' ? ttr.go : step === 'done' ? tsu.finish : step === 'account' && !signedIn ? ttr.noAccount : step === 'account' && syncing ? tsync.syncing : step === 'topics' && !touched && existing ? tsu.keep : tsu.next}
             onPress={next}
           />
         </Row>
