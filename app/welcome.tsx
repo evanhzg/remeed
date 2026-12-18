@@ -66,7 +66,8 @@ export default function Welcome() {
   const diabetes = conditions.includes('diabetes');
   // The bar is chosen once per account: never without one (it is Plan and Stock), and not again on a new device.
   // `?part=end`: someone signed in for the first time after a tour without an account, only that part.
-  const end = useLocalSearchParams<{ part?: string }>().part === 'end';
+  const params = useLocalSearchParams<{ part?: string; at?: string }>();
+  const end = params.part === 'end';
   const setupDone = useNavPrefs((p) => p.setupDone);
   const chooses = signedIn && !setupDone;
   const STEPS = ALL.filter((s) =>
@@ -80,6 +81,14 @@ export default function Welcome() {
             ? chooses
             : true,
   );
+  // Back from Google & co (app/auth.tsx): on at the account step, not from the start.
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (jumped.current || !params.at) return;
+    jumped.current = true;
+    const i = STEPS.indexOf(params.at as Step);
+    if (i > 0) setAt(i);
+  }, [params.at, STEPS]);
   // Finishing marks the set-up done, which takes the bar steps out: stay on the last one meanwhile.
   const step = STEPS[Math.min(at, STEPS.length - 1)];
   const [topics, setTopics] = useState(saved.topics);
@@ -133,7 +142,7 @@ export default function Welcome() {
       </View>
     ),
     feel: <Faces value={mood} onChange={setMood} />,
-    account: signedIn ? <Body testID="tour-signed-in">{ttr.signedIn(email ?? '')}</Body> : <View style={{ gap: space.md }}><SignInForm /></View>,
+    account: signedIn ? <Body testID="tour-signed-in">{ttr.signedIn(email ?? '')}</Body> : <View style={{ gap: space.md }}><SignInForm back="/welcome?at=account" /></View>,
     glucose: (
       <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
         <Row>

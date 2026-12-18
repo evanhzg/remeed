@@ -25,7 +25,8 @@ type Tab = { href: TabPath; label: string; icon: IconName; iconOn: IconName };
 const frost = Platform.OS === 'web' ? ({ backdropFilter: 'blur(18px) saturate(1.4)', WebkitBackdropFilter: 'blur(18px) saturate(1.4)' } as object) : null;
 
 /** Readable before the set-up: an invitation, and the legal texts (French law: one tap from anywhere). */
-const opensFirst = (path: string) => path.startsWith('/join') || path === '/legal';
+// Back from a sign-in page (app/auth.tsx) the tour waits: it goes on where it was once the session is made.
+const opensFirst = (path: string) => path.startsWith('/join') || path === '/legal' || path === '/auth';
 
 /**
  * The app's navigation around every screen: the bottom bar on phones, the

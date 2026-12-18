@@ -144,6 +144,8 @@ Deno.serve(async (req) => {
       email: form.email.trim(),
       password: form.password,
       email_confirm: true,
+      // Lets it past the sign-up hook (20261229000000_signup_hook.sql): an invitation vouches for it. Only the server can set app_metadata.
+      app_metadata: { invited: true },
       user_metadata: { name: form.name.trim().slice(0, NAME_MAX) },
     });
     // Same answer whatever went wrong, so it can't tell whether the email has an account.

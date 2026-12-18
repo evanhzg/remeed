@@ -1,10 +1,19 @@
 import { type ComponentRef, useRef, useState } from 'react';
 import type { TextInput } from 'react-native';
 import { OtherAccount, PasswordChange, SignOut } from '@/components/AccountSafety';
+import { QuickSignIn, SignInOptions } from '@/components/QuickSignIn';
 import { Body, Button, Card, Eyebrow, Field, fieldText, Muted, Row, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
-import { dateLocale, tsafe, tsync } from '@/lib/i18n';
+import { dateLocale, tauth, tsafe, tsync } from '@/lib/i18n';
 import { deleteAccount, signIn, signUp, syncNow, useSync } from '@/lib/sync';
+
+/** Sign-ups closed (by invitation), e-mail sign-ups closed (lib/auth.ts, the sign-up hook), the server out of reach, or `bad`. */
+function explain(e: unknown, bad: string) {
+  const code = (e as { code?: string }).code;
+  if (code === 'signup_disabled') return tsafe.byInvite;
+  if (/email_signup_closed/.test(String((e as Error)?.message))) return tauth.closed;
+  return code === 'unreachable' ? tsync.unreachable : bad;
+}
 
 const when = (iso: string) => new Date(iso).toLocaleString(dateLocale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -21,8 +30,7 @@ export function SyncCard() {
     try {
       await fn();
     } catch (e) {
-      const code = (e as { code?: string }).code;
-      setError(code === 'signup_disabled' ? tsafe.byInvite : code === 'unreachable' ? tsync.unreachable : bad);
+      setError(explain(e, bad));
     } finally {
       setBusy(false);
     }
@@ -41,6 +49,7 @@ export function SyncCard() {
         </Row>
         <SignOut />
         <Muted style={{ fontSize: 13 }}>{tsync.privacy}</Muted>
+        <QuickSignIn />
         <PasswordChange />
         <Row>
           <Button
@@ -68,8 +77,11 @@ export function SyncCard() {
   );
 }
 
-/** E-mail and password, to sign in or create the account: in Réglages and in the welcome tour. */
-export function SignInForm() {
+/**
+ * Google & co, a passkey, or e-mail and password, to sign in or create the account: in Réglages and
+ * in the welcome tour. `back`: where a provider's page comes back to.
+ */
+export function SignInForm({ back }: { back?: string } = {}) {
   const c = usePalette();
   const [mail, setMail] = useState('');
   const [password, setPassword] = useState('');
@@ -82,8 +94,7 @@ export function SignInForm() {
       await fn();
       setPassword('');
     } catch (e) {
-      const code = (e as { code?: string }).code;
-      setError(code === 'signup_disabled' ? tsafe.byInvite : code === 'unreachable' ? tsync.unreachable : bad);
+      setError(explain(e, bad));
     } finally {
       setBusy(false);
     }
@@ -105,6 +116,7 @@ export function SignInForm() {
 
   return (
     <>
+      <SignInOptions back={back} />
       <Field ref={mailRef} label={tsync.email} value={mail} onChangeText={setMail} inputMode="email" autoCapitalize="none" autoComplete="email" textContentType="username" />
       <Field
         ref={passwordRef}
