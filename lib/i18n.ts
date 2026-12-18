@@ -161,6 +161,15 @@ const en = {
       stale: 'Settings saved more than 6 months ago: check them with your diabetes doctor.',
     },
   },
+  /** Reminders that learn (lib/reminderLearn.ts): only the reminder's clock time ever changes. */
+  learn: {
+    offer: (time: string, take: boolean): string => `You often ${take ? 'take it' : 'do it'} around ${time}. Move the reminder?`,
+    move: 'Move',
+    no: 'No thanks',
+    moved: (time: string): string => `Reminder moved to ${time}`,
+    undo: 'Undo',
+    moveLabel: (title: string, time: string): string => `Move “${title}” to ${time}`,
+  },
 };
 
 const fr: typeof en = {
@@ -323,6 +332,14 @@ const fr: typeof en = {
       capped: 'Limité à votre bolus maximum. Vérifiez les valeurs.',
       stale: 'Paramètres enregistrés il y a plus de 6 mois : vérifiez-les avec votre diabétologue.',
     },
+  },
+  learn: {
+    offer: (time, take) => `Vous le ${take ? 'prenez' : 'faites'} souvent vers ${time}. Déplacer le rappel ?`,
+    move: 'Déplacer',
+    no: 'Non merci',
+    moved: (time) => `Rappel déplacé à ${time}`,
+    undo: 'Annuler',
+    moveLabel: (title, time) => `Déplacer « ${title} » à ${time}`,
   },
 };
 

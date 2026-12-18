@@ -3,6 +3,7 @@ import { type Href, router } from 'expo-router';
 import { createElement } from 'react';
 import { Linking, Platform, Pressable, Switch, View } from 'react-native';
 import { ItemIcon } from '@/components/ItemIcon';
+import { LearnOffer } from '@/components/LearnOffer';
 import { Body, Button, Card, Field, Mono, Pill, Row, usePalette, type IconName } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import type { Level } from '@/lib/predict';
@@ -196,6 +197,7 @@ export function ReminderRow({ r, compact }: { r: Resolved; compact?: boolean }) 
           </Pressable>
         )}
       </Row>
+      <LearnOffer r={r} />
       {!compact && (
         <Row style={{ gap: space.sm, justifyContent: 'flex-end' }}>
           {planNext && <Mono style={{ color: c.muted, fontSize: 12, flex: 1 }}>{tappt.proposed(new Date(r.next!).toLocaleDateString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + clock(new Date(r.next!).toISOString()))}</Mono>}

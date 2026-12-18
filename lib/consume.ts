@@ -8,7 +8,8 @@ import type { Entry } from './diabetes';
 import { listKindFor } from './lists';
 import type { Item } from './predict';
 import { lowStock, rxDue } from './upcoming';
-import { consumes, hasAt, isRoutine, nextRoutine, parseTime, type Reminder, startOfDay } from './reminders';
+import { learnable, logDone } from './reminderLearn';
+import { consumes, doneOn, hasAt, isRoutine, nextRoutine, parseTime, type Reminder, startOfDay } from './reminders';
 import type { Move } from './store';
 
 export { doseToUnits };
@@ -30,6 +31,18 @@ export function occurrenceOf(r: Reminder, now: number): number | null {
   const time = parseTime(r.time);
   const day = r.nextDue ? startOfDay(r.nextDue) : startOfDay(now);
   return time ? new Date(day).setHours(time[0], time[1], 0, 0) : day;
+}
+
+/**
+ * "Fait": what changes on the reminder, and what it takes from the stock (for which occurrence).
+ * `at` is the time it counts for (the ring's, when it answers yesterday's past midnight), `now` when
+ * it was really done: that is what the habit is learnt from (reminderLearn.ts).
+ */
+export function planDone(r: Reminder, at: number, now = at): { patch: Partial<Reminder>; use: Omit<Use, 'id'> | null } {
+  const patch: Partial<Reminder> = { ...doneOn(r, at), ...(learnable(r) ? { doneLog: logDone(r.doneLog, now) } : {}) };
+  const when = consumes(r) ? occurrenceOf(r, at) : null;
+  const use = when === null ? null : { itemId: r.itemId!, uses: r.uses!, reminderId: r.id, occurrence: occurrenceKey(when), at };
+  return { patch, use };
 }
 
 /* ---------- Dose → stock units ---------- */
