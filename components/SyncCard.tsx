@@ -23,7 +23,8 @@ export function SyncCard() {
       await fn();
       setPassword('');
     } catch (e) {
-      setError((e as { code?: string }).code === 'signup_disabled' ? tsafe.byInvite : bad);
+      const code = (e as { code?: string }).code;
+      setError(code === 'signup_disabled' ? tsafe.byInvite : code === 'unreachable' ? tsync.unreachable : bad);
     } finally {
       setBusy(false);
     }

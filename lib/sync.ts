@@ -22,7 +22,7 @@ import { useStore } from './store';
 import type { CarelinkStatus } from './carelinkParse';
 import { heldByOther, personalKeys } from './localData';
 import { disablePush } from './push';
-import { supabase } from './supabase';
+import { SUPABASE_URL, supabase } from './supabase';
 import { applyToList, type Change, type Known, keyOf, type LocalMap, planPull, planPush, type Row, type Store } from './syncCore';
 
 // Two-way sync of the local stores with public.records. Runs after a change,
@@ -337,14 +337,37 @@ export function startSync(): () => void {
 
 /* ---------- Account ---------- */
 
+/**
+ * Why an account call failed: the words typed, the preview's password page (dev.remeed.fr
+ * answers its own database's calls with it once its password is forgotten), or the server.
+ */
+export async function authTrouble(e: unknown): Promise<'credentials' | 'gate' | 'server'> {
+  const err = e as { code?: string; status?: number; name?: string } | null;
+  // Any answer from the auth server itself is about what was typed.
+  if (err?.name === 'AuthApiError' && (err.status ?? 0) < 500) return 'credentials';
+  if (typeof location !== 'undefined' && new URL(SUPABASE_URL).origin === location.origin) {
+    const r = await fetch('/auth/v1/health', { cache: 'no-store' }).catch(() => null);
+    if (r?.status === 401) return 'gate';
+  }
+  return 'server';
+}
+
+/** Throws the server's own error, or one coded 'unreachable'. On the preview, a locked door reloads to its password page. */
+async function fail(error: unknown): Promise<never> {
+  const why = await authTrouble(error);
+  if (why === 'credentials') throw error;
+  if (why === 'gate') location.reload();
+  throw Object.assign(new Error('unreachable'), { code: 'unreachable' });
+}
+
 export async function signIn(email: string, password: string) {
   const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-  if (error) throw error;
+  if (error) await fail(error);
 }
 
 export async function signUp(email: string, password: string) {
   const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
-  if (error) throw error;
+  if (error) await fail(error);
   if (!data.session) throw new Error('No session');
 }
 
