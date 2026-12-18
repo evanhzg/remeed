@@ -50,6 +50,9 @@ export default function RootLayout() {
     document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => {
       m.content = p.bg;
     });
+    // The installed iPhone app paints its status bar with the page's own background, not theme-color.
+    document.documentElement.style.backgroundColor = p.bg;
+    document.body.style.backgroundColor = p.bg;
   }, [p.bg]);
   if (!loaded) return null;
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
