@@ -148,6 +148,15 @@ const Scrolled = createContext(false);
 
 /** Frosted bar on the web (content scrolls under it); react-native-web passes it through. */
 const frost = Platform.OS === 'web' ? ({ backdropFilter: 'blur(18px) saturate(1.4)', WebkitBackdropFilter: 'blur(18px) saturate(1.4)' } as object) : null;
+/** The pinned header on the web: its blur, colour and line ease in as the page scrolls under it. */
+const headerFade = (on: boolean) =>
+  ({
+    backdropFilter: on ? 'blur(18px) saturate(1.4)' : 'blur(0px)',
+    WebkitBackdropFilter: on ? 'blur(18px) saturate(1.4)' : 'blur(0px)',
+    transitionProperty: 'background-color, border-color, backdrop-filter, -webkit-backdrop-filter',
+    transitionDuration: '260ms',
+    transitionTimingFunction: 'ease-out',
+  }) as object;
 
 /**
  * A screen's scaffold. A TopBar or PageHeader given as a direct child is pinned
@@ -218,7 +227,13 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd }: {
       {header ? (
         <View
           testID="screen-header"
-          style={[s.header, { paddingTop: headerTop, paddingHorizontal: side }, scrolled && [frost, { backgroundColor: c.bar, borderBottomColor: c.line }]]}>
+          style={[
+            s.header,
+            { paddingTop: headerTop, paddingHorizontal: side },
+            // The page's own colour, fading in under the status bar's (same colour: no seam), never a snap.
+            Platform.OS === 'web' ? headerFade(scrolled) : null,
+            scrolled && { backgroundColor: `${c.bg}e6`, borderBottomColor: c.line },
+          ]}>
           <View style={[column, { height: size.bar, justifyContent: 'center' }]}>
             <Scrolled.Provider value={scrolled}>{header}</Scrolled.Provider>
           </View>

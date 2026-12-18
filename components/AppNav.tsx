@@ -13,6 +13,7 @@ import { dismissBoot } from '@/lib/boot';
 import { tnav } from '@/lib/i18n';
 import { useNavPrefs, useNavPrefsReady, ONBOARDING_VERSION } from '@/lib/navPrefsStore';
 import { useSignedIn } from '@/lib/account';
+import { useSync } from '@/lib/sync';
 import { guestMay, isModalPath, isTabPath, sectionOf, type TabPath } from '@/lib/nav';
 
 /** The bar without an account. */
@@ -56,6 +57,12 @@ export function AppNav({ children }: { children: ReactNode }) {
   }, [prefsReady, navKey, seen, path]);
   // Anything else, signed out, goes to Plan; not even drawn on the way.
   const shut = guest && !guestMay(path) && !opensFirst(path);
+  // Signed in for the first time after a tour without an account (and the account has no bar yet): the end of the tour.
+  const setupDone = useNavPrefs((p) => p.setupDone);
+  const synced = useSync((s) => s.status === 'idle');
+  useEffect(() => {
+    if (!guest && synced && !setupDone && prefsReady && navKey && seen >= ONBOARDING_VERSION && path !== '/welcome' && !opensFirst(path)) router.replace('/welcome?part=end');
+  }, [guest, synced, setupDone, prefsReady, navKey, seen, path]);
   useEffect(() => {
     if (shut && prefsReady && navKey && seen >= ONBOARDING_VERSION) router.replace('/plan');
   }, [shut, prefsReady, navKey, seen]);

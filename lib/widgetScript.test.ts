@@ -27,7 +27,7 @@ describe('widget script', () => {
   it('draws the medium widget from the feed and caches it', async () => {
     const s = await run(ok(feed));
     expect(s.drawn).toEqual(
-      expect.arrayContaining(['142', '↗', 'Lente 21:00', '1.3 U actives · 124 U · 80 %', 'Demain 14:30', 'En retard', 'épuisé', 'Aiguilles 4 mm']),
+      expect.arrayContaining(['142', '↗', '78 %', 'cible 24 h', 'Lente 21:00', '1.3 U actives · 124 U · 80 %', 'Demain 14:30', 'En retard', 'épuisé', 'Aiguilles 4 mm']),
     );
     expect(s.dates).toContain('2026-12-16T16:56:00.000Z');
     expect(s.curves).toBe(1);

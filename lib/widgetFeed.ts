@@ -28,6 +28,8 @@ export type Feed = {
   spark?: [number, number][];
   /** Target range in mg/dL: [low, high]. */
   target?: [number, number];
+  /** Share of the last 24 h of sensor readings in the target range, in %; left out with too few. */
+  tir?: number;
   /** Goal steps due today or late, three at most. */
   steps?: { title: string; late: boolean }[];
   /** What to show, in order (lib/widgetPrefs.ts). Data of a hidden block is left out above. */
@@ -40,6 +42,9 @@ export type Feed = {
 /** A sensor reading older than this is no longer the current glucose. */
 const CURRENT_MS = 45 * 60_000;
 export const SPARK_MINUTES = 180;
+/** Time in range is over a day, and needs three hours of readings (36, one each 5 minutes) to mean anything. */
+export const TIR_MINUTES = 24 * 60;
+const TIR_MIN_READINGS = 36;
 
 export type FeedInput = {
   now: number;
@@ -192,6 +197,8 @@ export function buildFeed(input: FeedInput): Feed {
     if (minutes < SPARK_MINUTES) slots.set(Math.floor(minutes / 5), [minutes, r.value]);
   }
   const spark = [...slots.values()].sort((a, b) => b[0] - a[0]);
+  const day = readings.filter((r) => now - Date.parse(r.at) < TIR_MINUTES * 60_000);
+  const tir = day.length >= TIR_MIN_READINGS ? Math.round((100 * day.filter((r) => r.value >= settings.low && r.value <= settings.high).length) / day.length) : undefined;
 
   // Due days are the person's calendar days.
   const todayThere = dayIn(input.tz, input.now);
@@ -214,6 +221,7 @@ export function buildFeed(input: FeedInput): Feed {
     pump: on('pump') ? pump : null,
     spark: on('glucose') ? spark : [],
     target: [settings.low, settings.high],
+    ...(on('glucose') && tir !== undefined ? { tir } : {}),
     steps: on('steps') ? steps.map((s) => (discreet ? { ...s, title: tx.step } : s)) : [],
     show,
     look,

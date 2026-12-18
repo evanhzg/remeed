@@ -26,6 +26,8 @@ export function Backdrop() {
         style: {
           ...layer,
           backgroundImage: [
+            // The status bar takes the page colour (ThemeColor): the glow fades in below it, not against it.
+            `linear-gradient(to bottom, ${c.bg} 0, transparent 72px)`,
             `radial-gradient(70% 42% at 100% 0%, ${c.glowA}, transparent 72%)`,
             `radial-gradient(60% 38% at 0% 100%, ${c.glowB}, transparent 70%)`,
           ].join(', '),

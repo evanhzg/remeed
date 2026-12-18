@@ -44,6 +44,13 @@ export default function RootLayout() {
 
   const scheme = useColorScheme();
   const p = usePalette();
+  // The status bar (iOS, Android) takes the page's colour, whatever the look: no white band above it.
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => {
+      m.content = p.bg;
+    });
+  }, [p.bg]);
   if (!loaded) return null;
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
 

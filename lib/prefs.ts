@@ -31,6 +31,6 @@ function applyToDocument(theme: ThemePref) {
   else root.dataset.theme = theme;
   document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach((m) => {
     const dark = theme === 'dark' || (theme === 'auto' && m.media.includes('dark'));
-    m.content = dark ? '#0e0e10' : '#ffffff';
+    m.content = dark ? '#0b0e1c' : '#f6f4ef';
   });
 }

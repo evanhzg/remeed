@@ -31,7 +31,8 @@ Deno.serve(async (req) => {
       // Newest first: a read is capped at 1000 rows, and the pump adds up to some 50 a day.
       base().eq('store', 'entry').gte('data->>at', days(15)).order('data->>at', { ascending: false }),
       // 3 h for the sparkline.
-      base().eq('store', 'cgm').gte('data->>at', new Date(now - 3 * 3_600_000).toISOString()),
+      // A day: the curve is the last 3 h of it, the time in range all of it.
+      base().eq('store', 'cgm').gte('data->>at', new Date(now - 24 * 3_600_000).toISOString()),
       // Only when the last check-in was: what it says never leaves the account.
       db.from('records').select('at:data->>at').eq('user_id', userId).eq('deleted', false).eq('store', 'track').eq('data->>kind', 'check').order('data->>at', { ascending: false }).limit(1),
     ]);

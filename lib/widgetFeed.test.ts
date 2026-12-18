@@ -81,6 +81,14 @@ describe('sparkline', () => {
     expect(spark.every((p) => p[0] < 180)).toBe(true);
   });
 
+  it('gives the share of the last day in range, only with enough readings', () => {
+    // 288 readings over 24 h, a quarter of them high, then one from yesterday that doesn't count.
+    const day = Array.from({ length: 288 }, (_, i) => ({ id: `r${i}`, at: new Date(NOW - i * 5 * 60_000).toISOString(), value: i % 4 === 0 ? 250 : 120 }));
+    expect(buildFeed(input({ readings: [...day, reading('2026-12-15T12:00:00', 300)] })).tir).toBe(75);
+    expect(buildFeed(input({ readings: day.slice(0, 20) })).tir).toBeUndefined();
+    expect(buildFeed(input({ readings: day, prefs: { show: ['next'], look: 'auto' } })).tir).toBeUndefined();
+  });
+
   it('does not call an hour-old sensor reading current, but still draws it', () => {
     const f = buildFeed(input({ readings: [reading('2026-12-16T17:00:00', 130)] }));
     expect(f.glucose).toBeNull();

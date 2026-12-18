@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Image, Modal, PanResponder, Platform, Pressable, Text, View } from 'react-native';
+import { FloatMenu, type FloatItem, type Rect } from '@/components/FloatMenu';
 import { Sheet } from '@/components/GoalsBits';
 import { popStyle, usePop } from '@/components/Pop';
 import { DateField, TimeField } from '@/components/Reminders';
@@ -115,45 +116,6 @@ function MessageText({ m, marks, open, onChip }: { m: Message; marks: Record<str
         );
       })}
     </Body>
-  );
-}
-
-type Bubble = { key: string; icon: IconName; label: string; onPress: () => void; tone?: 'main' | 'danger' };
-const MAX_BUBBLES = 4;
-
-/** A few choices that pop out like the + menu's, and shrink away when closed (keeping their words meanwhile). */
-function Bubbles({ open, items, busy, testID }: { open: boolean; items: Bubble[]; busy?: boolean; testID: string }) {
-  const c = usePalette();
-  const { values, shown } = usePop(MAX_BUBBLES, open);
-  const kept = useRef(items);
-  if (open) kept.current = items;
-  if (!shown) return null;
-  return (
-    <Row testID={testID} style={{ gap: space.sm, flexWrap: 'wrap' }}>
-      {kept.current.slice(0, MAX_BUBBLES).map((b, i) => {
-        const tint = b.tone === 'main' ? c.accentText : b.tone === 'danger' ? c.danger : c.ink2;
-        return (
-          <Animated.View key={b.key} style={popStyle(values[i], 24)}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={b.label}
-              disabled={busy}
-              onPress={b.onPress}
-              style={({ pressed }) => [
-                { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 40, paddingLeft: 4, paddingRight: space.md, borderRadius: radius.pill, borderWidth: 1, backgroundColor: c.bar, borderColor: c.line, boxShadow: c.shadowRaised },
-                pressed && { transform: [{ scale: 0.95 }], backgroundColor: c.accentSoft },
-              ]}>
-              <View style={{ width: 32, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: b.tone === 'main' ? c.accentSoft : c.bgMuted }}>
-                <Icon name={b.icon} size={18} color={tint} />
-              </View>
-              <Text numberOfLines={1} style={{ fontFamily: font.textMedium, fontSize: 14, color: b.tone === 'danger' ? c.danger : c.ink }}>
-                {b.label}
-              </Text>
-            </Pressable>
-          </Animated.View>
-        );
-      })}
-    </Row>
   );
 }
 
@@ -300,8 +262,14 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
   const [viewing, setViewing] = useState<Photo | null>(null);
   const [remind, setRemind] = useState<string | null>(null);
   const [picking, setPicking] = useState<string | null>(null); // message id, or 'new'
-  const [chip, setChip] = useState<Chip | null>(null);
-  const [menu, setMenu] = useState<string | null>(null); // message id whose menu is open
+  // A held message, or a tapped "/" suggestion: lifted over the darkened chat with its actions.
+  const [float, setFloat] = useState<{ id: string; rect: Rect; chip?: Chip } | null>(null);
+  const chip = float?.chip ?? null;
+  // Read from the list each time: a pin or an edit made meanwhile shows at once.
+  const held = float ? messages.find((x) => x.id === float.id) : undefined;
+  const cards = useRef<Record<string, ComponentRef<typeof View> | null>>({});
+  const lift = (m: Message, k?: Chip) =>
+    cards.current[m.id]?.measureInWindow((x, y, width, height) => setFloat({ id: m.id, rect: { x, y, width, height }, chip: k }));
   const [editing, setEditing] = useState<Message | null>(null);
   const [pins, setPins] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
@@ -351,13 +319,11 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
     }
   };
 
-  const decide = (state: Mark['state']) =>
-    act(async () => {
-      const it = chip;
-      if (!it) return;
+  const decide = (it: Chip, state: Mark['state']) => () => {
+    setFloat(null);
+    void act(async () => {
       const added = state === 'added' ? await addSuggestion(me, owner, thread, it.tag) : undefined;
       await setMark(me, owner, it.id, it.tag, state);
-      setChip(null);
       const back = () => {
         added?.undo?.();
         setDone(null);
@@ -365,17 +331,18 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
       };
       // A member can't take an entry back out of the owner's list: only the refusal is undone.
       setDone({ key: Date.now(), text: added ? tcircle.suggestDone(it.tag, added.listName) : tcircle.suggestNo(it.tag), added, undo: added && !added.undo ? undefined : back });
-    });
+    })();
+  };
 
-  const menuFor = (m: Message, mine: boolean): Bubble[] => {
+  const menuFor = (m: Message, mine: boolean): FloatItem[] => {
     const close = (fn: () => Promise<void>) => () => {
-      setMenu(null);
+      setFloat(null);
       void act(fn)();
     };
     return [
       ...(mine && m.body
         ? [{ key: 'edit', icon: 'create-outline' as const, label: tcircle.editMsg, onPress: () => {
-            setMenu(null);
+            setFloat(null);
             setPhoto(null);
             setEditing(m);
             setText(m.body);
@@ -385,6 +352,57 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
       { key: 'important', icon: m.important ? ('star' as const) : ('star-outline' as const), label: m.important ? tcircle.notImportant : tcircle.important, onPress: close(() => flagMessage(m.id, { important: !m.important })) },
       ...(mine ? [{ key: 'delete', icon: 'trash-outline' as const, label: t.delete, tone: 'danger' as const, onPress: close(() => deleteMessage(m.id)) }] : []),
     ];
+  };
+
+  /** A message's card: in the list, or lifted over the darkened chat (then not for touching). */
+  const card = (m: Message, lifted: boolean) => {
+    const mine = m.author_id === me;
+    const author = mine ? tcircle.you : who[m.author_id] || tcircle.someone;
+    const remindIcon = mine ? (
+      <Pressable
+        testID="message-remind"
+        accessibilityRole="button"
+        accessibilityLabel={m.remind_at ? tcircle.remindAt(when(m.remind_at)) : tcircle.remindMe}
+        onPress={() => setPicking(picking === m.id ? null : m.id)}
+        hitSlop={8}
+        style={({ pressed }) => ({ width: 32, height: 32, marginTop: -6, marginRight: -6, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? c.bgMuted : 'transparent' })}>
+        <Icon name={m.remind_at ? 'alarm' : 'alarm-outline'} size={18} color={m.remind_at ? c.accent : c.muted} />
+      </Pressable>
+    ) : m.remind_at ? (
+      <View accessible role="img" aria-label={tcircle.remindAt(when(m.remind_at))}>
+        <Icon name="alarm" size={18} color={c.accent} />
+      </View>
+    ) : null;
+    return (
+      <Card
+        testID={lifted ? 'message-lifted' : 'message'}
+        style={{
+          gap: space.xs,
+          borderRadius: radius.lg,
+          backgroundColor: m.important ? c.warmSoft : mine ? c.accentSoft : c.bg,
+          ...(m.important ? { borderColor: `${c.warm}66` } : {}),
+        }}>
+        <Row style={{ gap: space.xs, alignItems: 'flex-start' }}>
+          <Muted style={{ fontSize: 12, flexShrink: 1 }}>
+            {author} · {when(m.created_at)}
+          </Muted>
+          {m.edited_at ? (
+            <View testID="edited" accessible role="img" aria-label={tcircle.edited}>
+              <Icon name="create-outline" size={13} color={c.muted} />
+            </View>
+          ) : null}
+          {m.pinned ? (
+            <View testID="pinned" accessible role="img" aria-label={tcircle.pinnedOne}>
+              <Icon name="pin" size={13} color={c.muted} />
+            </View>
+          ) : null}
+          <View style={{ flex: 1, minWidth: space.md }} />
+          {remindIcon}
+        </Row>
+        {m.photo ? <MessagePhoto id={m.id} onOpen={setViewing} /> : null}
+        {m.body ? <MessageText m={m} marks={marks} open={chip} onChip={(k) => lift(m, k)} /> : null}
+      </Card>
+    );
   };
 
   const pinned = messages.filter((m) => m.pinned);
@@ -518,73 +536,20 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
       {messages.length === 0 && <Muted testID="thread-empty">{tcircle.empty}</Muted>}
       {messages.map((m) => {
         const mine = m.author_id === me;
-        const open = chip?.id === m.id ? chip : null;
-        const author = mine ? tcircle.you : who[m.author_id] || tcircle.someone;
-        const remindIcon = mine ? (
-          <Pressable
-            testID="message-remind"
-            accessibilityRole="button"
-            accessibilityLabel={m.remind_at ? tcircle.remindAt(when(m.remind_at)) : tcircle.remindMe}
-            onPress={() => setPicking(picking === m.id ? null : m.id)}
-            hitSlop={8}
-            style={({ pressed }) => ({ width: 32, height: 32, marginTop: -6, marginRight: -6, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? c.bgMuted : 'transparent' })}>
-            <Icon name={m.remind_at ? 'alarm' : 'alarm-outline'} size={18} color={m.remind_at ? c.accent : c.muted} />
-          </Pressable>
-        ) : m.remind_at ? (
-          <View accessible role="img" aria-label={tcircle.remindAt(when(m.remind_at))}>
-            <Icon name="alarm" size={18} color={c.accent} />
-          </View>
-        ) : null;
         return (
           <View key={m.id} nativeID={`msg-${m.id}`} style={{ gap: space.xs, alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '92%' }}>
             <SwipeRow enabled={mine} onDelete={act(() => deleteMessage(m.id))}>
               <Pressable
                 accessibilityHint={tcircle.holdHint}
                 accessibilityActions={[{ name: 'longpress', label: tcircle.actions }]}
-                onAccessibilityAction={() => setMenu(m.id)}
-                onLongPress={() => setMenu(menu === m.id ? null : m.id)}
-                delayLongPress={400}
-                onPress={() => menu === m.id && setMenu(null)}>
-                <Card
-                  testID="message"
-                  style={{
-                    gap: space.xs,
-                    borderRadius: radius.lg,
-                    backgroundColor: m.important ? c.warmSoft : mine ? c.accentSoft : c.bg,
-                    ...(m.important ? { borderColor: `${c.warm}66` } : {}),
-                  }}>
-                  <Row style={{ gap: space.xs, alignItems: 'flex-start' }}>
-                    <Muted style={{ fontSize: 12, flexShrink: 1 }}>
-                      {author} · {when(m.created_at)}
-                    </Muted>
-                    {m.edited_at ? (
-                      <View testID="edited" accessible role="img" aria-label={tcircle.edited}>
-                        <Icon name="create-outline" size={13} color={c.muted} />
-                      </View>
-                    ) : null}
-                    {m.pinned ? (
-                      <View testID="pinned" accessible role="img" aria-label={tcircle.pinnedOne}>
-                        <Icon name="pin" size={13} color={c.muted} />
-                      </View>
-                    ) : null}
-                    <View style={{ flex: 1, minWidth: space.md }} />
-                    {remindIcon}
-                  </Row>
-                  {m.photo ? <MessagePhoto id={m.id} onOpen={setViewing} /> : null}
-                  {m.body ? <MessageText m={m} marks={marks} open={chip} onChip={(k) => setChip(chip?.id === k.id && chip.tag === k.tag ? null : k)} /> : null}
-                </Card>
+                onAccessibilityAction={() => lift(m)}
+                onLongPress={() => lift(m)}
+                delayLongPress={400}>
+                <View ref={(r) => { cards.current[m.id] = r; }} collapsable={false}>
+                  {card(m, false)}
+                </View>
               </Pressable>
             </SwipeRow>
-            <Bubbles
-              testID="suggest-bubbles"
-              open={!!open}
-              busy={busy}
-              items={[
-                { key: 'add', icon: 'add', label: tcircle.suggestAdd(open?.tag ?? ''), tone: 'main', onPress: decide('added') },
-                { key: 'refuse', icon: 'close', label: tcircle.suggestRefuse, onPress: decide('refused') },
-              ]}
-            />
-            <Bubbles testID="message-menu" open={menu === m.id} busy={busy} items={menuFor(m, mine)} />
             {mine && picking === m.id && (
               <RemindPicker
                 onCancel={() => setPicking(null)}
@@ -595,6 +560,24 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
           </View>
         );
       })}
+      <FloatMenu
+        open={!!float && !!held}
+        testID={float?.chip ? 'suggest-bubbles' : 'message-menu'}
+        anchor={float?.rect ?? null}
+        side={held?.author_id === me ? 'right' : 'left'}
+        preview={held ? card(held, true) : null}
+        items={
+          !float || !held
+            ? []
+            : float.chip
+              ? [
+                  { key: 'add', icon: 'add', label: tcircle.suggestAdd(float.chip.tag), tone: 'main', onPress: decide(float.chip, 'added') },
+                  { key: 'refuse', icon: 'close', label: tcircle.suggestRefuse, onPress: decide(float.chip, 'refused') },
+                ]
+              : menuFor(held, held.author_id === me)
+        }
+        onClose={() => setFloat(null)}
+      />
       <PhotoViewer photo={viewing} onClose={() => setViewing(null)} />
       <Sheet open={pins} title={tcircle.pinnedTitle} onClose={() => setPins(false)} testID="pinned-list">
         {pinned.map((m) => (
