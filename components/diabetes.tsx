@@ -29,11 +29,12 @@ export function useNow(everyMs = 30_000) {
   return now;
 }
 
-export function Chip({ label, on, onPress }: { label: string; on?: boolean; onPress: () => void }) {
+export function Chip({ label, on, onPress, accessibilityLabel }: { label: string; on?: boolean; onPress: () => void; accessibilityLabel?: string }) {
   const c = usePalette();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       {...pressedState(!!on)}
       onPress={onPress}
       style={({ pressed }) => [

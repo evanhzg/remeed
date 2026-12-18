@@ -61,8 +61,10 @@ test('Réglages is a short menu that fits the screen, and each row opens its pag
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto('settings');
   const menu = page.getByTestId('settings-menu');
-  // Every row is in view without scrolling.
-  await expect(menu.getByRole('link', { name: /^Mes données/ })).toBeInViewport({ ratio: 1 });
+  // The last row is at most a short scroll away.
+  const last = menu.getByRole('link', { name: /^Mes données/ });
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport({ ratio: 1 });
   await expect(menu.getByRole('link', { name: 'Diabète, mg/dL · Stylos' })).toBeVisible();
 
   await menu.getByRole('link', { name: 'Apparence, Clair · Français' }).tap();

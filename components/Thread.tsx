@@ -3,6 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, Text, View }
 import { FloatMenu, type FloatItem, type Rect } from '@/components/FloatMenu';
 import { Sheet } from '@/components/GoalsBits';
 import { popStyle, usePop } from '@/components/Pop';
+import { QuickChips, type QuickSaved } from '@/components/QuickLog';
 import { DateField, TimeField } from '@/components/Reminders';
 import { Body, Button, Card, Field, Icon, IconButton, type IconName, Muted, PageHeader, Row, SaveBar, Screen, usePalette } from '@/components/ui';
 import { font, radius, space } from '@/constants/theme';
@@ -276,6 +277,7 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
   const [changing, setChanging] = useState<Added | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [low, setLow] = useState(false);
 
   const load = useCallback(async () => {
     // The owner starts following when someone else first writes, so read it again each time.
@@ -332,6 +334,23 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
       // A member can't take an entry back out of the owner's list: only the refusal is undone.
       setDone({ key: Date.now(), text: added ? tcircle.suggestDone(it.tag, added.listName) : tcircle.suggestNo(it.tag), added, undo: added && !added.undo ? undefined : back });
     })();
+  };
+
+  // Noted in one's own log: the words leave the field, they aren't sent.
+  const noted = (s: QuickSaved) => {
+    const back = text;
+    setText('');
+    setLow(s.low);
+    setDone({
+      key: Date.now(),
+      text: s.text,
+      undo: () => {
+        s.undo();
+        setLow(false);
+        setDone(null);
+        setText(back);
+      },
+    });
   };
 
   const menuFor = (m: Message, mine: boolean): FloatItem[] => {
@@ -502,6 +521,15 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
           ) : null}
         </Row>
       )}
+      {low ? (
+        <Card style={{ borderColor: c.danger, backgroundColor: c.dangerSoft, gap: space.sm }}>
+          <Body color={c.danger}>{t.hypoTitle}</Body>
+          <Body>{t.hypoText}</Body>
+          <Muted>{t.disclaimer}</Muted>
+          <Button compact icon="checkmark" label="OK" onPress={() => setLow(false)} />
+        </Card>
+      ) : null}
+      {editing || !text.trim() ? null : <QuickChips text={text} onSaved={noted} />}
       {/* The button stays level with the last line as the message grows. */}
       <Row style={{ alignItems: 'flex-end', gap: space.sm }}>
         <Field bare label={tcircle.message} value={text} onChangeText={setText} multiline maxLength={2000} />

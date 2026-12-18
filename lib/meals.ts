@@ -40,7 +40,7 @@ export function byUse<T extends Usage & { name: string }>(list: readonly T[]): T
   );
 }
 
-const fold = (s: string) =>
+export const fold = (s: string) =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').trim();
 
 /** Accent- and case-insensitive: "pates" finds "Pâtes". */
