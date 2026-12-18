@@ -38,7 +38,8 @@ describe('a reminder that insists', () => {
 
   it('one that does not insist rings once, as before', () => {
     const r = { ...pill, insist: undefined };
-    expect(plan({ reminders: [r] })).toEqual([{ key: 'p:2026-12-15', title: 'Comprimé', body: '21:00', url: '/', category: 'reminders' }]);
+    const act = { reminder: 'p', day: '2026-12-15', occurrence: '2026-12-15 21:00', at: paris('2026-12-15T21:00:00'), done: 'server', due: '/?due=p&day=2026-12-15' };
+    expect(plan({ reminders: [r] })).toEqual([{ key: 'p:2026-12-15', title: 'Comprimé', body: '21:00', url: '/', category: 'reminders', act }]);
     expect(keys({ reminders: [r], now: paris('2026-12-15T22:30:00') })).toEqual(['p:2026-12-15']);
   });
 });
@@ -155,7 +156,16 @@ describe('a reminder once, at a set moment', () => {
   const call: Reminder = { id: 'call', kind: 'custom', title: 'Appeler Marc', at: new Date(paris('2026-12-15T09:00:00')).toISOString(), enabled: true, insist: true, alert: ['ana'] };
   it('rings at its time, again until done, and tells the relative', () => {
     expect(keys({ reminders: [call], now: paris('2026-12-15T08:59:00') })).toEqual([]);
-    expect(plan({ reminders: [call], now: paris('2026-12-15T09:00:30') })).toEqual([{ key: 'call:2026-12-15', title: 'Appeler Marc', body: '09:00', url: '/?due=call&day=2026-12-15', category: 'reminders' }]);
+    expect(plan({ reminders: [call], now: paris('2026-12-15T09:00:30') })).toEqual([
+      {
+        key: 'call:2026-12-15',
+        title: 'Appeler Marc',
+        body: '09:00',
+        url: '/?due=call&day=2026-12-15',
+        category: 'reminders',
+        act: { reminder: 'call', day: '2026-12-15', occurrence: '2026-12-15 09:00', at: paris('2026-12-15T09:00:00'), done: 'server', due: '/?due=call&day=2026-12-15' },
+      },
+    ]);
     expect(keys({ reminders: [call], now: paris('2026-12-15T09:31:00') })).toEqual(['call:2026-12-15:2']);
     expect(keys({ reminders: [{ ...call, lastDone: new Date(paris('2026-12-15T09:10:00')).toISOString() }], now: paris('2026-12-15T09:31:00') })).toEqual([]);
     const told = planAlerts({ now: paris('2026-12-15T10:31:00'), tz: 'Europe/Paris', reminders: [call], entries: [] });
