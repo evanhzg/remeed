@@ -11,14 +11,17 @@ export type AuthOptions = { providers: ProviderId[]; passkeys: boolean };
 
 export const NO_OPTIONS: AuthOptions = { providers: [], passkeys: false };
 
-/** What the server's settings turn on. A custom provider may be listed by its id with or without "custom:". */
-export function authOptions(settings: unknown): AuthOptions {
+/**
+ * What the server's settings turn on. They don't list custom providers (SimpleLogin): those the
+ * build names (`extra`, EXPO_PUBLIC_EXTRA_SIGN_IN, "custom:simplelogin"), once set up on its server.
+ */
+export function authOptions(settings: unknown, extra: readonly string[] = []): AuthOptions {
   const s = (settings ?? {}) as { external?: Record<string, unknown>; custom_providers?: unknown; passkeys_enabled?: unknown };
   const ext = s.external ?? {};
   const custom = Array.isArray(s.custom_providers) ? s.custom_providers.map((c) => (typeof c === 'string' ? c : (c as { identifier?: string })?.identifier)) : [];
   const on = (id: ProviderId) => {
     const bare = id.replace(/^custom:/, '');
-    return ext[id] === true || (id !== bare && (ext[bare] === true || custom.includes(id) || custom.includes(bare)));
+    return ext[id] === true || (id !== bare && (ext[bare] === true || custom.includes(id) || custom.includes(bare) || extra.includes(id)));
   };
   return { providers: PROVIDERS.filter(on), passkeys: s.passkeys_enabled === true };
 }

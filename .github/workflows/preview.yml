@@ -35,6 +35,7 @@ jobs:
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.DEV_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_KEY: ${{ secrets.DEV_SUPABASE_KEY }}
           EXPO_PUBLIC_VAPID_KEY: ${{ secrets.DEV_VAPID_KEY }}
+          EXPO_PUBLIC_EXTRA_SIGN_IN: ${{ vars.DEV_EXTRA_SIGN_IN }}
       - uses: actions/upload-artifact@v4
         with:
           name: preview

@@ -6,6 +6,8 @@ describe('sign-in options', () => {
     expect(authOptions({ external: { google: true, facebook: false, email: true }, passkeys_enabled: true })).toEqual({ providers: ['google'], passkeys: true });
     expect(authOptions({ external: { 'custom:simplelogin': true } }).providers).toEqual(['custom:simplelogin']);
     expect(authOptions({ external: {}, custom_providers: [{ identifier: 'custom:simplelogin' }] }).providers).toEqual(['custom:simplelogin']);
+    expect(authOptions({ external: { google: true } }, ['custom:simplelogin']).providers).toEqual(['google', 'custom:simplelogin']);
+    expect(authOptions({ external: {} }, ['custom:nope']).providers).toEqual([]);
   });
   it('nothing extra from an empty or broken answer', () => {
     expect(authOptions(null)).toEqual({ providers: [], passkeys: false });
