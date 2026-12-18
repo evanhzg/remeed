@@ -13,6 +13,7 @@ import { ColorSwatches } from '@/components/PersonColors';
 import { PushCard } from '@/components/PushCard';
 import { QuietHours } from '@/components/QuietHours';
 import { SensorCard } from '@/components/SensorCard';
+import { Shortcuts } from '@/components/Shortcuts';
 import { SyncCard } from '@/components/SyncCard';
 import { TodaySettings } from '@/components/TodaySettings';
 import { ThemePicker } from '@/components/ThemePicker';
@@ -53,6 +54,7 @@ export const SECTION: Record<Section, () => ReactNode> = {
   care: () => <CareSettings />,
   sensor: () => <SensorCard />,
   look: () => <Look />,
+  shortcuts: () => <Shortcuts />,
   today: () => <TodaySettings />,
   nav: () => <Navigation />,
   push: () => (

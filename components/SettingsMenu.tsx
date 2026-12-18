@@ -24,7 +24,7 @@ import { usePump } from '@/lib/usePump';
 const web = Platform.OS === 'web';
 const ICONS: Record<RowKey, IconName> = {
   account: 'person-circle-outline', care: 'heart-outline', diabetes: 'water-outline', sensor: 'pulse-outline', meals: 'restaurant-outline', look: 'contrast-outline', today: 'sunny-outline', nav: 'apps-outline', push: 'notifications-outline',
-  widget: 'phone-portrait-outline', install: 'download-outline', circle: 'people-outline', data: 'archive-outline',
+  widget: 'phone-portrait-outline', shortcuts: 'flash-outline', install: 'download-outline', circle: 'people-outline', data: 'archive-outline',
 };
 
 type Value = { text: string; warn?: boolean };
