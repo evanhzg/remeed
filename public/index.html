@@ -56,6 +56,43 @@
         height: 100%;
         flex: 1;
       }
+      /* Phones and tablets: a long press selects nothing (it holds, drags or opens a menu); fields still do. */
+      @media (pointer: coarse) {
+        body,
+        body * {
+          -webkit-user-select: none !important;
+          user-select: none !important;
+          -webkit-touch-callout: none;
+        }
+        input,
+        textarea,
+        [contenteditable='true'] {
+          -webkit-user-select: text !important;
+          user-select: text !important;
+          -webkit-touch-callout: default;
+        }
+      }
+      /* With a mouse: words can be copied, the controls around them can't (a double click on a
+         button, a tab or a label selects nothing). */
+      @media (pointer: fine) {
+        [role='button'],
+        [role='button'] *,
+        [role='tab'],
+        [role='tab'] *,
+        [role='switch'],
+        [role='switch'] *,
+        [role='checkbox'],
+        [role='radio'],
+        [role='menuitem'],
+        [role='tablist'],
+        [role='link'],
+        [role='link'] *,
+        button,
+        label {
+          -webkit-user-select: none;
+          user-select: none;
+        }
+      }
       /* No white flash in dark mode. data-theme is the user's override. */
       html,
       body {

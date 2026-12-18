@@ -1,5 +1,6 @@
 import { type Href, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
+import { popIn, popStyle } from '@/components/Pop';
 import { Animated, BackHandler, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '@/components/Gummy';
@@ -179,10 +180,7 @@ export function QuickAddFan({ open, onClose, bottom }: { open: boolean; onClose:
         return;
       }
       Animated.timing(scrim, { toValue: 1, duration: 180, useNativeDriver: native }).start();
-      Animated.stagger(
-        38,
-        order.map((a) => Animated.spring(pills[QUICK_ADD.indexOf(a)], { toValue: 1, stiffness: 300, damping: 11, mass: 0.9, useNativeDriver: native })),
-      ).start();
+      popIn(pills, order.map((a) => QUICK_ADD.indexOf(a)));
     } else {
       Animated.parallel([
         Animated.timing(scrim, { toValue: 0, duration: reduced ? 0 : 140, useNativeDriver: native }),
@@ -221,17 +219,8 @@ export function QuickAddFan({ open, onClose, bottom }: { open: boolean; onClose:
             const label = labelOf(a);
             const health = a.group === 'health';
             return (
-              <Animated.View
-                key={a.key}
-                style={{
-                  opacity: v.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),
-                  // Springs up out of the + and squashes back, a little past its place.
-                  transform: [
-                    { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [90, 0] }) },
-                    { scaleX: v.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) },
-                    { scaleY: v.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) },
-                  ],
-                }}>
+              // Springs up out of the + and squashes back, a little past its place.
+              <Animated.View key={a.key} style={popStyle(v, 90)}>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={label}

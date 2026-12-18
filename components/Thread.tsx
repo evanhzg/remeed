@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Image, Modal, Pressable, View } from 'react-native';
+import { Animated, Image, Modal, Pressable, Text, View } from 'react-native';
+import { popStyle, usePop } from '@/components/Pop';
 import { DateField, TimeField } from '@/components/Reminders';
-import { Body, Button, Card, Field, Icon, Muted, Row, usePalette } from '@/components/ui';
-import { radius, size, space } from '@/constants/theme';
+import { Body, Button, Card, Field, Icon, IconButton, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
+import { font, radius, space } from '@/constants/theme';
+import { addSuggestion } from '@/lib/chatAdd';
+import { pieces } from '@/lib/chatSuggest';
 import type { Message } from '@/lib/circle';
-import { deleteMessage, isFollowing, loadMessages, loadPhoto, names, sendMessage, sendPhoto, setFollow, setReminder, useMe, watchThread } from '@/lib/circleApi';
+import {
+  clearMark, deleteMessage, isFollowing, loadMarks, loadMessages, loadPhoto, type Mark, names, sendMessage, sendPhoto, setFollow, setMark, setReminder, useMe, watchThread,
+} from '@/lib/circleApi';
 import { dayKey } from '@/lib/diabetes';
 import { dateLocale, tcircle, t, th } from '@/lib/i18n';
+import { useToast } from '@/lib/toast';
 import { type Photo, photoUri, pickImage, shrinkPhoto } from '@/lib/photo';
 import { parseTime } from '@/lib/reminders';
 
@@ -35,38 +41,6 @@ function RemindPicker({ onSave, onCancel }: { onSave: (iso: string) => void; onC
         <Button compact variant="ghost" icon="close" accessibilityLabel={t.close} onPress={onCancel} />
       </Row>
     </View>
-  );
-}
-
-/** Following or not, told by icon, words and tint together. */
-function FollowSwitch({ on, disabled, onPress }: { on: boolean; disabled: boolean; onPress: () => void }) {
-  const c = usePalette();
-  const fg = on ? c.accentText : c.ink2;
-  const label = on ? th.notifyOn : th.notifyOff;
-  return (
-    <Pressable
-      accessibilityRole="switch"
-      accessibilityState={{ checked: on, disabled }}
-      aria-checked={on}
-      accessibilityLabel={label}
-      disabled={disabled}
-      onPress={onPress}
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        alignSelf: 'flex-start',
-        gap: space.sm,
-        minHeight: size.tap,
-        paddingHorizontal: space.lg,
-        borderRadius: radius.pill,
-        borderWidth: 1,
-        borderColor: on ? c.accentText : c.lineDefault,
-        backgroundColor: on ? c.accentSoft : 'transparent',
-      }}>
-      <Icon name={on ? 'notifications' : 'notifications-off-outline'} size={20} color={fg} />
-      <Body style={{ color: fg, fontSize: 14 }}>{label}</Body>
-      {on ? <Icon name="checkmark" size={18} color={fg} /> : null}
-    </Pressable>
   );
 }
 
@@ -108,17 +82,95 @@ function PhotoViewer({ photo, onClose }: { photo: Photo | null; onClose: () => v
   );
 }
 
-/** The chat on one element of `owner`'s space. Signed out it only says to sign in. */
-export function Thread({ owner, thread }: { owner: string; thread: string }) {
-  const me = useMe();
-  if (me === undefined) return null;
-  if (me === null) return <Muted>{tcircle.chatSignIn}</Muted>;
-  return <Signed me={me.id} owner={owner} thread={thread} />;
+type Chip = { id: string; tag: string };
+const markKey = (id: string, tag: string) => `${id}|${tag}`;
+
+/** A message's words, its "/" suggestions shown as chips: to decide, added (✓) or refused (struck). */
+function MessageText({ m, marks, open, onChip }: { m: Message; marks: Record<string, Mark>; open: Chip | null; onChip: (c: Chip) => void }) {
+  const c = usePalette();
+  return (
+    <Body>
+      {pieces(m.body).map((p, i) => {
+        if (!('tag' in p)) return p.text;
+        const mark = marks[markKey(m.id, p.tag)];
+        const isOpen = open?.id === m.id && open.tag === p.tag;
+        const look = mark?.state === 'added'
+          ? { backgroundColor: c.accentSoft, color: c.accentText }
+          : mark?.state === 'refused'
+            ? { color: c.muted, textDecorationLine: 'line-through' as const }
+            : { backgroundColor: isOpen ? c.accent : c.accentSoft, color: isOpen ? c.onAccent : c.accentText };
+        return (
+          <Text
+            key={i}
+            testID="suggestion"
+            accessibilityRole={mark ? undefined : 'button'}
+            accessibilityLabel={mark ? `${p.tag}, ${mark.state === 'added' ? tcircle.suggestAdded : tcircle.suggestRefused}` : tcircle.suggestOpen(p.tag)}
+            onPress={mark ? undefined : () => onChip({ id: m.id, tag: p.tag })}
+            style={[{ fontFamily: font.textMedium, borderRadius: radius.pill, paddingHorizontal: 6 }, look, !mark && ({ cursor: 'pointer' } as object)]}>
+            {mark?.state === 'added' ? '✓ ' : mark ? '' : '+ '}
+            {p.tag}
+          </Text>
+        );
+      })}
+    </Body>
+  );
 }
 
-function Signed({ me, owner, thread }: { me: string; owner: string; thread: string }) {
+/** Add or refuse a suggestion: two bubbles that pop out like the +'s. */
+function SuggestBubbles({ tag, open, busy, onAdd, onRefuse }: { tag: string; open: boolean; busy: boolean; onAdd: () => void; onRefuse: () => void }) {
+  const c = usePalette();
+  const { values, shown } = usePop(2, open);
+  // Keeps its words while it shrinks away.
+  const [kept, setKept] = useState(tag);
+  useEffect(() => {
+    if (tag) setKept(tag);
+  }, [tag]);
+  tag = tag || kept;
+  if (!shown) return null;
+  const bubble = (i: number, icon: 'add' | 'close', label: string, onPress: () => void, main: boolean) => (
+    <Animated.View key={icon} style={popStyle(values[i], 24)}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        disabled={busy}
+        onPress={onPress}
+        style={({ pressed }) => [
+          { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 40, paddingLeft: 4, paddingRight: space.md, borderRadius: radius.pill, borderWidth: 1, backgroundColor: c.bar, borderColor: c.line, boxShadow: c.shadowRaised },
+          pressed && { transform: [{ scale: 0.95 }], backgroundColor: c.accentSoft },
+        ]}>
+        <View style={{ width: 32, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: main ? c.accentSoft : c.bgMuted }}>
+          <Icon name={icon} size={18} color={main ? c.accentText : c.ink2} />
+        </View>
+        <Text numberOfLines={1} style={{ fontFamily: font.textMedium, fontSize: 14, color: c.ink }}>
+          {label}
+        </Text>
+      </Pressable>
+    </Animated.View>
+  );
+  return (
+    <Row testID="suggest-bubbles" style={{ gap: space.sm, flexWrap: 'wrap' }}>
+      {bubble(0, 'add', tcircle.suggestAdd(tag), onAdd, true)}
+      {bubble(1, 'close', tcircle.suggestRefuse, onRefuse, false)}
+    </Row>
+  );
+}
+
+/** The chat on one element of `owner`'s space, as a whole screen: messages above, the field pinned below. */
+export function Thread({ owner, thread, title, onBack }: { owner: string; thread: string; title: string; onBack: () => void }) {
+  const me = useMe();
+  if (me) return <Signed me={me.id} owner={owner} thread={thread} title={title} onBack={onBack} />;
+  return (
+    <Screen>
+      <PageHeader back title={title} onClose={onBack} />
+      {me === null ? <Muted>{tcircle.chatSignIn}</Muted> : null}
+    </Screen>
+  );
+}
+
+function Signed({ me, owner, thread, title, onBack }: { me: string; owner: string; thread: string; title: string; onBack: () => void }) {
   const c = usePalette();
   const [messages, setMessages] = useState<Message[]>([]);
+  const [marks, setMarks] = useState<Record<string, Mark>>({});
   const [who, setWho] = useState<Record<string, string>>({});
   /** null until loaded, so the switch never shows a wrong state. */
   const [following, setFollowing] = useState<boolean | null>(null);
@@ -127,6 +179,7 @@ function Signed({ me, owner, thread }: { me: string; owner: string; thread: stri
   const [viewing, setViewing] = useState<Photo | null>(null);
   const [remind, setRemind] = useState<string | null>(null);
   const [picking, setPicking] = useState<string | null>(null); // message id, or 'new'
+  const [chip, setChip] = useState<Chip | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -136,6 +189,9 @@ function Signed({ me, owner, thread }: { me: string; owner: string; thread: stri
     try {
       const list = await loadMessages(owner, thread);
       setMessages(list);
+      const withTags = list.filter((m) => m.body.includes('/')).map((m) => m.id);
+      const got = await loadMarks(withTags).catch(() => [] as Mark[]);
+      setMarks(Object.fromEntries(got.map((k) => [markKey(k.message_id, k.tag), k])));
       setWho(await names([...list.map((m) => m.author_id), me]));
       setError('');
     } catch {
@@ -155,36 +211,136 @@ function Signed({ me, owner, thread }: { me: string; owner: string; thread: stri
       await fn();
       await load();
     } catch (e) {
-      setError(String((e as { message?: unknown })?.message ?? '').includes('photo_limit') ? tcircle.photoLimit : tcircle.error);
+      const why = String((e as { message?: unknown })?.message ?? '');
+      setError(why.includes('photo_limit') ? tcircle.photoLimit : why === 'no_access' || why === 'no_list' ? tcircle.suggestNoAccess : tcircle.error);
     } finally {
       setBusy(false);
     }
   };
+  // Without an undo (a member's entry in the owner's list), the toast only closes.
+  const toast = (text: string, onUndo?: () => void) =>
+    useToast.getState().show(onUndo ? { text, action: tcircle.undo, onUndo } : { text, action: t.close, onUndo: () => undefined });
 
-  return (
-    <View style={{ gap: space.md }}>
-      {following !== null && (
-        <FollowSwitch
-          on={following}
+  const decide = (state: Mark['state']) =>
+    act(async () => {
+      const it = chip;
+      if (!it) return;
+      let undo: (() => void) | undefined;
+      let listName = '';
+      if (state === 'added') ({ undo, listName } = await addSuggestion(me, owner, thread, it.tag));
+      await setMark(me, owner, it.id, it.tag, state);
+      setChip(null);
+      const back = () => {
+        undo?.();
+        void clearMark(it.id, it.tag).then(load, load);
+      };
+      // A member can't take an entry back out of the owner's list: only the refusal is undone.
+      toast(state === 'added' ? tcircle.suggestDone(it.tag, listName) : tcircle.suggestNo(it.tag), state === 'added' && !undo ? undefined : back);
+    });
+
+  const remindRow = picking === 'new' && (
+    <RemindPicker
+      onCancel={() => setPicking(null)}
+      onSave={(iso) => {
+        setRemind(iso);
+        setPicking(null);
+      }}
+    />
+  );
+
+  const dock = (
+    <View testID="chat-dock" style={{ gap: space.sm }}>
+      {remindRow}
+      {photo ? (
+        <Row style={{ gap: space.sm, alignItems: 'flex-start' }}>
+          <Image testID="photo-preview" source={{ uri: photoUri(photo) }} style={{ width: 72, height: 72, borderRadius: radius.md }} resizeMode="cover" />
+          <View style={{ flex: 1, gap: space.xs }}>
+            <Button compact variant="ghost" icon="close" label={tcircle.removePhoto} onPress={() => setPhoto(null)} style={{ alignSelf: 'flex-start' }} />
+            <Muted style={{ fontSize: 12 }}>{tcircle.photoHint}</Muted>
+          </View>
+        </Row>
+      ) : null}
+      {/* What goes with the next message, as icons just above the field. */}
+      <Row style={{ gap: space.sm }}>
+        {following !== null && (
+          <IconButton
+            testID="follow"
+            icon={following ? 'notifications' : 'notifications-off-outline'}
+            label={following ? th.notifyOn : th.notifyOff}
+            on={following}
+            disabled={busy}
+            onPress={act(async () => {
+              await setFollow(me, owner, thread, !following);
+              setFollowing(!following);
+            })}
+          />
+        )}
+        <IconButton
+          testID="remind-next"
+          icon="alarm-outline"
+          label={remind ? tcircle.remindAt(when(remind)) : tcircle.remindMe}
+          on={!!remind || picking === 'new'}
+          onPress={() => (remind ? setRemind(null) : setPicking(picking === 'new' ? null : 'new'))}
+        />
+        <IconButton
+          icon="image-outline"
+          label={tcircle.addPhoto}
           disabled={busy}
+          onPress={() => {
+            // Opened in the tap itself: browsers refuse a picker opened later.
+            void pickImage().then(async (file) => {
+              if (!file) return;
+              try {
+                setPhoto(await shrinkPhoto(file));
+                setError('');
+              } catch {
+                setError(tcircle.photoFailed);
+              }
+            });
+          }}
+        />
+        {remind ? (
+          <Muted numberOfLines={1} style={{ flex: 1, fontSize: 13, color: c.accentText }}>
+            {tcircle.remindAt(when(remind))}
+          </Muted>
+        ) : null}
+      </Row>
+      {/* The button stays level with the last line as the message grows. */}
+      <Row style={{ alignItems: 'flex-end', gap: space.sm }}>
+        <Field bare label={tcircle.message} value={text} onChangeText={setText} multiline maxLength={2000} />
+        <Button
+          icon="send"
+          accessibilityLabel={tcircle.send}
+          disabled={busy || (!text.trim() && !photo)}
           onPress={act(async () => {
-            await setFollow(me, owner, thread, !following);
-            setFollowing(!following);
+            if (photo) await sendPhoto(me, owner, thread, text, photo, remind);
+            else await sendMessage(me, owner, thread, text, remind);
+            setPhoto(null);
+            setText('');
+            setRemind(null);
+            setFollowing(true);
           })}
         />
-      )}
-      <Muted style={{ fontSize: 13 }}>{tcircle.followHint}</Muted>
+      </Row>
+      {error ? <Muted style={{ color: c.danger, fontSize: 13 }}>{error}</Muted> : null}
+    </View>
+  );
 
+  return (
+    <Screen footer={dock} stickToEnd>
+      <PageHeader back title={title} onClose={onBack} />
       {messages.length === 0 && <Muted testID="thread-empty">{tcircle.empty}</Muted>}
       {messages.map((m) => {
         const mine = m.author_id === me;
+        const open = chip?.id === m.id ? chip : null;
         return (
           <Card key={m.id} testID="message" style={{ gap: space.xs, borderRadius: radius.lg, backgroundColor: mine ? c.accentSoft : c.bg, alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '92%' }}>
             <Muted style={{ fontSize: 12 }}>
               {mine ? tcircle.you : who[m.author_id] || tcircle.someone} · {when(m.created_at)}
             </Muted>
             {m.photo ? <MessagePhoto id={m.id} onOpen={setViewing} /> : null}
-            {m.body ? <Body selectable>{m.body}</Body> : null}
+            {m.body ? <MessageText m={m} marks={marks} open={chip} onChip={(k) => setChip(chip?.id === k.id && chip.tag === k.tag ? null : k)} /> : null}
+            <SuggestBubbles tag={open?.tag ?? ''} open={!!open} busy={busy} onAdd={decide('added')} onRefuse={decide('refused')} />
             {m.remind_at ? (
               <Muted style={{ fontSize: 13, color: c.accent }}>
                 ⏰ {tcircle.remindAt(when(m.remind_at))}
@@ -206,69 +362,7 @@ function Signed({ me, owner, thread }: { me: string; owner: string; thread: stri
           </Card>
         );
       })}
-
-      {photo ? (
-        <Row style={{ gap: space.sm, alignItems: 'flex-start' }}>
-          <Image testID="photo-preview" source={{ uri: photoUri(photo) }} style={{ width: 96, height: 96, borderRadius: radius.md }} resizeMode="cover" />
-          <View style={{ flex: 1, gap: space.xs }}>
-            <Button compact variant="ghost" icon="close" label={tcircle.removePhoto} onPress={() => setPhoto(null)} style={{ alignSelf: 'flex-start' }} />
-            <Muted style={{ fontSize: 13 }}>{tcircle.photoHint}</Muted>
-          </View>
-        </Row>
-      ) : null}
-      {/* The buttons stay level with the last line as the message grows. */}
-      <Row style={{ alignItems: 'flex-end', gap: space.sm }}>
-        <Button
-          variant="soft"
-          icon="image-outline"
-          accessibilityLabel={tcircle.addPhoto}
-          disabled={busy}
-          onPress={() => {
-            // Opened in the tap itself: browsers refuse a picker opened later.
-            void pickImage().then(async (file) => {
-              if (!file) return;
-              try {
-                setPhoto(await shrinkPhoto(file));
-                setError('');
-              } catch {
-                setError(tcircle.photoFailed);
-              }
-            });
-          }}
-        />
-        <Field label={tcircle.message} value={text} onChangeText={setText} multiline maxLength={2000} />
-        <Button
-          icon="send"
-          accessibilityLabel={tcircle.send}
-          disabled={busy || (!text.trim() && !photo)}
-          onPress={act(async () => {
-            if (photo) await sendPhoto(me, owner, thread, text, photo, remind);
-            else await sendMessage(me, owner, thread, text, remind);
-            setPhoto(null);
-            setText('');
-            setRemind(null);
-            setFollowing(true);
-          })}
-        />
-      </Row>
-      {remind && picking !== 'new' ? (
-        <Row>
-          <Muted style={{ flex: 1, color: c.accent }}>⏰ {tcircle.remindAt(when(remind))}</Muted>
-          <Button compact variant="ghost" icon="close" accessibilityLabel={tcircle.clearReminder} onPress={() => setRemind(null)} />
-        </Row>
-      ) : null}
-      {picking === 'new' && (
-        <RemindPicker
-          onCancel={() => setPicking(null)}
-          onSave={(iso) => {
-            setRemind(iso);
-            setPicking(null);
-          }}
-        />
-      )}
-      {!remind && picking !== 'new' && <Button variant="soft" icon="alarm-outline" label={tcircle.remindMe} onPress={() => setPicking('new')} style={{ alignSelf: 'flex-start' }} />}
-      {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
       <PhotoViewer photo={viewing} onClose={() => setViewing(null)} />
-    </View>
+    </Screen>
   );
 }

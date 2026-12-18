@@ -144,6 +144,19 @@ test('the support plan: written once, people to call first', async ({ page }) =>
   await expect(button(page, 'Appeler Sam')).toBeVisible();
 });
 
+test('the lowest field of the support plan rises above the save bar and the tab bar when typed in', async ({ page }) => {
+  await seed(page, MIND);
+  await page.goto('./support');
+  await button(page, 'Remplir').tap();
+  const last = page.getByRole('textbox').last();
+  // Typing in it, as on a phone: the field is focused, then grows.
+  await last.focus();
+  await last.pressSequentially('Une ligne\nPuis une autre\nEt encore une\nEt une dernière');
+  await page.waitForTimeout(500);
+  const [box, bar] = await Promise.all([last.boundingBox(), page.getByTestId('save-footer').boundingBox()]);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(bar!.y);
+});
+
 test('a hard week gets a gentle word, and the doctor summary leaves the notes out unless asked', async ({ page }) => {
   await seed(page, MIND, [0, 1, 2, 3, 4].map((n) => check(n, { mood: 1 + (n % 2) }, n === 0 ? 'Fatigue' : undefined)));
   await page.goto('./');

@@ -135,40 +135,67 @@ const frost = Platform.OS === 'web' ? ({ backdropFilter: 'blur(18px) saturate(1.
  * above the content, which scrolls under it. The bar has a fixed height, so
  * nothing jumps.
  */
-export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
+export function Screen({ children, scroll = true, footer: dock, stickToEnd }: {
+  children: ReactNode;
+  scroll?: boolean;
+  /** Pinned to the bottom like a SaveBar: a chat's message field, say. */
+  footer?: ReactNode;
+  /** Opens at the end and follows what is added there, unless scrolled up (a chat). */
+  stickToEnd?: boolean;
+}) {
   const c = usePalette();
   const insets = useSafeAreaInsets();
   const desk = useIsDesktop();
   const [scrolled, setScrolled] = useState(false);
+  const [footerH, setFooterH] = useState(0);
+  const tabBar = useContext(TabBarHeight);
+  const keyboard = useKeyboardHeight();
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const atEnd = useRef(true);
   const all = Children.toArray(children);
   const header = all.find((x) => isValidElement(x) && (x.type === TopBar || x.type === PageHeader));
   // A SaveBar given as a direct child is pinned to the bottom, above the keyboard and the tab bar.
-  const footer = all.find((x) => isValidElement<SaveBarProps>(x) && x.type === SaveBar && !x.props.inline);
+  const saveBar = all.find((x) => isValidElement<SaveBarProps>(x) && x.type === SaveBar && !x.props.inline);
+  const footer = dock ?? saveBar;
   const side = desk ? space.xxl : space.lg;
   const headerTop = insets.top + (desk ? space.lg : 0);
   const pad = {
     paddingTop: header ? headerTop + size.bar + space.sm : insets.top + (desk ? space.xxl : space.md),
     paddingHorizontal: side,
-    paddingBottom: footer ? 168 : desk ? space.xxl : 128,
+    // A measured footer sits on the tab bar: room for both, so the last line clears them.
+    // With the keyboard open the page doesn't shrink: room for it too, so the last field can rise above it.
+    paddingBottom: (footer ? Math.max(168, footerH + tabBar + space.lg) : desk ? space.xxl : 128) + keyboard,
   };
   const column = { width: '100%', maxWidth: size.maxContent, alignSelf: 'center' } as const;
-  const inner = <View style={[column, { gap: space.lg }]}>{all.filter((x) => x !== header && x !== footer)}</View>;
+  const inner = <View style={[column, { gap: space.lg }]}>{all.filter((x) => x !== header && x !== saveBar)}</View>;
+
+  useEffect(keepFieldInView, []);
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Backdrop />
       {scroll ? (
         <ScrollView
+          ref={scroller}
           style={{ flex: 1 }}
           contentContainerStyle={pad}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
-          onScroll={header ? (e) => setScrolled(e.nativeEvent.contentOffset.y > 4) : undefined}>
+          onContentSizeChange={stickToEnd ? () => atEnd.current && scroller.current?.scrollToEnd({ animated: false }) : undefined}
+          onScroll={
+            header || stickToEnd
+              ? (e) => {
+                  const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
+                  if (header) setScrolled(contentOffset.y > 4);
+                  atEnd.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 80;
+                }
+              : undefined
+          }>
           {inner}
         </ScrollView>
       ) : (
         <View style={[{ flex: 1 }, pad]}>{inner}</View>
       )}
-      {footer ? <SaveFooter>{footer}</SaveFooter> : null}
+      {footer ? <SaveFooter onHeight={setFooterH}>{footer}</SaveFooter> : null}
       {header ? (
         <View
           testID="screen-header"
@@ -180,6 +207,53 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
       ) : null}
     </View>
   );
+}
+
+/**
+ * Web: the field being typed in stays above the keyboard, the tab bar and a pinned footer: on
+ * focus, as the keyboard opens, and as a long text grows. One listener for the whole page (screens
+ * kept behind the current one must not scroll too), measuring what covers the bottom where it is.
+ */
+let watching = false;
+function keepFieldInView() {
+  if (Platform.OS !== 'web' || typeof document === 'undefined' || watching) return;
+  watching = true;
+  const scrollParent = (el: HTMLElement) => {
+    for (let n = el.parentElement; n; n = n.parentElement) {
+      const o = getComputedStyle(n).overflowY;
+      if ((o === 'auto' || o === 'scroll') && n.scrollHeight > n.clientHeight) return n;
+    }
+    return null;
+  };
+  const fit = () => {
+    const el = document.activeElement as HTMLElement | null;
+    if (!el || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+    const box = el.getBoundingClientRect();
+    if (!box.height) return;
+    const vv = window.visualViewport;
+    let bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    // A footer the field isn't in, and the tab bar: whichever starts highest.
+    for (const cover of document.querySelectorAll<HTMLElement>('[data-testid="save-footer"], [role="tablist"]')) {
+      if (cover.contains(el)) return;
+      const top = cover.getBoundingClientRect().top;
+      if (top > 0 && top < bottom) bottom = top;
+    }
+    bottom -= space.md;
+    if (box.bottom <= bottom) return;
+    const scroller = scrollParent(el);
+    // Never past its own top: a tall field shows its start.
+    scroller?.scrollBy({ top: Math.min(box.bottom - bottom, box.top - 120) });
+  };
+  const soon = () => {
+    fit();
+    // The keyboard slides in over about 300 ms.
+    setTimeout(fit, 150);
+    setTimeout(fit, 450);
+  };
+  // Installed once, for as long as the page lives.
+  document.addEventListener('focusin', soon);
+  document.addEventListener('input', fit);
+  window.visualViewport?.addEventListener('resize', soon);
 }
 
 /* ---------- Editing: dirty state, save bar, leaving ---------- */
@@ -310,7 +384,7 @@ export const TabBarHeight = createContext(0);
 const FAB_RISE = 26;
 
 /** Where a pinned SaveBar sits: above the keyboard, the tab bar (when it shows) and the home indicator. */
-function SaveFooter({ children }: { children: ReactNode }) {
+function SaveFooter({ children, onHeight }: { children: ReactNode; onHeight?: (h: number) => void }) {
   const c = usePalette();
   const insets = useSafeAreaInsets();
   const desk = useIsDesktop();
@@ -328,6 +402,7 @@ function SaveFooter({ children }: { children: ReactNode }) {
   return (
     <View
       testID="save-footer"
+      onLayout={onHeight ? (e) => onHeight(Math.round(e.nativeEvent.layout.height)) : undefined}
       style={[
         s.footer,
         frost,
@@ -391,20 +466,27 @@ export function Button({ label, icon, variant = 'primary', compact, style, ...p 
 }
 
 /** Round 44 px icon button on a surface: header actions, close and back. */
-export function IconButton({ icon, label, onPress, tone = 'surface' }: { icon: IconName; label: string; onPress: () => void; tone?: 'surface' | 'ghost' }) {
+/** A round icon. With `on` it is a switch: tinted when on, and said so to screen readers. */
+export function IconButton({ icon, label, onPress, tone = 'surface', on, disabled, testID }: { icon: IconName; label: string; onPress: () => void; tone?: 'surface' | 'ghost'; on?: boolean; disabled?: boolean; testID?: string }) {
   const c = usePalette();
+  const toggle = on !== undefined;
   return (
     <Pressable
-      accessibilityRole="button"
+      testID={testID}
+      accessibilityRole={toggle ? 'switch' : 'button'}
       accessibilityLabel={label}
+      accessibilityState={toggle ? { checked: on, disabled } : { disabled }}
+      {...(toggle ? { 'aria-checked': on } : null)}
+      disabled={disabled}
       onPress={onPress}
       hitSlop={4}
       style={({ pressed }) => [
         s.iconBtn,
         tone === 'surface' && { backgroundColor: c.surface, borderColor: c.line, boxShadow: c.shadowCard },
+        on && { backgroundColor: c.accentSoft, borderColor: c.accentText },
         pressed && { backgroundColor: c.bgMuted },
       ]}>
-      <Icon name={icon} size={20} color={c.ink} />
+      <Icon name={icon} size={20} color={on ? c.accentText : c.ink} />
     </Pressable>
   );
 }
@@ -507,7 +589,7 @@ function useGrow(on: boolean, value: string | undefined) {
   return ref;
 }
 
-export function Field({ label, style, onFocus, onBlur, ref, ...p }: TextInputProps & { label: string; ref?: Ref<ComponentRef<typeof TextInput>> }) {
+export function Field({ label, bare, style, onFocus, onBlur, ref, ...p }: TextInputProps & { label: string; ref?: Ref<ComponentRef<typeof TextInput>>; /** No visible label (it still names the field): a chat's message box. */ bare?: boolean }) {
   const c = usePalette();
   const [focused, setFocused] = useState(false);
   // A caller that fixes the height keeps it.
@@ -533,9 +615,10 @@ export function Field({ label, style, onFocus, onBlur, ref, ...p }: TextInputPro
   }, [own]);
   return (
     <View style={{ gap: 6, flex: 1, minWidth: 140 }}>
-      <FieldLabel>{label}</FieldLabel>
+      {bare ? null : <FieldLabel>{label}</FieldLabel>}
       <TextInput
         ref={own}
+        {...(bare && { placeholder: label })}
         // One row, so that an empty textarea is one line high.
         {...(p.multiline && ({ rows: 1 } as object))}
         placeholderTextColor={c.muted}

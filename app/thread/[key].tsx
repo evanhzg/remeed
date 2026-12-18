@@ -11,10 +11,11 @@ export default function ThreadScreen() {
   const thread = decodeURIComponent(key ?? '');
   const ok = !!parseThread(thread) && /^[0-9a-f-]{36}$/i.test(owner ?? '');
   const back = () => goBack(sectionOf(`/thread/${thread}`));
+  if (ok) return <Thread owner={owner!} thread={thread} title={title || tcircle.discussion} onBack={back} />;
   return (
     <Screen>
       <PageHeader back title={title || tcircle.discussion} onClose={back} />
-      {ok ? <Thread owner={owner!} thread={thread} /> : <Body>{tcircle.loadFailed}</Body>}
+      <Body>{tcircle.loadFailed}</Body>
     </Screen>
   );
 }

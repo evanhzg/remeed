@@ -407,6 +407,14 @@ export function productOf(text: string): Product | undefined {
 export const iconOf = (text: string): string | undefined => productOf(text)?.icon;
 
 /** Products whose name starts like what is typed (quantity left out), not already on the list. Own language first. */
+/** True when the words are exactly a product's name or one of its other names. */
+export function isProductName(text: string): boolean {
+  const n = normalize(text);
+  if (!n) return false;
+  for (const [key] of load().keys) if (key === n) return true;
+  return false;
+}
+
 export function suggestProducts(typed: string, onList: string[], fr: boolean, max = 8): Product[] {
   const q = normalize(parseEntry(typed).text);
   if (!q) return [];
