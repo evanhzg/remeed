@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { BrandMark } from '@/components/BrandMark';
 import { DesignName } from '@/components/DesignName';
 import { LookEditor } from '@/components/LookEditor';
+import { MeedsLink } from '@/components/MeedsLink';
 import { SignInFirst } from '@/components/SignInFirst';
 import { Body, Button, Card, Display, Eyebrow, goBack, Icon, type IconName, Muted, PageHeader, Screen, Title, usePalette } from '@/components/ui';
 import { font, space } from '@/constants/theme';
@@ -33,6 +34,7 @@ export default function Design() {
       <Withdraw />
       {/* Remounted when the plan opens: the tried look gives way to the kept one. */}
       <LookEditor key={String(active)} />
+      <MeedsLink />
       <Card style={{ gap: space.md }}>
         <Eyebrow>{tde.gives}</Eyebrow>
         {tde.features.map((f) => (
