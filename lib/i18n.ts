@@ -1126,6 +1126,34 @@ const listsFr: typeof listsEn = {
 
 export const tl = isFr ? listsFr : listsEn;
 
+/** Réglages → Apparence: how list entries are written. */
+export const tw = isFr
+  ? { title: 'Majuscule dans les listes', hint: 'Un article ajouté commence par une majuscule : « lait » devient « Lait ».', on: 'Oui', off: 'Non' }
+  : { title: 'Capitals in lists', hint: 'A new entry starts with a capital: "milk" becomes "Milk".', on: 'On', off: 'Off' };
+
+/** Diabetes settings: the parts of the glucose panel and the log one can leave out. */
+export const tparts = isFr
+  ? {
+      title: 'Ce qui est affiché',
+      hint: "Touchez pour cacher ce qui ne vous sert pas (avec une pompe, la basale n'est pas à noter).",
+      chart: 'Courbe',
+      pumpStrip: 'Pompe et capteur',
+      rapid: 'Dernière rapide',
+      basal: (basal: string) => `${basal} du jour`,
+      totals: 'Totaux du jour',
+      basalLog: (basal: string) => `${basal} dans le journal`,
+    }
+  : {
+      title: 'What is shown',
+      hint: "Tap to hide what you don't use (with a pump, basal isn't logged by hand).",
+      chart: 'Chart',
+      pumpStrip: 'Pump and sensor',
+      rapid: 'Last rapid',
+      basal: (basal: string) => `Today's ${basal.toLowerCase()}`,
+      totals: "Today's totals",
+      basalLog: (basal: string) => `${basal} in the log`,
+    };
+
 /* ---------- Sharing circle and chat ---------- */
 
 const circleEn = {
@@ -1249,6 +1277,21 @@ const circleEn = {
   suggestDone: (tag: string, list: string) => (list ? `${tag} added to ${list}` : `${tag} added`),
   suggestNo: (tag: string) => `${tag} refused`,
   suggestNoAccess: "You can't add to these lists. Ask for the right to edit them.",
+  editAdded: 'Change it',
+  editMsg: 'Edit',
+  editing: 'Editing the message',
+  cancelEdit: 'Stop editing',
+  saveEdit: 'Save the change',
+  edited: 'edited',
+  pin: 'Pin',
+  unpin: 'Unpin',
+  pinnedOne: 'pinned',
+  pinnedTitle: 'Pinned messages',
+  pinnedCount: (n: number) => `${n} pinned ${n > 1 ? 'messages' : 'message'}`,
+  important: 'Important',
+  notImportant: 'Not important',
+  holdHint: 'Hold for edit, pin, important and delete',
+  actions: 'Actions',
 };
 
 const circleFr: typeof circleEn = {
@@ -1368,6 +1411,21 @@ const circleFr: typeof circleEn = {
   suggestDone: (tag, list) => (list ? `${tag} ajouté à ${list}` : `${tag} ajouté`),
   suggestNo: (tag) => `${tag} refusé`,
   suggestNoAccess: 'Vous ne pouvez pas ajouter à ces listes. Demandez le droit de les modifier.',
+  editAdded: 'Modifier',
+  editMsg: 'Modifier',
+  editing: 'Modification du message',
+  cancelEdit: 'Ne pas modifier',
+  saveEdit: 'Enregistrer la modification',
+  edited: 'modifié',
+  pin: 'Épingler',
+  unpin: 'Désépingler',
+  pinnedOne: 'épinglé',
+  pinnedTitle: 'Messages épinglés',
+  pinnedCount: (n) => `${n} ${n > 1 ? 'messages épinglés' : 'message épinglé'}`,
+  important: 'Important',
+  notImportant: 'Plus important',
+  holdHint: 'Maintenir pour modifier, épingler, marquer important ou supprimer',
+  actions: 'Actions',
 };
 
 export const tcircle = isFr ? circleFr : circleEn;

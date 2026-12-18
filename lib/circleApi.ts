@@ -178,7 +178,7 @@ export function watchOwner(owner: string, onChange: () => void, channel = `recor
 
 export async function loadMessages(owner: string, thread: string): Promise<Message[]> {
   return check(
-    await supabase.from('messages').select('id,owner_id,thread,author_id,body,remind_at,created_at,photo').eq('owner_id', owner).eq('thread', thread).order('created_at').limit(500),
+    await supabase.from('messages').select('id,owner_id,thread,author_id,body,remind_at,created_at,photo,edited_at,pinned,important').eq('owner_id', owner).eq('thread', thread).order('created_at').limit(500),
   ) as Message[];
 }
 
@@ -216,6 +216,16 @@ export function loadPhoto(messageId: string): Promise<Photo | null> {
 
 export async function setReminder(id: string, remindAt: string | null) {
   check(await supabase.from('messages').update({ remind_at: remindAt }).eq('id', id));
+}
+
+/** Its author changes the words; the server notes when. */
+export async function editMessage(id: string, body: string) {
+  check(await supabase.from('messages').update({ body: body.trim() }).eq('id', id));
+}
+
+/** Pin or mark important, for everyone in the thread (anyone in it may). */
+export async function flagMessage(id: string, flags: { pinned?: boolean; important?: boolean }) {
+  check(await supabase.rpc('message_flag', { p_id: id, p_pinned: flags.pinned ?? null, p_important: flags.important ?? null }));
 }
 
 export async function deleteMessage(id: string) {

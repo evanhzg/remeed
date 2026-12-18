@@ -11,8 +11,8 @@ import { boxWord } from './packs';
 import { useStore } from './store';
 import {
   addCat, addSub, type Cat, freeName, moveCat, subFor,
-  type List, type ListItem, type ListKind, listKindFor, moveOrder, needsPharmacy, PHARMACY_SEED_ID, nextOrder, type Parsed, parseEntry, pendingFor, PUT_BACK, redundantSeeds, remember, SEED_PREFIX, sortLists, type Swap, takenPatch,
-} from './lists';
+  type List, type ListItem, type ListKind, listKindFor, moveOrder, needsPharmacy, PHARMACY_SEED_ID, nextOrder, type Parsed, parseEntry, pendingFor, PUT_BACK, redundantSeeds, remember, SEED_PREFIX, sortLists, type Swap, takenPatch, capitalizeFirst } from './lists';
+import { useWriting } from './writingPrefs';
 import { blockList, type Exercise, exercisesOf, newWeights, type Session } from './workout';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -143,6 +143,7 @@ export const useLists = create<State>()(
         add: (listId, input, extra) => {
           const parsed: Parsed = parseEntry(input);
           if (!parsed.text) return undefined;
+          if (useWriting.getState().capitalize) parsed.text = capitalizeFirst(parsed.text);
           const id = uid();
           const now = Date.now();
           const { entries, history, lists } = get();

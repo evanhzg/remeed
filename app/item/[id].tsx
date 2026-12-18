@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { BoxRestock } from '@/components/BoxRestock';
 import { Prop3D } from '@/components/Prop3D';
-import { DiscussionRow } from '@/components/CircleDiscussion';
+import { DiscussionButton } from '@/components/CircleDiscussion';
 import { defaultIcon } from '@/lib/icons';
 import { tic } from '@/lib/iconsText';
 import { tscan } from '@/lib/scanText';
@@ -157,6 +157,8 @@ export default function ItemScreen() {
         back
         onClose={() => leave(close)}
         right={
+          <Row>
+          <DiscussionButton kind="item" id={item.id} title={tName(item.name)} />
           <Button
             variant="danger"
             compact
@@ -170,6 +172,7 @@ export default function ItemScreen() {
               close();
             }}
           />
+          </Row>
         }
       />
 
@@ -261,7 +264,6 @@ export default function ItemScreen() {
         </Card>
       )}
 
-      <DiscussionRow kind="item" id={item.id} title={tName(item.name)} />
 
       <Card style={{ gap: space.lg }}>
         <TypeEditor type={type} form={form} set={set} times={times} setTimes={setTimes} onReminders={createReminders} remindersMsg={remindersMsg} />

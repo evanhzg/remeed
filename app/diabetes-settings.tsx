@@ -4,9 +4,9 @@ import { Chip } from '@/components/diabetes';
 import { Body, Eyebrow, Field, Muted, PageHeader, Row, SaveBar, Screen, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { BLOCKS, type Block, type BolusSettings, isComplete } from '@/lib/bolus';
-import { formatGlucose, fromUnit, isPlausible, parseNumber, type Settings, type Unit } from '@/lib/diabetes';
+import { formatGlucose, fromUnit, GLUCOSE_PARTS, type GlucosePart, hiddenParts, isPlausible, parseNumber, type Settings, type Unit } from '@/lib/diabetes';
 import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
-import { basalWords, num, t } from '@/lib/i18n';
+import { basalWords, num, t, tparts } from '@/lib/i18n';
 import { usePump } from '@/lib/usePump';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/follow' as Href));
@@ -49,6 +49,11 @@ function Form() {
   const onPump = usePump();
   const [therapy, setTherapy] = useState(settings.therapy ?? (onPump ? 'pump' : 'pens'));
   const words = basalWords(therapy === 'pump');
+  // Untouched, it follows the therapy chosen here; a tap makes it the person's own choice.
+  const [chosen, setChosen] = useState<GlucosePart[] | undefined>(settings.hidden);
+  const hidden = hiddenParts({ hidden: chosen }, therapy === 'pump');
+  const toggle = (part: GlucosePart) => setChosen(hidden.includes(part) ? hidden.filter((x) => x !== part) : [...hidden, part]);
+  const partLabel = (p: GlucosePart) => (p === 'basal' || p === 'basalLog' ? tparts[p](words.basal) : tparts[p]);
 
   const initial = texts(unit, settings);
   const values = Object.fromEntries(
@@ -74,8 +79,8 @@ function Form() {
   const bolus = useDiabetes((s) => s.bolus);
   const [draft, setDraft] = useState(() => bolusTexts(bolus, settings.unit));
   // What the screen opened with, to grey Save until something changes.
-  const [start] = useState(() => ({ unit, targets, rapidName, basalName, therapy, draft }));
-  const dirty = useDirty(start, { unit, targets, rapidName, basalName, therapy, draft });
+  const [start] = useState(() => ({ unit, targets, rapidName, basalName, therapy, draft, chosen }));
+  const dirty = useDirty(start, { unit, targets, rapidName, basalName, therapy, draft, chosen });
   const { leave, dialog } = useLeaveGuard(dirty);
   const set = (patch: Partial<typeof draft>) => setDraft({ ...draft, ...patch });
   // Like the targets: an untouched glucose-unit value keeps its exact stored number.
@@ -107,7 +112,7 @@ function Form() {
     if (!canSave) return;
     // Switching it off keeps the saved parameters.
     useDiabetes.getState().setBolus(draft.enabled ? nextBolus : { enabled: false });
-    const patch: Partial<Settings> = { ...values, unit, rapidName: rapidName.trim(), basalName: basalName.trim(), ...(therapy === start.therapy ? {} : { therapy }) };
+    const patch: Partial<Settings> = { ...values, unit, rapidName: rapidName.trim(), basalName: basalName.trim(), ...(chosen ? { hidden: chosen } : {}), ...(therapy === start.therapy ? {} : { therapy }) };
     setSettings(patch);
     close();
   };
@@ -133,6 +138,13 @@ function Form() {
       <Row style={{ gap: space.sm }}>
         {(['pens', 'pump'] as const).map((k) => (
           <Chip key={k} label={words[k]} on={k === therapy} onPress={() => setTherapy(k)} />
+        ))}
+      </Row>
+      <Eyebrow>{tparts.title}</Eyebrow>
+      <Muted style={{ fontSize: 13 }}>{tparts.hint}</Muted>
+      <Row testID="glucose-parts" style={{ gap: space.sm, flexWrap: 'wrap' }}>
+        {GLUCOSE_PARTS.map((p) => (
+          <Chip key={p} label={partLabel(p)} on={!hidden.includes(p)} onPress={() => toggle(p)} />
         ))}
       </Row>
       <Eyebrow>{t.insulinNames}</Eyebrow>

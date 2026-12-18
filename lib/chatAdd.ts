@@ -1,12 +1,14 @@
 import { canWrite, parseThread } from './circle';
 import { myShareIn, ownerRecords, writeRecord } from './circleApi';
-import { type List, type ListItem, nextOrder, parseEntry } from './lists';
+import { capitalizeFirst, type List, type ListItem, nextOrder, parseEntry } from './lists';
 import { useLists } from './listsStore';
+import { useWriting } from './writingPrefs';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
-/** Where a suggestion goes: the thread's own list, else the shopping list. */
-export type Added = { listName: string; undo?: () => void };
+/** What a suggestion became: its entry, the list it went to, how to change it, how to take it back (the owner only). */
+export type EntryPatch = Partial<Pick<ListItem, 'text' | 'qty' | 'unit' | 'note' | 'brand' | 'variant'>>;
+export type Added = { listName: string; entry: ListItem; save: (patch: EntryPatch) => Promise<void>; undo?: () => void };
 
 /**
  * Adds a chat suggestion. The owner adds to their own lists (and can undo); a member who may
@@ -20,8 +22,15 @@ export async function addSuggestion(me: string, owner: string, thread: string, n
     const listId = own?.id ?? st.groceriesId();
     const id = st.add(listId, name);
     if (!id) throw new Error('empty');
-    const listName = useLists.getState().lists.find((l) => l.id === listId)?.name ?? '';
-    return { listName, undo: () => useLists.getState().removeEntry(id) };
+    const now = useLists.getState();
+    const listName = now.lists.find((l) => l.id === listId)?.name ?? '';
+    const entry = now.entries.find((e) => e.id === id)!;
+    return {
+      listName,
+      entry,
+      save: async (patch) => useLists.getState().edit(id, patch),
+      undo: () => useLists.getState().removeEntry(id),
+    };
   }
   const share = await myShareIn(owner, me);
   if (!canWrite(share, 'listItem')) throw new Error('no_access');
@@ -34,7 +43,17 @@ export async function addSuggestion(me: string, owner: string, thread: string, n
   const siblings = recs.filter((r) => r.store === 'listItem').map((r) => r.data as unknown as ListItem).filter((e) => e.listId === target.id);
   const now = Date.now();
   const id = uid();
-  const entry: ListItem = { id, listId: target.id, ...parseEntry(name), done: false, addedBy: me, createdAt: now, updatedAt: now, order: nextOrder(siblings) };
+  const parsed = parseEntry(name);
+  if (useWriting.getState().capitalize) parsed.text = capitalizeFirst(parsed.text);
+  const entry: ListItem = { id, listId: target.id, ...parsed, done: false, addedBy: me, createdAt: now, updatedAt: now, order: nextOrder(siblings) };
   await writeRecord(owner, 'listItem', id, entry as unknown as Record<string, unknown>);
-  return { listName: target.name };
+  let saved = entry;
+  return {
+    listName: target.name,
+    entry,
+    save: async (patch) => {
+      saved = { ...saved, ...patch, updatedAt: Date.now() };
+      await writeRecord(owner, 'listItem', id, saved as unknown as Record<string, unknown>);
+    },
+  };
 }

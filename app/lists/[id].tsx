@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { DiscussionRow } from '@/components/CircleDiscussion';
+import { DiscussionButton } from '@/components/CircleDiscussion';
 import { CatBar, CatSheet, useCatScope } from '@/components/ListCats';
 import { ScanSheet } from '@/components/ScanSheet';
 import { ListEntryRow } from '@/components/ListEntryRow';
@@ -15,6 +15,7 @@ import { defaultIcon } from '@/lib/icons';
 import { isFr, t, tcs, tk, tl, tst } from '@/lib/i18n';
 import { tscan } from '@/lib/scanText';
 import { catGroups, normalize, parseEntry, sections, sortLists, suggest } from '@/lib/lists';
+import { useWriting } from '@/lib/writingPrefs';
 import { useLists, useListsReady } from '@/lib/listsStore';
 import { useLiveSync } from '@/lib/liveSync';
 
@@ -30,6 +31,7 @@ export default function ListScreen() {
   const all = useLists((s) => s.entries);
   const history = useLists((s) => s.history[id]);
   const [typed, setTyped] = useState('');
+  const capitalize = useWriting((s) => s.capitalize);
   const [ordering, setOrdering] = useState(false);
   const [catsOpen, setCatsOpen] = useState(false);
   const [scan, setScan] = useState(false);
@@ -43,7 +45,14 @@ export default function ListScreen() {
     <PageHeader
       back
       onClose={() => goBack('/plan?tab=lists')}
-      right={list && list.kind !== 'workout' ? <Button variant="ghost" icon="pricetags-outline" accessibilityLabel={tl.cats} onPress={() => setCatsOpen(true)} /> : undefined}
+      right={
+        list && list.kind !== 'workout' ? (
+          <Row>
+            <DiscussionButton kind="list" id={list.id} title={list.name} />
+            <Button variant="ghost" icon="pricetags-outline" accessibilityLabel={tl.cats} onPress={() => setCatsOpen(true)} />
+          </Row>
+        ) : undefined
+      }
     />
   );
   if (!ready) return null;
@@ -92,6 +101,7 @@ export default function ListScreen() {
           {...({ blurOnSubmit: false } as object)}
           autoFocus={add === '1'}
           enterKeyHint="done"
+          autoCapitalize={capitalize ? 'sentences' : 'none'}
           accessibilityLabel={tl.addItem}
           placeholder={scope ? tl.addTo(scope) : list.kind === 'pharmacy' ? tcs.pharmacyPlaceholder : tl.addPlaceholder}
           placeholderTextColor={c.muted}
@@ -166,7 +176,6 @@ export default function ListScreen() {
             </View>
           ))}
       </View>
-      <DiscussionRow kind="list" id={list.id} title={list.name} />
     </Screen>
   );
 }

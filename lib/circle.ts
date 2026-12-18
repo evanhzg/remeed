@@ -93,7 +93,21 @@ export function memberPushes(pushes: Push[], share: Pick<Share, 'owner_id' | 'sc
     }));
 }
 
-export type Message = { id: string; owner_id: string; thread: string; author_id: string; body: string; remind_at: string | null; created_at: string; photo?: boolean };
+export type Message = {
+  id: string;
+  owner_id: string;
+  thread: string;
+  author_id: string;
+  body: string;
+  remind_at: string | null;
+  created_at: string;
+  photo?: boolean;
+  /** When its author last changed the words (set by the server). */
+  edited_at?: string | null;
+  /** For everyone in the thread. */
+  pinned?: boolean;
+  important?: boolean;
+};
 export type Follow = { user_id: string; owner_id: string; thread: string };
 
 export type MessagePushInput = {

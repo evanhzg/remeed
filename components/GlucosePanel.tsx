@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { clock, GlucoseChart, rangeColor, TREND_ARROW, useNow } from '@/components/diabetes';
 import { Body, Button, Card, Display, Empty, Eyebrow, H2, Icon, Mono, Muted, RangeBadge, Row, usePalette } from '@/components/ui';
 import { font, radius, space } from '@/constants/theme';
-import { classify, dayKey, formatGlucose, latest, summarize, trend } from '@/lib/diabetes';
+import { classify, dayKey, formatGlucose, type GlucosePart, latest, summarize, trend } from '@/lib/diabetes';
 import { useWarmup } from '@/components/CarelinkCard';
 import { Prop3D } from '@/components/Prop3D';
 import { PumpStrip } from '@/components/PumpStrip';
@@ -11,7 +11,7 @@ import { cgmTrend, isSensorId } from '@/lib/cgm';
 import { useCgm, useGlucoseEntries } from '@/lib/cgmStore';
 import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
 import { num, t, tcl } from '@/lib/i18n';
-import { useBasalWords } from '@/lib/usePump';
+import { useBasalWords, useHidden } from '@/lib/usePump';
 
 /** After a low: the countdown to the next check. First on Today, whatever is hidden or moved there. */
 export function RecheckCard() {
@@ -70,6 +70,7 @@ export function GlucosePanel() {
   const entries = useGlucoseEntries();
   const readings = useCgm((s) => s.readings);
   const words = useBasalWords();
+  const parts = useHidden();
   const warming = useWarmup();
   const settings = useDiabetes((s) => s.settings);
   const now = useNow();
@@ -93,6 +94,8 @@ export function GlucosePanel() {
   // The last dose I decided on, not the pump's own corrections.
   const rapid = latest(entries.filter((e) => !e.auto), 'insulin', 'rapid');
   const today = summarize(entries.filter((e) => dayKey(e.at) === dayKey(now)));
+  // A pump's basal isn't typed: with nothing from the pump today, the empty fact is left out, unless chosen.
+  const hide = (p: GlucosePart) => parts.hide(p) || (p === 'basal' && parts.pump && !parts.chosen && !today.basal);
 
   return (
     <View testID="glucose-panel" style={{ gap: space.sm }}>
@@ -120,22 +123,26 @@ export function GlucosePanel() {
           <Mono style={{ fontSize: 48, lineHeight: 56, color }}>—</Mono>
         )}
         {warming ? <Warmup text={warming} /> : null}
-        <GlucoseChart entries={entries} settings={settings} now={now} />
-        <PumpStrip />
+        {!hide('chart') && <GlucoseChart entries={entries} settings={settings} now={now} />}
+        {!hide('pumpStrip') && <PumpStrip />}
       </Card>
-      <Row style={{ alignItems: 'stretch', gap: space.sm }}>
-        <Fact label={t.lastRapid} value={rapid ? `${num(rapid.value)} U` : '—'} sub={rapid ? t.ago(minutes(rapid.at)) : t.none} />
-        <Fact label={words.today} value={today.basal ? `${num(today.basal)} U` : '—'} sub={today.basal ? words.taken : t.notLogged} />
-      </Row>
+      {(!hide('rapid') || !hide('basal')) && (
+        <Row style={{ alignItems: 'stretch', gap: space.sm }}>
+          {!hide('rapid') && <Fact label={t.lastRapid} value={rapid ? `${num(rapid.value)} U` : '—'} sub={rapid ? t.ago(minutes(rapid.at)) : t.none} />}
+          {!hide('basal') && <Fact label={words.today} value={today.basal ? `${num(today.basal)} U` : '—'} sub={today.basal ? words.taken : t.notLogged} />}
+        </Row>
+      )}
+      {!hide('totals') && (
       <Card style={{ padding: space.md, gap: 2 }}>
         <Muted style={{ fontSize: 12 }}>{t.todayTotals}</Muted>
-        <Mono>{`${t.rapid} ${num(today.rapid)} U · ${words.basal} ${num(today.basal)} U · ${num(today.carbs)} g`}</Mono>
+        <Mono>{[`${t.rapid} ${num(today.rapid)} U`, hide('basal') ? '' : `${words.basal} ${num(today.basal)} U`, `${num(today.carbs)} g`].filter(Boolean).join(' · ')}</Mono>
         {today.avg !== undefined && (
           <Muted style={{ fontSize: 13 }}>
             {`${t.average} ${num(formatGlucose(today.avg, settings.unit))} · ${t.range} ${num(formatGlucose(today.min!, settings.unit))}–${num(formatGlucose(today.max!, settings.unit))}`}
           </Muted>
         )}
       </Card>
+      )}
     </View>
   );
 }

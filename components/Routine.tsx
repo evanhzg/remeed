@@ -1,7 +1,7 @@
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { DiscussionRow } from '@/components/CircleDiscussion';
+import { DiscussionButton } from '@/components/CircleDiscussion';
 import { rangeColor, useNow } from '@/components/diabetes';
 import { Prop3D } from '@/components/Prop3D';
 import { Reorder } from '@/components/Reorder';
@@ -55,7 +55,12 @@ export function RoutineScreen({ list }: { list: List }) {
         back
         scrollTitle={list.name}
         onClose={() => goBack('/plan?tab=lists')}
-        right={<Button variant="ghost" icon="ellipsis-horizontal" accessibilityLabel={tl.options(list.name)} aria-expanded={options} onPress={() => setOptions(!options)} />}
+        right={
+          <Row>
+            <DiscussionButton kind="list" id={list.id} title={list.name} />
+            <Button variant="ghost" icon="ellipsis-horizontal" accessibilityLabel={tl.options(list.name)} aria-expanded={options} onPress={() => setOptions(!options)} />
+          </Row>
+        }
       />
       <View style={{ gap: 4 }}>
         <Title numberOfLines={2}>{list.name}</Title>
@@ -118,7 +123,6 @@ export function RoutineScreen({ list }: { list: List }) {
       <ExercisePicker list={list} block={adding} onClose={() => setAdding(null)} />
       <ExerciseSheet item={items.find((e) => e.id === open)} blocks={names} onClose={() => setOpen(null)} />
       <BlockSheet list={list} name={block} blocks={names} onClose={() => setBlock(undefined)} />
-      <DiscussionRow kind="list" id={list.id} title={list.name} />
     </Screen>
   );
 }

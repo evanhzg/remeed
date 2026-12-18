@@ -89,7 +89,7 @@ test('a list entry editor opens with Save greyed', async ({ page }) => {
   await button(page, 'Créer').tap();
   await field(page, 'Ajouter un article').fill('lait');
   await field(page, 'Ajouter un article').press('Enter');
-  await button(page, /^Modifier lait/).tap();
+  await button(page, /^Modifier Lait/).tap();
   await expect(save(page)).toBeDisabled();
   await field(page, 'Article').fill('lait demi-écrémé');
   await expect(save(page)).toBeEnabled();
@@ -116,6 +116,6 @@ test('editing a step, a goal or a list entry: Save is in view without scrolling'
   await button(page, 'Créer').tap();
   await field(page, 'Ajouter un article').fill('lait');
   await field(page, 'Ajouter un article').press('Enter');
-  await button(page, /^Modifier lait/).tap();
+  await button(page, /^Modifier Lait/).tap();
   await expect(save(page)).toBeInViewport({ ratio: 1 });
 });
