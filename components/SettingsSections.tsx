@@ -17,10 +17,11 @@ import { ThemePicker } from '@/components/ThemePicker';
 import { Body, Button, Card, Eyebrow, Muted, pressedState, Row, usePalette } from '@/components/ui';
 import { WidgetCard } from '@/components/WidgetCard';
 import { space } from '@/constants/theme';
+import { useWriting } from '@/lib/writingPrefs';
 import { eraseData, exportData, isIos, pickFile, restoreData } from '@/lib/backup';
 import { LAST_EXPORT_KEY, needsBackup, parseBackup } from '@/lib/backup-format';
 import { tde } from '@/lib/designText';
-import { isFr, tmenu, tpc, ts, tsafe, tsu, ttr } from '@/lib/i18n';
+import { isFr, tmenu, tpc, ts, tsafe, tsu, ttr, tw } from '@/lib/i18n';
 import { useMyColor } from '@/lib/myColor';
 import { hiddenTabs } from '@/lib/navPrefs';
 import { useNavPrefs } from '@/lib/navPrefsStore';
@@ -70,6 +71,7 @@ export const SECTION: Record<Section, () => ReactNode> = {
 };
 
 function Look() {
+  const capitalize = useWriting((s) => s.capitalize);
   const setLang = (lang: 'fr' | 'en') => void AsyncStorage.setItem(LANG_KEY, lang).then(restart);
   return (
     <>
@@ -92,6 +94,18 @@ function Look() {
           />
         </Card>
       )}
+      <Card style={{ gap: space.md }}>
+        <Eyebrow>{tw.title}</Eyebrow>
+        <Muted>{tw.hint}</Muted>
+        <Choices
+          value={capitalize ? 'on' : 'off'}
+          options={[
+            { key: 'on', label: tw.on },
+            { key: 'off', label: tw.off },
+          ]}
+          onChange={(k) => useWriting.getState().setCapitalize(k === 'on')}
+        />
+      </Card>
       {web && <IconCard />}
     </>
   );

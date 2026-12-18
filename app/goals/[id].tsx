@@ -51,6 +51,7 @@ export default function GoalScreen() {
         onClose={back}
         right={
           <Row>
+            <DiscussionButton kind="goal" id={goal.id} title={goal.title} />
             {!goal.archived && <Button variant="ghost" icon="share-outline" accessibilityLabel={tgsh.button} onPress={() => setSharing(true)} />}
             <Button variant="ghost" icon="ellipsis-horizontal" accessibilityLabel={tg.options(goal.title)} aria-expanded={editing} onPress={() => setEditing(!editing)} />
           </Row>
@@ -65,7 +66,6 @@ export default function GoalScreen() {
             {goal.priority && goal.priority !== 'none' ? ' ' : ''}
             <PriorityMark priority={goal.priority} />
           </Title>
-          <DiscussionButton kind="goal" id={goal.id} title={goal.title} />
         </Row>
         {goal.note ? <Muted>{goal.note}</Muted> : null}
         <ProgressBar value={goalProgress(steps)} accent={goal.accent} segments={colors.bar(steps)} height={3} />

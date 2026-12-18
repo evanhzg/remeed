@@ -79,6 +79,13 @@ const UNIT = String.raw`(kg|mg|gr|g|ml|cl|l)`;
 const toNum = (s: string) => Number(s.replace(',', '.'));
 
 /** "2 lait", "lait x2", "500 g farine", "farine 500g" → quantity, unit and text. */
+/** "lait" → "Lait": the first letter only, the rest as typed. "iPhone" and "2 lait" are left as they are. */
+export function capitalizeFirst(text: string): string {
+  const m = /^(\s*)(\p{Ll})(\p{Lu})?/u.exec(text);
+  if (!m || m[3]) return text;
+  return m[1] + m[2].toLocaleUpperCase() + text.slice(m[1].length + 1);
+}
+
 export function parseEntry(input: string): Parsed {
   const s = input.trim().replace(/\s+/g, ' ');
   const done = (text: string, qty: string, unit?: string): Parsed => {

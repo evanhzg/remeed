@@ -1,6 +1,6 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { DiscussionRow } from '@/components/CircleDiscussion';
+import { DiscussionButton } from '@/components/CircleDiscussion';
 import { Chip } from '@/components/diabetes';
 import { DateField, openUrl, reminderIcon, TimeField } from '@/components/Reminders';
 import { View } from 'react-native';
@@ -94,7 +94,7 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
 
   return (
     <Screen>
-      <PageHeader title={r ? tappt.edit : tappt.add} onClose={() => leave(close)} />
+      <PageHeader title={r ? tappt.edit : tappt.add} onClose={() => leave(close)} right={r && <DiscussionButton kind="reminder" id={r.id} title={r.title} />} />
 
       <Field label={tappt.kindLabel} value={title} onChangeText={setTitle} autoFocus={!r} />
       <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
@@ -124,7 +124,6 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
         {link.trim().startsWith('http') && <Button variant="ghost" icon="link-outline" label={tappt.link} onPress={() => openUrl(link.trim())} />}
       </Row>
       <Muted style={{ fontSize: 13 }}>{t.notAdvice}</Muted>
-      {r && <DiscussionRow kind="reminder" id={r.id} title={r.title} />}
 
       {r && (
         <Button
@@ -230,7 +229,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
 
   return (
     <Screen>
-      <PageHeader title={r ? t.editReminder : t.addReminder} onClose={() => leave(close)} />
+      <PageHeader title={r ? t.editReminder : t.addReminder} onClose={() => leave(close)} right={r && <DiscussionButton kind="reminder" id={r.id} title={r.title} />} />
 
       <Field label={t.reminderTitle} value={title} onChangeText={setTitle} autoFocus={!r} onSubmitEditing={save} />
       <IconField value={icon} auto={reminderIcon({ kind, itemId: r?.itemId })} onChange={setIcon} />
@@ -285,7 +284,6 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
       )}
 
       {kind === 'appointment' && <Muted style={{ fontSize: 13 }}>{t.notAdvice}</Muted>}
-      {r && <DiscussionRow kind="reminder" id={r.id} title={r.title} />}
 
       {r && (
         <Button

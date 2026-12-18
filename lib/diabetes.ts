@@ -31,7 +31,20 @@ export type Settings = {
   basalName: string;
   /** Pens or a pump, when chosen; unset = read from the data (lib/pump.ts). */
   therapy?: 'pens' | 'pump';
+  /** Parts of the glucose panel and of the log the person has no use for; unset = hiddenParts' default. */
+  hidden?: GlucosePart[];
 };
+
+/** What can be left out: on the panel (chart, pump strip, last rapid, the day's basal, totals), and basal in the log. */
+export const GLUCOSE_PARTS = ['chart', 'pumpStrip', 'rapid', 'basal', 'totals', 'basalLog'] as const;
+export type GlucosePart = (typeof GLUCOSE_PARTS)[number];
+
+/**
+ * As chosen; before any choice, a pump gives the basal itself, so it isn't logged by hand (the
+ * day's basal then shows only once the pump's data brings some: see GlucosePanel).
+ */
+export const hiddenParts = (s: Pick<Settings, 'hidden'>, pump: boolean): GlucosePart[] =>
+  s.hidden ? s.hidden.filter((p) => (GLUCOSE_PARTS as readonly string[]).includes(p)) : pump ? ['basalLog'] : [];
 
 export const DEFAULT_SETTINGS: Settings = {
   unit: 'mg/dL',

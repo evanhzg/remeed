@@ -83,3 +83,17 @@ test('pens or a pump can be chosen, and the long-acting insulin is named after i
   await page.goto('./');
   await expect(page.getByText("Lente aujourd'hui")).toBeVisible();
 });
+
+test("with a pump, basal isn't typed in the log; parts of the panel can be hidden", async ({ page }) => {
+  await page.goto('diabetes-settings');
+  const parts = page.getByTestId('glucose-parts');
+  await expect(parts.getByRole('button', { name: 'Basale dans le journal' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(parts.getByRole('button', { name: 'Basale du jour' })).toHaveAttribute('aria-pressed', 'true');
+  await parts.getByRole('button', { name: 'Totaux du jour' }).tap();
+  await parts.getByRole('button', { name: 'Basale du jour' }).tap();
+  await button(page, 'Enregistrer').tap();
+  await page.goto('./');
+  await expect(page.getByTestId('glucose-panel')).toBeVisible();
+  await expect(page.getByText("Basale aujourd'hui")).toHaveCount(0);
+  await expect(page.getByText('Total du jour')).toHaveCount(0);
+});
