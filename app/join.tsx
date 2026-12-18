@@ -1,9 +1,9 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
+import { type TextInput, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
 import { ScopeChips } from '@/components/CircleCard';
-import { Body, Button, Card, Field, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
+import { Body, Button, Card, Field, fieldText, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { canSignUp, isInviteCode, type Scope, allowedNotify } from '@/lib/circle';
 import { tde } from '@/lib/designText';
@@ -74,6 +74,7 @@ function explain(e: unknown, fallback: string) {
     if (e.message === 'rate') return tcircle.rate;
     if (e.message === 'signup') return tcircle.signupFailed;
   }
+  if ((e as { code?: string } | null)?.code === 'unreachable') return tsync.unreachable;
   return fallback;
 }
 
@@ -91,7 +92,7 @@ function useAction() {
       setBusy(false);
     }
   };
-  return { busy, error, run };
+  return { busy, error, setError, run };
 }
 
 function JoinSignedIn({ code, email, onJoined }: { code: string; email?: string; onJoined: (j: Joined) => void }) {
@@ -112,16 +113,29 @@ function JoinSignedOut({ code, onJoined }: { code: string; onJoined: (j: Joined)
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const { busy, error, run } = useAction();
-  const ready = mode === 'new' ? canSignUp({ name, email, password }) : email.includes('@') && password.length > 0;
+  const { busy, error, setError, run } = useAction();
+  const nameRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const emailRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
 
-  const go =
-    mode === 'new'
-      ? run(async () => onJoined(await signUpWithInvite(code, { name, email, password })))
-      : run(async () => {
-          await signIn(email, password);
-          onJoined(await acceptInvite(code));
-        }, tsync.badLogin);
+  // Read from the fields themselves: AutoFill may have filled them without the app seeing it.
+  // So the button is never greyed out for what they seem to hold; a tap says what's missing.
+  const go = () => {
+    const f = { name: fieldText(nameRef, name), email: fieldText(emailRef, email).trim(), password: fieldText(passwordRef, password) };
+    setName(f.name);
+    setEmail(f.email);
+    setPassword(f.password);
+    if (mode === 'new') {
+      if (!canSignUp(f)) return setError(tcircle.needAll);
+      void run(async () => onJoined(await signUpWithInvite(code, f)))();
+    } else {
+      if (!f.email.includes('@') || !f.password) return setError(tsync.needBoth);
+      void run(async () => {
+        await signIn(f.email, f.password);
+        onJoined(await acceptInvite(code));
+      }, tsync.badLogin)();
+    }
+  };
 
   return (
     <Card style={{ gap: space.md }}>
@@ -129,22 +143,23 @@ function JoinSignedOut({ code, onJoined }: { code: string; onJoined: (j: Joined)
         <Chip label={tcircle.newAccount} on={mode === 'new'} onPress={() => setMode('new')} />
         <Chip label={tcircle.haveAccount} on={mode === 'have'} onPress={() => setMode('have')} />
       </Row>
-      {mode === 'new' && <Field label={tcircle.name} value={name} onChangeText={setName} maxLength={60} autoComplete="name" />}
-      <Field label={tsync.email} value={email} onChangeText={setEmail} inputMode="email" autoCapitalize="none" autoComplete="email" textContentType="username" />
+      {mode === 'new' && <Field ref={nameRef} label={tcircle.name} value={name} onChangeText={setName} maxLength={60} autoComplete="name" />}
+      <Field ref={emailRef} label={tsync.email} value={email} onChangeText={setEmail} inputMode="email" autoCapitalize="none" autoComplete="email" textContentType="username" />
       <Field
+        ref={passwordRef}
         label={tsync.password}
         value={password}
         onChangeText={setPassword}
         secureTextEntry
         autoComplete={mode === 'new' ? 'new-password' : 'current-password'}
         textContentType={mode === 'new' ? 'newPassword' : 'password'}
-        onSubmitEditing={ready && !busy ? go : undefined}
+        onSubmitEditing={busy ? undefined : go}
       />
       {mode === 'new' && <Muted style={{ fontSize: 13 }}>{tcircle.passwordHint}</Muted>}
       <Button
         icon={mode === 'new' ? 'person-add-outline' : 'log-in-outline'}
         label={mode === 'new' ? tcircle.createAndJoin : tcircle.signInAndJoin}
-        disabled={!ready || busy}
+        disabled={busy}
         onPress={go}
       />
       {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
