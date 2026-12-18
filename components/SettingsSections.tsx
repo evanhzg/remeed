@@ -4,13 +4,16 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { Image, Platform, Pressable, View } from 'react-native';
 import { CareSettings } from '@/components/CareSettings';
 import { CircleCard } from '@/components/CircleCard';
+import { DayPushCard } from '@/components/DayPushCard';
 import { DesignLink } from '@/components/DesignLink';
+import { MeedsLink } from '@/components/MeedsLink';
 import { NavPicker, TopicsPicker } from '@/components/NavPicker';
 import { NAV_META } from '@/components/navMeta';
 import { ColorSwatches } from '@/components/PersonColors';
 import { PushCard } from '@/components/PushCard';
 import { QuietHours } from '@/components/QuietHours';
 import { SensorCard } from '@/components/SensorCard';
+import { Shortcuts } from '@/components/Shortcuts';
 import { SyncCard } from '@/components/SyncCard';
 import { TodaySettings } from '@/components/TodaySettings';
 import { ThemePicker } from '@/components/ThemePicker';
@@ -51,12 +54,14 @@ export const SECTION: Record<Section, () => ReactNode> = {
   care: () => <CareSettings />,
   sensor: () => <SensorCard />,
   look: () => <Look />,
+  shortcuts: () => <Shortcuts />,
   today: () => <TodaySettings />,
   nav: () => <Navigation />,
   push: () => (
     <>
       <PushCard />
       <QuietHours />
+      <DayPushCard />
     </>
   ),
   widget: () => <WidgetCard />,
@@ -80,6 +85,7 @@ function Look() {
         <ThemePicker />
       </Card>
       <DesignLink text={tde.features[0].text} />
+      <MeedsLink />
       {/* Changing language needs a page reload, so it is offered on web only. */}
       {web && (
         <Card style={{ gap: space.md }}>

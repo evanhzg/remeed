@@ -1,9 +1,10 @@
 // The stores side of lib/consume.ts: marking a reminder done (and not done again),
 // from Today, Plan, the item screen. One place, so the stock and the reminder always agree.
 
-import { consumes, doneOn, type Reminder } from './reminders';
+import { consumes, type Reminder, startOfDay } from './reminders';
+import { unlogSince } from './reminderLearn';
 import { useReminders } from './remindersStore';
-import { occurrenceKey, occurrenceOf } from './consume';
+import { occurrenceKey, occurrenceOf, planDone } from './consume';
 import { useStore, type Move } from './store';
 
 export type Completed = {
@@ -15,14 +16,12 @@ export type Completed = {
 
 const keys = (patch: Partial<Reminder>) => Object.keys(patch) as (keyof Reminder)[];
 
-/** Marks a reminder done: its own state, and its stock move (once per occurrence). */
-export function completeReminder(r: Reminder, now = Date.now()): Completed {
-  const patch = doneOn(r, now);
+/** Marks a reminder done: its own state, and its stock move (once per occurrence). `at`: the ring it answers, when that isn't today's. */
+export function completeReminder(r: Reminder, at = Date.now()): Completed {
+  const { patch, use } = planDone(r, at, Date.now());
   const before: Partial<Reminder> = {};
   for (const k of keys(patch)) (before as Record<string, unknown>)[k] = r[k];
-  const at = consumes(r) ? occurrenceOf(r, now) : null;
-  const occurrence = at === null ? undefined : occurrenceKey(at);
-  const move = occurrence && r.itemId && r.uses ? useStore.getState().consume({ itemId: r.itemId, uses: r.uses, reminderId: r.id, occurrence, at: now }) : null;
+  const move = use ? useStore.getState().consume(use) : null;
   useReminders.getState().update(r.id, patch);
   return {
     move,
@@ -37,6 +36,6 @@ export function completeReminder(r: Reminder, now = Date.now()): Completed {
 export function uncompleteReminder(r: Reminder, now = Date.now()): boolean {
   const at = consumes(r) ? occurrenceOf(r, now) : null;
   if (at !== null) useStore.getState().unconsume({ reminderId: r.id, occurrence: occurrenceKey(at) });
-  useReminders.getState().update(r.id, { lastDone: undefined, later: undefined });
+  useReminders.getState().update(r.id, { lastDone: undefined, later: undefined, doneLog: unlogSince(r.doneLog, startOfDay(now)) });
   return true;
 }

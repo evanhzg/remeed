@@ -4,6 +4,7 @@ import { Platform, View } from 'react-native';
 import { BolusSuggestion } from '@/components/BolusSuggestion';
 import { Chip, clock } from '@/components/diabetes';
 import { MealsRow } from '@/components/Meals';
+import { draftText, logMeal, saveEntries, toastMeal, UsualMeals } from '@/components/QuickLog';
 import { Body, Button, Card, Eyebrow, Field, goBack, H2, Muted, PageHeader, Row, SaveBar, Screen, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import {
@@ -27,6 +28,9 @@ import { useBasalWords, useHidden } from '@/lib/usePump';
 import { addPortions, type Option, type Pick, round1 } from '@/lib/meals';
 import { useMeals } from '@/lib/mealsStore';
 import { type LogFocus, logPreset } from '@/lib/quickAdd';
+import { type QuickLink, readQuickLink } from '@/lib/quickLink';
+import type { Draft } from '@/lib/quickLog';
+import type { UsualMeal } from '@/lib/usualMeals';
 
 const close = () => goBack('/' as Href);
 const OFFSETS = [
@@ -37,15 +41,17 @@ const OFFSETS = [
 ];
 
 export default function Log() {
-  const { id, insulin, focus: focusParam } = useLocalSearchParams<{ id?: string; insulin?: string; focus?: string }>();
-  const { insulin: preset, focus } = logPreset({ insulin, focus: focusParam });
+  const params = useLocalSearchParams<{ id?: string; insulin?: string; focus?: string; glucose?: string; carbs?: string; type?: string; note?: string; save?: string }>();
+  const { id } = params;
+  const link = readQuickLink(params);
+  const { insulin: preset, focus } = logPreset({ insulin: link.type, focus: params.focus });
   const ready = useDiabetesReady();
   const entry = useDiabetes((s) => s.entries.find((e) => e.id === id));
   if (!ready) return null;
-  return <LogForm key={entry?.id ?? `new-${preset ?? ''}-${focus}`} entry={entry} preset={preset} focus={focus} />;
+  return <LogForm key={entry?.id ?? `new-${JSON.stringify(link)}-${focus}`} entry={entry} preset={preset} focus={focus} link={link} />;
 }
 
-function LogForm({ entry, preset, focus }: { entry?: Entry; preset?: InsulinType; focus: LogFocus }) {
+function LogForm({ entry, preset, focus, link }: { entry?: Entry; preset?: InsulinType; focus: LogFocus; link: QuickLink }) {
   const words = useBasalWords();
   const { hide } = useHidden();
   const c = usePalette();
@@ -54,7 +60,8 @@ function LogForm({ entry, preset, focus }: { entry?: Entry; preset?: InsulinType
   const entries = useDiabetes((s) => s.entries);
   const { add, update, remove } = useDiabetes.getState();
   const initial = (kind: Kind) => {
-    if (entry?.kind !== kind) return '';
+    if (!entry) return num({ glucose: link.glucose, carbs: link.carbs, insulin: link.units }[kind]);
+    if (entry.kind !== kind) return '';
     return num(kind === 'glucose' ? formatGlucose(entry.value, settings.unit) : entry.value);
   };
 
@@ -63,11 +70,14 @@ function LogForm({ entry, preset, focus }: { entry?: Entry; preset?: InsulinType
   const [units, setUnits] = useState(() => initial('insulin'));
   const [insulin, setInsulin] = useState<InsulinType>(() => entry?.insulin ?? preset ?? useDiabetes.getState().lastInsulin);
   const [tag, setTag] = useState<Tag | undefined>(entry?.tag);
-  const [note, setNote] = useState(entry?.note ?? '');
+  const [note, setNote] = useState(entry?.note ?? (entry ? '' : link.note));
   const [offset, setOffset] = useState(0);
   const [custom, setCustom] = useState<Date | null>(() => (entry ? new Date(entry.at) : null));
   const [confirm, setConfirm] = useState(false);
   const [hypo, setHypo] = useState(false);
+  // A link with save=1: one screen to confirm, or back to the form to change it.
+  const [asking, setAsking] = useState(!entry && link.save);
+  const [linkType, setLinkType] = useState(link.type);
   const [picks, setPicks] = useState<Pick[]>([]);
   const form = { glucose, carbs, units, insulin, tag, note, offset, custom, picks: picks.map((p) => p.id) };
   const [start] = useState(form);
@@ -107,6 +117,19 @@ function LogForm({ entry, preset, focus }: { entry?: Entry; preset?: InsulinType
   const valid = parsed.length > 0 && !invalid && !future;
   // An edit also needs a change; a new entry only needs valid values.
   const canSave = valid && (!entry || dirty);
+  // A link that can't be saved as it is opens the form, which then stays.
+  if (asking && !valid) setAsking(false);
+
+  // One tap saves a usual meal; with something else already typed, it only fills the form.
+  const pickMeal = (m: UsualMeal) => {
+    if (glucose.trim() || carbs.trim() || units.trim() || note.trim()) {
+      setCarbs(num(m.carbs));
+      if (!note.trim()) setNote(m.name);
+      return;
+    }
+    toastMeal(logMeal(m, when(), activeTag));
+    close();
+  };
 
   const save = () => {
     if (!canSave) return;
@@ -157,6 +180,53 @@ function LogForm({ entry, preset, focus }: { entry?: Entry; preset?: InsulinType
         units.trim() ? pumpMatch(entries, 'insulin', when().getTime(), insulin) : undefined,
       ].filter((e): e is Entry => !!e);
 
+  if (asking) {
+    const drafts: Draft[] = parsed.map((p) => ({ ...p, insulin: p.kind === 'insulin' ? linkType : undefined }));
+    const untyped = drafts.some((d) => d.kind === 'insulin' && !d.insulin);
+    const chooseType = (type: InsulinType) => {
+      setLinkType(type);
+      setInsulin(type);
+    };
+    const confirmLink = () => {
+      const { low } = saveEntries(drafts, note.trim() || undefined, when(), activeTag);
+      if (low) return setHypo(true);
+      close();
+    };
+    return (
+      <Screen>
+        <PageHeader title={t.quickLog.confirm} onClose={close} />
+        <Card style={{ gap: space.sm }} testID="link-confirm">
+          {drafts.map((d) => (
+            <H2 key={d.kind}>{draftText(d)}</H2>
+          ))}
+          {note.trim() ? <Muted>{note.trim()}</Muted> : null}
+          <Muted>{t.tags[activeTag!]}</Muted>
+          {imported.map((e) => (
+            <Muted key={e.id} style={{ color: c.warn }}>
+              {tpump.already(`${num(e.value)} ${e.kind === 'carbs' ? 'g' : 'U'}`, clock(e.at))}
+            </Muted>
+          ))}
+          {parsed.some((p) => p.kind === 'insulin') && !link.type ? (
+            <>
+              <Muted>{t.quickLog.ask.insulin_type}</Muted>
+              <Row style={{ gap: space.sm }}>
+                <Chip label={t.rapid} on={linkType === 'rapid'} onPress={() => chooseType('rapid')} />
+                <Chip label={words.basal} on={linkType === 'basal'} onPress={() => chooseType('basal')} />
+              </Row>
+            </>
+          ) : null}
+        </Card>
+        <Button icon="checkmark" label={t.quickLog.confirmSave} disabled={untyped} onPress={confirmLink} />
+        <Button
+          variant="soft"
+          icon="create-outline"
+          label={t.quickLog.change}
+          onPress={() => setAsking(false)}
+        />
+      </Screen>
+    );
+  }
+
   const show = (kind: Kind) => !entry || entry.kind === kind;
   const big = { fontSize: 32, minHeight: 68, fontFamily: font.monoMedium };
 
@@ -165,6 +235,7 @@ function LogForm({ entry, preset, focus }: { entry?: Entry; preset?: InsulinType
       <Screen>
         <PageHeader title={entry ? t.editLog : t.newLog} onClose={() => leave(close)} />
 
+        {!entry && <UsualMeals onPick={pickMeal} />}
         {show('glucose') && (
           <Row>
             <Field label={`${t.glucose} (${settings.unit})`} value={glucose} onChangeText={setGlucose} inputMode="decimal" autoFocus={!entry && focus === 'glucose'} onSubmitEditing={save} style={big} />

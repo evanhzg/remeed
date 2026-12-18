@@ -30,7 +30,8 @@ export type Plan = { active: boolean; until: string | null };
 export const planActive = (p: Plan | null | undefined, now: number): boolean => !!p?.active && (p.until === null || Date.parse(p.until) > now);
 
 /** What is kept on the device, in one plain key read at launch. */
-export type Saved = { look: Look | null; plan: Plan | null; selling: boolean };
+export type Saved = { look: Look | null; plan: Plan | null; selling: boolean; /** Colour sets opened with meeds (lib/meeds.ts). */ unlocked?: Unlock[] };
+export type Unlock = { colors: Look['colors']; until: string };
 export const DESIGN_KEY = 'remeed-design';
 
 export function parseSaved(text: string | null | undefined): Saved {
@@ -38,11 +39,15 @@ export function parseSaved(text: string | null | undefined): Saved {
     const r = JSON.parse(text ?? 'null') as Partial<Saved> | null;
     const p = r?.plan;
     const plan = p && typeof p.active === 'boolean' && (p.until === null || (typeof p.until === 'string' && !Number.isNaN(Date.parse(p.until)))) ? { active: p.active, until: p.until } : null;
-    return { look: cleanLook(r?.look), plan, selling: r?.selling === true };
+    const unlocked = (Array.isArray(r?.unlocked) ? r.unlocked : []).filter((u) => u && COLORS.includes(u.colors) && !Number.isNaN(Date.parse(u.until)));
+    return { look: cleanLook(r?.look), plan, selling: r?.selling === true, unlocked };
   } catch {
-    return { look: null, plan: null, selling: false };
+    return { look: null, plan: null, selling: false, unlocked: [] };
   }
 }
 
-/** The look to draw: the chosen one while the plan runs, else the app's own. */
-export const lookOf = (s: Saved, now: number): Look => (planActive(s.plan, now) ? (s.look ?? DEFAULT_LOOK) : DEFAULT_LOOK);
+/** Opened with meeds and still running? */
+export const isUnlocked = (s: Saved, colors: Look['colors'], now: number): boolean => !!s.unlocked?.some((u) => u.colors === colors && Date.parse(u.until) > now);
+
+/** The look to draw: the chosen one while the plan runs or its colours are open, else the app's own. */
+export const lookOf = (s: Saved, now: number): Look => (planActive(s.plan, now) || (s.look && isUnlocked(s, s.look.colors, now)) ? (s.look ?? DEFAULT_LOOK) : DEFAULT_LOOK);
