@@ -11,7 +11,8 @@
 // With {"message": id} (and the secret) it sends that one message's pushes at once.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
-import { alertPush, offsetMs, planAlerts, planPushes, type Push } from './_shared/pushPlan.ts';
+import { alertPush, offsetMs, planAlerts, planPushes, type Push, ringButtons } from './_shared/pushPlan.ts';
+import { actionSecret, endpointTag, signAction } from './_shared/actionToken.ts';
 import { cleanDayPush, planDayPushes } from './_shared/dayPush.ts';
 import { cleanDays } from './_shared/days.ts';
 import { cleanAlerts, type Quiet, quietAt } from './_shared/quiet.ts';
@@ -30,11 +31,34 @@ const CORS = {
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
-async function send(sub: Sub, p: Push): Promise<boolean> {
+const secret = actionSecret({ PUSH_ACTION_SECRET: Deno.env.get('PUSH_ACTION_SECRET'), SUPABASE_SERVICE_ROLE_KEY: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') });
+
+/**
+ * "Fait" and "Plus tard" on one of the account's own rings, for this device: a token only this
+ * device can use, once, for this ring (supabase/functions/reminder-action). Ids only, no health value.
+ */
+async function ringActions(sub: Sub, userId: string, p: Push) {
+  const key = await secret;
+  if (!p.act || !key) return {};
+  const a = p.act;
+  const token = await signAction(key, { u: userId, r: a.reminder, d: a.day, o: a.occurrence, t: a.at, s: await endpointTag(sub.endpoint), k: p.key }, Date.now());
+  const b = ringButtons(sub.lang);
+  return {
+    actions: [
+      { action: 'done', title: b.done },
+      { action: 'later', title: b.later },
+    ],
+    act: { token, done: a.done, due: a.due },
+  };
+}
+
+/** `own`: the account's own ring, which may carry its buttons. Never a relative's copy of it. */
+async function send(sub: Sub, p: Push, own = false): Promise<boolean> {
   try {
+    const extra = own ? await ringActions(sub, sub.user_id, p).catch((e) => (console.error('ring actions', (e as Error).message), {})) : {};
     await webpush.sendNotification(
       { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-      JSON.stringify({ title: p.title, body: p.body, url: p.url, tag: p.key }),
+      JSON.stringify({ title: p.title, body: p.body, url: p.url, tag: p.key, ...extra }),
       { TTL: 3600, urgency: 'high' },
     );
     return true;
@@ -85,11 +109,11 @@ async function load(userId: string) {
 type Loaded = Awaited<ReturnType<typeof load>>;
 
 /** Logs the push once for this user (push_log's primary key), then sends it to each device. */
-async function sendOnce(userId: string, subs: Sub[], p: Push): Promise<number> {
+async function sendOnce(userId: string, subs: Sub[], p: Push, own = false): Promise<number> {
   const { error: dup } = await db.from('push_log').insert({ user_id: userId, key: p.key });
   if (dup) return 0;
   let sent = 0;
-  for (const s of subs) if (await send(s, p)) sent++;
+  for (const s of subs) if (await send(s, p, own && s.user_id === userId)) sent++;
   return sent;
 }
 
@@ -137,7 +161,7 @@ async function scan() {
     const d = await dataOf(userId);
     // deno-lint-ignore no-explicit-any
     const pushes = planPushes({ now: Date.now(), tz: subs[0].tz, lang: subs[0].lang, ...(d as any) });
-    for (const p of pushes) sent += await sendOnce(userId, subs, p);
+    for (const p of pushes) sent += await sendOnce(userId, subs, p, true);
     // The day and the week: the person's own, never a relative's.
     try {
       // deno-lint-ignore no-explicit-any

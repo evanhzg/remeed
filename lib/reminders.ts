@@ -32,6 +32,8 @@ export type Reminder = {
   later?: { day: string; until?: string };
   /** Last time it was marked done (ISO). */
   lastDone?: string;
+  /** When it was really marked done, the last few times (ISO): what reminderLearn.ts learns the habit from. */
+  doneLog?: string[];
   /** Which suggestion it came from, so it isn't offered twice. */
   preset?: string;
   /** A one-off timed appointment (kind 'appointment' or 'custom'): the exact moment, ISO. Not a routine. */

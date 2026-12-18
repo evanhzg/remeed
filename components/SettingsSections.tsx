@@ -6,6 +6,7 @@ import { CareSettings } from '@/components/CareSettings';
 import { CircleCard } from '@/components/CircleCard';
 import { DayPushCard } from '@/components/DayPushCard';
 import { DesignLink } from '@/components/DesignLink';
+import { MeedsLink } from '@/components/MeedsLink';
 import { NavPicker, TopicsPicker } from '@/components/NavPicker';
 import { NAV_META } from '@/components/navMeta';
 import { ColorSwatches } from '@/components/PersonColors';
@@ -82,6 +83,7 @@ function Look() {
         <ThemePicker />
       </Card>
       <DesignLink text={tde.features[0].text} />
+      <MeedsLink />
       {/* Changing language needs a page reload, so it is offered on web only. */}
       {web && (
         <Card style={{ gap: space.md }}>

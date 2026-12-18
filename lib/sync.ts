@@ -12,6 +12,8 @@ import { cleanLook } from './look';
 import { cleanLayout } from './todayLayout';
 import { useTodayStore } from './todayStore';
 import { useAlertsStore } from './alertsStore';
+import { useLearnStore } from './learnStore';
+import { cleanLearn } from './reminderLearn';
 import { cleanAlerts } from './quiet';
 import { cleanPrefs } from './widgetPrefs';
 import { useWidgetStore } from './widgetStore';
@@ -20,6 +22,8 @@ import { useCgm } from './cgmStore';
 import { useDiabetes } from './diabetesStore';
 import { useGoals } from './goalsStore';
 import { useLists } from './listsStore';
+import { cleanMeeds } from './meeds';
+import { mergeMeeds, useMeeds } from './meedsStore';
 import { useMeals } from './mealsStore';
 import type { Pack } from './packs';
 import { useReminders } from './remindersStore';
@@ -43,7 +47,7 @@ const PAGE = 500;
 /** Re-read this much before the cursor, for rows committed slightly out of order. */
 const OVERLAP_MS = 2 * 60_000;
 /** Bumped when the app learns new stores: one full re-pull. */
-const META_V = 10;
+const META_V = 12;
 
 type Meta = { userId: string; cursor: string | null; known: Known; lastSync?: string; v?: number };
 
@@ -89,10 +93,15 @@ function readLocal(): LocalMap {
   if (wi) out[keyOf('settings', 'widget')] = wi;
   const al = useAlertsStore.getState().prefs;
   if (al) out[keyOf('settings', 'alerts')] = al;
+  // Reminders that learn: the offers declined. Only once one was, so a new device never replaces the account's.
+  const learn = useLearnStore.getState().prefs;
+  if (learn) out[keyOf('settings', 'learn')] = learn;
   const td = useTodayStore.getState().layout;
   if (td) out[keyOf('settings', 'today')] = td;
   const look = useDesignStore.getState().look;
   if (look) out[keyOf('settings', 'look')] = look;
+  const { meeds } = useMeeds.getState();
+  if (meeds.spent.length || Object.keys(meeds.kept).length) out[keyOf('settings', 'meeds')] = meeds;
   // A device that never synced it holds defaults: the account's choices win (syncCore planPull).
   out[keyOf('settings', 'prefs')] = readPrefs();
   // Only once there is something: a new device never replaces the account's days or choice.
@@ -165,6 +174,8 @@ function applyChanges(changes: Change[]) {
     if (widget) useWidgetStore.setState({ prefs: widget });
     const alerts = cleanAlerts(setting('alerts'));
     if (alerts) useAlertsStore.setState({ prefs: alerts });
+    const learn = cleanLearn(setting('learn'));
+    if (learn) useLearnStore.setState({ prefs: learn });
     const layout = cleanLayout(setting('today'));
     if (layout) useTodayStore.setState({ layout });
     const look = cleanLook(setting('look'));
@@ -189,7 +200,7 @@ function applyChanges(changes: Change[]) {
 async function loadMeta(userId: string): Promise<Meta> {
   try {
     const m = JSON.parse((await AsyncStorage.getItem(META_KEY)) ?? 'null') as Meta | null;
-    // v2 (lists), v3 (goals), v4 (packs), v5 (care), v6 (widget, today), v7 (look), v8 (alerts), v9 (prefs), v10 (days, day-push): read everything once more, so a device
+    // v2 (lists), v3 (goals), v4 (packs), v5 (care), v6 (widget, today), v7 (look), v8 (alerts), v9 (prefs), v10 (days, day-push), v11 (meeds), v12 (learn): read everything once more, so a device
     // updated from an older version gets the records it pulled but could not keep.
     if (m && m.userId === userId) {
       if (m.v === META_V) return m;
@@ -204,6 +215,8 @@ async function loadMeta(userId: string): Promise<Meta> {
       if ((m.v ?? 0) < 8) delete known[keyOf('settings', 'alerts')];
       if ((m.v ?? 0) < 10) delete known[keyOf('settings', 'days')];
       if ((m.v ?? 0) < 10) delete known[keyOf('settings', 'day-push')];
+      if ((m.v ?? 0) < 11) delete known[keyOf('settings', 'meeds')];
+      if ((m.v ?? 0) < 12) delete known[keyOf('settings', 'learn')];
       delete known[keyOf('settings', 'prefs')];
       return { ...m, known, cursor: null, v: META_V };
     }
@@ -214,7 +227,7 @@ async function loadMeta(userId: string): Promise<Meta> {
 }
 
 const hydrated = () =>
-  [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useDays, useNavPrefs, useWriting].every((s) => s.persist.hasHydrated());
+  [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useLearnStore, useDays, useNavPrefs, useWriting, useMeeds].every((s) => s.persist.hasHydrated());
 
 /** Set once this device's data is being removed: the stores still hold it in memory, and must not send it anywhere before the reload. */
 let closed = false;
@@ -246,6 +259,9 @@ async function run() {
     if (from) q = q.gt('synced_at', from);
     const { data: rows, error } = await q;
     if (error) throw error;
+    // Meeds are put together, not replaced: neither device's earnings are lost.
+    const meeds = (rows as Row[]).find((r) => r.store === 'settings' && r.id === 'meeds' && !r.deleted);
+    if (meeds) mergeMeeds(cleanMeeds(meeds.data));
     const plan = planPull(readLocal(), known, rows as Row[]);
     applyChanges(plan.changes);
     known = plan.known;
@@ -333,7 +349,7 @@ export function syncSoon(delay = 4000) {
 
 /** Starts syncing on changes, focus and a timer. Returns a stop function. */
 export function startSync(): () => void {
-  const offs = [useStore, useDiabetes, useReminders, useMeals, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useDays].map((s) => s.subscribe(() => syncSoon()));
+  const offs = [useStore, useDiabetes, useReminders, useMeals, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useLearnStore, useDays, useMeeds].map((s) => s.subscribe(() => syncSoon()));
   offs.push(useDesignStore.subscribe((now, before) => now.look !== before.look && syncSoon()));
   offs.push(usePrefs.subscribe((now, before) => now.theme !== before.theme && syncSoon()));
   offs.push(...[useNavPrefs, useWriting].map((s) => s.subscribe(() => syncSoon())));
@@ -341,13 +357,17 @@ export function startSync(): () => void {
     if (typeof document === 'undefined' || document.visibilityState === 'visible') void syncNow();
   };
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onFocus);
+  // "Fait" or "Plus tard" answered from a notification (public/sw.js): the server has it, fetch it now.
+  const sw = typeof navigator !== 'undefined' && 'serviceWorker' in navigator ? navigator.serviceWorker : null;
+  const onMessage = (e: MessageEvent) => (e.data as { type?: string } | null)?.type === 'remeed-sync' && void syncNow();
+  sw?.addEventListener('message', onMessage);
   const every = setInterval(() => void syncNow(), 5 * 60_000);
   const { data: auth } = supabase.auth.onAuthStateChange((event) => {
     if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') void syncNow();
     if (event === 'SIGNED_OUT') useSync.setState({ status: 'off', email: undefined });
   });
   // Stores load asynchronously: sync once they are all ready.
-  const hyd = [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useDays, useNavPrefs, useWriting].map((s) => s.persist.onFinishHydration(() => hydrated() && void syncNow()));
+  const hyd = [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useLearnStore, useDays, useNavPrefs, useWriting, useMeeds].map((s) => s.persist.onFinishHydration(() => hydrated() && void syncNow()));
   AsyncStorage.getItem(META_KEY).then((m) => {
     const lastSync = m ? (JSON.parse(m) as Meta).lastSync : undefined;
     if (lastSync && !useSync.getState().lastSync) useSync.setState({ lastSync });
@@ -356,6 +376,7 @@ export function startSync(): () => void {
     offs.forEach((f) => f());
     hyd.forEach((f) => f());
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onFocus);
+    sw?.removeEventListener('message', onMessage);
     clearInterval(every);
     clearTimeout(timer);
     auth.subscription.unsubscribe();

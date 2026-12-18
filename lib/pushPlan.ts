@@ -18,7 +18,13 @@ import { lowStock, openDue, rxDue } from './upcoming';
 
 /** What a push is about: a member of the owner's circle gets it only if this is shared with them and chosen. */
 export type PushCategory = 'diabetes' | 'reminders' | 'stock' | 'lists';
-export type Push = { key: string; title: string; body: string; url: string; category?: PushCategory };
+/**
+ * A ring that can be answered from the notification ("Fait", "Plus tard"): the reminder, the ring
+ * (wall-clock day and occurrence, real time), and what "Fait" does: done by the reminder-action
+ * function ('server'), or an app page to open (logging a dose is done in the app).
+ */
+export type RingAction = { reminder: string; day: string; occurrence: string; at: number; done: 'server' | string; due: string };
+export type Push = { key: string; title: string; body: string; url: string; category?: PushCategory; act?: RingAction };
 export type PushInput = {
   now: number;
   tz: string;
@@ -40,6 +46,10 @@ export type PushInput = {
 
 const HOUR = 3_600_000;
 const BASE = '/';
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** The buttons of a ring, in the phone's language (Android and desktop Chrome show them; iOS doesn't). */
+export const ringButtons = (lang: 'fr' | 'en') => (lang === 'en' ? { done: 'Done', later: 'Later' } : { done: 'Fait', later: 'Plus tard' });
 
 /** How far the wall clock in `tz` is ahead of UTC at `at` (ms). */
 export function offsetMs(tz: string, at: number): number {
@@ -199,14 +209,29 @@ export function planPushes(input: PushInput): Push[] {
       const time = r.time ?? `${String(new Date(o.at).getHours()).padStart(2, '0')}:${String(new Date(o.at).getMinutes()).padStart(2, '0')}`;
       const title = r.kind === 'basal' ? tx.basal(usesPump(input)) : r.title;
       // The question "done, or later?" comes with the reminders that insist.
-      const ask = (url: string) => (r.insist || again ? `${BASE}?due=${encodeURIComponent(r.id)}&day=${o.day}` : url);
+      const due = `${BASE}?due=${encodeURIComponent(r.id)}&day=${o.day}`;
+      const ask = (url: string) => (r.insist || again ? due : url);
+      // "Fait" and "Plus tard" from the notification. Not the check-in: it is answered by writing it.
+      const w = new Date(o.at);
+      const act: RingAction | undefined =
+        r.preset === CHECK_IN
+          ? undefined
+          : {
+              reminder: r.id,
+              day: o.day,
+              occurrence: `${o.day} ${pad2(w.getHours())}:${pad2(w.getMinutes())}`,
+              at: input.now - (now - o.at),
+              done: r.kind === 'basal' ? `${BASE}log?insulin=basal` : r.kind === 'check' ? `${BASE}log` : 'server',
+              due,
+            };
+      const withAct = (p: Push): Push => (act ? { ...p, act } : p);
       // Asking again is between the app and the person: no category, so the circle never gets it.
-      if (again) out.push({ key, title, body: tx.again(time), url: r.preset === CHECK_IN ? `${BASE}check` : ask('') });
-      else if (r.kind === 'basal') out.push({ key, title, body: tx.basalBody(time), url: ask(`${BASE}log?insulin=basal`), category: 'diabetes' });
-      else if (r.kind === 'check') out.push({ key, title, body: tx.check, url: ask(`${BASE}log`), category: 'diabetes' });
+      if (again) out.push(withAct({ key, title, body: tx.again(time), url: r.preset === CHECK_IN ? `${BASE}check` : ask('') }));
+      else if (r.kind === 'basal') out.push(withAct({ key, title, body: tx.basalBody(time), url: ask(`${BASE}log?insulin=basal`), category: 'diabetes' }));
+      else if (r.kind === 'check') out.push(withAct({ key, title, body: tx.check, url: ask(`${BASE}log`), category: 'diabetes' }));
       // The check-in is the person's own affair: no category either.
       else if (r.preset === CHECK_IN) out.push({ key, title, body: time, url: `${BASE}check` });
-      else out.push({ key, title, body: time, url: ask(BASE), category: 'reminders' });
+      else out.push(withAct({ key, title, body: time, url: ask(BASE), category: 'reminders' }));
     } else if (r.kind === 'change') {
       const title = tx.change(r.title);
       if (r.state === 'overdue' && now - r.dueAt <= 12 * HOUR && !calm) out.push({ key: `${r.id}:${r.dueAt}`, title, body: tx.changeNow, url: `${BASE}stock`, category: 'reminders' });
