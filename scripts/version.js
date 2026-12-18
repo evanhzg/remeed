@@ -17,8 +17,9 @@
 const { execFileSync } = require('node:child_process');
 
 const START = { commit: 'd703202766b044423b31b4437c91e7582d90a2fc', version: [1, 0, 0] }; // v1.0.0
-// Merged before the "Release:" lines existed.
-const BEFORE_TRAILERS = { 47: 'feature', 48: 'feature', 49: 'feature', 50: 'fix', 51: 'fix', 52: 'fix', 53: 'feature' };
+// Merged without a "Release:" line in their commits: before the lines existed (#47–#53), or with it
+// only in the pull request's text (#75, which gathered #71–#74 and shipped as v1.17.2 instead of 1.18.0).
+const BEFORE_TRAILERS = { 47: 'feature', 48: 'feature', 49: 'feature', 50: 'fix', 51: 'fix', 52: 'fix', 53: 'feature', 75: 'feature' };
 // What the person using remeed gets. Everything else (docs, tests, CI, deploy, scripts) is none.
 const APP = /^(app|components|constants|lib|public|assets|supabase\/(functions|migrations))\/|^(app\.json|app\.config\.js|package\.json|package-lock\.json|metro\.config\.js|babel\.config\.js)$/;
 const TEST = /\.test\.tsx?$/;
