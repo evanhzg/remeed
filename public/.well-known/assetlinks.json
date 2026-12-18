@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "fr.remeed.app",
+      "sha256_cert_fingerprints": ["7D:5A:75:16:23:61:5B:09:9E:50:32:9C:5E:C5:45:B7:5A:25:1D:CC:64:D8:75:C7:97:4B:6C:48:D7:1E:6F:F2"]
+    }
+  }
+]
