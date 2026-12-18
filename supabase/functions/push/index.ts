@@ -6,11 +6,14 @@
 // to members of their circle who chose them (within what the owner shares),
 // new chat messages to a thread's followers, and notes whose reminder time came.
 // Relatives chosen on a reminder that insists are told when it stays undone, and what can wait is
-// held during each person's quiet hours.
+// held during each person's quiet hours. The evening "close the day" and Sunday's "your week"
+// (lib/dayPush.ts) go to the account's own devices only.
 // With {"message": id} (and the secret) it sends that one message's pushes at once.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
 import { alertPush, offsetMs, planAlerts, planPushes, type Push } from './_shared/pushPlan.ts';
+import { cleanDayPush, planDayPushes } from './_shared/dayPush.ts';
+import { cleanDays } from './_shared/days.ts';
 import { cleanAlerts, type Quiet, quietAt } from './_shared/quiet.ts';
 import { usesPump } from './_shared/pump.ts';
 import { memberPushes, type Message, messagePushes, LATE_REMINDER_MS, NEW_MESSAGE_MS, parseThread, type Share, TIMER_PUSH_MS, type TimerPushInput, timerPushes } from './_shared/circle.ts';
@@ -74,6 +77,8 @@ async function load(userId: string) {
     settings: all.find((r) => r.store === 'settings' && r.id === 'diabetes')?.data,
     carelink: all.find((r) => r.store === 'settings' && r.id === 'carelink')?.data,
     alerts: cleanAlerts(all.find((r) => r.store === 'settings' && r.id === 'alerts')?.data),
+    days: cleanDays(all.find((r) => r.store === 'settings' && r.id === 'days')?.data),
+    dayPush: cleanDayPush(all.find((r) => r.store === 'settings' && r.id === 'day-push')?.data),
   };
 }
 
@@ -133,6 +138,14 @@ async function scan() {
     // deno-lint-ignore no-explicit-any
     const pushes = planPushes({ now: Date.now(), tz: subs[0].tz, lang: subs[0].lang, ...(d as any) });
     for (const p of pushes) sent += await sendOnce(userId, subs, p);
+    // The day and the week: the person's own, never a relative's.
+    try {
+      // deno-lint-ignore no-explicit-any
+      const day = planDayPushes({ now: Date.now(), tz: subs[0].tz, lang: subs[0].lang, prefs: d.dayPush, days: d.days, reminders: d.reminders as any, entries: d.entries as any, alerts: d.alerts });
+      for (const p of day) sent += await sendOnce(userId, subs, p);
+    } catch (e) {
+      console.error('day pushes failed', e);
+    }
   }
   const quiet = await quietOf(byUser);
   // The circle never stops an account's own notifications.
