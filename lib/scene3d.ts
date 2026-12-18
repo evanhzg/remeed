@@ -86,9 +86,9 @@ const paint = (color: string, o: { rough?: number; coat?: number; metal?: number
 
 /* ---------- The tablet, from the outlines of the mark ---------- */
 
-const CX = 270;
-const CY = 268;
-const R = 236;
+const CX = 271;
+const CY = 270;
+const R = 235;
 
 /** An outline of lib/brand.ts as a shape of radius about 1; a second loop is a hole. */
 function toShape(d: string): Shape {
@@ -118,7 +118,7 @@ function tablet(dark: boolean) {
   const body = new Mesh(slab(toShape(BRAND.pill), 0.17, 0.07), ink);
   body.position.z = -0.085;
   root.add(body);
-  for (const d of [BRAND.bar, BRAND.r, BRAND.e, BRAND.plus]) {
+  for (const d of [BRAND.barTop, BRAND.barBottom, BRAND.plus]) {
     const mark = new Mesh(slab(toShape(d), 0.1, 0.006, 2), cream);
     mark.position.z = 0.055;
     root.add(mark);

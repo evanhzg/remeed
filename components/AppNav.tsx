@@ -12,7 +12,11 @@ import { NAV_META } from '@/components/navMeta';
 import { dismissBoot } from '@/lib/boot';
 import { tnav } from '@/lib/i18n';
 import { useNavPrefs, useNavPrefsReady, ONBOARDING_VERSION } from '@/lib/navPrefsStore';
-import { isModalPath, isTabPath, sectionOf, type TabPath } from '@/lib/nav';
+import { useSignedIn } from '@/lib/account';
+import { guestMay, isModalPath, isTabPath, sectionOf, type TabPath } from '@/lib/nav';
+
+/** The bar without an account. */
+const GUEST_TABS = ['stock', 'plan'] as const;
 
 type Tab = { href: TabPath; label: string; icon: IconName; iconOn: IconName };
 
@@ -33,8 +37,12 @@ export function AppNav({ children }: { children: ReactNode }) {
   const path = usePathname();
   const insets = useSafeAreaInsets();
   const pinned = useNavPrefs((p) => p.tabs);
-  const TABS: Tab[] = pinned.map((id) => ({ href: NAV_META[id].href, label: NAV_META[id].label, icon: NAV_META[id].icon, iconOn: NAV_META[id].iconOn }));
+  // Without an account: Plan and Stock only, and the + becomes the way in.
+  const guest = !useSignedIn();
+  const TABS: Tab[] = (guest ? GUEST_TABS : pinned).map((id) => ({ href: NAV_META[id].href, label: NAV_META[id].label, icon: NAV_META[id].icon, iconOn: NAV_META[id].iconOn }));
   const bar = TABS.map((x) => x.href);
+  // The middle button sits between the two halves of the bar.
+  const split = guest ? 1 : 2;
   // First launch (and any new set-up version): the set-up screen, before anything else.
   const prefsReady = useNavPrefsReady();
   const seen = useNavPrefs((p) => p.seen);
@@ -46,6 +54,11 @@ export function AppNav({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (prefsReady && navKey && path !== '/welcome' && (seen >= ONBOARDING_VERSION || opensFirst(path))) dismissBoot();
   }, [prefsReady, navKey, seen, path]);
+  // Anything else, signed out, goes to Plan; not even drawn on the way.
+  const shut = guest && !guestMay(path) && !opensFirst(path);
+  useEffect(() => {
+    if (shut && prefsReady && navKey && seen >= ONBOARDING_VERSION) router.replace('/plan');
+  }, [shut, prefsReady, navKey, seen]);
   const bare = path === '/welcome';
   const [adding, setAdding] = useState(false);
   // Screens pin their Save bar above the tab bar.
@@ -111,6 +124,16 @@ export function AppNav({ children }: { children: ReactNode }) {
             );
           })}
           <View style={{ flex: 1 }} />
+          {guest ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={tnav.signIn}
+              onPress={() => router.push('/settings/account')}
+              style={({ pressed }) => [st.sideAdd, { backgroundColor: pressed ? c.accentPress : c.accent, boxShadow: c.shadowAccent }]}>
+              <Icon name="log-in-outline" size={20} color={c.onAccent} />
+              <Text style={{ fontFamily: font.textMedium, color: c.onAccent, fontSize: 15 }}>{tnav.signIn}</Text>
+            </Pressable>
+          ) : (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={tnav.quickAdd}
@@ -120,20 +143,35 @@ export function AppNav({ children }: { children: ReactNode }) {
             <Icon name="add" size={20} color={c.onAccent} />
             <Text style={{ fontFamily: font.textMedium, color: c.onAccent, fontSize: 15 }}>{tnav.quickTitle}</Text>
           </Pressable>
+          )}
           <Mono style={{ fontSize: 11, color: c.muted, padding: space.md }}>{`remeed ${appVersion()}`}</Mono>
         </View>
       )}
       <TabBarHeight.Provider value={!desk && !isModalPath(path) ? barHeight : 0}>
-        <View style={{ flex: 1 }}>{children}</View>
+        <View style={{ flex: 1 }}>{shut ? null : children}</View>
       </TabBarHeight.Provider>
       {desk ? <QuickAddSheet open={adding} onClose={() => setAdding(false)} /> : <QuickAddFan open={adding && !isModalPath(path)} onClose={() => setAdding(false)} bottom={barHeight} />}
       {!desk && !isModalPath(path) && (
       <View accessibilityRole="tablist" onLayout={(e) => setBarHeight(Math.round(e.nativeEvent.layout.height))} style={[st.bar, frost, { paddingBottom: barBottom, backgroundColor: c.bar, borderTopColor: c.line }]}>
         <SlidingPill target={pill} style={{ borderRadius: radius.pill, backgroundColor: c.accentSoft }} />
-        {TABS.slice(0, 2).map((tab) => (
+        {TABS.slice(0, split).map((tab) => (
           <TabBtn key={tab.href} {...tab} on={tab.href === section} tap={taps[tab.href] ?? 0} onPress={() => press(tab.href)} onLayout={keep(setTabs, tab.href)} onIconLayout={setIcon} />
         ))}
         <View style={st.fabSlot}>
+          {guest ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={tnav.signIn}
+              testID="nav-sign-in"
+              onPress={() => router.push('/settings/account')}
+              style={({ pressed }) => [st.fab, { backgroundColor: c.bg, boxShadow: c.shadowAccent }, pressed && { transform: [{ scale: 0.96 }] }]}>
+              {({ pressed }) => (
+                <View style={[st.fabDisc, { backgroundColor: pressed ? c.accentPress : c.accent }]}>
+                  <Icon name="log-in-outline" size={26} color={c.onAccent} />
+                </View>
+              )}
+            </Pressable>
+          ) : (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={tnav.quickAdd}
@@ -153,8 +191,9 @@ export function AppNav({ children }: { children: ReactNode }) {
               </View>
             )}
           </Pressable>
+          )}
         </View>
-        {TABS.slice(2).map((tab) => (
+        {TABS.slice(split).map((tab) => (
           <TabBtn key={tab.href} {...tab} on={tab.href === section} tap={taps[tab.href] ?? 0} onPress={() => press(tab.href)} onLayout={keep(setTabs, tab.href)} onIconLayout={setIcon} />
         ))}
       </View>

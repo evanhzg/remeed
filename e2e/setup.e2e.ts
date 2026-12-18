@@ -9,6 +9,9 @@ test.use({ skipSetup: false, contextOptions: { reducedMotion: 'reduce' } });
 async function skimTour(page: Page) {
   await button(page, "C'est parti").tap();
   for (let i = 0; i < 6; i++) await button(page, 'Suivant').tap();
+  // Signed in (the tests' default): the account step only says so.
+  await expect(page.getByTestId('tour-signed-in')).toBeVisible();
+  await button(page, 'Suivant').tap();
 }
 
 test('first start: the loader gives way to the tour, and its buttons work', async ({ page }) => {

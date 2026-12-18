@@ -1,17 +1,20 @@
 import { expect, type Page, test as base } from '@playwright/test';
 
 /**
- * Every test runs signed out, can't reach Supabase, and fails on a console
- * error or an uncaught exception.
+ * Every test can't reach Supabase, and fails on a console error or an uncaught
+ * exception. It has no account, but sees the whole app as if signed in, unless it
+ * says `guest` (without an account, only Plan and Stock: guest.e2e.ts).
  */
-export const test = base.extend<{ guard: void; skipSetup: boolean }>({
+export const test = base.extend<{ guard: void; skipSetup: boolean; guest: boolean }>({
   // The first-launch set-up would stand in front of every test: mark it as seen, unless a test is about it.
   skipSetup: [true, { option: true }],
+  guest: [false, { option: true }],
   guard: [
-    async ({ context, page, skipSetup, browserName }, use) => {
+    async ({ context, page, skipSetup, guest, browserName }, use) => {
       const problems: string[] = [];
       // WebKit reports a file still loading when the test leaves the page. Chromium would tell a really missing one.
       const leaving = (text: string) => browserName === 'webkit' && /^AsyncRequireError: Loading module|^NetworkError:\s+A network error occurred/.test(text);
+      if (!guest) await context.addInitScript(() => localStorage.setItem('remeed-test-signed-in', '1'));
       if (skipSetup) {
         await context.addInitScript(() => {
           if (!localStorage.getItem('remeed-nav-prefs')) {

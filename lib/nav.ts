@@ -34,3 +34,7 @@ export function sectionOf(path: string, last: TabPath = '/', bar: readonly TabPa
   }
   return last;
 }
+
+/** Without an account: Plan (lists, goals, reminders) and Stock, with what they open, Réglages, the circle (which asks to sign in) and the pages readable before anything. */
+const GUEST = ['stock', 'plan', 'objectives', 'groceries', 'item', 'lists', 'goals', 'reminder', 'add', 'due', 'settings', 'legal', 'join', 'welcome', 'design', 'circle'];
+export const guestMay = (path: string) => GUEST.includes(path.split('/')[1] ?? '');

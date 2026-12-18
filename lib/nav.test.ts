@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isModalPath, sectionOf } from './nav';
+import { isModalPath, sectionOf , guestMay } from './nav';
 
 describe('sectionOf', () => {
   it('keeps a tab on itself', () => {
@@ -41,4 +41,13 @@ describe('sectionOf with a chosen bar', () => {
     expect(sectionOf('/meals', '/stock', bar)).toBe('/stock');
   });
   it('knows the set-up is a modal', () => expect(isModalPath('/welcome')).toBe(true));
+});
+
+describe('guestMay', () => {
+  it('opens Plan, Stock and what they lead to without an account', () => {
+    for (const p of ['/plan', '/stock', '/groceries', '/lists/abc', '/goals/x', '/item/1', '/reminder', '/add', '/settings/account', '/legal', '/welcome', '/circle']) expect(guestMay(p)).toBe(true);
+  });
+  it('keeps the rest for an account', () => {
+    for (const p of ['/', '/follow', '/log', '/meals', '/thread/item:1', '/diabetes-settings']) expect(guestMay(p)).toBe(false);
+  });
 });

@@ -12,8 +12,6 @@ const when = (iso: string) => new Date(iso).toLocaleString(dateLocale, { day: 'n
 export function SyncCard() {
   const c = usePalette();
   const { status, email, lastSync } = useSync();
-  const [mail, setMail] = useState('');
-  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -22,7 +20,6 @@ export function SyncCard() {
     setError('');
     try {
       await fn();
-      setPassword('');
     } catch (e) {
       const code = (e as { code?: string }).code;
       setError(code === 'signup_disabled' ? tsafe.byInvite : code === 'unreachable' ? tsync.unreachable : bad);
@@ -30,21 +27,6 @@ export function SyncCard() {
       setBusy(false);
     }
   };
-  const mailRef = useRef<ComponentRef<typeof TextInput>>(null);
-  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
-  /**
-   * Reads the fields themselves: AutoFill may have filled them without the app seeing it.
-   * So the buttons are never greyed out for what they seem to hold; a tap says what's missing.
-   */
-  const withFields = (fn: (mail: string, password: string) => Promise<void>, bad?: string) => () => {
-    const m = fieldText(mailRef, mail).trim();
-    const p = fieldText(passwordRef, password);
-    setMail(m);
-    setPassword(p);
-    if (!m.includes('@') || p.length < 10) return setError(tsync.needBoth);
-    void act(() => fn(m, p), bad)();
-  };
-
   if (status === 'other') return <OtherAccount email={email} />;
   if (status !== 'off' && email) {
     return (
@@ -81,6 +63,48 @@ export function SyncCard() {
     <Card style={{ gap: space.md }}>
       <Eyebrow>{tsync.title}</Eyebrow>
       <Muted>{tsync.intro}</Muted>
+      <SignInForm />
+    </Card>
+  );
+}
+
+/** E-mail and password, to sign in or create the account: in Réglages and in the welcome tour. */
+export function SignInForm() {
+  const c = usePalette();
+  const [mail, setMail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const act = (fn: () => Promise<void>, bad = tsync.error) => async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await fn();
+      setPassword('');
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      setError(code === 'signup_disabled' ? tsafe.byInvite : code === 'unreachable' ? tsync.unreachable : bad);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const mailRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
+  /**
+   * Reads the fields themselves: AutoFill may have filled them without the app seeing it.
+   * So the buttons are never greyed out for what they seem to hold; a tap says what's missing.
+   */
+  const withFields = (fn: (mail: string, password: string) => Promise<void>, bad?: string) => () => {
+    const m = fieldText(mailRef, mail).trim();
+    const p = fieldText(passwordRef, password);
+    setMail(m);
+    setPassword(p);
+    if (!m.includes('@') || p.length < 10) return setError(tsync.needBoth);
+    void act(() => fn(m, p), bad)();
+  };
+
+  return (
+    <>
       <Field ref={mailRef} label={tsync.email} value={mail} onChangeText={setMail} inputMode="email" autoCapitalize="none" autoComplete="email" textContentType="username" />
       <Field
         ref={passwordRef}
@@ -97,6 +121,6 @@ export function SyncCard() {
         <Button variant="soft" icon="person-add-outline" label={tsync.create} onPress={withFields(signUp)} disabled={busy} />
       </Row>
       {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
-    </Card>
+    </>
   );
 }
