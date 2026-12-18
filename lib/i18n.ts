@@ -1240,6 +1240,15 @@ const circleEn = {
   photoFailed: "This picture can't be read. Try another one.",
   photoLimit: 'This space has too many photos: delete old ones first.',
   photoHint: 'Made smaller on this device; its place and other details are left out.',
+  undo: 'Undo',
+  suggestOpen: (tag: string) => `Suggestion: ${tag}. Add or refuse`,
+  suggestAdd: (tag: string) => `Add ${tag}`,
+  suggestRefuse: 'Refuse',
+  suggestAdded: 'added',
+  suggestRefused: 'refused',
+  suggestDone: (tag: string, list: string) => (list ? `${tag} added to ${list}` : `${tag} added`),
+  suggestNo: (tag: string) => `${tag} refused`,
+  suggestNoAccess: "You can't add to these lists. Ask for the right to edit them.",
 };
 
 const circleFr: typeof circleEn = {
@@ -1350,6 +1359,15 @@ const circleFr: typeof circleEn = {
   photoFailed: 'Cette image ne peut pas être lue. Essayez-en une autre.',
   photoLimit: "Cet espace a trop de photos : supprimez-en d'anciennes d'abord.",
   photoHint: 'Réduite sur cet appareil ; son lieu et ses autres détails ne sont pas envoyés.',
+  undo: 'Annuler',
+  suggestOpen: (tag) => `Suggestion : ${tag}. Ajouter ou refuser`,
+  suggestAdd: (tag) => `Ajouter ${tag}`,
+  suggestRefuse: 'Refuser',
+  suggestAdded: 'ajouté',
+  suggestRefused: 'refusé',
+  suggestDone: (tag, list) => (list ? `${tag} ajouté à ${list}` : `${tag} ajouté`),
+  suggestNo: (tag) => `${tag} refusé`,
+  suggestNoAccess: 'Vous ne pouvez pas ajouter à ces listes. Demandez le droit de les modifier.',
 };
 
 export const tcircle = isFr ? circleFr : circleEn;

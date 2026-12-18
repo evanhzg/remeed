@@ -222,6 +222,23 @@ export async function deleteMessage(id: string) {
   check(await supabase.from('messages').delete().eq('id', id));
 }
 
+/* ---------- Suggestions ("/lait") ---------- */
+
+export type Mark = { message_id: string; tag: string; state: 'added' | 'refused'; by_id: string };
+
+export async function loadMarks(messageIds: string[]): Promise<Mark[]> {
+  if (!messageIds.length) return [];
+  return check(await supabase.from('message_marks').select('message_id,tag,state,by_id').in('message_id', messageIds)) as Mark[];
+}
+
+export async function setMark(me: string, owner: string, messageId: string, tag: string, state: Mark['state']) {
+  check(await supabase.from('message_marks').insert({ message_id: messageId, tag, owner_id: owner, state, by_id: me }));
+}
+
+export async function clearMark(messageId: string, tag: string) {
+  check(await supabase.from('message_marks').delete().eq('message_id', messageId).eq('tag', tag));
+}
+
 export async function isFollowing(me: string, owner: string, thread: string): Promise<boolean> {
   const rows = check(await supabase.from('thread_follows').select('thread').eq('user_id', me).eq('owner_id', owner).eq('thread', thread));
   return (rows as unknown[]).length > 0;
@@ -243,6 +260,8 @@ export function watchThread(owner: string, thread: string, onChange: () => void)
       // Deletes carry only the id: refresh on those too.
       if (!row?.thread || row.thread === thread) onChange();
     })
+    // A suggestion added or refused, here or in another of the owner's threads.
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'message_marks', filter: `owner_id=eq.${owner}` }, () => onChange())
     .subscribe();
   return () => void supabase.removeChannel(ch);
 }
