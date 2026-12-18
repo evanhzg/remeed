@@ -9,9 +9,11 @@ import { BarPreview, NavPicker, TopicsPicker } from '@/components/NavPicker';
 import { Faces } from '@/components/CareInputs';
 import { ConditionPicker } from '@/components/ConditionPicker';
 import { Stage3D } from '@/components/Stage3D';
+import { SignInForm } from '@/components/SyncCard';
 import { ThemePicker } from '@/components/ThemePicker';
 import { Body, Button, Display, IconButton, Muted, RangeBadge, Row, Title, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
+import { useSignedIn } from '@/lib/account';
 import { dismissBoot } from '@/lib/boot';
 import type { ConditionId } from '@/lib/care';
 import { useCare, useHasDiabetes } from '@/lib/careStore';
@@ -24,10 +26,11 @@ import { suggestTabs } from '@/lib/navPrefs';
 import { useNavPrefs } from '@/lib/navPrefsStore';
 import type { SceneId } from '@/lib/scene3d';
 import { useStore } from '@/lib/store';
+import { useSync } from '@/lib/sync';
 
-const ALL = ['hello', 'look', 'health', 'glucose', 'feel', 'stock', 'reminders', 'circle', 'topics', 'bar', 'done'] as const;
+const ALL = ['hello', 'look', 'health', 'glucose', 'feel', 'stock', 'reminders', 'circle', 'account', 'topics', 'bar', 'done'] as const;
 type Step = (typeof ALL)[number];
-const SCENE: Record<Step, SceneId> = { hello: 'tablet', look: 'tablet', health: 'tablet', glucose: 'drop', feel: 'tablet', stock: 'blister', reminders: 'bell', circle: 'circle', topics: 'tablet', bar: 'tablet', done: 'party' };
+const SCENE: Record<Step, SceneId> = { hello: 'tablet', look: 'tablet', health: 'tablet', glucose: 'drop', feel: 'tablet', stock: 'blister', reminders: 'bell', circle: 'circle', account: 'tablet', topics: 'tablet', bar: 'tablet', done: 'party' };
 
 const BLISTER = 8;
 const LOW = 2;
@@ -67,9 +70,12 @@ export default function Welcome() {
     return () => clearTimeout(id);
   }, []);
 
+  const signedIn = useSignedIn();
+  const email = useSync((s) => s.email);
+  // Without an account, the app is Plan and Stock: the tour ends there.
   const leave = () => {
     useNavPrefs.getState().finish();
-    router.replace('/');
+    router.replace(signedIn ? '/' : '/plan');
   };
   const next = () => {
     if (step === 'done') {
@@ -84,7 +90,7 @@ export default function Welcome() {
     setAt(at + 1);
   };
 
-  const story = step !== 'topics' && step !== 'bar' && step !== 'health';
+  const story = step !== 'topics' && step !== 'bar' && step !== 'health' && step !== 'account';
   const range = classify(glucose, settings);
   const play: Partial<Record<Step, ReactNode>> = {
     hello: <Muted>{ttr.touch}</Muted>,
@@ -96,6 +102,7 @@ export default function Welcome() {
       </View>
     ),
     feel: <Faces value={mood} onChange={setMood} />,
+    account: signedIn ? <Body testID="tour-signed-in">{ttr.signedIn(email ?? '')}</Body> : <View style={{ gap: space.md }}><SignInForm /></View>,
     glucose: (
       <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
         <Row>
@@ -139,6 +146,7 @@ export default function Welcome() {
     look: [tmenu.lookTitle, tmenu.lookBody],
     health: [tca.pick, tca.pickHint],
     feel: [tca.feelTitle, tca.feelBody],
+    account: [ttr.accountTitle, ttr.accountBody],
     topics: [tsu.prioritiesTitle, tsu.prioritiesHint],
     bar: [tsu.navTitle, tsu.navHint],
     done: [tsu.doneTitle, tsu.doneHint],
@@ -195,7 +203,8 @@ export default function Welcome() {
           <Button
             style={{ flex: 1 }}
             icon={step === 'done' ? 'checkmark' : undefined}
-            label={step === 'hello' ? ttr.go : step === 'done' ? tsu.finish : step === 'topics' && !touched && existing ? tsu.keep : tsu.next}
+            variant={step === 'account' && !signedIn ? 'soft' : undefined}
+            label={step === 'hello' ? ttr.go : step === 'done' ? tsu.finish : step === 'account' && !signedIn ? ttr.noAccount : step === 'topics' && !touched && existing ? tsu.keep : tsu.next}
             onPress={next}
           />
         </Row>

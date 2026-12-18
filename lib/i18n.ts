@@ -960,6 +960,7 @@ const navEn = {
   plan: 'Plan',
   quickAdd: 'Quick add',
   quickTitle: 'Add',
+  signIn: 'Log in',
   groupHealth: 'Health',
   groupOrganise: 'Organise',
   glucose: 'Glucose',
@@ -981,6 +982,7 @@ const navFr: typeof navEn = {
   plan: 'Plan',
   quickAdd: 'Ajout rapide',
   quickTitle: 'Ajouter',
+  signIn: 'Connexion',
   groupHealth: 'Santé',
   groupOrganise: 'Organisation',
   glucose: 'Glycémie',
@@ -2276,6 +2278,10 @@ export const tcs = isFr ? consumeFr : consumeEn;
 /* ---------- The welcome tour, the app icon ---------- */
 
 const tourEn = {
+  accountTitle: 'Your account',
+  accountBody: 'Sign in or create an account: everything is kept private and comes back on another device, and you can share with the people close to you. Without an account, remeed keeps Plan and Stock on this device.',
+  signedIn: (email: string) => `Signed in: ${email}`,
+  noAccount: 'Continue without an account',
   skip: 'Skip',
   go: 'Let\'s go',
   touch: 'Touch the tablet, or drag it to turn it.',
@@ -2306,6 +2312,10 @@ const tourEn = {
 };
 
 const tourFr: typeof tourEn = {
+  accountTitle: 'Votre compte',
+  accountBody: "Connectez-vous ou créez un compte : tout est gardé en privé et revient sur un autre appareil, et vous pouvez partager avec vos proches. Sans compte, remeed garde le Plan et le Stock sur cet appareil.",
+  signedIn: (email: string) => `Connecté : ${email}`,
+  noAccount: 'Continuer sans compte',
   skip: 'Passer',
   go: "C'est parti",
   touch: 'Touchez la pastille, ou faites-la tourner.',
