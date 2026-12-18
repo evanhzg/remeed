@@ -1,7 +1,7 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { IconField, ItemIcon } from '@/components/ItemIcon';
 import { Body, Button, Card, Empty, Field, FieldLabel, Mono, Row, SaveBar, usePalette, type IconName } from '@/components/ui';
 import { radius, size, space } from '@/constants/theme';
 import { TEMPLATES } from '@/lib/exercises';
@@ -102,7 +102,7 @@ function ListCard({ list }: { list: List }) {
           onPress={() => router.push(`/lists/${list.id}`)}
           style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, flex: 1, minHeight: size.tap }}>
           <View style={{ width: 40, height: 40, borderRadius: radius.pill, backgroundColor: c.bgMuted, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name={(list.icon as IconName | undefined) ?? LIST_ICONS[list.kind]} size={20} color={c.ink} />
+            <ItemIcon name={list.icon ?? LIST_ICONS[list.kind]} size={20} />
           </View>
           <View style={{ flex: 1, gap: 4 }}>
             <Body style={{ fontSize: 17 }} numberOfLines={1}>
@@ -133,6 +133,7 @@ function ListCard({ list }: { list: List }) {
           <Row>
             <Field label={tl.listName} value={name} onChangeText={setName} onSubmitEditing={rename} />
           </Row>
+          <IconField value={list.icon} auto={LIST_ICONS[list.kind]} onChange={(icon) => useLists.getState().setListIcon(list.id, icon)} />
           <SaveBar inline icon="checkmark" label={tl.rename} onSave={rename} disabled={!name.trim() || name.trim() === list.name.trim()} />
           <Row>
             <Button

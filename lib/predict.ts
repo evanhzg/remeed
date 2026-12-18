@@ -7,7 +7,11 @@ export const DAY_MS = 86_400_000;
 export type Item = {
   id: string;
   name: string;
-  icon: string; // Ionicons name
+  /** A drawn icon (lib/icons) or, saved before them, an Ionicons name. */
+  icon: string;
+  /** Which one exactly: "Fleur du Pays", "paquet de 40 g". */
+  brand?: string;
+  variant?: string;
   unit: string;
   qty: number;
   minQty: number;

@@ -147,11 +147,11 @@ test('common things suggested with their icon, then sorted by store and aisle', 
   // Typing suggests common products; the typed quantity is kept.
   await field(page, 'Ajouter un article').fill('car');
   await button(page, 'Carottes').tap();
-  await expect(entry(page, 'Carottes')).toContainText('🥕');
+  await expect(entry(page, 'Carottes').getByTestId('entry-icon').locator('svg')).toBeVisible();
   await field(page, 'Ajouter un article').fill('2 lai');
   await button(page, 'Lait').tap();
   await expect(entry(page, 'Lait')).toContainText('× 2');
-  await expect(entry(page, 'Lait')).toContainText('🥛');
+  await expect(entry(page, 'Lait').getByTestId('entry-icon').locator('svg')).toBeVisible();
 
   // Two stores, each with its aisles.
   await button(page, 'Catégories').tap();

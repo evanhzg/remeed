@@ -1,3 +1,4 @@
+import { tic } from '@/lib/iconsText';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -6,7 +7,8 @@ import { AddSteps } from '@/components/GoalsAddSteps';
 import { GoalSharing } from '@/components/GoalsSharing';
 import { GoalShareSheet } from '@/components/GoalsShareSheet';
 import { Prop3D } from '@/components/Prop3D';
-import { AccentDot, AccentPicker, fmtDay, PriorityMark, PriorityPicker, ProgressBar, Sheet } from '@/components/GoalsBits';
+import { AccentPicker, fmtDay, PriorityMark, PriorityPicker, ProgressBar, Sheet } from '@/components/GoalsBits';
+import { GoalMark, IconField } from '@/components/ItemIcon';
 import { GroupedSteps } from '@/components/GoalsGroups';
 import { PeopleLegend, PersonColorsProvider, useOwnPersonColors } from '@/components/PersonColors';
 import { DateField } from '@/components/Reminders';
@@ -57,7 +59,7 @@ export default function GoalScreen() {
 
       <View style={{ gap: space.sm }}>
         <Row style={{ gap: space.sm, alignItems: 'center' }}>
-          <AccentDot accent={goal.accent} size={10} />
+          <GoalMark goal={goal} size={10} />
           <Title numberOfLines={3} style={{ flex: 1, fontSize: 28, lineHeight: 34 }}>
             {goal.title}
             {goal.priority && goal.priority !== 'none' ? ' ' : ''}
@@ -106,16 +108,18 @@ function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void }) {
   const [title, setTitle] = useState(goal.title);
   const [note, setNote] = useState(goal.note ?? '');
   const [accent, setAccent] = useState<Accent>(goal.accent);
+  const [icon, setIcon] = useState(goal.icon);
   const [priority, setPriority] = useState<Priority>(goal.priority ?? 'none');
   const [target, setTarget] = useState(goal.target ?? '');
   const [armed, setArmed] = useState(false);
   const { editGoal, archiveGoal, removeGoal } = useGoals.getState();
-  const dirty = title !== goal.title || note !== (goal.note ?? '') || accent !== goal.accent || priority !== (goal.priority ?? 'none') || target !== (goal.target ?? '');
+  const dirty = title !== goal.title || note !== (goal.note ?? '') || accent !== goal.accent || icon !== goal.icon || priority !== (goal.priority ?? 'none') || target !== (goal.target ?? '');
   const save = () => {
     editGoal(goal.id, {
       title,
       note: note.trim() || undefined,
       accent,
+      icon,
       priority: priority === 'none' ? undefined : priority,
       target: isDay(target) ? target : undefined,
     });
@@ -130,6 +134,7 @@ function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void }) {
         <Field label={tg.note} value={note} onChangeText={setNote} multiline />
       </Row>
       <AccentPicker value={accent} onChange={setAccent} />
+      <IconField value={icon} none={{ label: tic.dot, hint: tic.dotHint }} onChange={setIcon} />
       <PriorityPicker value={priority} onChange={setPriority} />
       <GoalSharing goal={goal} />
       <Row style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>

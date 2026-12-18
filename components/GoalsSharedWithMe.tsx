@@ -1,7 +1,8 @@
 import { type Href, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { AccentDot, ProgressBar, whenLabel } from '@/components/GoalsBits';
+import { ProgressBar, whenLabel } from '@/components/GoalsBits';
+import { GoalMark } from '@/components/ItemIcon';
 import { usePersonColors, useViewer } from '@/components/PersonColors';
 import { Body, Card, Eyebrow, Icon, Mono, Row, usePalette } from '@/components/ui';
 import { size, space } from '@/constants/theme';
@@ -101,7 +102,7 @@ function SharedCard({ owner, goal, steps }: { owner: string; goal: Goal; steps: 
         onPress={() => router.push(`/circle/${owner}?goal=${encodeURIComponent(goal.id)}` as Href)}
         style={({ pressed }) => ({ padding: space.lg, gap: space.sm, minHeight: size.tap, borderRadius: 20, backgroundColor: pressed ? c.bgSubtle : 'transparent' })}>
         <Row style={{ gap: space.sm }}>
-          <AccentDot accent={goal.accent} />
+          <GoalMark goal={goal} />
           <Body numberOfLines={2} style={{ flex: 1, fontSize: 17 }}>
             {goal.title}
           </Body>

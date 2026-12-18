@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { BoxRestock } from '@/components/BoxRestock';
 import { fmtDateTime, posologyText } from '@/components/ItemDetails';
 import { ListSendButton } from '@/components/ListSendButton';
-import { Body, Button, Card, Icon, Mono, Muted, Pill, Ring, Row, Stepper, usePalette, type IconName } from '@/components/ui';
+import { Body, Button, Card, Icon, Mono, Muted, Pill, Ring, Row, Stepper, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { t, tit, tName } from '@/lib/i18n';
@@ -89,11 +89,16 @@ export function ItemCard({ item }: { item: Item }) {
         accessibilityRole="link"
         onPress={() => router.push(`/item/${item.id}`)}
         style={({ pressed }) => [st.top, { backgroundColor: pressed ? c.bgSubtle : 'transparent' }]}>
-        <Ring value={fill(resolveItem(item, entries))} level={info.level} icon={item.icon as IconName} />
+        <Ring value={fill(resolveItem(item, entries))} level={info.level} icon={item.icon} />
         <View style={{ flex: 1, gap: 4 }}>
           <Body style={{ fontSize: 17 }} numberOfLines={2}>
             {tName(item.name)}
           </Body>
+          {item.brand || item.variant ? (
+            <Muted numberOfLines={1} style={{ fontSize: 13 }}>
+              {[item.brand, item.variant].filter(Boolean).join(' · ')}
+            </Muted>
+          ) : null}
           <Pill text={info.pill} level={info.level} />
           {info.sub ? <Mono numberOfLines={1} style={{ color: c.muted, fontSize: 12 }}>{info.sub}</Mono> : null}
         </View>

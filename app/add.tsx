@@ -22,6 +22,8 @@ import {
   posologyUsage,
 } from '@/lib/itemTypes';
 import type { Item } from '@/lib/predict';
+import { defaultIcon } from '@/lib/icons';
+import { tic } from '@/lib/iconsText';
 import { TEMPLATES, useStore } from '@/lib/store';
 
 const ICON: Record<ItemType, IconName> = {
@@ -108,7 +110,12 @@ export default function Add() {
       extra.minQty = f.supply ? tpl.minQty : 1;
     } else {
       extra.unit = f.unit?.trim() || tpl.unit;
+      extra.brand = f.brand?.trim() || undefined;
+      extra.variant = f.variant?.trim() || undefined;
     }
+    // Tobacco, a lighter, a product of the catalogue: its own drawing from the start.
+    const drawn = type === 'other' || (type === 'supply' && !f.supply) ? defaultIcon(name) : undefined;
+    if (drawn) extra.icon = drawn;
     const id = add(tpl, name, qty, extra);
     router.replace(`/item/${id}`);
   };
@@ -271,10 +278,16 @@ export default function Add() {
           )}
 
           {type === 'other' && (
-            <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-              <Field label={t.name} value={f.name} onChangeText={set('name')} autoFocus />
-              {qtyField()}
-            </Row>
+            <>
+              <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                <Field label={t.name} value={f.name} onChangeText={set('name')} autoFocus />
+                {qtyField()}
+              </Row>
+              <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                <Field label={tic.brand} value={f.brand} onChangeText={set('brand')} placeholder="Fleur du Pays" maxLength={60} />
+                <Field label={tic.variant} value={f.variant} onChangeText={set('variant')} placeholder={tic.variantHint} maxLength={60} />
+              </Row>
+            </>
           )}
 
           <Muted>{isFr ? 'Le reste se règle ensuite sur la fiche.' : 'You can fine-tune the rest on the item screen.'}</Muted>

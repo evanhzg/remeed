@@ -15,6 +15,8 @@ export type Goal = {
   title: string;
   note?: string;
   accent: Accent;
+  /** Its drawn icon (lib/icons), shown in place of its colour dot. */
+  icon?: string;
   priority?: Priority;
   /** Target day, 'YYYY-MM-DD'. */
   target?: string;

@@ -9,7 +9,9 @@ import { Reorder } from '@/components/Reorder';
 import { RoutineScreen } from '@/components/Routine';
 import { Body, Button, Eyebrow, goBack, Muted, PageHeader, Row, Screen, Title, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
-import { iconOf, productName, productOf, suggestProducts } from '@/lib/groceries';
+import { ItemIcon } from '@/components/ItemIcon';
+import { productName, productOf, suggestProducts } from '@/lib/groceries';
+import { defaultIcon } from '@/lib/icons';
 import { isFr, t, tcs, tk, tl, tst } from '@/lib/i18n';
 import { tscan } from '@/lib/scanText';
 import { catGroups, normalize, parseEntry, sections, sortLists, suggest } from '@/lib/lists';
@@ -111,7 +113,7 @@ export default function ListScreen() {
                 accessibilityLabel={text}
                 onPress={() => submit(withQty(text))}
                 style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: c.bgMuted }}>
-                {icons && icon ? <Text aria-hidden style={{ fontSize: 16 }}>{icon}</Text> : null}
+                {icons && icon ? <ItemIcon name={icon} size={16} /> : null}
                 <Body style={{ fontSize: 14 }}>{text}</Body>
               </Pressable>
             ))}
@@ -177,7 +179,7 @@ type Chip = { text: string; icon?: string };
  */
 function suggestions(history: string[], onList: string[], typed: string, plain: boolean, max = 8): Chip[] {
   const own = suggest(history, onList.map((text) => ({ text })), typed, max);
-  const chips: Chip[] = own.map((text) => ({ text, icon: iconOf(text) }));
+  const chips: Chip[] = own.map((text) => ({ text, icon: defaultIcon(text) }));
   if (!typed.trim() || plain) return chips;
   const seen = new Set(own.map((x) => productOf(x)).filter(Boolean));
   const names = new Set(own.map(normalize));
@@ -185,7 +187,7 @@ function suggestions(history: string[], onList: string[], typed: string, plain: 
     const text = productName(p, isFr);
     if (chips.length >= max) break;
     if (seen.has(p) || names.has(normalize(text))) continue;
-    chips.push({ text, icon: p.icon });
+    chips.push({ text, icon: defaultIcon(text) });
   }
   return chips;
 }

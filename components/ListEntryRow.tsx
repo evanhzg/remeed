@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
 import { SwapSheet, SwapText, useSwapTint } from '@/components/ListSwap';
 import { Sheet } from '@/components/GoalsBits';
@@ -10,7 +10,9 @@ import { Body, Button, Eyebrow, Field, Icon, Mono, pressedState, Row, SaveBar, u
 import { radius, size, space } from '@/constants/theme';
 import { num, t, th, tk, tl, tst } from '@/lib/i18n';
 import type { Item } from '@/lib/predict';
-import { iconOf } from '@/lib/groceries';
+import { IconField, ItemIcon } from '@/components/ItemIcon';
+import { defaultIcon } from '@/lib/icons';
+import { tic } from '@/lib/iconsText';
 import { type ListItem, qtyLabel, restockBoxes, restockQty, subFor, type Swap, swapOf } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
 import { qtyInc } from '@/lib/steps';
@@ -55,9 +57,15 @@ export function ListEntryRow({ entry, siblings, n, icons }: Props) {
       ) : (
         <Body style={entry.done ? { color: c.muted } : undefined}>{entry.text}</Body>
       )}
+      {entry.brand || entry.variant ? (
+        <Body testID="entry-kind" style={{ color: sub, fontSize: 13 }}>
+          {[entry.brand, entry.variant].filter(Boolean).join(' · ')}
+        </Body>
+      ) : null}
       {entry.note ? <Mono style={{ color: sub, fontSize: 12 }}>{entry.note}</Mono> : null}
     </View>
   );
+  const icon = entry.icon ?? (icons ? defaultIcon(entry.text) : undefined);
   const amount = qty && !swap ? <Mono style={{ color: sub }}>{qty}</Mono> : null;
 
   return (
@@ -92,10 +100,10 @@ export function ListEntryRow({ entry, siblings, n, icons }: Props) {
             onPress={() => setEditing(!editing)}
             style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm }}>
             {n ? <Mono style={{ color: c.muted, fontSize: 13 }}>{n}</Mono> : null}
-            {icons && (
-              <Text aria-hidden accessibilityElementsHidden importantForAccessibility="no" style={{ width: 26, textAlign: 'center', fontSize: 20 }}>
-                {iconOf(entry.text) ?? ''}
-              </Text>
+            {(icons || icon) && (
+              <View testID="entry-icon" style={{ width: 26, alignItems: 'center' }}>
+                <ItemIcon name={icon} />
+              </View>
             )}
             {label}
             {amount}
@@ -161,12 +169,15 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
   const [qty, setQty] = useState(entry.qty === undefined ? '' : num(entry.qty));
   const [unit, setUnit] = useState(entry.unit ?? '');
   const [note, setNote] = useState(entry.note ?? '');
+  const [brand, setBrand] = useState(entry.brand ?? '');
+  const [variant, setVariant] = useState(entry.variant ?? '');
+  const [icon, setIcon] = useState(entry.icon);
   const cats = useLists((s) => s.lists.find((l) => l.id === entry.listId)?.cats) ?? [];
   const [cat, setCat] = useState(entry.cat && cats.some((x) => x.name === entry.cat) ? entry.cat : '');
   const subs = cats.find((x) => x.name === cat)?.subs ?? [];
   const [sub, setSub] = useState(entry.sub && subs.includes(entry.sub) ? entry.sub : '');
-  const [start] = useState({ text, qty, unit, note, cat, sub });
-  const dirty = useDirty(start, { text, qty, unit, note, cat, sub });
+  const [start] = useState({ text, qty, unit, note, cat, sub, brand, variant, icon });
+  const dirty = useDirty(start, { text, qty, unit, note, cat, sub, brand, variant, icon });
   const pickCat = (name: string) => {
     setCat(name);
     setSub(subFor(text, cats.find((x) => x.name === name)) ?? '');
@@ -180,6 +191,9 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
       qty: n > 0 ? n : undefined,
       unit: unit.trim() || undefined,
       note: note.trim() || undefined,
+      brand: brand.trim() || undefined,
+      variant: variant.trim() || undefined,
+      icon,
       cat: cat || undefined,
       sub: (cat && sub) || undefined,
     });
@@ -198,9 +212,14 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
         <StepperField label={tl.qty} name={tl.qty} value={parseFloat(qty.replace(',', '.')) || undefined} onChange={(v) => setQty(v ? num(v) : '')} inc={(v) => qtyInc(v, unit)} empty={unit ? 0 : 1} />
         <Field label={tl.unit} value={unit} onChangeText={setUnit} />
       </Row>
+      <Row style={{ flexWrap: 'wrap' }}>
+        <Field label={tic.brand} value={brand} onChangeText={setBrand} placeholder="Fleur du Pays" maxLength={60} />
+        <Field label={tic.variant} value={variant} onChangeText={setVariant} placeholder={tic.variantHint} maxLength={60} />
+      </Row>
       <Row>
         <Field label={tl.note} value={note} onChangeText={setNote} onSubmitEditing={save} />
       </Row>
+      <IconField value={icon} auto={defaultIcon(text)} onChange={setIcon} />
       {cats.length > 0 && (
         <View style={{ gap: space.xs }} testID="entry-cat">
           <Eyebrow>{tl.cat}</Eyebrow>
