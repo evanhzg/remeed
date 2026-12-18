@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
+import type { TextInput } from 'react-native';
 import { OtherAccount, PasswordChange, SignOut } from '@/components/AccountSafety';
-import { Body, Button, Card, Eyebrow, Field, Muted, Row, usePalette } from '@/components/ui';
+import { Body, Button, Card, Eyebrow, Field, fieldText, Muted, Row, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { dateLocale, tsafe, tsync } from '@/lib/i18n';
 import { deleteAccount, signIn, signUp, syncNow, useSync } from '@/lib/sync';
@@ -23,12 +24,26 @@ export function SyncCard() {
       await fn();
       setPassword('');
     } catch (e) {
-      setError((e as { code?: string }).code === 'signup_disabled' ? tsafe.byInvite : bad);
+      const code = (e as { code?: string }).code;
+      setError(code === 'signup_disabled' ? tsafe.byInvite : code === 'unreachable' ? tsync.unreachable : bad);
     } finally {
       setBusy(false);
     }
   };
-  const ready = mail.includes('@') && password.length >= 10 && !busy;
+  const mailRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
+  /**
+   * Reads the fields themselves: AutoFill may have filled them without the app seeing it.
+   * So the buttons are never greyed out for what they seem to hold; a tap says what's missing.
+   */
+  const withFields = (fn: (mail: string, password: string) => Promise<void>, bad?: string) => () => {
+    const m = fieldText(mailRef, mail).trim();
+    const p = fieldText(passwordRef, password);
+    setMail(m);
+    setPassword(p);
+    if (!m.includes('@') || p.length < 10) return setError(tsync.needBoth);
+    void act(() => fn(m, p), bad)();
+  };
 
   if (status === 'other') return <OtherAccount email={email} />;
   if (status !== 'off' && email) {
@@ -66,19 +81,20 @@ export function SyncCard() {
     <Card style={{ gap: space.md }}>
       <Eyebrow>{tsync.title}</Eyebrow>
       <Muted>{tsync.intro}</Muted>
-      <Field label={tsync.email} value={mail} onChangeText={setMail} inputMode="email" autoCapitalize="none" autoComplete="email" textContentType="username" />
+      <Field ref={mailRef} label={tsync.email} value={mail} onChangeText={setMail} inputMode="email" autoCapitalize="none" autoComplete="email" textContentType="username" />
       <Field
+        ref={passwordRef}
         label={tsync.password}
         value={password}
         onChangeText={setPassword}
         secureTextEntry
         autoComplete="current-password"
         textContentType="password"
-        onSubmitEditing={ready ? act(() => signIn(mail, password), tsync.badLogin) : undefined}
+        onSubmitEditing={busy ? undefined : withFields(signIn, tsync.badLogin)}
       />
       <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-        <Button icon="log-in-outline" label={tsync.signIn} onPress={act(() => signIn(mail, password), tsync.badLogin)} disabled={!ready} />
-        <Button variant="soft" icon="person-add-outline" label={tsync.create} onPress={act(() => signUp(mail, password))} disabled={!ready} />
+        <Button icon="log-in-outline" label={tsync.signIn} onPress={withFields(signIn, tsync.badLogin)} disabled={busy} />
+        <Button variant="soft" icon="person-add-outline" label={tsync.create} onPress={withFields(signUp)} disabled={busy} />
       </Row>
       {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
     </Card>

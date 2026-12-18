@@ -31,14 +31,15 @@ test('an invitation link says who invites and what will be shared, then asks for
   await expect(page.getByText(/données de santé/)).toBeVisible();
   expect(asked).toEqual(['invite.peek']);
 
+  // Never greyed out for what the fields seem to hold (AutoFill may fill them unseen): a tap says what's missing.
   const create = button(page, 'Créer mon compte et rejoindre');
-  await expect(create).toBeDisabled();
+  await expect(create).toBeEnabled();
   await field(page, 'Votre nom').fill('Ana');
   await field(page, 'E-mail').fill('ana@example.org');
   await field(page, 'Mot de passe (10 caractères ou plus)').fill('court');
-  await expect(create).toBeDisabled();
-  await field(page, 'Mot de passe (10 caractères ou plus)').fill('assez-long-1');
-  await expect(create).toBeEnabled();
+  await create.tap();
+  await expect(page.getByText('Entrez votre nom, votre e-mail et un mot de passe de 10 caractères ou plus.')).toBeVisible();
+  expect(asked).toEqual(['invite.peek']);
 
   // Existing account: no name needed.
   await button(page, "J'ai déjà un compte").tap();

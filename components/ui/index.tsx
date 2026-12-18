@@ -514,6 +514,23 @@ export function Field({ label, style, onFocus, onBlur, ref, ...p }: TextInputPro
   const grow = !!p.multiline && StyleSheet.flatten(style)?.height === undefined;
   const own = useGrow(grow, p.value);
   useImperativeHandle(ref, () => own.current!);
+  // iPhone AutoFill (and some password managers) can fill a field without the input event
+  // React listens to: the text shows, the app doesn't see it. Pass it on when the field
+  // changes or loses focus.
+  const latest = useRef({ value: p.value, onChangeText: p.onChangeText });
+  latest.current = { value: p.value, onChangeText: p.onChangeText };
+  useEffect(() => {
+    const el = own.current as unknown as HTMLInputElement | null;
+    if (Platform.OS !== 'web' || !el?.addEventListener) return;
+    const sync = () => {
+      const { value, onChangeText } = latest.current;
+      if (typeof el.value === 'string' && el.value !== (value ?? '')) onChangeText?.(el.value);
+    };
+    for (const k of ['change', 'blur', 'keyup']) el.addEventListener(k, sync);
+    return () => {
+      for (const k of ['change', 'blur', 'keyup']) el.removeEventListener(k, sync);
+    };
+  }, [own]);
   return (
     <View style={{ gap: 6, flex: 1, minWidth: 140 }}>
       <FieldLabel>{label}</FieldLabel>
@@ -537,6 +554,12 @@ export function Field({ label, style, onFocus, onBlur, ref, ...p }: TextInputPro
       />
     </View>
   );
+}
+
+/** What a Field holds right now, even text AutoFill put there without telling the app. */
+export function fieldText(ref: { current: unknown }, fallback: string): string {
+  const v = (ref.current as { value?: unknown } | null)?.value;
+  return typeof v === 'string' && v !== '' ? v : fallback;
 }
 
 /** Small section label: optional accent number, then the name in spaced capitals. */
