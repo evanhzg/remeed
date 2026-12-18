@@ -253,7 +253,13 @@ test('an own message swiped left shows Supprimer', async ({ page }) => {
   await page.mouse.down();
   for (let i = 1; i <= 8; i++) await page.mouse.move(box.x + box.width - 20 - i * 18, y);
   await page.mouse.up();
-  await page.getByRole('button', { name: 'Supprimer', exact: true }).tap();
+  // As tall as the card.
+  const del = page.getByTestId('swipe-delete');
+  await expect(del).toBeVisible();
+  const [d, k] = await Promise.all([del.boundingBox(), card.boundingBox()]);
+  expect(Math.abs(d!.height - k!.height)).toBeLessThanOrEqual(2);
+  expect(Math.abs(d!.y - k!.y)).toBeLessThanOrEqual(2);
+  await del.tap();
   await expect(page.getByTestId('message')).toHaveCount(0);
   expect(messages).toHaveLength(0);
 });

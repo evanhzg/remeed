@@ -181,14 +181,16 @@ function SwipeRow({ enabled, onDelete, children }: { enabled: boolean; onDelete:
   if (!enabled) return <>{children}</>;
   return (
     <View>
-      <View style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: -SWIPE_OPEN, alignItems: 'flex-end', justifyContent: 'center' }}>
+      {/* As tall as the card, with its corners, in the room the swipe opens. */}
+      <View style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: -SWIPE_OPEN, flexDirection: 'row', alignItems: 'stretch', justifyContent: 'flex-end' }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={tcircle.deleteMsg}
           accessibilityElementsHidden={!openState}
           aria-hidden={!openState}
           onPress={onDelete}
-          style={({ pressed }) => ({ width: -SWIPE_OPEN - space.sm, alignSelf: 'stretch', borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: pressed ? c.warm : c.danger })}>
+          testID="swipe-delete"
+          style={({ pressed }) => ({ width: -SWIPE_OPEN - space.sm, height: '100%', borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: pressed ? c.warm : c.danger })}>
           <Icon name="trash-outline" size={20} color="#fff" />
           <Text style={{ color: '#fff', fontFamily: font.textMedium, fontSize: 12 }}>{t.delete}</Text>
         </Pressable>
