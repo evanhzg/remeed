@@ -27,6 +27,8 @@ export const test = base.extend<{ guard: void; skipSetup: boolean; guest: boolea
         });
       }
       await context.route(/supabase\.(co|in)/, (route) => {
+        // Which ways to sign in the server offers (lib/auth.ts): public, nothing of anyone's. None here.
+        if (new URL(route.request().url()).pathname === '/auth/v1/settings') return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{}' });
         problems.push(`request to Supabase: ${route.request().url()}`);
         return route.abort();
       });

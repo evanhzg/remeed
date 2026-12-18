@@ -2851,6 +2851,69 @@ const safeFr: typeof safeEn = {
 
 export const tsafe = isFr ? safeFr : safeEn;
 
+// Sign-in: providers and passkeys (lib/auth.ts)
+const authEn = {
+  google: 'Continue with Google',
+  facebook: 'Continue with Facebook',
+  passkey: 'Sign in with a passkey',
+  orEmail: 'or with an e-mail',
+  finishing: 'Signing in…',
+  failed: "Signing in didn't work. Try again.",
+  denied: 'Signing in was cancelled.',
+  closed: "Creating an account with an e-mail isn't open yet: use Google or Facebook, or an invitation link.",
+  back: 'Back',
+  passkeyFailed: 'No passkey was accepted. Sign in another way, then add one in Settings → Account.',
+  quickTitle: 'Quick sign-in',
+  quickIntro: 'A passkey signs you in with Face ID, Touch ID, the device code or a security key (YubiKey…), without a password. It stays on your device or the key: remeed only keeps its public half.',
+  addPasskey: 'Add Face ID or a security key',
+  passkeyAdded: 'Passkey added: next time, sign in with it.',
+  passkeyLabel: 'Passkey',
+  added: (when: string): string => `Added ${when}`,
+  used: (when: string): string => `used ${when}`,
+  remove: 'Remove',
+  removeConfirm: 'Remove this passkey? It will no longer sign you in.',
+  noPasskeys: 'No passkey yet.',
+  linkedTitle: 'Signs in with',
+  link: (name: string): string => `Link ${name}`,
+  unlink: 'Unlink',
+  unlinkConfirm: (name: string): string => `Stop signing in with ${name}? The other ways stay.`,
+  names: { google: 'Google', facebook: 'Facebook', email: 'E-mail and password', other: 'Another account' },
+  notHere: 'Passkeys need a current browser on a secure page.',
+  error: "That didn't work. Try again.",
+};
+
+const authFr: typeof authEn = {
+  google: 'Continuer avec Google',
+  facebook: 'Continuer avec Facebook',
+  passkey: "Se connecter avec une clé d'accès",
+  orEmail: 'ou avec un e-mail',
+  finishing: 'Connexion…',
+  failed: "La connexion n'a pas marché. Réessayez.",
+  denied: 'Connexion annulée.',
+  closed: "La création d'un compte par e-mail n'est pas encore ouverte : passez par Google ou Facebook, ou par un lien d'invitation.",
+  back: 'Retour',
+  passkeyFailed: "Aucune clé d'accès acceptée. Connectez-vous autrement, puis ajoutez-en une dans Réglages → Compte.",
+  quickTitle: 'Connexion rapide',
+  quickIntro: "Une clé d'accès vous connecte avec Face ID, Touch ID, le code de l'appareil ou une clé de sécurité (YubiKey…), sans mot de passe. Elle reste sur votre appareil ou la clé : remeed n'en garde que la moitié publique.",
+  addPasskey: 'Ajouter Face ID ou une clé de sécurité',
+  passkeyAdded: "Clé d'accès ajoutée : la prochaine fois, connectez-vous avec.",
+  passkeyLabel: "Clé d'accès",
+  added: (when) => `Ajoutée le ${when}`,
+  used: (when) => `utilisée le ${when}`,
+  remove: 'Retirer',
+  removeConfirm: "Retirer cette clé d'accès ? Elle ne vous connectera plus.",
+  noPasskeys: "Aucune clé d'accès pour l'instant.",
+  linkedTitle: 'Se connecte avec',
+  link: (name) => `Lier ${name}`,
+  unlink: 'Délier',
+  unlinkConfirm: (name) => `Ne plus se connecter avec ${name} ? Les autres moyens restent.`,
+  names: { google: 'Google', facebook: 'Facebook', email: 'E-mail et mot de passe', other: 'Un autre compte' },
+  notHere: "Les clés d'accès demandent un navigateur récent sur une page sécurisée.",
+  error: "Ça n'a pas marché. Réessayez.",
+};
+
+export const tauth = isFr ? authFr : authEn;
+
 /* ---------- Today, block by block ---------- */
 
 const todayEn = {

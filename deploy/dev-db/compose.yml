@@ -46,6 +46,21 @@ services:
       GOTRUE_MAILER_AUTOCONFIRM: 'true'
       GOTRUE_PASSWORD_MIN_LENGTH: 10
       GOTRUE_EXTERNAL_EMAIL_ENABLED: 'true'
+      # Passkeys (Face ID, Touch ID, a security key): tied to this name, changing it loses every passkey made here.
+      GOTRUE_PASSKEY_ENABLED: 'true'
+      GOTRUE_WEBAUTHN_RP_ID: dev.remeed.fr
+      GOTRUE_WEBAUTHN_RP_DISPLAY_NAME: remeed (dev)
+      GOTRUE_WEBAUTHN_RP_ORIGINS: https://dev.remeed.fr
+      GOTRUE_SECURITY_MANUAL_LINKING_ENABLED: 'true'
+      # Providers, on once their keys are in .env (GOOGLE_CLIENT_ID… see docs/DEPLOY.md).
+      GOTRUE_EXTERNAL_GOOGLE_ENABLED: ${GOOGLE_ENABLED:-false}
+      GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOTRUE_EXTERNAL_GOOGLE_SECRET: ${GOOGLE_SECRET:-}
+      GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI: https://dev.remeed.fr/auth/v1/callback
+      GOTRUE_EXTERNAL_FACEBOOK_ENABLED: ${FACEBOOK_ENABLED:-false}
+      GOTRUE_EXTERNAL_FACEBOOK_CLIENT_ID: ${FACEBOOK_CLIENT_ID:-}
+      GOTRUE_EXTERNAL_FACEBOOK_SECRET: ${FACEBOOK_SECRET:-}
+      GOTRUE_EXTERNAL_FACEBOOK_REDIRECT_URI: https://dev.remeed.fr/auth/v1/callback
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_JWT_AUD: authenticated
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
