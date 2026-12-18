@@ -3,6 +3,7 @@ import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { DiscussionRow } from '@/components/CircleDiscussion';
 import { CatBar, CatSheet, useCatScope } from '@/components/ListCats';
+import { ScanSheet } from '@/components/ScanSheet';
 import { ListEntryRow } from '@/components/ListEntryRow';
 import { Reorder } from '@/components/Reorder';
 import { RoutineScreen } from '@/components/Routine';
@@ -10,6 +11,7 @@ import { Body, Button, Eyebrow, goBack, Muted, PageHeader, Row, Screen, Title, u
 import { font, radius, size, space } from '@/constants/theme';
 import { iconOf, productName, productOf, suggestProducts } from '@/lib/groceries';
 import { isFr, t, tcs, tk, tl, tst } from '@/lib/i18n';
+import { tscan } from '@/lib/scanText';
 import { catGroups, normalize, parseEntry, sections, sortLists, suggest } from '@/lib/lists';
 import { useLists, useListsReady } from '@/lib/listsStore';
 import { useLiveSync } from '@/lib/liveSync';
@@ -28,6 +30,7 @@ export default function ListScreen() {
   const [typed, setTyped] = useState('');
   const [ordering, setOrdering] = useState(false);
   const [catsOpen, setCatsOpen] = useState(false);
+  const [scan, setScan] = useState(false);
   const [scope, setScope] = useCatScope(list);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const { toBuy, taken } = useMemo(() => sections(all, id), [all, id]);
@@ -73,6 +76,7 @@ export default function ListScreen() {
       {header}
       <Title numberOfLines={2}>{list.name}</Title>
       <CatSheet list={list} open={catsOpen} onClose={() => setCatsOpen(false)} />
+      <ScanSheet open={scan} onClose={() => setScan(false)} target={{ kind: 'list', listId: list.id }} />
       {cats.length > 0 && <CatBar cats={cats} scope={scope} onScope={setScope} />}
 
       <Row style={{ gap: space.sm }}>
@@ -91,6 +95,7 @@ export default function ListScreen() {
           placeholderTextColor={c.muted}
           style={{ flex: 1, minWidth: 0, minHeight: size.tap, borderWidth: 1, borderColor: c.lineDefault, borderRadius: radius.md, paddingHorizontal: space.md, fontFamily: font.text, fontSize: 17, color: c.ink, backgroundColor: c.bg }}
         />
+        {list.kind !== 'todo' && <Button variant="soft" icon="barcode-outline" accessibilityLabel={tscan.scanCode} onPress={() => setScan(true)} />}
         <Button icon="add" accessibilityLabel={t.add} disabled={!typed.trim()} onPress={() => submit(typed)} />
       </Row>
 

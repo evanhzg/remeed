@@ -88,12 +88,14 @@ if (!code.some((c) => c.includes(api)) || (preview && code.some((c) => c.include
 const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
 const policy = [
   "default-src 'self'",
-  `script-src 'self' ${inline.join(' ')}`,
+  // 'wasm-unsafe-eval': the barcode reader is WebAssembly (our own file, /zxing_reader.wasm); it runs no JavaScript from strings.
+  `script-src 'self' 'wasm-unsafe-eval' ${inline.join(' ')}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "media-src 'self' data: blob:",
-  `connect-src 'self' https://${api} wss://${api}`,
+  // Open Food Facts names a scanned product: only its code is sent.
+  `connect-src 'self' https://${api} wss://${api} https://world.openfoodfacts.org`,
   "worker-src 'self' blob:",
   "object-src 'none'",
   "frame-src 'none'",
@@ -104,6 +106,9 @@ const CHARSET = '<meta charset="utf-8" />';
 if (!html.includes(CHARSET) || inline.length !== 2) throw new Error('stamp-sw: index.html has changed, check the Content-Security-Policy');
 // First in the page: it only covers what comes after it.
 fs.writeFileSync(index, html.replace(CHARSET, `${CHARSET}\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`));
+
+// The barcode reader for browsers without one (iPhone): served from here, never from a CDN.
+fs.copyFileSync(require.resolve('zxing-wasm/reader/zxing_reader.wasm'), path.join(dist, 'zxing_reader.wasm'));
 
 const files = fs
   .readdirSync(dist, { recursive: true })
@@ -118,6 +123,8 @@ const precache = files
   .filter((f) => f !== 'sw.js' && f !== 'metadata.json')
   // The welcome tour's 3D code: big, and needed once. It loads (and is then cached) when the tour opens.
   .filter((f) => !path.basename(f).startsWith('scene3d-'))
+  // The barcode reader (1 MB): loaded, then cached, the first time something is scanned.
+  .filter((f) => f !== 'zxing_reader.wasm')
   .filter((f) => !f.endsWith('.ttf') || fonts.has(path.basename(f).split('.')[0]))
   .sort();
 

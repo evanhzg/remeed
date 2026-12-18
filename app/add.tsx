@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
@@ -57,6 +57,8 @@ export default function Add() {
   const c = usePalette();
   const add = useStore((s) => s.add);
   const diabetes = useHasDiabetes();
+  // From a scan: the product's name, and its code to remember.
+  const scanned = useLocalSearchParams<{ name?: string; code?: string }>();
   const [type, setType] = useState<ItemType | null>(null);
   const [f, setF] = useState<Record<string, string>>({});
   const [times, setTimes] = useState<string[]>(['08:00']);
@@ -66,7 +68,7 @@ export default function Add() {
   const pick = (x: ItemType) => {
     setType(x);
     setTimes(['08:00']);
-    setF(defaults(x));
+    setF({ ...defaults(x), ...(scanned.name && (x === 'other' || x === 'supply' || x === 'medication') ? { name: scanned.name } : {}) });
   };
 
   const nameOf = () => {
@@ -81,7 +83,7 @@ export default function Add() {
     const name = nameOf() || tName(tpl.name) || t.custom;
     const qty = Math.max(0, parseInt(f.qty ?? '', 10) || 0);
     const now = Date.now();
-    const extra: Partial<Item> = { type, name };
+    const extra: Partial<Item> = { type, name, ...(scanned.code ? { codes: [scanned.code] } : {}) };
     if (type === 'sensor' || type === 'pumpSite') {
       extra.changeEveryDays = num(f.changeEveryDays) ?? tpl.changeEveryDays;
       extra.lastChangedAt = now;
