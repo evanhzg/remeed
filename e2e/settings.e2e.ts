@@ -92,11 +92,12 @@ test.describe('on a phone in dark mode', () => {
     const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     await page.goto('settings/look');
     await expect(button(page, 'Clair')).toHaveAttribute('aria-pressed', 'true');
-    expect(await bg()).toBe('rgb(255, 255, 255)');
+    // The app's own colours, never white (the installed iPhone app paints its status bar with them).
+    await expect.poll(bg).toBe('rgb(246, 244, 239)');
     await button(page, 'Auto').tap();
-    expect(await bg()).toBe('rgb(14, 14, 16)');
+    await expect.poll(bg).toBe('rgb(11, 14, 28)');
     await page.reload();
     await expect(button(page, 'Auto')).toHaveAttribute('aria-pressed', 'true');
-    expect(await bg()).toBe('rgb(14, 14, 16)');
+    await expect.poll(bg).toBe('rgb(11, 14, 28)');
   });
 });
