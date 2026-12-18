@@ -1232,6 +1232,14 @@ const circleEn = {
   empty: 'No messages yet. A note with a time works as a reminder.',
   chatSignIn: 'Sign in to talk about this.',
   you: 'You',
+  addPhoto: 'Add a photo',
+  removePhoto: 'Remove the photo',
+  photo: 'Photo',
+  openPhoto: 'See the photo',
+  photoGone: 'Photo unavailable',
+  photoFailed: "This picture can't be read. Try another one.",
+  photoLimit: 'This space has too many photos: delete old ones first.',
+  photoHint: 'Made smaller on this device; its place and other details are left out.',
 };
 
 const circleFr: typeof circleEn = {
@@ -1334,6 +1342,14 @@ const circleFr: typeof circleEn = {
   empty: 'Pas encore de message. Une note avec une heure sert de rappel.',
   chatSignIn: 'Connectez-vous pour en discuter.',
   you: 'Vous',
+  addPhoto: 'Ajouter une photo',
+  removePhoto: 'Retirer la photo',
+  photo: 'Photo',
+  openPhoto: 'Voir la photo',
+  photoGone: 'Photo indisponible',
+  photoFailed: 'Cette image ne peut pas être lue. Essayez-en une autre.',
+  photoLimit: "Cet espace a trop de photos : supprimez-en d'anciennes d'abord.",
+  photoHint: 'Réduite sur cet appareil ; son lieu et ses autres détails ne sont pas envoyés.',
 };
 
 export const tcircle = isFr ? circleFr : circleEn;

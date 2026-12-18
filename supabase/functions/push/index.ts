@@ -267,7 +267,7 @@ async function unsharedGoalThreads(messages: Message[]): Promise<Set<string>> {
   return hidden;
 }
 
-const MESSAGE_COLS = 'id,owner_id,thread,author_id,body,remind_at,created_at';
+const MESSAGE_COLS = 'id,owner_id,thread,author_id,body,remind_at,created_at,photo';
 
 /** New chat messages to followers, and notes whose reminder time came. */
 async function scanMessages(quiet: Record<string, Quiet>) {
