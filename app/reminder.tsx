@@ -14,6 +14,7 @@ import { num as fmtNum, t, tappt, tcs, tName } from '@/lib/i18n';
 import { canAlert } from '@/lib/insist';
 import { addDays, CHECK_IN, cycleDays, DEFAULT_DURATION_MIN, DOCTOLIB_BOOK_URL, DOCTOLIB_URL, hasAt, isOnce, isRoutine, parseTime, type Reminder } from '@/lib/reminders';
 import { tin } from '@/lib/insistText';
+import { tvi } from '@/lib/visitText';
 import { Segments } from '@/components/GoalsBits';
 import { useReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
@@ -96,6 +97,7 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
     <Screen>
       <PageHeader title={r ? tappt.edit : tappt.add} onClose={() => leave(close)} right={r && <DiscussionButton kind="reminder" id={r.id} title={r.title} />} />
 
+      {r ? <Button variant="soft" icon="help-circle-outline" label={tvi.title} onPress={() => router.push(`/visit?id=${r.id}` as Href)} /> : null}
       <Field label={tappt.kindLabel} value={title} onChangeText={setTitle} autoFocus={!r} />
       <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
         {tappt.kinds.map((k) => (
