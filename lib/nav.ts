@@ -25,7 +25,7 @@ export function sectionOf(path: string, last: TabPath = '/', bar: readonly TabPa
   if (first === 'item') return pick('/stock');
   if (first === 'lists') return pick('/groceries', '/plan');
   if (first === 'goals') return pick('/objectives', '/plan');
-  if (first === 'meals' || first === 'diabetes-settings' || first === 'questionnaire' || first === 'support' || first === 'report' || first === 'prescriptions' || first === 'prescription') return pick('/follow');
+  if (first === 'meals' || first === 'diabetes-settings' || first === 'questionnaire' || first === 'support' || first === 'report' || first === 'glucose-report' || first === 'prescriptions' || first === 'prescription') return pick('/follow');
   // /thread/<kind:id>: the discussed element's section.
   if (first === 'thread') {
     if (/^item(:|%3a)/i.test(second)) return pick('/stock');
