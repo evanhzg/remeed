@@ -1,28 +1,22 @@
-import { type Href } from 'expo-router';
+import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Share } from 'react-native';
 import { Chip } from '@/components/diabetes';
 import { Body, Button, Card, goBack, Icon, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { EMPTY_CARE } from '@/lib/care';
-import { report } from '@/lib/careFormat';
+import { report, treatmentLine } from '@/lib/careFormat';
 import { useCare, useCareReady, useHasDiabetes } from '@/lib/careStore';
 import { tca } from '@/lib/careText';
+import { tagp } from '@/lib/agpText';
 import { useGlucoseEntries } from '@/lib/cgmStore';
 import { formatGlucose, stats } from '@/lib/diabetes';
 import { useDiabetes } from '@/lib/diabetesStore';
-import { num, t, tName } from '@/lib/i18n';
+import { num, t } from '@/lib/i18n';
 import { typeOf } from '@/lib/itemTypes';
-import type { Item } from '@/lib/predict';
 import { useStore } from '@/lib/store';
 
 const PERIODS = [14, 30, 90];
-
-function treatment(i: Item): string {
-  const d = i.details;
-  const dose = d?.dose ? `${num(d.dose)} ${d.doseUnit ?? ''}`.trim() : '';
-  return [tName(i.name), [dose, d?.times?.join(', ')].filter(Boolean).join(' · ')].filter(Boolean).join(' : ');
-}
 
 async function send(text: string): Promise<boolean> {
   if (Platform.OS !== 'web') {
@@ -63,7 +57,7 @@ export default function Report() {
     days,
     now: Date.now(),
     notes,
-    treatments: items.filter((i) => ['medication', 'insulin'].includes(typeOf(i))).map(treatment),
+    treatments: items.filter((i) => ['medication', 'insulin'].includes(typeOf(i))).map(treatmentLine),
     glucose: g?.count
       ? [`${t.average} ${num(formatGlucose(g.avg!, settings.unit))} ${settings.unit}`, `${t.gmi} ${num(g.gmi!.toFixed(1))} %`, `${t.inRange} ${g.inRange} %, ${t.below.toLowerCase()} ${g.below} %, ${t.above.toLowerCase()} ${g.above} %`]
       : undefined,
@@ -78,6 +72,7 @@ export default function Report() {
         ))}
         {tracks.some((x) => x.kind === 'check' && x.note) ? <Chip label={tca.reportNotes} on={notes} onPress={() => { setNotes(!notes); setCopied(false); }} /> : null}
       </Row>
+      {diabetes ? <Button variant="soft" icon="pulse-outline" label={tagp.open} onPress={() => router.push('/glucose-report' as Href)} /> : null}
       <Button icon="share-outline" label={tca.send} onPress={() => void send(text).then(setCopied, () => setCopied(false))} />
       {copied ? (
         <Row>

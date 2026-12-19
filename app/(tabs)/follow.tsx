@@ -7,6 +7,7 @@ import { radius } from '@/constants/theme';
 import { useCare, useHasDiabetes } from '@/lib/careStore';
 import { tca } from '@/lib/careText';
 import { trx } from '@/lib/rxText';
+import { tagp } from '@/lib/agpText';
 import { t } from '@/lib/i18n';
 
 /** Glucose, the check-ins, or a switch between the two for someone who follows both. */
@@ -45,6 +46,7 @@ export default function Follow() {
       {current === 'care' ? <CareFollow /> : <GlucoseFollow />}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
         <Button variant="soft" icon="calendar-outline" label={t.dayWeek.weekTitle} onPress={() => router.push('/week' as Href)} />
+        {current === 'glucose' ? <Button variant="soft" icon="pulse-outline" label={tagp.open} onPress={() => router.push('/glucose-report' as Href)} /> : null}
         <Button variant="soft" icon="document-text-outline" label={trx.title} onPress={() => router.push('/prescriptions' as Href)} />
       </View>
     </Screen>
