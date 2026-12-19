@@ -67,6 +67,22 @@ export function nextFill(rx: Rx): string | null {
   return rx.done > 0 && rx.last ? addDays(rx.last, rx.every) : rx.from;
 }
 
+/** Days kept to get an appointment before the last pick-up is used up. */
+export const BOOK_LEAD_DAYS = 21;
+export const bookPreset = (rx: Pick<Rx, 'id'>) => `rx-book:${rx.id}`;
+
+/**
+ * The day to book the next appointment, once at most one pick-up is left: BOOK_LEAD_DAYS before
+ * what it gives is used up, and not before tomorrow. Null while there are more.
+ */
+export function bookDay(rx: Rx, now: number): string | null {
+  if (rx.fills - rx.done > 1) return null;
+  const last = nextFill(rx) ?? rx.last ?? rx.from;
+  const day = addDays(last, rx.every - BOOK_LEAD_DAYS);
+  const tomorrow = addDays(now, 1);
+  return day > tomorrow ? day : tomorrow;
+}
+
 /** A pick-up done on this day. Nothing changes when none is left. */
 export const pickUp = (rx: Rx, day: string): Rx => (rx.done >= rx.fills ? rx : { ...rx, done: rx.done + 1, last: day });
 

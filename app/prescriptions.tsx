@@ -5,7 +5,8 @@ import { space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { tName } from '@/lib/i18n';
 import { dayOf } from '@/lib/itemTypes';
-import { nextFill, planTrip, type Rx } from '@/lib/prescriptions';
+import { bookDay, bookPreset, nextFill, planTrip, type Rx } from '@/lib/prescriptions';
+import { useReminders } from '@/lib/remindersStore';
 import { useRx } from '@/lib/rxStore';
 import { trx } from '@/lib/rxText';
 import { useStore } from '@/lib/store';
@@ -44,6 +45,17 @@ export default function Prescriptions() {
 function RxCard({ rx, today }: { rx: Rx; today: string }) {
   const items = useStore((s) => s.items).filter((i) => rx.items.includes(i.id));
   const due = nextFill(rx);
+  const book = bookDay(rx, Date.now());
+  const preset = bookPreset(rx);
+  const reminder = useReminders((s) => s.reminders.find((r) => r.preset === preset));
+  const planned = reminder?.enabled && !reminder.lastDone ? reminder.nextDue : undefined;
+  const remind = () => {
+    if (!book) return;
+    const { add, update } = useReminders.getState();
+    // The circle may see reminders: the title never names the prescription.
+    if (reminder) update(reminder.id, { nextDue: book, lastDone: undefined, enabled: true });
+    else add({ kind: 'custom', title: trx.bookTitle, enabled: true, preset, nextDue: book, link: '/prescriptions' });
+  };
   const pick = () => {
     const before = useRx.getState().pick(rx.id, today);
     if (before) useToast.getState().show({ text: trx.pickedToast(rx.name), action: trx.undo, onUndo: () => void useRx.getState().save(before) });
@@ -56,6 +68,7 @@ function RxCard({ rx, today }: { rx: Rx; today: string }) {
       </View>
       {due ? <Body>{`${trx.fill(rx.done + 1, rx.fills)} · ${due <= today ? trx.today : trx.from(due)}`}</Body> : <Body>{trx.over}</Body>}
       {due && rx.done + 1 === rx.fills ? <Muted>{trx.lastFill}</Muted> : null}
+      {book && planned ? <Muted>{trx.booked(planned)}</Muted> : null}
       {items.length ? (
         <Row style={{ flexWrap: 'wrap', columnGap: space.md, rowGap: 0 }}>
           {items.map((i) => (
@@ -67,6 +80,7 @@ function RxCard({ rx, today }: { rx: Rx; today: string }) {
       ) : null}
       <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
         {due ? <Button compact variant={due <= today ? 'primary' : 'soft'} icon="checkmark" label={trx.picked} onPress={pick} /> : null}
+        {book && !planned ? <Button compact variant="soft" icon="notifications-outline" label={trx.book} onPress={remind} /> : null}
         <Button compact variant="ghost" icon="create-outline" label={trx.edit} accessibilityLabel={trx.editOne(rx.name)} onPress={() => edit(rx.id)} />
       </Row>
     </Card>
