@@ -9,6 +9,7 @@ import { report, treatmentLine } from '@/lib/careFormat';
 import { useCare, useCareReady, useHasDiabetes } from '@/lib/careStore';
 import { tca } from '@/lib/careText';
 import { tagp } from '@/lib/agpText';
+import { tvi } from '@/lib/visitText';
 import { useGlucoseEntries } from '@/lib/cgmStore';
 import { formatGlucose, stats } from '@/lib/diabetes';
 import { useDiabetes } from '@/lib/diabetesStore';
@@ -74,6 +75,7 @@ export default function Report() {
       </Row>
       {diabetes ? <Button variant="soft" icon="pulse-outline" label={tagp.open} onPress={() => router.push('/glucose-report' as Href)} /> : null}
       <Button icon="share-outline" label={tca.send} onPress={() => void send(text).then(setCopied, () => setCopied(false))} />
+      <Button variant="ghost" icon="medkit-outline" label={tvi.all} onPress={() => router.push('/visits' as Href)} />
       {copied ? (
         <Row>
           <Icon name="checkmark" size={18} color={c.warm} />
