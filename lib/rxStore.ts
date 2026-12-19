@@ -1,0 +1,43 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { cleanRx, pickUp, type Rx } from './prescriptions';
+
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+type State = {
+  /** Null until a first prescription: nothing to sync before that. */
+  list: Rx[] | null;
+  save: (rx: Omit<Rx, 'id'> & { id?: string }) => string;
+  remove: (id: string) => void;
+  /** Marks a pick-up done that day; returns the prescription as it was, to undo. */
+  pick: (id: string, day: string) => Rx | null;
+};
+
+/** Prescriptions: synced as settings/prescriptions (lib/sync.ts). */
+export const useRx = create<State>()(
+  persist(
+    (set, get) => ({
+      list: null,
+      save: ({ id = uid(), ...rx }) => {
+        const list = get().list ?? [];
+        const next = { ...rx, id };
+        set({ list: list.some((r) => r.id === id) ? list.map((r) => (r.id === id ? next : r)) : [...list, next] });
+        return id;
+      },
+      remove: (id) => set({ list: (get().list ?? []).filter((r) => r.id !== id) }),
+      pick: (id, day) => {
+        const before = get().list?.find((r) => r.id === id);
+        if (!before) return null;
+        set({ list: get().list!.map((r) => (r.id === id ? pickUp(r, day) : r)) });
+        return before;
+      },
+    }),
+    {
+      name: 'remeed-prescriptions',
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: (s) => ({ list: s.list }),
+      merge: (saved, cur) => ({ ...cur, list: cleanRx(saved) }),
+    },
+  ),
+);

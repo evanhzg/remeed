@@ -14,6 +14,8 @@ import webpush from 'npm:web-push@3.6.7';
 import { alertPush, offsetMs, planAlerts, planPushes, type Push, ringButtons } from './_shared/pushPlan.ts';
 import { actionSecret, endpointTag, signAction } from './_shared/actionToken.ts';
 import { cleanDayPush, planDayPushes } from './_shared/dayPush.ts';
+import { cleanRx } from './_shared/prescriptions.ts';
+import { planRxPushes } from './_shared/rxPush.ts';
 import { cleanDays } from './_shared/days.ts';
 import { cleanAlerts, type Quiet, quietAt } from './_shared/quiet.ts';
 import { usesPump } from './_shared/pump.ts';
@@ -103,6 +105,7 @@ async function load(userId: string) {
     alerts: cleanAlerts(all.find((r) => r.store === 'settings' && r.id === 'alerts')?.data),
     days: cleanDays(all.find((r) => r.store === 'settings' && r.id === 'days')?.data),
     dayPush: cleanDayPush(all.find((r) => r.store === 'settings' && r.id === 'day-push')?.data),
+    prescriptions: cleanRx(all.find((r) => r.store === 'settings' && r.id === 'prescriptions')?.data),
   };
 }
 
@@ -169,6 +172,14 @@ async function scan() {
       for (const p of day) sent += await sendOnce(userId, subs, p);
     } catch (e) {
       console.error('day pushes failed', e);
+    }
+    // The pharmacy trip: the person's own too.
+    try {
+      // deno-lint-ignore no-explicit-any
+      const rx = planRxPushes({ now: Date.now(), tz: subs[0].tz, lang: subs[0].lang, list: d.prescriptions, items: d.items as any, entries: d.entries as any, alerts: d.alerts });
+      for (const p of rx) sent += await sendOnce(userId, subs, p);
+    } catch (e) {
+      console.error('prescription pushes failed', e);
     }
   }
   const quiet = await quietOf(byUser);

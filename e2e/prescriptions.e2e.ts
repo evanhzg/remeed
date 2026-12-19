@@ -1,0 +1,68 @@
+import { button, expect, test } from './fixtures';
+
+const rx = (id: string, o: object) => ({ id, name: id, from: '2027-01-12', fills: 6, done: 0, every: 28, items: [], ...o });
+const seed = (list: object[]) =>
+  JSON.stringify({ state: { list }, version: 0 });
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.install({ time: new Date('2027-01-12T09:00:00Z') }); // 10:00 in Paris
+  await page.addInitScript(() => {
+    if (localStorage.getItem('remeed-v1')) return;
+    const item = { id: 'm', name: 'Ventoline', icon: 'cube', unit: 'pcs', qty: 40, minQty: 1, leadDays: 2, createdAt: 1, type: 'medication', usagePerDay: 1 };
+    localStorage.setItem('remeed-v1', JSON.stringify({ state: { items: [item], moves: [] }, version: 2 }));
+  });
+});
+
+test('add a prescription, pick it up, undo, and it stays after a reload', async ({ page }) => {
+  await page.goto('follow');
+  await button(page, 'Vos ordonnances').tap();
+  await expect(page.getByText('Aucune ordonnance')).toBeVisible();
+  await button(page, 'Ajouter une ordonnance').tap();
+  await page.getByLabel('Nom', { exact: true }).fill('Asthme');
+  await page.getByTestId('rx-items').getByRole('button', { name: 'Ventoline' }).tap();
+  await page.getByTestId('rx-fills').getByRole('button', { name: '−1' }).tap();
+  await button(page, 'Enregistrer').tap();
+
+  const card = page.getByTestId('rx-card');
+  await expect(card).toContainText("Délivrance 1 sur 5 · aujourd'hui");
+  await expect(page.getByTestId('rx-trip')).toContainText("aujourd'hui");
+  await button(page, "Récupérée aujourd'hui").tap();
+  await expect(card).toContainText('Délivrance 2 sur 5 · dès le mardi 9 février');
+  await page.getByTestId('undo-toast').getByRole('button', { name: 'Annuler' }).tap();
+  await expect(card).toContainText('Délivrance 1 sur 5');
+  await button(page, "Récupérée aujourd'hui").tap();
+  await page.reload();
+  await expect(card).toContainText('Délivrance 2 sur 5');
+  await expect(card.getByRole('link', { name: 'Ventoline' })).toBeVisible();
+});
+
+test('close pick-ups make one trip, also on Today', async ({ page }) => {
+  await page.addInitScript((v) => localStorage.setItem('remeed-prescriptions', v), seed([rx('Asthme', {}), rx('Diabète', { from: '2027-01-15', fills: 1 }), rx('Peau', { from: '2027-02-20' })]));
+  await page.goto('prescriptions');
+  const trip = page.getByTestId('rx-trip');
+  await expect(trip).toContainText('vendredi 15 janvier');
+  await expect(trip).toContainText('Asthme, Diabète');
+  await expect(trip).toContainText('2 délivrances en un seul passage');
+  await expect(page.getByTestId('rx-card').filter({ hasText: 'Diabète' })).toContainText('Dernière délivrance');
+  await page.goto('');
+  const today = page.getByTestId('pharmacy-trip');
+  await expect(today).toContainText('dès le vendredi 15 janvier');
+  await expect(today).not.toContainText('Peau');
+  await today.getByRole('button', { name: 'Vos ordonnances' }).tap();
+  await expect(page).toHaveURL(/prescriptions$/);
+});
+
+test('edit, and delete after a second tap', async ({ page }) => {
+  await page.addInitScript((v) => localStorage.getItem('remeed-prescriptions') ?? localStorage.setItem('remeed-prescriptions', v), seed([rx('Asthme', { done: 2, last: '2027-01-05' })]));
+  await page.goto('prescriptions');
+  await expect(page.getByTestId('rx-card')).toContainText('Délivrance 3 sur 6 · dès le mardi 2 février');
+  await button(page, 'Modifier Asthme').tap();
+  await expect(page.getByLabel('Dernière délivrance le')).toHaveValue('2027-01-05');
+  await button(page, '90 jours').tap();
+  await button(page, 'Enregistrer').tap();
+  await expect(page.getByTestId('rx-card')).toContainText('dès le lundi 5 avril');
+  await button(page, 'Modifier Asthme').tap();
+  await button(page, 'Supprimer cette ordonnance').tap();
+  await button(page, 'Supprimer cette ordonnance ?').tap();
+  await expect(page.getByText('Aucune ordonnance')).toBeVisible();
+});

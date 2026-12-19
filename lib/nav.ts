@@ -25,7 +25,7 @@ export function sectionOf(path: string, last: TabPath = '/', bar: readonly TabPa
   if (first === 'item') return pick('/stock');
   if (first === 'lists') return pick('/groceries', '/plan');
   if (first === 'goals') return pick('/objectives', '/plan');
-  if (first === 'meals' || first === 'diabetes-settings' || first === 'questionnaire' || first === 'support' || first === 'report') return pick('/follow');
+  if (first === 'meals' || first === 'diabetes-settings' || first === 'questionnaire' || first === 'support' || first === 'report' || first === 'prescriptions' || first === 'prescription') return pick('/follow');
   // /thread/<kind:id>: the discussed element's section.
   if (first === 'thread') {
     if (/^item(:|%3a)/i.test(second)) return pick('/stock');
@@ -36,5 +36,5 @@ export function sectionOf(path: string, last: TabPath = '/', bar: readonly TabPa
 }
 
 /** Without an account: Plan (lists, goals, reminders) and Stock, with what they open, Réglages, the circle (which asks to sign in) and the pages readable before anything. */
-const GUEST = ['stock', 'plan', 'objectives', 'groceries', 'item', 'lists', 'goals', 'reminder', 'add', 'due', 'settings', 'legal', 'join', 'welcome', 'design', 'circle', 'auth'];
+const GUEST = ['stock', 'plan', 'objectives', 'groceries', 'item', 'lists', 'goals', 'reminder', 'add', 'due', 'settings', 'legal', 'join', 'welcome', 'design', 'circle', 'auth', 'prescriptions', 'prescription'];
 export const guestMay = (path: string) => GUEST.includes(path.split('/')[1] ?? '');
