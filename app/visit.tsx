@@ -34,10 +34,12 @@ export default function VisitScreen() {
   }, []);
   const [now] = useState(() => Date.now());
   const [newId] = useState(visitId);
+  // Still drawn while the page closes, or "nothing noted" would flash over the list.
+  const [deleted, setDeleted] = useState<Visit>();
   const visits = useVisits((s) => s.visits) ?? [];
   const reminder = useReminders((s) => s.reminders.find((r) => r.id === id));
   if (!ready) return null;
-  const visit = v ? visits.find((x) => x.id === v) : reminder ? visitFor(visits, reminder, now, newId) : undefined;
+  const visit = deleted ?? (v ? visits.find((x) => x.id === v) : reminder ? visitFor(visits, reminder, now, newId) : undefined);
   if (!visit)
     return (
       <Screen>
@@ -45,10 +47,15 @@ export default function VisitScreen() {
         <Muted>{tvi.none}</Muted>
       </Screen>
     );
-  return <Page visit={visit} visits={visits} now={now} />;
+  const remove = () => {
+    setDeleted(visit);
+    useVisits.getState().remove(visit.id);
+    close();
+  };
+  return <Page visit={visit} visits={visits} now={now} onDelete={deleted ? undefined : remove} />;
 }
 
-function Page({ visit, visits, now }: { visit: Visit; visits: Visit[]; now: number }) {
+function Page({ visit, visits, now, onDelete }: { visit: Visit; visits: Visit[]; now: number; onDelete?: () => void }) {
   const c = usePalette();
   const [text, setText] = useState('');
   const [confirm, setConfirm] = useState(false);
@@ -135,8 +142,7 @@ function Page({ visit, visits, now }: { visit: Visit; visits: Visit[]; now: numb
           label={confirm ? `${tvi.remove} ?` : tvi.remove}
           onPress={() => {
             if (!confirm) return setConfirm(true);
-            useVisits.getState().remove(visit.id);
-            close();
+            onDelete?.();
           }}
         />
       ) : null}
