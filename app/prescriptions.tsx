@@ -1,0 +1,74 @@
+import { type Href, Link, router } from 'expo-router';
+import { View } from 'react-native';
+import { Body, Button, Card, Display, Empty, Eyebrow, goBack, H2, Muted, PageHeader, Row, Screen } from '@/components/ui';
+import { space } from '@/constants/theme';
+import { useDiabetes } from '@/lib/diabetesStore';
+import { tName } from '@/lib/i18n';
+import { dayOf } from '@/lib/itemTypes';
+import { nextFill, planTrip, type Rx } from '@/lib/prescriptions';
+import { useRx } from '@/lib/rxStore';
+import { trx } from '@/lib/rxText';
+import { useStore } from '@/lib/store';
+import { useToast } from '@/lib/toast';
+
+const edit = (id?: string) => router.push((id ? `/prescription?id=${id}` : '/prescription') as Href);
+
+/** Prescriptions picked up in several times, and the one trip that covers the next pick-ups. */
+export default function Prescriptions() {
+  const list = useRx((s) => s.list) ?? [];
+  const items = useStore((s) => s.items);
+  const entries = useDiabetes((s) => s.entries);
+  const now = Date.now();
+  const today = dayOf(now);
+  const trip = planTrip(list, items, entries, now);
+  const order = [...list].sort((a, b) => (nextFill(a) ?? '9').localeCompare(nextFill(b) ?? '9'));
+  return (
+    <Screen>
+      <PageHeader back title={trx.title} onClose={() => goBack('/follow' as Href)} />
+      {trip ? (
+        <Card testID="rx-trip" style={{ gap: space.sm }}>
+          <Eyebrow>{trx.trip}</Eyebrow>
+          <Display style={{ fontSize: 24, lineHeight: 30 }}>{trip.day === today ? trx.today : trx.day(trip.day)}</Display>
+          <Body>{trip.fills.map((f) => f.rx.name).join(', ')}</Body>
+          {trip.fills.length > 1 ? <Muted>{trx.together(trip.fills.length)}</Muted> : null}
+          {trip.short.length ? <Muted>{trx.short(trip.short.map((i) => tName(i.name)).join(', '))}</Muted> : null}
+        </Card>
+      ) : null}
+      {order.length ? order.map((rx) => <RxCard key={rx.id} rx={rx} today={today} />) : <Empty icon="document-text-outline" title={trx.empty} hint={trx.emptyHint} />}
+      <Button icon="add" variant={order.length ? 'soft' : 'primary'} label={trx.add} onPress={() => edit()} />
+      {order.length ? <Muted style={{ fontSize: 13 }}>{trx.note}</Muted> : null}
+    </Screen>
+  );
+}
+
+function RxCard({ rx, today }: { rx: Rx; today: string }) {
+  const items = useStore((s) => s.items).filter((i) => rx.items.includes(i.id));
+  const due = nextFill(rx);
+  const pick = () => {
+    const before = useRx.getState().pick(rx.id, today);
+    if (before) useToast.getState().show({ text: trx.pickedToast(rx.name), action: trx.undo, onUndo: () => void useRx.getState().save(before) });
+  };
+  return (
+    <Card testID="rx-card" style={{ gap: space.sm }}>
+      <View>
+        <H2>{rx.name}</H2>
+        {rx.by ? <Muted>{rx.by}</Muted> : null}
+      </View>
+      {due ? <Body>{`${trx.fill(rx.done + 1, rx.fills)} · ${due <= today ? trx.today : trx.from(due)}`}</Body> : <Body>{trx.over}</Body>}
+      {due && rx.done + 1 === rx.fills ? <Muted>{trx.lastFill}</Muted> : null}
+      {items.length ? (
+        <Row style={{ flexWrap: 'wrap', columnGap: space.md, rowGap: 0 }}>
+          {items.map((i) => (
+            <Link key={i.id} href={`/item/${i.id}` as Href} style={{ paddingVertical: 10 }}>
+              <Muted style={{ textDecorationLine: 'underline' }}>{tName(i.name)}</Muted>
+            </Link>
+          ))}
+        </Row>
+      ) : null}
+      <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+        {due ? <Button compact variant={due <= today ? 'primary' : 'soft'} icon="checkmark" label={trx.picked} onPress={pick} /> : null}
+        <Button compact variant="ghost" icon="create-outline" label={trx.edit} accessibilityLabel={trx.editOne(rx.name)} onPress={() => edit(rx.id)} />
+      </Row>
+    </Card>
+  );
+}
