@@ -11,6 +11,9 @@ import { useCare, useHasDiabetes } from '@/lib/careStore';
 import { tca } from '@/lib/careText';
 import { useCgm } from '@/lib/cgmStore';
 import { useDiabetes } from '@/lib/diabetesStore';
+import { isBlank } from '@/lib/emergency';
+import { useEmergency } from '@/lib/emergencyStore';
+import { tem } from '@/lib/emergencyText';
 import { isFr, tmenu, ts, tsafe, tsen, tsync, ttoday } from '@/lib/i18n';
 import { useMyColor } from '@/lib/myColor';
 import { useNavPrefs } from '@/lib/navPrefsStore';
@@ -23,7 +26,7 @@ import { usePump } from '@/lib/usePump';
 
 const web = Platform.OS === 'web';
 const ICONS: Record<RowKey, IconName> = {
-  account: 'person-circle-outline', care: 'heart-outline', diabetes: 'water-outline', sensor: 'pulse-outline', meals: 'restaurant-outline', look: 'contrast-outline', today: 'sunny-outline', nav: 'apps-outline', push: 'notifications-outline',
+  account: 'person-circle-outline', care: 'heart-outline', diabetes: 'water-outline', sensor: 'pulse-outline', meals: 'restaurant-outline', emergency: 'medkit-outline', look: 'contrast-outline', today: 'sunny-outline', nav: 'apps-outline', push: 'notifications-outline',
   widget: 'phone-portrait-outline', shortcuts: 'flash-outline', install: 'download-outline', circle: 'people-outline', data: 'archive-outline',
 };
 
@@ -39,6 +42,7 @@ function useValues(): Partial<Record<RowKey, Value>> {
   const signedIn = useSync((s) => s.status !== 'off');
   const hidden = useTodayLayout().hidden.length;
   const follows = useCare((s) => s.care?.measures.length ?? 0);
+  const card = useEmergency((s) => !isBlank(s.card));
   const [push, setPush] = useState<boolean | undefined>(undefined);
   const [last] = useLastExport();
   useEffect(() => {
@@ -49,6 +53,7 @@ function useValues(): Partial<Record<RowKey, Value>> {
     care: { text: follows ? tca.measuresN(follows) : tca.rowNone },
     diabetes: { text: `${unit} · ${pump ? tmenu.pump : tmenu.pens}` },
     sensor: sensor?.status === 'connected' ? { text: tsen.names[sensor.provider ?? 'carelink'] } : sensor ? { text: tmenu.toFix, warn: true } : { text: tmenu.notConnected },
+    emergency: { text: card ? tem.on : tem.off },
     look: { text: `${{ auto: ts.auto, light: ts.light, dark: ts.dark }[theme]} · ${isFr ? 'Français' : 'English'}` },
     today: { text: hidden ? ttoday.hidden(hidden) : ttoday.all },
     nav: { text: tabs.map((id) => NAV_META[id].label).join(', ') },

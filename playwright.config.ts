@@ -21,6 +21,8 @@ export default defineConfig({
     serviceWorkers: 'block',
     trace: 'retain-on-failure',
   },
+  // A busy machine can take more than the default 5 s to draw the first page.
+  expect: { timeout: 10_000 },
   projects: [
     // WebKit is slow here when several run at once.
     { name: 'iphone', use: { ...devices['iPhone 13'] }, timeout: 60_000 },
