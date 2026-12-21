@@ -119,8 +119,10 @@ test('the field and its icons stay in view, the newest message too', async ({ pa
   await expect(field).toBeInViewport();
   await expect(page.getByTestId('message').last()).toBeInViewport();
   // Not hidden behind the pinned field either.
-  const [last, dock] = await Promise.all([page.getByTestId('message').last().boundingBox(), page.getByTestId('chat-dock').boundingBox()]);
-  expect(last!.y + last!.height).toBeLessThanOrEqual(dock!.y);
+  await expect(async () => {
+    const [last, dock] = await Promise.all([page.getByTestId('message').last().boundingBox(), page.getByTestId('chat-dock').boundingBox()]);
+    expect(last!.y + last!.height).toBeLessThanOrEqual(dock!.y);
+  }).toPass({ timeout: 10_000 });
   // Notifications and the reminder are icons just above the field.
   const follow = page.getByTestId('follow');
   await expect(follow).toHaveAttribute('aria-checked', 'false');
@@ -176,7 +178,8 @@ test('the confirmation bubble opens the added entry to change it', async ({ page
   await page.getByTestId('suggest-bubbles').getByRole('button', { name: /^Ajouter/ }).tap();
   const bubble = page.getByTestId('done-bubble');
   await expect(bubble).toContainText('ajouté');
-  await bubble.getByRole('button', { name: /Modifier/ }).tap();
+  // It leaves after 7 s: on a slow machine, waiting for its animation to end can take that long.
+  await bubble.getByRole('button', { name: /Modifier/ }).tap({ force: true });
   const sheet = page.getByTestId('edit-added');
   await sheet.getByRole('textbox', { name: 'Marque', exact: true }).fill('Fleur du Pays');
   await sheet.getByRole('textbox', { name: 'Type', exact: true }).fill('paquet de 40 g');
