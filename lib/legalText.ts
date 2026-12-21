@@ -83,7 +83,7 @@ export function legal(s: typeof SELLER = SELLER): Record<LegalPart, Section[]> {
       {
         title: 'Les services qui interviennent',
         lines: [
-          'Supabase (comptes et données, Francfort). Hostinger (le site). Apple, Google ou Mozilla (acheminement des notifications). Dexcom, Abbott ou Medtronic, seulement si vous reliez un capteur ou une pompe.',
+          'Supabase (comptes et données, Francfort). Hostinger (le site). Apple, Google ou Mozilla (acheminement des notifications). Dexcom, Abbott ou Medtronic, seulement si vous reliez un capteur ou une pompe. Open Food Facts ou openFDA, seulement si vous scannez un code-barres : ils reçoivent le code, et comme tout site votre adresse IP, jamais votre compte. Le code d’un médicament français ne leur est pas envoyé.',
           "Google ou Facebook (Meta), seulement si vous vous connectez avec : ils confirment à remeed votre e-mail et votre nom, et apprennent que vous utilisez remeed, rien de ce que vous y notez. Une clé d'accès (Face ID, clé de sécurité) reste sur votre appareil : remeed n'en garde que la partie publique.",
           "Stripe (paiement de remeed design ; dans une boutique d'applications, c'est Apple ou Google) : Stripe reçoit votre e-mail et votre carte, et un identifiant de compte sans nom. remeed garde la date, le montant et le numéro du paiement, sans nom, e-mail ni carte.",
         ],

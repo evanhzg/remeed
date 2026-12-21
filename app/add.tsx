@@ -60,7 +60,7 @@ export default function Add() {
   const add = useStore((s) => s.add);
   const diabetes = useHasDiabetes();
   // From a scan: the product's name, and its code to remember.
-  const scanned = useLocalSearchParams<{ name?: string; code?: string }>();
+  const scanned = useLocalSearchParams<{ name?: string; code?: string; expires?: string }>();
   const [type, setType] = useState<ItemType | null>(null);
   const [f, setF] = useState<Record<string, string>>({});
   const [times, setTimes] = useState<string[]>(['08:00']);
@@ -85,7 +85,7 @@ export default function Add() {
     const name = nameOf() || tName(tpl.name) || t.custom;
     const qty = Math.max(0, parseInt(f.qty ?? '', 10) || 0);
     const now = Date.now();
-    const extra: Partial<Item> = { type, name, ...(scanned.code ? { codes: [scanned.code] } : {}) };
+    const extra: Partial<Item> = { type, name, ...(scanned.code ? { codes: [scanned.code] } : {}), ...(Number(scanned.expires) > 0 ? { expiresAt: Number(scanned.expires) } : {}) };
     if (type === 'sensor' || type === 'pumpSite') {
       extra.changeEveryDays = num(f.changeEveryDays) ?? tpl.changeEveryDays;
       extra.lastChangedAt = now;

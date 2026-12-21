@@ -198,6 +198,11 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd }: {
   const inner = <View style={[column, { gap: space.lg }]}>{all.filter((x) => x !== header && x !== saveBar)}</View>;
 
   useEffect(keepFieldInView, []);
+  // A chat at its end stays there when the field below grows (icons, a photo, a bubble) or the keyboard opens:
+  // the room left for them changes, and the newest message must not end up under them.
+  useEffect(() => {
+    if (stickToEnd && atEnd.current) scroller.current?.scrollToEnd({ animated: false });
+  }, [stickToEnd, footerH, keyboard]);
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Backdrop />

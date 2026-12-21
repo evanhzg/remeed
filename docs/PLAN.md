@@ -1,11 +1,8 @@
 # remeed — build plan
 
-> **Where it stands (2026-12-17).** Shipped, as a PWA: stock, diabetes log, CareLink (780G), reminders linked to the stock, lists and the pharmacy, goals, sharing and chat, web push, the Scriptable widget, the welcome tour, workouts, Dexcom and FreeStyle Libre. **v1.0.0 released**, at https://remeed.fr.
-> **Reminders you can't miss:** a reminder with a set time can ring again after 15 min, 30 min and 1 h, be put off (10 min, 30 min, 1 h) or skipped, and tell chosen relatives after 1 h 30 without an answer. Quiet hours hold what can wait. Rules in `lib/insist.ts` and `lib/quiet.ts`.
+> **Where it stands (21 December 2026).** Live as a PWA at https://remeed.fr (Android: the TWA `fr.remeed.app`, APK on the `android` pre-release): stock, diabetes log, CareLink (780G), Dexcom and FreeStyle Libre, reminders that insist, the calendar, lists and the pharmacy, goals, workouts, sharing and chat, web push, the Scriptable widget, the welcome tour. Section 5g is the roadmap being worked through now.
 >
-> **Calendar:** Plan → Calendrier shows reminders, appointments, stock changes and run-outs, and dated goal steps by month, week or as an upcoming list (`lib/calendar.ts`). Not yet: drag to reschedule on a computer.
->
-> **Next, in order:** Google sync and Proton links · barcode scan, photos in chats, care suggestions for other conditions.
+> **Next, in order:** the rest of 5g step 2 (patterns, numbers explained, data sources, sick-day and travel modes, costs and refunds), then caregiver alerts in the circle and remeed Wrapped.
 > The sections below are the original plan; the stack changed on the way (one Expo app, records synced through a single Supabase table).
 
 > *re* + *remed(y)* + *meed* (the old word for a reward you earned). It's a daily app built around widgets and alerts for stock, care, plans and family.
@@ -172,6 +169,19 @@ See `docs/SECURITY.md`.
 1. **Conditions (shipped):** `lib/care.ts` lists the conditions and what each one suggests measuring; `useHasDiabetes()` decides whether the diabetes side shows. Check-ins and questionnaires are the private store `track`; the choices and the support plan are the optional record `settings/care`. To add a condition: one line in `CONDITIONS`, its name in `careText.ts`, and if useful a follow-up in `PRESETS` (`only`).
 2. **Widget and Today (shipped):** Réglages → Widget picks what the widget shows, the order of its lists, its colours and a discreet mode (`lib/widgetPrefs.ts`, record `settings/widget`). The server reads the choice, so the script is copied once more and then never for a change; hidden data is not sent to the phone. A widget's own "Parameter" gives it one subject. Réglages → Page Aujourd'hui hides blocks (`lib/todayLayout.ts`, record `settings/today`); the recheck after a low and the support card always show.
 3. **"remeed design" (built, not on sale):** €4.99 for one year, without automatic renewal: looks, a Today page laid out freely, a circle of several people. One switch opens the sale; what must be settled first (who sells, health-data hosting, terms, Stripe) is in `docs/REMEED-DESIGN.md`.
+
+## 5g. Roadmap from 18 December 2026
+
+What makes people come back, feel more in control and trust what they read. Each step ships behind a preview on dev.remeed.fr first. Never a dose: remeed describes, it doesn't prescribe.
+
+1. **Daily and weekly loop (shipped, 18 Dec):** evening wrap-up and weekly review, a kind rhythm instead of streaks, pushes for both; what remeed learns (usual meals, times); meeds; quick logging from the chat field and phone shortcuts; "Fait" and "Plus tard" on notifications.
+2. **Clean, detailed care information:**
+   - shipped: prescriptions (pick-ups left, next date, one pharmacy trip for several; 19 Dec), the glucose report for the doctor (time in ranges, 24-hour curve, PDF; 19 Dec), preparing a visit (questions, what changed, notes afterwards; 19 Dec), the emergency card (large print, QR code, lock screen picture), a reminder to book the doctor before the last pick-up, and the scanner (French medicines from the official list served by remeed, pack sizes, insulin kind, expiry dates, Open Food Facts and openFDA; 21 Dec);
+   - next: a photo of the prescription; patterns, descriptive only, with their confidence and number of days (sleep and glucose, mood and time in range, migraine and sleep or meals); every number explained (tap: meaning and source, HAS, FFD); where data comes from and when it last synced; sick-day and travel modes (packing list from stock and trip length, time-zone reminders, extra checks while ill); costs and refunds (Sécu, mutuelle).
+3. **Native apps (later):** EAS builds for Apple Health, Health Connect, widgets and Live Activities; Spanish, German, Italian; FHIR and CSV export and import.
+4. **The circle:** caregiver mode (told when a dose isn't marked within X minutes), who saw what, a shared household stock, a better first minute after an invitation.
+5. **remeed design (premium looks):** remeed Wrapped and monthly cards, a free Today canvas, widget skins, seasonal looks, a tint that follows the range, goal covers, celebrations, designed reports, a custom accent colour.
+0. **Before charging strangers:** health-data hosting (HDS), staying clear of the medical-device line, our own SMTP, private measurement, error reporting, the Play Store listing. See `docs/REMEED-DESIGN.md`.
 
 ## 6. Risks and limits to know now
 - **iOS for free:** native widgets mean re-signing every 7 days. The Scriptable + PWA route is the zero-cost path.

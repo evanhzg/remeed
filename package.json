@@ -52,7 +52,8 @@
     "typecheck": "tsc --noEmit",
     "build:web": "expo export --platform web && node scripts/stamp-sw.js",
     "preview": "sh scripts/preview.sh",
-    "dev:db": "node scripts/dev-db.mjs"
+    "dev:db": "node scripts/dev-db.mjs",
+    "medicines": "node scripts/medicines.js"
   },
   "private": true
 }

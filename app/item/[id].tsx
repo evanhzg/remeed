@@ -6,11 +6,12 @@ import { Prop3D } from '@/components/Prop3D';
 import { DiscussionButton } from '@/components/CircleDiscussion';
 import { defaultIcon } from '@/lib/icons';
 import { tic } from '@/lib/iconsText';
+import { longDay } from '@/lib/careFormat';
 import { tscan } from '@/lib/scanText';
 import { cardInfo } from '@/components/ItemCard';
 import { buildDetails, formChangedAt, initDetailsForm, TypeEditor, TypeSummary } from '@/components/ItemDetails';
 import { IconField } from '@/components/ItemIcon';
-import { Button, Card, Eyebrow, Field, Mono, Muted, Pill, Ring, Row, Screen, SaveBar, Stepper, Title, useDirty, useLeaveGuard, usePalette, PageHeader } from '@/components/ui';
+import { Body, Button, Card, Eyebrow, Field, Mono, Muted, PageHeader, Pill, Ring, Row, SaveBar, Screen, Stepper, Title, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { intakeUses, moveSource, staleIntakeDays, todaysIntakes } from '@/lib/consume';
@@ -307,6 +308,12 @@ export default function ItemScreen() {
           </Row>
           {suggested && !form.boxSize ? <Button compact variant="soft" label={tpk.suggest(suggested)} onPress={() => set('boxSize')(String(suggested))} /> : null}
         </View>
+        {item.expiresAt ? (
+          <Row style={{ justifyContent: 'space-between', gap: space.sm }} testID="item-expiry">
+            <Body style={{ flex: 1 }}>{tscan.expiry(longDay(item.expiresAt))}</Body>
+            <Button compact variant="soft" icon="close" accessibilityLabel={tscan.noExpiry} onPress={() => useStore.getState().update(item.id, { expiresAt: undefined })} />
+          </Row>
+        ) : null}
         {item.codes?.length ? (
           <View style={{ gap: space.xs }} testID="item-codes">
             <Eyebrow>{tscan.codes}</Eyebrow>

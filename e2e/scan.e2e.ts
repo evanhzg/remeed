@@ -67,3 +67,54 @@ test('a list: scanned things go on it, and a name given once is remembered', asy
   await typeCode(page, '40084015');
   await expect(field(page, 'Nom')).toHaveValue('Lessive maison');
 });
+
+test('a medicine box: name, pack size and expiry are filled in, one tap adds it, and its code stays here', async ({ page }) => {
+  const out: string[] = [];
+  page.on('request', (r) => {
+    if (!r.url().startsWith('http://localhost') && r.url().includes('3400935955838')) out.push(r.url());
+  });
+  await page.goto('stock');
+  await button(page, 'Scanner').tap();
+  const sheet = page.getByTestId('scan-sheet');
+  await typeCode(page, '3400935955838');
+  await expect(field(page, 'Nom')).toHaveValue('Doliprane 1000 mg');
+  await expect(field(page, 'Quantité (comprimés)')).toHaveValue('8');
+  await expect(sheet).toContainText('liste officielle des médicaments');
+  await button(page, 'Ajouter au stock').tap();
+  await expect(page.getByText('Doliprane 1000 mg : ajouté au stock')).toBeVisible();
+  // The same box again: found, and a whole box goes in.
+  await typeCode(page, '3400935955838');
+  await expect(sheet).toContainText('En stock : 8 comprimés');
+  await button(page, '+ 8 comprimés').tap();
+  await typeCode(page, '3400935955838');
+  await expect(sheet).toContainText('En stock : 16 comprimés');
+  expect(out).toEqual([]);
+  const item = await page.evaluate(() => JSON.parse(localStorage.getItem('remeed-v1')!).state.items.at(-1));
+  expect(item).toMatchObject({ type: 'medication', unit: 'comprimés', qty: 16, box: { size: 8 }, codes: ['3400935955838'] });
+  expect(item.usagePerDay).toBeUndefined();
+});
+
+test('an insulin box knows its kind and what a pen holds; another product is added with its brand', async ({ page }) => {
+  await page.goto('stock');
+  await button(page, 'Scanner').tap();
+  await typeCode(page, '3400937722988');
+  await expect(field(page, 'Quantité (stylos)')).toHaveValue('5');
+  await button(page, 'Ajouter au stock').tap();
+  await typeCode(page, '3017620422003');
+  await expect(field(page, 'Quantité')).toHaveValue('1');
+  await button(page, 'Ajouter au stock').tap();
+  await expect(page.getByText('Pâte à tartiner Nutella : ajouté au stock')).toBeVisible();
+  const items = await page.evaluate(() => JSON.parse(localStorage.getItem('remeed-v1')!).state.items.slice(-2));
+  expect(items[0]).toMatchObject({ type: 'insulin', qty: 5, details: { kind: 'basal', format: 'pen', unitsPerContainer: 300 } });
+  expect(items[1]).toMatchObject({ type: 'other', qty: 1, brand: 'Nutella' });
+  await page.goto(`item/${items[0].id}`);
+  await expect(page.getByRole('heading', { name: /Lantus Solostar/ }).first()).toBeVisible();
+});
+
+test("an item shows its expiry date, which can be removed", async ({ page }) => {
+  await page.addInitScript((v) => localStorage.getItem('seeded') ?? (localStorage.setItem('remeed-v1', v), localStorage.setItem('seeded', '1')), JSON.stringify({ state: { items: [item('x', 'Doliprane', 8, { type: 'medication', details: {}, expiresAt: Date.UTC(2029, 4, 31, 12) /* midday: the same day in the test runner's time zone and the page's */ })], moves: [] }, version: 2 }));
+  await page.goto('item/x');
+  await expect(page.getByTestId('item-expiry')).toContainText('Expire le 31 mai 2029');
+  await button(page, "Retirer la date d'expiration").tap();
+  await expect(page.getByTestId('item-expiry')).toHaveCount(0);
+});

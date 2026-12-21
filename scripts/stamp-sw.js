@@ -94,8 +94,8 @@ const policy = [
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "media-src 'self' data: blob:",
-  // Open Food Facts names a scanned product: only its code is sent.
-  `connect-src 'self' https://${api} wss://${api} https://world.openfoodfacts.org`,
+  // They name a scanned product: only its code is sent. French medicines are looked up here, never there.
+  `connect-src 'self' https://${api} wss://${api} ${['food', 'beauty', 'products', 'petfood'].map((k) => `https://world.open${k}facts.org`).join(' ')} https://api.fda.gov`,
   "worker-src 'self' blob:",
   "object-src 'none'",
   "frame-src 'none'",
@@ -127,6 +127,8 @@ const precache = files
   .filter((f) => !path.basename(f).startsWith('scene3d-'))
   // The barcode reader (1 MB): loaded, then cached, the first time something is scanned.
   .filter((f) => f !== 'zxing_reader.wasm')
+  // The list of French medicines: one small part is loaded, then cached, when a box is scanned.
+  .filter((f) => !f.startsWith('medicines/'))
   .filter((f) => !f.endsWith('.ttf') || fonts.has(path.basename(f).split('.')[0]))
   .sort();
 
