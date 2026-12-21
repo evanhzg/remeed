@@ -66,3 +66,18 @@ test('edit, and delete after a second tap', async ({ page }) => {
   await button(page, 'Supprimer cette ordonnance ?').tap();
   await expect(page.getByText('Aucune ordonnance')).toBeVisible();
 });
+
+test('the last pick-up offers a reminder to book the doctor, which does not name the prescription', async ({ page }) => {
+  await page.addInitScript((v) => localStorage.getItem('remeed-prescriptions') ?? localStorage.setItem('remeed-prescriptions', v), seed([rx('Asthme', { id: 'rx-1', fills: 2, done: 1, last: '2027-01-05' }), rx('Peau', { from: '2027-03-20' })]));
+  await page.goto('prescriptions');
+  const ask = button(page, 'Me rappeler de prendre rendez-vous');
+  await expect(ask).toHaveCount(1);
+  await ask.tap();
+  await expect(page.getByTestId('rx-card').filter({ hasText: 'Asthme' })).toContainText('Rappel pour prendre rendez-vous : mardi 9 février');
+  await expect(ask).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId('rx-card').filter({ hasText: 'Asthme' })).toContainText('mardi 9 février');
+  const reminders = await page.evaluate(() => localStorage.getItem('remeed-reminders'));
+  expect(reminders).toContain('ordonnance à renouveler');
+  expect(reminders).not.toContain('Asthme');
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanRx, nextFill, pickUp, planTrip, type Rx, tripToday } from './prescriptions';
+import { bookDay, cleanRx, nextFill, pickUp, planTrip, type Rx, tripToday } from './prescriptions';
 import type { Item } from './predict';
 
 const rx = (id: string, o: Partial<Rx> = {}): Rx => ({ id, name: id, from: '2027-01-10', fills: 6, done: 0, every: 28, items: [], ...o });
@@ -22,6 +22,16 @@ describe('pick-ups', () => {
     expect(nextFill(a)).toBeNull();
     expect(pickUp(a, '2027-03-07')).toBe(a);
   });
+});
+
+describe('booking the next appointment', () => {
+  const now = at('2027-01-05');
+  it('not while several pick-ups are left', () => expect(bookDay(rx('a', { fills: 3, done: 1, last: '2027-01-01' }), now)).toBeNull());
+  it('three weeks before the last one is used up', () => {
+    expect(bookDay(rx('a', { fills: 2, done: 1, last: '2027-01-01' }), now)).toBe('2027-02-05'); // opens 29 Jan, lasts until 26 Feb
+    expect(bookDay(rx('a', { fills: 2, done: 2, last: '2027-01-01', every: 90 }), now)).toBe('2027-03-11');
+  });
+  it('tomorrow when it is already time', () => expect(bookDay(rx('a', { fills: 1, done: 1, last: '2026-11-01' }), now)).toBe('2027-01-06'));
 });
 
 describe('one trip', () => {
