@@ -1,5 +1,21 @@
 import { button, expect, field, tab, test } from './fixtures';
 
+
+/**
+ * A pill of the quick-add fan, once it has sprung into place: each one waits its turn
+ * invisible, below its place, and a tap aimed there lands on what is behind.
+ */
+async function pick(page: import('@playwright/test').Page, name: string) {
+  const pill = page.getByTestId('quick-add').getByRole('button', { name, exact: true });
+  await expect(async () => {
+    const a = await pill.boundingBox();
+    await page.waitForTimeout(120);
+    const b = await pill.boundingBox();
+    expect(a && b && a.y === b.y && a.x === b.x).toBe(true);
+  }).toPass();
+  await pill.tap();
+}
+
 test('the tab bar marks the open tab and Plan replaces Rappels', async ({ page }) => {
   await page.goto('./');
   await expect(tab(page, "Aujourd'hui")).toHaveAttribute('aria-selected', 'true');
@@ -33,7 +49,7 @@ test('quick add opens a sheet whose actions land on the right form', async ({ pa
 
   // A meal focuses the carbs.
   await button(page, 'Ajout rapide').tap();
-  await sheet.getByRole('button', { name: 'Repas · glucides', exact: true }).tap();
+  await pick(page, 'Repas · glucides');
   await expect(page).toHaveURL(/\/log\?focus=carbs$/);
   await expect(field(page, 'Glucides (g)')).toBeFocused();
   // The sheet has its own "Fermer" until it is gone.
@@ -44,7 +60,7 @@ test('quick add opens a sheet whose actions land on the right form', async ({ pa
 
   // An appointment opens the appointment form.
   await button(page, 'Ajout rapide').tap();
-  await sheet.getByRole('button', { name: 'Rendez-vous', exact: true }).tap();
+  await pick(page, 'Rendez-vous');
   await expect(page.getByRole('heading', { name: 'Ajouter un rendez-vous' })).toBeVisible();
 });
 
