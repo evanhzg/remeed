@@ -6,12 +6,12 @@ export type Section = (typeof SECTIONS)[number];
 export const isSection = (s: string | undefined): s is Section => (SECTIONS as readonly string[]).includes(s ?? '');
 
 /** The rows that open a screen of their own, outside Réglages. */
-export const ELSEWHERE = { diabetes: '/diabetes-settings', meals: '/meals' } as const;
+export const ELSEWHERE = { diabetes: '/diabetes-settings', meals: '/meals', emergency: '/emergency' } as const;
 export type RowKey = Section | keyof typeof ELSEWHERE;
 
 /** The account comes before the groups, on its own. */
 export const MENU: { key: 'health' | 'app' | 'people'; rows: RowKey[] }[] = [
-  { key: 'health', rows: ['care', 'diabetes', 'sensor', 'meals'] },
+  { key: 'health', rows: ['care', 'diabetes', 'sensor', 'meals', 'emergency'] },
   { key: 'app', rows: ['look', 'today', 'nav', 'push', 'widget', 'shortcuts', 'install'] },
   { key: 'people', rows: ['circle', 'data'] },
 ];
