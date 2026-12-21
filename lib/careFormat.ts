@@ -45,7 +45,7 @@ export function averageOf(id: string, checks: Check[], n: number, now: number, c
   return { text: formatNumber(id, s.avg, custom), change, days: s.days, range: tca.minmax(num(round(s.min)), num(round(s.max))) };
 }
 
-const shortDay = (at: string | number) => new Date(at).toLocaleDateString(dateLocale, { day: 'numeric', month: 'long', year: 'numeric' });
+export const longDay = (at: string | number) => new Date(at).toLocaleDateString(dateLocale, { day: 'numeric', month: 'long', year: 'numeric' });
 /** "mar. 12 janv." */
 export const dayLabel = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short' });
 
@@ -56,7 +56,7 @@ export function report({ care, tracks, days, now, treatments, glucose, notes }: 
   const checks = tracks.filter((t): t is Check => t.kind === 'check');
   const range = lastDays(days, now);
   const from = new Date(`${range[0]}T00:00:00`).getTime();
-  const out: string[] = [tca.report, tca.from(shortDay(from), shortDay(now)), ''];
+  const out: string[] = [tca.report, tca.from(longDay(from), longDay(now)), ''];
   const block = (title: string, lines: string[]) => {
     if (lines.length) out.push(title, ...lines.map((l) => `• ${l}`), '');
   };
@@ -74,11 +74,11 @@ export function report({ care, tracks, days, now, treatments, glucose, notes }: 
     (['phq9', 'gad7'] as const).flatMap((kind) =>
       resultsOf(tracks, kind)
         .filter((r) => Date.parse(r.at) >= from)
-        .map((r) => `${shortDay(r.at)}${isFr ? ' :' : ':'} ${tca.testName[kind]} ${score(r.answers)} / ${maxScore(kind)}, ${tca.bands[kind][band(kind, score(r.answers))].toLowerCase()}`),
+        .map((r) => `${longDay(r.at)}${isFr ? ' :' : ':'} ${tca.testName[kind]} ${score(r.answers)} / ${maxScore(kind)}, ${tca.bands[kind][band(kind, score(r.answers))].toLowerCase()}`),
     ),
   );
   block(tca.treatments, treatments);
-  if (notes) block(tca.history, checks.filter((x) => x.note && Date.parse(x.at) >= from).map((x) => `${shortDay(x.at)}${isFr ? ' :' : ':'} ${x.note}`));
+  if (notes) block(tca.history, checks.filter((x) => x.note && Date.parse(x.at) >= from).map((x) => `${longDay(x.at)}${isFr ? ' :' : ':'} ${x.note}`));
   out.push(tca.reportFoot);
   return out.join('\n');
 }

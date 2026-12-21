@@ -1,3 +1,4 @@
+import type { PackUnit } from './barcodes';
 import { isFr } from './i18n';
 
 const en = {
@@ -13,7 +14,21 @@ const en = {
   looking: 'Looking for it…',
   unknown: 'Not known yet: give it a name.',
   name: 'Name',
-  fromOff: 'Name from Open Food Facts, only the code is sent.',
+  from: {
+    open: 'Name from Open Food Facts, only the code is sent.',
+    fda: 'Name from openFDA, only the code is sent.',
+    medicines: 'Name from the official French list of medicines, kept by remeed: the code is sent to nobody else.',
+  },
+  qty: 'Quantity',
+  boxes: 'boxes',
+  units: {
+    tablet: 'tablets', capsule: 'capsules', suppository: 'suppositories', lozenge: 'lozenges', gum: 'gums', ovule: 'pessaries', lyophilisate: 'lyophilisates', film: 'films', pen: 'pens', cartridge: 'cartridges',
+    syringe: 'syringes', ampoule: 'ampoules', vial: 'vials', sachet: 'sachets', dose: 'doses', patch: 'patches', tube: 'tubes',
+  } as Record<PackUnit, string>,
+  expires: (d: string): string => `Expires on ${d}, read on the box`,
+  expiry: (d: string): string => `Expires on ${d}`,
+  noExpiry: 'Remove the expiry date',
+  addNow: 'Add to stock',
   inStock: (qty: number, unit: string): string => `In stock: ${qty} ${unit}`,
   restock: (label: string): string => `+ ${label}`,
   restocked: (name: string): string => `${name}: added to stock`,
@@ -21,7 +36,7 @@ const en = {
   toList: 'Add to groceries',
   toThisList: 'Add to the list',
   added: (name: string): string => `${name}: on the list`,
-  newItem: 'New in stock',
+  newItem: 'Fill in more',
   link: 'This is…',
   linkHint: 'Link this code to an item of your stock: next time, a scan finds it.',
   linked: (name: string): string => `Code linked to ${name}`,
@@ -43,7 +58,21 @@ const fr: typeof en = {
   looking: 'Recherche…',
   unknown: 'Pas encore connu : donnez-lui un nom.',
   name: 'Nom',
-  fromOff: 'Nom trouvé sur Open Food Facts, seul le code est envoyé.',
+  from: {
+    open: 'Nom trouvé sur Open Food Facts, seul le code est envoyé.',
+    fda: 'Nom trouvé sur openFDA, seul le code est envoyé.',
+    medicines: "Nom tiré de la liste officielle des médicaments, gardée par remeed : le code n'est envoyé à personne d'autre.",
+  },
+  qty: 'Quantité',
+  boxes: 'boîtes',
+  units: {
+    tablet: 'comprimés', capsule: 'gélules', suppository: 'suppositoires', lozenge: 'pastilles', gum: 'gommes', ovule: 'ovules', lyophilisate: 'lyophilisats', film: 'films', pen: 'stylos', cartridge: 'cartouches',
+    syringe: 'seringues', ampoule: 'ampoules', vial: 'flacons', sachet: 'sachets', dose: 'doses', patch: 'patchs', tube: 'tubes',
+  },
+  expires: (d) => `Expire le ${d}, lu sur la boîte`,
+  expiry: (d) => `Expire le ${d}`,
+  noExpiry: "Retirer la date d'expiration",
+  addNow: 'Ajouter au stock',
   inStock: (qty, unit) => `En stock : ${qty} ${unit}`,
   restock: (label) => `+ ${label}`,
   restocked: (name) => `${name} : ajouté au stock`,
@@ -51,7 +80,7 @@ const fr: typeof en = {
   toList: 'Ajouter aux courses',
   toThisList: 'Ajouter à la liste',
   added: (name) => `${name} : sur la liste`,
-  newItem: 'Nouveau dans le stock',
+  newItem: 'Remplir la fiche',
   link: "C'est…",
   linkHint: "Liez ce code à un article de votre stock : la prochaine fois, un scan le retrouve.",
   linked: (name) => `Code lié à ${name}`,

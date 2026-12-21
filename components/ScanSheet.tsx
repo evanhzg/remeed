@@ -6,12 +6,16 @@ import { Chip } from '@/components/diabetes';
 import { Sheet } from '@/components/GoalsBits';
 import { Body, Button, Card, Field, Muted, Row, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
-import { fetchProduct, itemByCode, normalizeCode, withCode } from '@/lib/barcodes';
+import { expiryAfter, expiryOf, fetchProduct, isFrenchMedicine, itemByCode, normalizeCode, type Product, withCode } from '@/lib/barcodes';
+import { longDay } from '@/lib/careFormat';
 import { useCodes } from '@/lib/codesStore';
 import { isFr, tName, tpk } from '@/lib/i18n';
+import { defaultIcon } from '@/lib/icons';
+import { type InsulinFormat, sameUnit } from '@/lib/itemTypes';
 import { useLists } from '@/lib/listsStore';
 import { tscan } from '@/lib/scanText';
-import { useStore } from '@/lib/store';
+import type { Item } from '@/lib/predict';
+import { TEMPLATES, useStore } from '@/lib/store';
 import { useToast } from '@/lib/toast';
 
 const TYPES = ['ean13', 'ean8', 'upc_a', 'upc_e', 'datamatrix', 'code128'] as const;
@@ -34,20 +38,22 @@ function prepareDecoder(): Promise<void> {
 /** Where the scan was started: the stock, or one list. */
 export type ScanFor = { kind: 'stock' } | { kind: 'list'; listId: string };
 
+type Scan = { code: string; expiresAt?: number };
+
 /** Scan (or type) a code, then: restock, open, link or add the item (stock), or put it on the list. */
 export function ScanSheet({ open, onClose, target }: { open: boolean; onClose: () => void; target: ScanFor }) {
-  const [code, setCode] = useState<string | null>(null);
+  const [scan, setScan] = useState<Scan | null>(null);
   useEffect(() => {
-    if (!open) setCode(null);
+    if (!open) setScan(null);
   }, [open]);
   return (
     <Sheet open={open} title={tscan.scanCode} onClose={onClose} testID="scan-sheet">
-      {open && (code ? <Result code={code} target={target} onAgain={() => setCode(null)} onClose={onClose} /> : <Scanner onCode={setCode} />)}
+      {open && (scan ? <Result {...scan} target={target} onAgain={() => setScan(null)} onClose={onClose} /> : <Scanner onCode={setScan} />)}
     </Sheet>
   );
 }
 
-function Scanner({ onCode }: { onCode: (code: string) => void }) {
+function Scanner({ onCode }: { onCode: (scan: Scan) => void }) {
   const c = usePalette();
   const [perm, ask] = useCameraPermissions();
   const [ready, setReady] = useState(false);
@@ -64,7 +70,7 @@ function Scanner({ onCode }: { onCode: (code: string) => void }) {
     const code = normalizeCode(data);
     if (!code) return;
     done.current = true;
-    onCode(code);
+    onCode({ code, expiresAt: expiryOf(data) });
   };
   const granted = !!perm?.granted;
   return (
@@ -90,28 +96,50 @@ function Scanner({ onCode }: { onCode: (code: string) => void }) {
   );
 }
 
-function Result({ code, target, onAgain, onClose }: { code: string; target: ScanFor; onAgain: () => void; onClose: () => void }) {
+/** What goes in the stock for a box just scanned: its kind, unit and pack size when they are known. */
+function itemFor(product: Product | null, name: string, code: string, expiresAt?: number): { key: string; extra: Partial<Item> } {
+  const extra: Partial<Item> = { codes: [code], ...(expiresAt ? { expiresAt } : {}) };
+  const pack = product?.pack;
+  if (pack) Object.assign(extra, { unit: tscan.units[pack.unit], ...(pack.n > 1 ? { box: { size: pack.n } } : {}) });
+  if (product?.insulin && pack) {
+    const { kind, units } = product.insulin;
+    // usagePerDay comes from the logged doses.
+    return { key: 'pen', extra: { ...extra, type: 'insulin', usagePerDay: undefined, details: { brand: name, kind, format: pack.unit as InsulinFormat, unitsPerContainer: units } } };
+  }
+  // No dose yet: nothing to predict from until the person gives one on the item's page.
+  if (product && product.from !== 'open') return { key: 'pill', extra: { ...extra, type: 'medication', usagePerDay: undefined, minQty: pack && pack.n >= 14 ? 7 : 1, details: {}, ...(pack ? {} : { unit: tscan.boxes }) } };
+  const drawn = defaultIcon(name);
+  return { key: 'custom', extra: { ...extra, type: 'other', ...(drawn ? { icon: drawn } : {}), ...(product?.brand ? { brand: product.brand } : {}), ...(product?.quantity ? { variant: product.quantity } : {}) } };
+}
+
+function Result({ code, expiresAt, target, onAgain, onClose }: Scan & { target: ScanFor; onAgain: () => void; onClose: () => void }) {
   const items = useStore((s) => s.items);
   const item = itemByCode(items, code);
   const known = useCodes((s) => s.names[code]);
   const [name, setName] = useState(item ? tName(item.name) : (known ?? ''));
-  const [looking, setLooking] = useState(!item && !known);
-  const [fromOff, setFromOff] = useState(false);
+  // A name given by hand wins, but a medicine's pack size is still worth reading.
+  const look = !item && (!known || isFrenchMedicine(code));
+  const [looking, setLooking] = useState(look);
+  const [product, setProduct] = useState<Product | null>(null);
+  const [qty, setQty] = useState('1');
   useEffect(() => {
-    if (item || known) return;
+    if (!look) return;
     let live = true;
     void fetchProduct(code, isFr).then((p) => {
       if (!live) return;
       setLooking(false);
       if (p) {
         setName((n) => n || p.name);
-        setFromOff(true);
+        setProduct(p);
+        if (p.pack) setQty(String(p.pack.n));
       }
     });
     return () => {
       live = false;
     };
-  }, [code, item, known]);
+    // Once per code: linking or adding it must not look it up again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code]);
 
   const toast = (text: string, onUndo: () => void) => useToast.getState().show({ text, action: tpk.undo, onUndo });
   const addTo = (listId: string) => {
@@ -120,6 +148,17 @@ function Result({ code, target, onAgain, onClose }: { code: string; target: Scan
     if (!item) useCodes.getState().remember(code, text);
     const id = useLists.getState().add(listId, text, item ? { itemId: item.id } : undefined);
     toast(tscan.added(text), () => id && useLists.getState().removeEntry(id));
+  };
+
+  const count = parseInt(qty, 10) || 0;
+  const unit = product?.pack ? tscan.units[product.pack.unit] : product && product.from !== 'open' ? tscan.boxes : undefined;
+  const addNow = () => {
+    const text = name.trim();
+    if (!text || !count) return;
+    const { key, extra } = itemFor(product, text, code, expiresAt);
+    const id = useStore.getState().add(TEMPLATES.find((x) => x.key === key)!, text, count, extra);
+    toast(tscan.restocked(text), () => useStore.getState().remove(id));
+    onAgain();
   };
 
   return (
@@ -134,12 +173,14 @@ function Result({ code, target, onAgain, onClose }: { code: string; target: Scan
         <Muted>{tscan.looking}</Muted>
       ) : (
         <View style={{ gap: space.xs }}>
-          <Muted style={{ fontSize: 13 }}>{fromOff ? tscan.fromOff : tscan.unknown}</Muted>
+          <Muted style={{ fontSize: 13 }}>{product ? tscan.from[product.from] : tscan.unknown}</Muted>
           <Row>
             <Field label={tscan.name} value={name} onChangeText={setName} autoFocus={!name} />
           </Row>
+          {target.kind === 'stock' && <Field label={unit ? `${tscan.qty} (${unit})` : tscan.qty} value={qty} onChangeText={(v) => setQty(v.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" inputMode="numeric" style={{ maxWidth: 220 }} />}
         </View>
       )}
+      {expiresAt && target.kind === 'stock' ? <Muted style={{ fontSize: 13 }}>{tscan.expires(longDay(expiresAt))}</Muted> : null}
 
       {target.kind === 'list' ? (
         <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
@@ -162,7 +203,12 @@ function Result({ code, target, onAgain, onClose }: { code: string; target: Scan
             onPress={() => {
               const n = item.box?.size ?? 1;
               const moves = useStore.getState().restock([{ itemId: item.id, delta: n, ...(item.box ? { boxes: 1 } : {}) }]);
-              toast(tscan.restocked(tName(item.name)), () => useStore.getState().undoMoves(moves));
+              const before = item.expiresAt;
+              if (expiresAt) useStore.getState().update(item.id, { expiresAt: expiryAfter(item, expiresAt, Date.now()) });
+              toast(tscan.restocked(tName(item.name)), () => {
+                useStore.getState().undoMoves(moves);
+                if (expiresAt) useStore.getState().update(item.id, { expiresAt: before });
+              });
               onAgain();
             }}
           />
@@ -173,8 +219,9 @@ function Result({ code, target, onAgain, onClose }: { code: string; target: Scan
         !looking && (
           <View style={{ gap: space.md }}>
             <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-              <Button icon="cube-outline" label={tscan.newItem} disabled={!name.trim()} onPress={() => (onClose(), router.push(`/add?name=${encodeURIComponent(name.trim())}&code=${code}` as Href))} />
+              <Button icon="cube-outline" label={tscan.addNow} disabled={!name.trim() || !count} onPress={addNow} />
               <Button variant="soft" icon="cart-outline" label={tscan.toList} disabled={!name.trim()} onPress={() => addTo(useLists.getState().listIdOf('groceries'))} />
+              <Button variant="ghost" icon="create-outline" label={tscan.newItem} disabled={!name.trim()} onPress={() => (onClose(), router.push(`/add?name=${encodeURIComponent(name.trim())}&code=${code}${expiresAt ? `&expires=${expiresAt}` : ''}` as Href))} />
             </Row>
             {items.length > 0 && (
               <View style={{ gap: space.xs }}>
@@ -189,9 +236,12 @@ function Result({ code, target, onAgain, onClose }: { code: string; target: Scan
                         key={i.id}
                         label={tName(i.name)}
                         onPress={() => {
-                          const before = i.codes;
-                          useStore.getState().update(i.id, { codes: withCode(i.codes, code) });
-                          toast(tscan.linked(tName(i.name)), () => useStore.getState().update(i.id, { codes: before }));
+                          const before = { codes: i.codes, box: i.box };
+                          const pack = product?.pack;
+                          // The pack size counts only when the item is counted in the same unit.
+                          const box = !i.box && pack && pack.n > 1 && sameUnit(tscan.units[pack.unit], i.unit) ? { size: pack.n } : i.box;
+                          useStore.getState().update(i.id, { codes: withCode(i.codes, code), box });
+                          toast(tscan.linked(tName(i.name)), () => useStore.getState().update(i.id, before));
                         }}
                       />
                     ))}
