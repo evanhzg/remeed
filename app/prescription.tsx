@@ -1,14 +1,17 @@
 import { type Href, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
+import { PhotoViewer } from '@/components/PhotoViewer';
 import { DateField } from '@/components/Reminders';
 import { Body, Button, Field, FieldLabel, goBack, Muted, PageHeader, Row, SaveBar, Screen, Stepper, useDirty, useLeaveGuard } from '@/components/ui';
-import { space } from '@/constants/theme';
+import { radius, space } from '@/constants/theme';
 import { tName } from '@/lib/i18n';
 import { dayOf, typeOf } from '@/lib/itemTypes';
 import { listKindFor } from '@/lib/lists';
+import { type Photo, photoUri, pickImage, shrinkPhoto } from '@/lib/photo';
 import { cleanRx, DEFAULT_EVERY, MAX_FILLS, type Rx } from '@/lib/prescriptions';
+import { deleteRxPhoto, getRxPhoto, putRxPhoto } from '@/lib/rxPhotos';
 import { useRx } from '@/lib/rxStore';
 import { trx } from '@/lib/rxText';
 import { useStore } from '@/lib/store';
@@ -40,19 +43,43 @@ function Form({ rx }: { rx?: Rx }) {
   }));
   const [f, setF] = useState(start);
   const [confirm, setConfirm] = useState(false);
+  // The photo as saved here (undefined while it is read), and as it will be: null removes it.
+  const [savedPhoto, setSavedPhoto] = useState<Photo | null | undefined>(rx ? undefined : null);
+  const [photo, setPhoto] = useState<Photo | null | undefined>(rx ? undefined : null);
+  const [photoError, setPhotoError] = useState('');
+  const [viewing, setViewing] = useState(false);
+  useEffect(() => {
+    if (!rx) return;
+    void getRxPhoto(rx.id).then((p) => {
+      setSavedPhoto(p);
+      setPhoto((cur) => (cur === undefined ? p : cur));
+    });
+  }, [rx]);
   const set = (patch: Partial<typeof f>) => setF((old) => ({ ...old, ...patch }));
-  const dirty = useDirty(start, f);
+  const photoChanged = photo !== undefined && photo !== savedPhoto;
+  const dirty = useDirty(start, f) || photoChanged;
   const { leave, dialog } = useLeaveGuard(dirty);
 
   const every = Number(f.every);
   // The same checks as the synced record: what can't be read back is not saved.
   const next = cleanRx({ list: [{ id: rx?.id ?? 'new', name: f.name.trim(), by: f.by.trim(), from: f.from, fills: f.fills, done: f.done, last: f.done > 0 ? f.last : undefined, every, items: f.items }] })?.[0];
   const ok = !!next && !!next.name && Number.isInteger(every) && next.every === every && next.done === f.done;
-  const save = () => {
+  const save = async () => {
     if (!ok) return;
-    useRx.getState().save({ ...next, id: rx?.id });
+    const id = useRx.getState().save({ ...next, id: rx?.id });
+    if (photoChanged) await (photo ? putRxPhoto(id, photo) : deleteRxPhoto(id)).catch(() => setPhotoError(trx.photoFailed));
     close();
   };
+  const choose = () =>
+    void pickImage().then(async (file) => {
+      if (!file) return;
+      try {
+        setPhoto(await shrinkPhoto(file));
+        setPhotoError('');
+      } catch {
+        setPhotoError(trx.photoFailed);
+      }
+    });
   const fills = (n: number) => {
     const total = Math.min(MAX_FILLS, Math.max(1, n));
     set({ fills: total, done: Math.min(f.done, total) });
@@ -92,6 +119,20 @@ function Form({ rx }: { rx?: Rx }) {
             <Muted style={{ fontSize: 13 }}>{trx.coversHint}</Muted>
           </View>
         ) : null}
+        <View testID="rx-photo" style={{ gap: space.sm }}>
+          <FieldLabel>{trx.photo}</FieldLabel>
+          {photo ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={trx.photoOpen} onPress={() => setViewing(true)} style={{ alignSelf: 'flex-start' }}>
+              <Image testID="rx-photo-thumb" source={{ uri: photoUri(photo) }} style={{ width: 120, height: Math.round((120 * photo.height) / photo.width), maxHeight: 200, borderRadius: radius.md }} resizeMode="cover" />
+            </Pressable>
+          ) : null}
+          <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+            {photo !== undefined && <Button compact variant="soft" icon="camera-outline" label={photo ? trx.photoChange : trx.photoAdd} onPress={choose} />}
+            {photo ? <Button compact variant="ghost" icon="close" label={trx.photoRemove} onPress={() => setPhoto(null)} /> : null}
+          </Row>
+          {photoError ? <Muted style={{ fontSize: 13 }}>{photoError}</Muted> : null}
+          <Muted style={{ fontSize: 13 }}>{trx.photoHint}</Muted>
+        </View>
         {rx ? (
           <Button
             variant="danger"
@@ -100,12 +141,14 @@ function Form({ rx }: { rx?: Rx }) {
             onPress={() => {
               if (!confirm) return setConfirm(true);
               useRx.getState().remove(rx.id);
+              void deleteRxPhoto(rx.id);
               close();
             }}
           />
         ) : null}
-        <SaveBar onSave={save} disabled={!ok || !dirty} />
+        <SaveBar onSave={() => void save()} disabled={!ok || !dirty} />
       </Screen>
+      <PhotoViewer photo={viewing && photo ? photo : null} onClose={() => setViewing(false)} />
       {dialog}
     </>
   );

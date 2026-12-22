@@ -81,3 +81,45 @@ test('the last pick-up offers a reminder to book the doctor, which does not name
   expect(reminders).toContain('ordonnance à renouveler');
   expect(reminders).not.toContain('Asthme');
 });
+
+test('a photo of the prescription stays on this device and opens from its card', async ({ page }) => {
+  await page.addInitScript((v) => localStorage.getItem('remeed-prescriptions') ?? localStorage.setItem('remeed-prescriptions', v), seed([rx('Asthme', { id: 'rx-1' })]));
+  await page.goto('prescription?id=rx-1');
+  const sent: string[] = [];
+  page.on('request', (r) => r.method() !== 'GET' && sent.push(r.url()));
+  const jpeg = Buffer.from(
+    (await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 1600;
+      c.height = 2200;
+      const x = c.getContext('2d')!;
+      x.fillStyle = '#fff';
+      x.fillRect(0, 0, 1600, 2200);
+      x.fillStyle = '#123';
+      x.fillRect(100, 100, 900, 80);
+      return c.toDataURL('image/jpeg', 0.9);
+    })).split(',')[1],
+    'base64',
+  );
+  const chooser = page.waitForEvent('filechooser');
+  await button(page, 'Prendre ou ajouter une photo').tap();
+  await (await chooser).setFiles({ name: 'ordonnance.jpg', mimeType: 'image/jpeg', buffer: jpeg });
+  await expect(page.getByTestId('rx-photo-thumb')).toBeVisible();
+  await button(page, 'Enregistrer').tap();
+  await expect(page).toHaveURL(/\/prescriptions$/);
+  await button(page, "Voir l'ordonnance").tap();
+  await expect(page.getByTestId('photo-full')).toBeVisible();
+  await page.getByTestId('photo-full').click();
+  await expect(page.getByTestId('photo-full')).toHaveCount(0);
+  // Kept after a reload, never sent, never in the app's own storage.
+  await page.reload();
+  await expect(button(page, "Voir l'ordonnance")).toBeVisible();
+  expect(sent).toEqual([]);
+  expect(await page.evaluate(() => Object.values(localStorage).some((v) => v.includes('/9j/')))).toBe(false);
+  // Removed with the photo button, then gone from the card.
+  await page.goto('prescription?id=rx-1');
+  await button(page, 'Retirer la photo').tap();
+  await button(page, 'Enregistrer').tap();
+  await expect(page).toHaveURL(/\/prescriptions$/);
+  await expect(button(page, "Voir l'ordonnance")).toHaveCount(0);
+});

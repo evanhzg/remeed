@@ -38,6 +38,14 @@ const en = {
   covers: 'What it covers',
   coversHint: 'From your stock. remeed then warns you if something may run out before the trip.',
   remove: 'Delete this prescription',
+  photo: 'Photo of the prescription',
+  photoAdd: 'Take or add a photo',
+  photoChange: 'Replace',
+  photoRemove: 'Remove the photo',
+  photoHint: 'Kept on this device only: never synced or sent, and not in the backup file. Handy at the pharmacy.',
+  photoFailed: 'This file could not be read as a picture.',
+  photoSee: 'See the prescription',
+  photoOpen: 'Open the photo of the prescription',
   note: 'Dates worked out from what you entered. Your pharmacist has the last word.',
 };
 
@@ -76,6 +84,14 @@ const fr: typeof en = {
   covers: 'Ce qu’elle couvre',
   coversHint: 'Dans votre stock. remeed vous prévient alors si quelque chose risque de manquer avant le passage.',
   remove: 'Supprimer cette ordonnance',
+  photo: "Photo de l'ordonnance",
+  photoAdd: 'Prendre ou ajouter une photo',
+  photoChange: 'Remplacer',
+  photoRemove: 'Retirer la photo',
+  photoHint: "Gardée sur cet appareil seulement : jamais synchronisée ni envoyée, et absente du fichier de sauvegarde. Pratique à la pharmacie.",
+  photoFailed: "Ce fichier n'a pas pu être lu comme une image.",
+  photoSee: "Voir l'ordonnance",
+  photoOpen: "Ouvrir la photo de l'ordonnance",
   note: 'Dates calculées à partir de ce que vous avez saisi. Votre pharmacien a le dernier mot.',
 };
 

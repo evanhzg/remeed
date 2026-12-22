@@ -2,6 +2,7 @@ import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'rea
 import { Animated, Image, Modal, PanResponder, Platform, Pressable, Text, View } from 'react-native';
 import { FloatMenu, type FloatItem, type Rect } from '@/components/FloatMenu';
 import { Sheet } from '@/components/GoalsBits';
+import { PhotoViewer } from '@/components/PhotoViewer';
 import { popStyle, usePop } from '@/components/Pop';
 import { QuickChips, type QuickSaved } from '@/components/QuickLog';
 import { DateField, TimeField } from '@/components/Reminders';
@@ -73,18 +74,6 @@ function MessagePhoto({ id, onOpen }: { id: string; onOpen: (p: Photo) => void }
 }
 
 /** A photo over the whole screen. */
-function PhotoViewer({ photo, onClose }: { photo: Photo | null; onClose: () => void }) {
-  return (
-    <Modal visible={!!photo} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable accessibilityRole="button" accessibilityLabel={t.close} onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center', padding: space.md }}>
-        {photo ? <Image testID="photo-full" source={{ uri: photoUri(photo) }} style={{ width: '100%', height: '100%' }} resizeMode="contain" /> : null}
-      </Pressable>
-      <View style={{ position: 'absolute', top: space.lg, right: space.lg }}>
-        <Button compact variant="soft" icon="close" accessibilityLabel={t.close} onPress={onClose} />
-      </View>
-    </Modal>
-  );
-}
 
 type Chip = { id: string; tag: string };
 const markKey = (id: string, tag: string) => `${id}|${tag}`;
