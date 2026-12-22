@@ -5,7 +5,7 @@ import { Chip } from '@/components/diabetes';
 import { Button, Eyebrow, Muted, Row } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { myCircle, type Person, useMe } from '@/lib/circleApi';
-import { scopeOf } from '@/lib/insist';
+import { ALERT_CHOICES, scopeOf } from '@/lib/insist';
 import { tin } from '@/lib/insistText';
 import type { ReminderKind } from '@/lib/reminders';
 
@@ -17,10 +17,13 @@ type Props = {
   onInsist: (v: boolean) => void;
   alert: string[];
   onAlert: (ids: string[]) => void;
+  /** Minutes without an answer before they are told. */
+  after: number;
+  onAfter: (minutes: number) => void;
 };
 
 /** In a reminder with a set time: ring again until it is done, and who to tell if it stays undone. */
-export function InsistFields({ kind, canTell, insist, onInsist, alert, onAlert }: Props) {
+export function InsistFields({ kind, canTell, insist, onInsist, alert, onAlert, after, onAfter }: Props) {
   const me = useMe();
   const [people, setPeople] = useState<Person[] | null>(null);
   const id = me?.id;
@@ -56,7 +59,17 @@ export function InsistFields({ kind, canTell, insist, onInsist, alert, onAlert }
                   />
                 ))}
               </Row>
-              <Muted style={{ fontSize: 13 }}>{tin.tellHint}</Muted>
+              {can.some((p) => alert.includes(p.member_id)) ? (
+                <View testID="alert-after" style={{ gap: space.sm }}>
+                  <Muted>{tin.tellAfter}</Muted>
+                  <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+                    {ALERT_CHOICES.map((m) => (
+                      <Chip key={m} label={tin.span(m)} on={after === m} onPress={() => onAfter(m)} />
+                    ))}
+                  </Row>
+                </View>
+              ) : null}
+              <Muted style={{ fontSize: 13 }}>{tin.tellHint(tin.span(after))}</Muted>
             </>
           ) : (
             <>

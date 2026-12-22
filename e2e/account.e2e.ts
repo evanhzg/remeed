@@ -135,3 +135,33 @@ test('the page runs only its own scripts and talks only to its server', async ({
   });
   expect(blocked).toEqual({ out: ['connect-src', 'script-src-elem', 'script-src-elem'], hacked: false });
 });
+
+test('a reminder tells someone after the delay chosen, and the ring says who and when', async ({ page }) => {
+  await device(page, B, B);
+  await server(page);
+  const json = (body: object[]) => ({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, contentType: 'application/json', body: JSON.stringify(body) });
+  // Ana is in the circle with the reminders shared.
+  await page.route(/\/rest\/v1\/shares\?/, (r) => (r.request().method() === 'GET' ? r.fulfill(json([{ owner_id: B, member_id: A, role: 'viewer', scopes: ['reminders'], notify: [], created_at: '2026-12-01T00:00:00Z' }])) : r.fallback()));
+  await page.route(/\/rest\/v1\/profiles\?/, (r) => (r.request().method() === 'GET' ? r.fulfill(json([{ user_id: A, name: 'Ana' }])) : r.fallback()));
+  // Yesterday at 9:10 in Paris (the browser's zone): never past the pretend session's end.
+  const day = new Date(Date.now() - 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+  const utc = Date.parse(`${day}T09:10:00Z`);
+  const paris = Number(new Date(utc).toLocaleString('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hour12: false }));
+  await page.clock.setFixedTime(new Date(utc - (paris - 9) * 3_600_000));
+  await page.addInitScript(() => {
+    if (localStorage.getItem('remeed-reminders')) return;
+    localStorage.setItem('remeed-reminders', JSON.stringify({ state: { reminders: [{ id: 'p', kind: 'custom', title: 'Comprimé', time: '09:00', everyDays: 1, enabled: true, insist: true }] }, version: 0 }));
+  });
+  await page.goto('reminder?id=p');
+  await expect(page.getByTestId('alert-after')).toHaveCount(0);
+  await button(page, 'Ana').tap();
+  await expect(page.getByText(/^Après 1 h 30 sans réponse/)).toBeVisible();
+  await page.getByTestId('alert-after').getByRole('button', { name: '30 min', exact: true }).tap();
+  await expect(page.getByText(/^Après 30 min sans réponse/)).toBeVisible();
+  await button(page, 'Enregistrer').tap();
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('remeed-reminders') ?? '{}').state.reminders[0]);
+  await expect.poll(saved).toMatchObject({ alertAfter: 30, alert: [A] });
+
+  await page.goto('due?id=p');
+  await expect(page.getByTestId('will-tell')).toHaveText('Sans réponse, alerte à Ana à 09:30, puis un message quand ce sera fait.');
+});
