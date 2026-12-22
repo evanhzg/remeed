@@ -1,10 +1,7 @@
 import { expect, test } from './fixtures';
 
-const day = (n: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+// The browser is on Paris time, the CI runner on UTC: the day is the browser's.
+const day = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {

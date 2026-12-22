@@ -2,15 +2,15 @@ import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { ItemIcon } from '@/components/ItemIcon';
+import { PushPrompt } from '@/components/PushPrompt';
 import { markDone, reminderIcon, reminderTitle } from '@/components/Reminders';
 import { Body, Button, Card, Display, Eyebrow, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { dayKey } from '@/lib/diabetes';
-import { t } from '@/lib/i18n';
+import { t, tpush } from '@/lib/i18n';
 import { alertAt, LATER, notThisTime, ringLater, scopeOf, waiting } from '@/lib/insist';
 import { tin } from '@/lib/insistText';
-import { isSubscribed } from '@/lib/push';
 import { myCircle, useMe } from '@/lib/circleApi';
 import { resolve } from '@/lib/reminders';
 import { useReminders } from '@/lib/remindersStore';
@@ -30,10 +30,6 @@ export default function Due() {
   const entries = useDiabetes((s) => s.entries);
   const pump = usePump();
   const signedIn = useSync((s) => s.status !== 'off');
-  const [rings, setRings] = useState(true);
-  useEffect(() => {
-    isSubscribed().then(setRings, () => setRings(false));
-  }, []);
 
   // The names of those told if it stays undone (only the ones still in the circle).
   const me = useMe();
@@ -122,13 +118,15 @@ export default function Due() {
             />
           ))}
         </Row>
-        {!signedIn || !rings ? (
+        {!signedIn ? (
           <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
             <Muted style={{ fontSize: 13, flexShrink: 1 }}>{tin.noPush}</Muted>
             <Button compact variant="ghost" label={tin.turnOn} onPress={() => router.push('/settings/push' as Href)} />
           </Row>
         ) : null}
       </Card>
+
+      <PushPrompt text={tpush.offReminder} />
 
       <View style={{ gap: space.xs, alignItems: 'center' }}>
         <Button

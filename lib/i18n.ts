@@ -786,6 +786,11 @@ const pushEn = {
   signInFirst: 'Sign in first: notifications are sent from your synced data.',
   error: 'Something went wrong. Try again.',
   delay: 'Sent within a minute of the time. Reminder, not medical advice.',
+  offHere: 'Notifications are off on this device',
+  offToday: 'Your reminders will not ring here. Turn them on again after changing phones or adding the app to the home screen again.',
+  offSick: 'Without them, the checks of your sick day will not ring on this device.',
+  offReminder: 'Without them, this reminder will not ring on this device.',
+  notNow: 'Not now',
 };
 
 const pushFr: typeof pushEn = {
@@ -802,6 +807,11 @@ const pushFr: typeof pushEn = {
   signInFirst: "Connectez-vous d'abord : les notifications partent de vos données synchronisées.",
   error: "Ça n'a pas marché. Réessayez.",
   delay: "Envoyées dans la minute qui suit l'heure. Rappel, pas un avis médical.",
+  offHere: 'Les notifications sont coupées sur cet appareil',
+  offToday: "Vos rappels ne sonneront pas ici. À réactiver après un changement de téléphone, ou quand l'app est ajoutée de nouveau à l'écran d'accueil.",
+  offSick: 'Sans elles, les vérifications de votre jour de maladie ne sonneront pas sur cet appareil.',
+  offReminder: 'Sans elles, ce rappel ne sonnera pas sur cet appareil.',
+  notNow: 'Pas maintenant',
 };
 
 export const tpush = isFr ? pushFr : pushEn;

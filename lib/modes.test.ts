@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Item } from './predict';
-import { cleanModes, currentTrip, packing, shiftTime, sickTimes, tripDays, zoneOffset } from './modes';
+import { cleanModes, currentTrip, packing, shiftTime, sickPlan, sickTimes, tripDays, zoneOffset } from './modes';
 
 const item = (id: string, extra: Partial<Item>): Item => ({ id, name: id, icon: 'cube', unit: 'pcs', qty: 0, minQty: 1, leadDays: 3, createdAt: 1, type: 'other', ...extra });
 
@@ -53,6 +53,16 @@ describe('time zones', () => {
 });
 
 describe('sick days', () => {
+  it('never rings for a time already past: it waits for tomorrow', () => {
+    const at = (h: number, m: number) => new Date(2027, 0, 31, h, m).getTime();
+    expect(sickPlan(4, at(23, 46)).every((p) => p.day === '2027-02-01')).toBe(true);
+    expect(sickPlan(4, at(12, 0))).toEqual([
+      { time: '08:00', day: '2027-02-01' },
+      { time: '12:00', day: '2027-02-01' },
+      { time: '16:00', day: '2027-01-31' },
+      { time: '20:00', day: '2027-01-31' },
+    ]);
+  });
   it('checks every few hours while awake', () => {
     expect(sickTimes(4)).toEqual(['08:00', '12:00', '16:00', '20:00']);
     expect(sickTimes(3)).toEqual(['08:00', '11:00', '14:00', '17:00', '20:00']);
