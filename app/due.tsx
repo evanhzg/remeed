@@ -8,9 +8,10 @@ import { radius, space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { dayKey } from '@/lib/diabetes';
 import { t } from '@/lib/i18n';
-import { LATER, notThisTime, ringLater, waiting } from '@/lib/insist';
+import { alertAt, LATER, notThisTime, ringLater, scopeOf, waiting } from '@/lib/insist';
 import { tin } from '@/lib/insistText';
 import { isSubscribed } from '@/lib/push';
+import { myCircle, useMe } from '@/lib/circleApi';
 import { resolve } from '@/lib/reminders';
 import { useReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
@@ -34,6 +35,21 @@ export default function Due() {
     isSubscribed().then(setRings, () => setRings(false));
   }, []);
 
+  // The names of those told if it stays undone (only the ones still in the circle).
+  const me = useMe();
+  const meId = me?.id;
+  const chosen = r?.alert?.join();
+  const [told, setTold] = useState<string[]>([]);
+  useEffect(() => {
+    if (!meId || !chosen || !r) return;
+    let alive = true;
+    myCircle(meId).then((p) => alive && setTold(p.filter((x) => chosen.split(',').includes(x.member_id) && x.scopes.includes(scopeOf(r))).map((x) => x.name || '?')), () => undefined);
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meId, chosen, r?.kind]);
+
   const now = Date.now();
   const o = r ? waiting(r, now, entries) : null;
   if (!r || !o) {
@@ -48,6 +64,7 @@ export default function Due() {
     );
   }
 
+  const tellAt = alertAt(r, o);
   const late = o.day !== dayKey(new Date(now));
   const hm = new Date(o.at).toTimeString().slice(0, 5);
   const shown = resolve(r, { now: o.at, items, entries, pump });
@@ -80,6 +97,11 @@ export default function Due() {
           </View>
         </Row>
         <Button icon="checkmark" label={r.kind === 'basal' ? tin.logDose : r.kind === 'check' ? tin.logGlucose : t.markDone} onPress={done} />
+        {tellAt !== null && told.length ? (
+          <Muted testID="will-tell" style={{ fontSize: 13 }}>
+            {tin.willTell(told.join(', '), new Date(tellAt).toTimeString().slice(0, 5))}
+          </Muted>
+        ) : null}
       </Card>
 
       <Card style={{ gap: space.md }}>

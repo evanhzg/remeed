@@ -11,7 +11,7 @@ import { type Goal, type Step, stepsToRemind } from './goals';
 import { typeOf } from './itemTypes';
 import { listKindFor } from './lists';
 import { usesPump } from './pump';
-import { alerting, ringing, scopeOf, waiting } from './insist';
+import { alerting, answered, canAlert, type Occurrence, ringing, scopeOf, waiting } from './insist';
 import { type AlertPrefs, quietAt } from './quiet';
 import { CHECK_IN, hasAt, isOnce, isRoutine, type Reminder, resolveAll } from './reminders';
 import { lowStock, openDue, rxDue } from './upcoming';
@@ -84,6 +84,8 @@ const TEXT = {
     again: (time: string) => `Toujours pas noté (prévu à ${time}).`,
     late: (name: string) => `${name} : toujours pas noté`,
     lateBody: (title: string, time: string) => `${title}, prévu à ${time}. Un message ou un appel ?`,
+    settled: (name: string) => `${name} : c'est fait`,
+    settledBody: (title: string, time: string) => `${title}, prévu à ${time} : noté depuis.`,
     check: 'Pensez à mesurer votre glycémie.',
     dated: "Prévu aujourd'hui. Rappel, pas un avis médical.",
     change: (name: string) => `Changer : ${NAMES_FR[name] ?? name}`,
@@ -113,6 +115,8 @@ const TEXT = {
     again: (time: string) => `Still not marked done (due at ${time}).`,
     late: (name: string) => `${name}: still not marked done`,
     lateBody: (title: string, time: string) => `${title}, due at ${time}. A message or a call?`,
+    settled: (name: string) => `${name}: done now`,
+    settledBody: (title: string, time: string) => `${title}, due at ${time}: marked done since.`,
     check: 'Time to check your glucose.',
     dated: 'Due today. Reminder, not medical advice.',
     change: (name: string) => `Change: ${name}`,
@@ -151,29 +155,58 @@ const wallClock = (tz: string) => {
   return { shift, shiftIso, reminder };
 };
 
+type AlertInput = Pick<PushInput, 'now' | 'tz' | 'reminders' | 'entries' | 'carelink'>;
+export type Alert = { to: string[]; scope: PushCategory; reminder: Reminder; key: string; time: string };
+const alertOf = (raw: Reminder, r: Reminder, o: Occurrence): Alert => {
+  const d = new Date(o.at);
+  return { to: [...new Set(r.alert)], scope: scopeOf(r), reminder: raw, key: `undone:${r.id}:${o.day}`, time: `${pad2(d.getHours())}:${pad2(d.getMinutes())}` };
+};
+
 /**
  * Who to tell that a reminder stays undone, and of which one: the relatives chosen on it, once the
  * follow-ups went unanswered. Once per ring. The push function checks that each is still in the
  * circle and that this is shared with them (`scope`).
  */
-export function planAlerts(input: Pick<PushInput, 'now' | 'tz' | 'reminders' | 'entries' | 'carelink'>): { to: string[]; scope: PushCategory; reminder: Reminder; key: string; time: string }[] {
+export function planAlerts(input: AlertInput): Alert[] {
   const { shift, shiftIso, reminder } = wallClock(input.tz);
   const now = shift(input.now);
   const entries = input.entries.map((e) => ({ ...e, at: shiftIso(e.at)! }));
-  const out: ReturnType<typeof planAlerts> = [];
+  const out: Alert[] = [];
   for (const raw of input.reminders) {
     const r = reminder(raw);
     const o = waiting(r, now, entries);
-    if (o && alerting(r, o, now)) out.push({ to: [...new Set(r.alert)], scope: scopeOf(r), reminder: raw, key: `undone:${r.id}:${o.day}`, time: `${String(new Date(o.at).getHours()).padStart(2, '0')}:${String(new Date(o.at).getMinutes()).padStart(2, '0')}` });
+    if (o && alerting(r, o, now)) out.push(alertOf(raw, r, o));
+  }
+  return out;
+}
+
+/** The same rings, marked done since. For those who were told only: the push function checks `key` against what it sent. */
+export function planSettled(input: AlertInput): Alert[] {
+  const { shift, shiftIso, reminder } = wallClock(input.tz);
+  const now = shift(input.now);
+  const entries = input.entries.map((e) => ({ ...e, at: shiftIso(e.at)! }));
+  const out: Alert[] = [];
+  for (const raw of input.reminders) {
+    if (!raw.insist || !raw.alert?.length || !canAlert(raw)) continue;
+    const r = reminder(raw);
+    const o = answered(r, now, entries);
+    if (o) out.push(alertOf(raw, r, o));
   }
   return out;
 }
 
 /** The alert as a relative reads it. */
-export function alertPush(a: ReturnType<typeof planAlerts>[number], owner: { id: string; name: string }, lang: 'fr' | 'en', pump: boolean): Push {
+export function alertPush(a: Alert, owner: { id: string; name: string }, lang: 'fr' | 'en', pump: boolean): Push {
   const tx = TEXT[lang] ?? TEXT.fr;
   const title = a.reminder.kind === 'basal' ? tx.basal(pump) : a.reminder.title;
   return { key: `circle:${owner.id}:${a.key}`, title: tx.late(owner.name), body: tx.lateBody(title, a.time), url: `${BASE}circle/${owner.id}` };
+}
+
+/** "It's done", for a relative who got `alertPush`. */
+export function settledPush(a: Alert, owner: { id: string; name: string }, lang: 'fr' | 'en', pump: boolean): Push {
+  const tx = TEXT[lang] ?? TEXT.fr;
+  const title = a.reminder.kind === 'basal' ? tx.basal(pump) : a.reminder.title;
+  return { key: `circle:${owner.id}:settled:${a.key.slice('undone:'.length)}`, title: tx.settled(owner.name), body: tx.settledBody(title, a.time), url: `${BASE}circle/${owner.id}` };
 }
 
 export function planPushes(input: PushInput): Push[] {

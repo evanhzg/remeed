@@ -11,7 +11,7 @@
 // With {"message": id} (and the secret) it sends that one message's pushes at once.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
-import { alertPush, offsetMs, planAlerts, planPushes, type Push, ringButtons } from './_shared/pushPlan.ts';
+import { alertPush, offsetMs, planAlerts, planPushes, planSettled, type Push, ringButtons, settledPush } from './_shared/pushPlan.ts';
 import { actionSecret, endpointTag, signAction } from './_shared/actionToken.ts';
 import { cleanDayPush, planDayPushes } from './_shared/dayPush.ts';
 import { cleanRx } from './_shared/prescriptions.ts';
@@ -219,6 +219,10 @@ async function scanAlerts(byUser: Map<string, Sub[]>, dataOf: (id: string) => Pr
   const shares = (data as Share[]).filter((s) => byUser.has(s.member_id));
   if (!shares.length) return 0;
   const who = await names(shares.map((s) => s.owner_id));
+  const { data: log, error: e3 } = await db.from('push_log').select('user_id,key').in('user_id', [...new Set(shares.map((s) => s.member_id))]).like('key', 'circle:%:undone:%').gte('sent_at', new Date(Date.now() - 86_400_000).toISOString());
+  // The alerts themselves still go without it.
+  if (e3) console.error('told failed', e3.message);
+  const told = new Set((log ?? []).map((l: { user_id: string; key: string }) => `${l.user_id}|${l.key}`));
   let sent = 0;
   for (const owner of new Set(shares.map((s) => s.owner_id))) {
     const mine = shares.filter((s) => s.owner_id === owner);
@@ -231,6 +235,17 @@ async function scanAlerts(byUser: Map<string, Sub[]>, dataOf: (id: string) => Pr
         if (!a.to.includes(s.member_id) || !s.scopes.includes(a.scope)) continue;
         const subs = byUser.get(s.member_id)!;
         sent += await sendOnce(s.member_id, subs, alertPush(a, { id: owner, name: who[owner] ?? 'remeed' }, subs[0].lang, usesPump(input)));
+      }
+    }
+    for (const a of planSettled(input)) {
+      for (const s of mine) {
+        if (!a.to.includes(s.member_id) || !s.scopes.includes(a.scope)) continue;
+        const subs = byUser.get(s.member_id)!;
+        const from = { id: owner, name: who[owner] ?? 'remeed' };
+        const pump = usesPump(input);
+        // Only to someone who was told it was missing.
+        if (!told.has(`${s.member_id}|${alertPush(a, from, subs[0].lang, pump).key}`)) continue;
+        sent += await sendOnce(s.member_id, subs, settledPush(a, from, subs[0].lang, pump));
       }
     }
   }

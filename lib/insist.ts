@@ -11,13 +11,18 @@ const HOUR = 60 * MIN;
 
 /** Minutes after the ring (or after "later") at which it rings again while not done. */
 export const FOLLOW_UPS = [15, 30, 60] as const;
-/** A relative is told this long after the ring, once the follow-ups have gone unanswered. */
+/** A relative is told this long after the ring while it goes unanswered, unless the reminder says otherwise. */
 export const ALERT_AFTER = 90;
+export const ALERT_CHOICES = [30, 60, 90, 120] as const;
+/** The reminder's own delay; anything unknown is the usual one. */
+export const alertAfter = (r: Pick<Reminder, 'alertAfter'>): number => ((ALERT_CHOICES as readonly unknown[]).includes(r.alertAfter) ? r.alertAfter! : ALERT_AFTER);
 /** "Later", in minutes. */
 export const LATER = [10, 30, 60] as const;
 /** A ring, or the alert, missed by more than this is dropped. */
 const LATE = 3 * HOUR;
 const ALERT_LATE = 4 * HOUR;
+/** Relatives who were told hear that it is done up to this long after the ring. */
+const DONE_LATE = 12 * HOUR;
 
 /** A set time and something to do: only these can insist. The check-in is a personal affair and never reaches anyone. */
 export const canInsist = (r: Pick<Reminder, 'time' | 'kind' | 'at'>) => isRoutine(r) || isOnce(r);
@@ -80,5 +85,34 @@ export function ringing(r: Reminder, o: Occurrence, now: number): { key: string;
 export function alerting(r: Reminder, o: Occurrence, now: number): boolean {
   if (!r.insist || !r.alert?.length || !canAlert(r)) return false;
   const late = now - Math.max(o.at, laterUntil(r, o.day) ?? 0);
-  return late >= ALERT_AFTER * MIN && late <= ALERT_LATE;
+  return late >= alertAfter(r) * MIN && late <= ALERT_LATE;
+}
+
+/** When the chosen relatives are told, if nothing is answered; null when nobody is. */
+export function alertAt(r: Reminder, o: Occurrence): number | null {
+  if (!r.insist || !r.alert?.length || !canAlert(r)) return null;
+  return Math.max(o.at, laterUntil(r, o.day) ?? 0) + alertAfter(r) * MIN;
+}
+
+/** The recent ring that was really marked done (or logged). "Not this time" isn't: that stays the person's own. */
+export function answered(r: Reminder, now: number, entries: Entry[] = []): Occurrence | null {
+  const last = r.lastDone ? Date.parse(r.lastDone) : NaN;
+  if (isOnce(r)) {
+    // A one-off may be switched off once done.
+    const at = Date.parse(r.at!);
+    const day = dayKey(new Date(at));
+    return at <= now && now - at <= DONE_LATE && last >= at - HOUR && !skipped(r, day) ? { at, day } : null;
+  }
+  if (!r.enabled || !isRoutine(r)) return null;
+  const today = startOfDay(now);
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  for (const from of [today, yesterday.getTime()]) {
+    const at = nextRoutine(r, from);
+    if (at === null || startOfDay(at) !== from || at > now) continue;
+    const day = dayKey(new Date(at));
+    const done = (!Number.isNaN(last) && (dayKey(r.lastDone!) === day || last >= at)) || coveredBy(r, at, entries);
+    return done && !skipped(r, day) && now - at <= DONE_LATE ? { at, day } : null;
+  }
+  return null;
 }

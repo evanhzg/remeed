@@ -26,7 +26,7 @@ The data is health data (GDPR art. 9). Every rule below is enforced by the datab
 | `stock` | stock items and their discussions | −1 / +1 (with a stock move), add items | running low, prescription ending, open insulin to discard |
 | `lists` | lists and their entries, and their discussions | tick and add entries | (none yet) |
 
-**Telling a relative:** the owner picks people on one reminder that insists. After 1 h 30 without an answer they get one notification with the owner's name, the reminder's title and its time. The push function sends it only to someone still in the circle with that category shared (diabetes for a dose or a glucose check, reminders otherwise), whatever their other notification choices. The check-in can't be used for this. "Not this time" tells nobody, but shows on the reminder to those it is shared with.
+**Telling a relative:** the owner picks people on one reminder that insists. After 30 min, 1 h, 1 h 30 (the default) or 2 h without an answer they get one notification with the owner's name, the reminder's title and its time. The push function sends it only to someone still in the circle with that category shared (diabetes for a dose or a glucose check, reminders otherwise), whatever their other notification choices. Once the reminder is marked done (up to 12 hours after its time), those who were told, and only they, get one more: "it's done". The check-in can't be used for this. "Not this time" tells nobody, but shows on the reminder to those it is shared with.
 
 Never shared: other settings (quiet hours, bolus calculator, dismissed suggestions, stock packs: the `settings` record `packs`). Members see an item's box size with the item, never the packs. A member never deletes a row; a deletion would be a tombstone.
 

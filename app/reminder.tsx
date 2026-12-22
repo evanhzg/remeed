@@ -11,7 +11,7 @@ import { space } from '@/constants/theme';
 import { dayKey } from '@/lib/diabetes';
 import { intakeUses } from '@/lib/consume';
 import { num as fmtNum, t, tappt, tcs, tName } from '@/lib/i18n';
-import { canAlert } from '@/lib/insist';
+import { ALERT_AFTER, alertAfter, canAlert } from '@/lib/insist';
 import { addDays, CHECK_IN, cycleDays, DEFAULT_DURATION_MIN, DOCTOLIB_BOOK_URL, DOCTOLIB_URL, hasAt, isOnce, isRoutine, parseTime, type Reminder } from '@/lib/reminders';
 import { tin } from '@/lib/insistText';
 import { tvi } from '@/lib/visitText';
@@ -163,6 +163,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
     uses: r?.uses ? String(r.uses) : '',
     insist: !!r?.insist,
     alert: r?.alert ?? [],
+    after: alertAfter(r ?? {}),
     icon: r?.icon,
   }));
   const [icon, setIcon] = useState(start.icon);
@@ -178,7 +179,8 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
   const [uses, setUses] = useState(start.uses);
   const [insist, setInsist] = useState(start.insist);
   const [alert, setAlert] = useState(start.alert);
-  const dirty = useDirty(start, { title, repeat, time, every, next, done, stock, uses, insist, alert, icon });
+  const [after, setAfter] = useState(start.after);
+  const dirty = useDirty(start, { title, repeat, time, every, next, done, stock, uses, insist, alert, after, icon });
   const { leave, dialog } = useLeaveGuard(dirty);
   const linked = items.find((i) => i.id === stock);
   const usesN = parseFloat(uses.replace(',', '.'));
@@ -219,6 +221,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
     patch.icon = icon;
     patch.insist = insists || undefined;
     patch.alert = insists && alert.length ? alert : undefined;
+    patch.alertAfter = patch.alert && after !== ALERT_AFTER ? after : undefined;
     if (isDay(done)) patch.lastDone = new Date(`${done}T12:00:00`).toISOString();
     if (kind !== 'change') {
       patch.itemId = linked ? linked.id : undefined;
@@ -264,7 +267,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
       )}
       {repeat && timed && <DateField label={t.nextDueLabel} value={next} onChange={setNext} />}
       {timed && kind !== 'change' && r?.preset !== CHECK_IN && (
-        <InsistFields kind={kind} canTell={canAlert({ kind, time: repeat ? time : undefined, at, preset: r?.preset })} insist={insist} onInsist={setInsist} alert={alert} onAlert={setAlert} />
+        <InsistFields kind={kind} canTell={canAlert({ kind, time: repeat ? time : undefined, at, preset: r?.preset })} insist={insist} onInsist={setInsist} alert={alert} onAlert={setAlert} after={after} onAfter={setAfter} />
       )}
 
       {kind === 'custom' && items.length > 0 && (

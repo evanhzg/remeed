@@ -4,7 +4,7 @@ process.env.TZ = 'UTC';
 import { describe, expect, it } from 'vitest';
 import type { Entry } from './diabetes';
 import { laterUntil, notThisTime, ringLater, waiting } from './insist';
-import { alertPush, planAlerts, planPushes, type PushInput } from './pushPlan';
+import { alertPush, planAlerts, planSettled, settledPush, planPushes, type PushInput } from './pushPlan';
 import { cleanAlerts, quietAt } from './quiet';
 import { type Reminder, resolve } from './reminders';
 
@@ -117,6 +117,43 @@ describe('telling a relative', () => {
       body: 'Insuline basale, prévu à 23:30. Un message ou un appel ?',
       url: '/circle/o',
     });
+  });
+});
+
+describe('the delay before a relative is told, and "it is done"', () => {
+  const r: Reminder = { ...pill, alert: ['ana'] };
+  const iso = (x: string) => new Date(paris(x)).toISOString();
+  const input = (x: string, reminder: Reminder, entries: Entry[] = []) => ({ now: paris(x), tz: 'Europe/Paris', reminders: [reminder], entries });
+
+  it('follows the reminder, and an unknown delay is the usual one', () => {
+    expect(planAlerts(input('2026-12-15T21:29:00', { ...r, alertAfter: 30 }))).toEqual([]);
+    expect(planAlerts(input('2026-12-15T21:30:00', { ...r, alertAfter: 30 }))).toHaveLength(1);
+    expect(planAlerts(input('2026-12-15T22:59:00', { ...r, alertAfter: 120 }))).toEqual([]);
+    expect(planAlerts(input('2026-12-15T23:00:00', { ...r, alertAfter: 120 }))).toHaveLength(1);
+    expect(planAlerts(input('2026-12-15T21:30:00', { ...r, alertAfter: 1 }))).toEqual([]);
+  });
+
+  it('says it is done under the same ring, only when it was', () => {
+    const t = '2026-12-15T22:50:00';
+    const done = { ...r, lastDone: iso('2026-12-15T22:45:00') };
+    const [a] = planSettled(input(t, done));
+    expect(a).toMatchObject({ to: ['ana'], key: 'undone:p:2026-12-15', time: '21:00' });
+    expect(settledPush(a, { id: 'o', name: 'Evan' }, 'fr', false)).toMatchObject({ key: 'circle:o:settled:p:2026-12-15', title: "Evan : c'est fait", url: '/circle/o' });
+    expect(planSettled(input(t, r))).toEqual([]);
+    expect(planSettled(input(t, { ...r, later: { day: '2026-12-15' } }))).toEqual([]);
+    expect(planSettled(input(t, { ...r, lastDone: iso('2026-12-14T21:05:00') }))).toEqual([]);
+    expect(planSettled(input(t, { ...done, alert: undefined }))).toEqual([]);
+    expect(planSettled(input('2026-12-16T09:30:00', done))).toEqual([]);
+  });
+
+  it('a dose logged after midnight settles last night', () => {
+    const late = planSettled(input('2026-12-16T01:20:00', { ...basal, alert: ['ana'] }, [dose('2026-12-16T01:15:00')]));
+    expect(late).toMatchObject([{ key: 'undone:b:2026-12-15', scope: 'diabetes' }]);
+  });
+
+  it('a one-off that switches off once done still settles', () => {
+    const call: Reminder = { id: 'call', kind: 'custom', title: 'Appeler', at: iso('2026-12-15T09:00:00'), enabled: false, insist: true, alert: ['ana'], lastDone: iso('2026-12-15T10:40:00') };
+    expect(planSettled(input('2026-12-15T10:41:00', call))).toMatchObject([{ key: 'undone:call:2026-12-15' }]);
   });
 });
 

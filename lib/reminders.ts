@@ -28,6 +28,8 @@ export type Reminder = {
   insist?: boolean;
   /** Account ids of relatives told when it stays undone. They must still be in the circle, with this shared. */
   alert?: string[];
+  /** Minutes after the ring at which they are told (insist.ts ALERT_CHOICES); none = ALERT_AFTER. */
+  alertAfter?: number;
   /** The answer to one ring: "later" (`until`), or without `until`, "not this time". */
   later?: { day: string; until?: string };
   /** Last time it was marked done (ISO). */
