@@ -1,6 +1,7 @@
 // The glucose report on paper: figures, time in ranges and the 24-hour curve on the first page,
 // then one small chart a day. Everything is labelled, so it also reads in black and white.
 
+import type { ExplainId } from './explain';
 import { type Agp, level, RANGES, REF, runs, wholePercents } from './agp';
 import { tagp } from './agpText';
 import { formatGlucose, type Range, type Unit } from './diabetes';
@@ -39,13 +40,14 @@ export const longDay = (t: number) => new Date(t).toLocaleDateString(dateLocale,
 export const periodOf = (a: Agp, now: number) => tagp.period(longDay(Date.parse(`${a.profiles[0].day}T12:00:00`)), longDay(now));
 
 /** The figures, label and value, as shown on screen and on paper. */
-export function figures(a: Agp, unit: Unit): [string, string][] {
+/** Label, value, and what explains it on screen. */
+export function figures(a: Agp, unit: Unit): [string, string, ExplainId][] {
   return [
-    [tagp.avg, `${num(formatGlucose(a.avg, unit))} ${unit}`],
-    [tagp.gmi, pct(0).replace('0', num(a.gmi.toFixed(1)))],
-    [tagp.cv, pct(Math.round(a.cv))],
-    a.coverage === null ? [tagp.count, String(a.count)] : [tagp.coverage, pct(Math.round(a.coverage))],
-    ...(a.lows === null ? [] : ([[tagp.lows, String(a.lows)]] as [string, string][])),
+    [tagp.avg, `${num(formatGlucose(a.avg, unit))} ${unit}`, 'avg'],
+    [tagp.gmi, pct(0).replace('0', num(a.gmi.toFixed(1))), 'gmi'],
+    [tagp.cv, pct(Math.round(a.cv)), 'cv'],
+    a.coverage === null ? [tagp.count, String(a.count), 'count'] : [tagp.coverage, pct(Math.round(a.coverage)), 'coverage'],
+    ...(a.lows === null ? [] : ([[tagp.lows, String(a.lows), 'lows']] as [string, string, ExplainId][])),
   ];
 }
 

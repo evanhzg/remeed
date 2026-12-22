@@ -1,3 +1,5 @@
+import { Explain } from '@/components/Explain';
+import type { ExplainId } from '@/lib/explain';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Platform, Share, View } from 'react-native';
@@ -33,10 +35,11 @@ function dayTitle(day: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, id }: { label: string; value: string; id?: ExplainId }) {
+  const text = <Muted style={{ fontSize: 12 }}>{label}</Muted>;
   return (
-    <View style={{ width: '50%', gap: 2 }}>
-      <Muted style={{ fontSize: 12 }}>{label}</Muted>
+    <View style={{ width: '50%', gap: 2, alignItems: 'flex-start' }}>
+      {id ? <Explain id={id}>{text}</Explain> : text}
       <Display>{value}</Display>
     </View>
   );
@@ -79,9 +82,9 @@ export function GlucoseFollow() {
             {r.count ? (
               <>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space.md }}>
-                  <Stat label={`${t.average} (${settings.unit})`} value={g(r.avg!)} />
-                  <Stat label={t.gmi} value={`${num(r.gmi!.toFixed(1))}\u00a0%`} />
-                  <Stat label={t.hypos} value={String(r.hypos)} />
+                  <Stat label={`${t.average} (${settings.unit})`} value={g(r.avg!)} id="avg" />
+                  <Stat label={t.gmi} value={`${num(r.gmi!.toFixed(1))}\u00a0%`} id="gmi" />
+                  <Stat label={t.hypos} value={String(r.hypos)} id="hypos" />
                   <Stat label={t.perDayReadings} value={num(r.perDay)} />
                 </View>
                 <View style={{ gap: space.sm }}>

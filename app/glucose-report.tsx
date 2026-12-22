@@ -1,3 +1,4 @@
+import { Explain } from '@/components/Explain';
 import { type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Platform, View } from 'react-native';
@@ -65,15 +66,21 @@ export default function GlucoseReport() {
           {a.partial ? <Muted testID="agp-partial">{a.source === 'manual' ? tagp.manual : tagp.partial}</Muted> : null}
           <Card testID="agp-figures" style={{ gap: space.sm }}>
             <Eyebrow>{tagp.figures}</Eyebrow>
-            {figures(a, unit).map(([label, value]) => (
-              <Row key={label} style={{ justifyContent: 'space-between' }}>
-                <Body style={{ flex: 1 }}>{label}</Body>
+            {figures(a, unit).map(([label, value, id]) => (
+              <Row key={label} style={{ justifyContent: 'space-between', gap: space.sm }}>
+                <View style={{ flex: 1, alignItems: 'flex-start' }}>
+                  <Explain id={id}>
+                    <Body>{label}</Body>
+                  </Explain>
+                </View>
                 <Display style={{ fontSize: 17 }}>{value}</Display>
               </Row>
             ))}
           </Card>
           <Card testID="agp-ranges" style={{ gap: space.sm }}>
-            <Eyebrow>{a.source === 'sensor' ? tagp.tir : tagp.shares}</Eyebrow>
+            <Explain id="tir">
+              <Eyebrow>{a.source === 'sensor' ? tagp.tir : tagp.shares}</Eyebrow>
+            </Explain>
             <View aria-hidden style={{ flexDirection: 'row', height: 14, gap: 2, borderRadius: radius.pill, overflow: 'hidden' }}>
               {[...RANGES].reverse().map((r) => (a.ranges[r] > 0 ? <View key={r} style={{ flexGrow: a.ranges[r], flexBasis: 0, minWidth: 3, backgroundColor: color(r), opacity: r === 'low' || r === 'high' ? 0.55 : 1 }} /> : null))}
             </View>

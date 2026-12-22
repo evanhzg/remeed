@@ -2,6 +2,7 @@ import { type Href, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { CrisisLines } from '@/components/CrisisLines';
+import { Explain } from '@/components/Explain';
 import { Body, Button, Card, Display, Eyebrow, goBack, H2, Icon, IconButton, Muted, PageHeader, pressedState, Row, SaveBar, Screen, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { band, complete, dayOf, ITEMS, maxScore, needsHelp, resultsOf, score, type TestKind, type TestResult, testWait } from '@/lib/care';
@@ -98,7 +99,9 @@ function Results({ kind, results, wait, onFill }: { kind: TestKind; results: Tes
       <PageHeader title={tca.testName[kind]} onClose={close} />
       {needsHelp(last) ? <Help /> : null}
       <Card testID="test-result" style={{ gap: space.sm }}>
-        <Eyebrow>{`${tca.result} · ${when(last)}`}</Eyebrow>
+        <Explain id={kind}>
+          <Eyebrow>{`${tca.result} · ${when(last)}`}</Eyebrow>
+        </Explain>
         <Row style={{ alignItems: 'baseline' }}>
           <Display big>{total}</Display>
           <Muted>{`/ ${maxScore(kind)}`}</Muted>
