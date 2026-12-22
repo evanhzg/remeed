@@ -47,6 +47,8 @@ async function server(page: Page, rows: object[] = [], opts: { down?: boolean } 
     if (opts.down) return route.abort();
     seen.push({ method: req.method(), path: url.pathname + url.search, body: req.postData() ?? '' });
     if (url.pathname === '/auth/v1/logout') return route.fulfill({ status: 204, headers: cors });
+    // Stock items: taken as sent (public.stock_push).
+    if (url.pathname === '/rest/v1/rpc/stock_push') return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify((req.postDataJSON() as { p_rows: { id: string }[] }).p_rows.map((r) => r.id)) });
     const pull = req.method() === 'GET' && url.pathname === '/rest/v1/records' && !url.search.includes('store=eq.cgm');
     return route.fulfill({ status: req.method() === 'GET' ? 200 : 201, headers: cors, contentType: 'application/json', body: JSON.stringify(pull ? rows : []) });
   });

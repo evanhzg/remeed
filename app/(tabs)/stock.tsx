@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { cardInfo, ItemCard } from '@/components/ItemCard';
 import { PacksSheet } from '@/components/Packs';
 import { ScanSheet } from '@/components/ScanSheet';
+import { SharedStock, StockSides } from '@/components/SharedStock';
 import { SortChips, StockList, ViewToggle } from '@/components/StockList';
 import { Button, Empty, Eyebrow, IconButton, Mono, Row, Screen, TopBar, useIsDesktop, usePalette } from '@/components/ui';
 import { UndoToast } from '@/components/UndoToast';
@@ -15,8 +16,28 @@ import { useDiabetes } from '@/lib/diabetesStore';
 import { sortByUrgency } from '@/lib/predict';
 import { useNavPrefs } from '@/lib/navPrefsStore';
 import { useStore } from '@/lib/store';
+import { useMe } from '@/lib/circleApi';
+import { sideOf } from '@/lib/household';
+import { useHosts } from '@/lib/householdApi';
+import { useHousehold } from '@/lib/householdStore';
 
+/** My stock, or the one of someone who shares theirs with me: the side last chosen on this device. */
 export default function Stock() {
+  const me = useMe();
+  const hosts = useHosts(me?.id);
+  const side = sideOf(useHousehold((s) => s.side), hosts);
+  // "Ouvrir le stock" in someone's space: /stock?chez=<id>, dropped at once.
+  const { chez } = useLocalSearchParams<{ chez?: string }>();
+  useEffect(() => {
+    if (!chez) return;
+    useHousehold.getState().setSide(chez);
+    router.setParams({ chez: undefined });
+  }, [chez]);
+  const sides = hosts.length ? <StockSides hosts={hosts} side={side?.id ?? null} /> : null;
+  return me && side ? <SharedStock key={side.id} host={side} me={me.id} sides={sides} /> : <MyStock sides={sides} />;
+}
+
+function MyStock({ sides }: { sides: ReactNode }) {
   const c = usePalette();
   const items = useStore((s) => s.items);
   const entries = useDiabetes((s) => s.entries);
@@ -47,6 +68,7 @@ export default function Stock() {
     <View style={{ flex: 1 }}>
       <Screen>
         <TopBar title={t.stock} eyebrow={sorted.length > 0 ? count : undefined} actions={<IconButton icon="barcode-outline" label={tscan.scan} onPress={() => setScan(true)} />} />
+        {sides}
         {sorted.length > 0 && (
           <View style={{ gap: space.sm }}>
             <Row style={{ gap: space.sm }}>

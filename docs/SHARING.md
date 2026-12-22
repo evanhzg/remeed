@@ -24,18 +24,37 @@ The data is health data (GDPR art. 9). Every rule below is enforced by the datab
 |---|---|---|---|
 | `diabetes` | log entries, CGM readings, foods and meals, diabetes settings, CareLink status | nothing: the diabetes log is never written by a member | basal not logged, glucose check, low glucose |
 | `reminders` | reminders and appointments, and their discussions | add and edit reminders | appointments, dated and routine reminders, change of a sensor or pump site |
-| `stock` | stock items and their discussions | −1 / +1 (with a stock move), add items | running low, prescription ending, open insulin to discard |
+| `stock` | stock items (except those kept private), their history and discussions | −1 / +1, restock by box, correct a count, change the threshold, add items (also by scanning), send one to the owner's list if `lists` is shared; never delete | running low, prescription ending, open insulin to discard |
 | `lists` | lists and their entries, and their discussions | tick and add entries | (none yet) |
 
 **Telling a relative:** the owner picks people on one reminder that insists. After 30 min, 1 h, 1 h 30 (the default) or 2 h without an answer they get one notification with the owner's name, the reminder's title and its time. The push function sends it only to someone still in the circle with that category shared (diabetes for a dose or a glucose check, reminders otherwise), whatever their other notification choices. Once the reminder is marked done (up to 12 hours after its time), those who were told, and only they, get one more: "it's done". The check-in can't be used for this. "Not this time" tells nobody, but shows on the reminder to those it is shared with.
 
-**Who saw what:** under each person of the circle (Réglages → Partage), the owner sees when they last opened the shared space, and each part on tap; otherwise "Pas encore ouvert". Both sides know: the member's page of the space says "… voit quand vous ouvrez son espace." Only the last time, per member and per scope, is kept: no history, no count, nothing per element. `mark_seen` takes the member from the session and the time from the server, counts only scopes shared with the caller, and writes at most once every 5 minutes per scope. The app calls it when the sections are loaded and on screen, once per visit, not on reloads out of sight. Without the migration, neither side shows anything.
+**Who saw what:** under each person of the circle (Réglages → Partage), the owner sees when they last opened the shared space, and each part on tap; otherwise "Pas encore ouvert". Both sides know: the member's page of the space says "… voit quand vous ouvrez son espace." Only the last time, per member and per scope, is kept: no history, no count, nothing per element. `mark_seen` takes the member from the session and the time from the server, counts only scopes shared with the caller, and writes at most once every 5 minutes per scope. The app calls it when the sections are loaded and on screen, once per visit, not on reloads out of sight. The stock opened from the Stock tab counts as well, and says so too. Without the migration, neither side shows anything.
 
 Never shared: other settings (quiet hours, bolus calculator, dismissed suggestions, stock packs: the `settings` record `packs`). Members see an item's box size with the item, never the packs. A member never deletes a row; a deletion would be a tombstone.
 
 A member's write is stamped with the server's clock, so it always lands and can't push the owner's later edits out with a future date. The owner's phone picks it up at its next sync.
 
 The member's phone shows the owner's space online only (`app/circle/[owner].tsx`, direct queries and Realtime). The owner's records never enter the member's own stores: `lib/sync.ts` pulls only rows whose `user_id` is the signed-in account (a test in `lib/circle.test.ts` keeps it that way).
+
+## A shared household stock
+
+There is no separate household: the shared stock **is** the stock of the person who shares it (the host), and nothing is copied. Whoever has `stock` in someone's circle gets a choice at the top of their own Stock tab, "Le mien / Chez Ana", remembered on the device (`components/SharedStock.tsx`, `lib/householdApi.ts`). The host's side is read online: with no network it says so and shows no quantity. Leaving or being removed closes it at once, and each person keeps their own stock.
+
+**Two people at once.** A member never writes a quantity. They ask for a change (`stock_change`: "+1", "−2", "+50, one box"), and the database locks the item, applies it (never under 0), and writes the item and its move together. `stock_edit` does the same for the threshold and the expiry date.
+
+The host's phone works offline, so it sends its items with the version each one was made from (`stock_push`). If the item changed since, nothing is written: the phone reads it again and merges (`mergeItem` in `lib/syncCore.ts`), then sends the result.
+
+- The quantity is counted: from 10, −3 at home while Ana adds a box of 20 gives 27, in whatever order they arrive.
+- Any other field: the host's change if they made one, else the member's.
+- The host's deletion wins.
+- An absolute count ("Corriger le stock") is a difference too, from the quantity shown when it was typed.
+- "Fait" in a notification goes through `stock_change` as well.
+- Limits: an older app still open on the host's side replaces the whole item, as before. And if a push arrives but its answer is lost, and someone else changes the same item before the next sync, the host's change can count twice.
+
+**Who did what.** A member's move carries `by` (their account) and the server's time, both set by `records_before_write`; nobody can send their own, and a member can't change or remove a move. The history reads "Ana, +1 boîte, hier".
+
+**Garder pour moi.** `private: true` on an item hides it from every member: the item, its moves, its discussion (messages, photos, follows), and its notifications. This holds once it is deleted. Everything is visible by default, as before. What stays visible under its own scope: the reminders linked to the item, and its name if the host puts it on a shared list. The item's page says so.
 
 ## Invitations
 
@@ -50,7 +69,7 @@ A failed sign-up gives the same answer whatever went wrong, so the page never te
 
 Every 5 minutes the `push` function, besides each account's own notifications (unchanged):
 
-- plans the owner's notifications again in each member's time zone and language, keeps those whose category is both shared and chosen, titles them "Owner's name · …", and opens the owner's space;
+- plans the owner's notifications again in each member's time zone and language, without the stock items the owner keeps private, keeps those whose category is both shared and chosen, titles them "Owner's name · …", and opens the owner's space (or the stock item, on the shared side of the Stock tab);
 - sends each new message to the people following its thread, except its author;
 - sends a note whose `remind_at` has come to its author and the thread's followers.
 
@@ -76,3 +95,5 @@ Each goes out once per person (`push_log`), and only to people who still have ac
 2. `scripts/build-functions.sh`, then deploy `supabase/functions/circle` with JWT verification **off** (it checks the caller itself, and the sign-up from an invite has no account yet).
 3. Redeploy `supabase/functions/push`, also with JWT verification off.
 4. Who saw what: apply `supabase/migrations/20261231000000_share_views.sql`, then run `supabase/tests/share_views.sql`: it must end with `ALL_OK 29 checks`. The web app may be published before or after.
+
+The household stock, later: `20270101000000_household_stock.sql` first (`supabase/tests/household_stock.sql` must end with `ALL_OK`), then the web app, then `push` and `reminder-action` (after `scripts/build-functions.sh`; both without JWT verification).

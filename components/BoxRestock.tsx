@@ -8,8 +8,8 @@ import { useStore } from '@/lib/store';
 
 const MAX_BOXES = 99;
 
-/** "+1 box (30)" with a −/+ to add several at once (`simple`: one box per tap). Nothing for an item without a box. */
-export function BoxRestock({ item, simple }: { item: Item; simple?: boolean }) {
+/** "+1 box (30)" with a −/+ to add several at once (`simple`: one box per tap). Nothing for an item without a box. `onAdd`: into someone else's stock instead of this phone's. */
+export function BoxRestock({ item, simple, onAdd }: { item: Item; simple?: boolean; onAdd?: (delta: number, boxes: number) => void }) {
   const [n, setN] = useState(1);
   const size = item.box?.size;
   if (!size) return null;
@@ -22,7 +22,8 @@ export function BoxRestock({ item, simple }: { item: Item; simple?: boolean }) {
         style={{ flexShrink: 1 }}
         label={`+${n} ${boxWord(item.box?.label, n, tpk.words)} (${n * size})`}
         onPress={() => {
-          useStore.getState().restock([{ itemId: item.id, delta: n * size, boxes: n }]);
+          if (onAdd) onAdd(n * size, n);
+          else useStore.getState().restock([{ itemId: item.id, delta: n * size, boxes: n }]);
           setN(1);
         }}
       />

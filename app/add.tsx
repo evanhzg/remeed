@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
@@ -24,7 +24,11 @@ import {
 import type { Item } from '@/lib/predict';
 import { defaultIcon } from '@/lib/icons';
 import { tic } from '@/lib/iconsText';
-import { TEMPLATES, useStore } from '@/lib/store';
+import { makeItem, TEMPLATES, useStore } from '@/lib/store';
+import { sharedItemPath } from '@/lib/household';
+import { addShared } from '@/lib/householdApi';
+import { useHousehold } from '@/lib/householdStore';
+import { thh } from '@/lib/householdText';
 
 const ICON: Record<ItemType, IconName> = {
   sensor: 'pulse',
@@ -60,7 +64,12 @@ export default function Add() {
   const add = useStore((s) => s.add);
   const diabetes = useHasDiabetes();
   // From a scan: the product's name, and its code to remember.
-  const scanned = useLocalSearchParams<{ name?: string; code?: string; expires?: string }>();
+  const scanned = useLocalSearchParams<{ name?: string; code?: string; expires?: string; owner?: string }>();
+  // Into someone else's stock: written there, online, never in this phone's own.
+  const { owner } = scanned;
+  const host = useHousehold((s) => s.hosts.find((h) => h.id === owner));
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [type, setType] = useState<ItemType | null>(null);
   const [f, setF] = useState<Record<string, string>>({});
   const [times, setTimes] = useState<string[]>(['08:00']);
@@ -79,8 +88,8 @@ export default function Add() {
     return f.name?.trim() ?? '';
   };
 
-  const save = () => {
-    if (!type) return;
+  const save = async () => {
+    if (!type || sending) return;
     const tpl = TEMPLATES.find((x) => x.key === (type === 'supply' && f.supply ? f.supply : TEMPLATE_KEY[type]))!;
     const name = nameOf() || tName(tpl.name) || t.custom;
     const qty = Math.max(0, parseInt(f.qty ?? '', 10) || 0);
@@ -116,6 +125,20 @@ export default function Add() {
     // Tobacco, a lighter, a product of the catalogue: its own drawing from the start.
     const drawn = type === 'other' || (type === 'supply' && !f.supply) ? defaultIcon(name) : undefined;
     if (drawn) extra.icon = drawn;
+    if (owner) {
+      const item = makeItem(tpl, name, qty, extra);
+      setSending(true);
+      setFailed(false);
+      try {
+        await addShared(owner, item);
+        router.replace(sharedItemPath(owner, item.id) as Href);
+      } catch {
+        setFailed(true);
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
     const id = add(tpl, name, qty, extra);
     router.replace(`/item/${id}`);
   };
@@ -134,10 +157,10 @@ export default function Add() {
 
   return (
     <Screen>
-      <PageHeader title={t.add} onClose={() => leave(() => goBack('/'))} />
+      <PageHeader title={owner ? thh.addTo(host?.name ?? thh.someone) : t.add} onClose={() => leave(() => goBack(owner ? '/stock' : '/'))} />
       <Eyebrow>{tit.pickKind}</Eyebrow>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
-        {(diabetes ? ITEM_TYPES : OTHER_TYPES).map((x) => {
+        {(diabetes || owner ? ITEM_TYPES : OTHER_TYPES).map((x) => {
           const on = x === type;
           return (
             <Pressable
@@ -293,7 +316,8 @@ export default function Add() {
           <Muted>{isFr ? 'Le reste se règle ensuite sur la fiche.' : 'You can fine-tune the rest on the item screen.'}</Muted>
         </View>
       )}
-      <SaveBar icon="checkmark" onSave={save} disabled={!canSave} />
+      {failed ? <Muted role="alert" style={{ color: c.danger }}>{thh.notDone}</Muted> : null}
+      <SaveBar icon="checkmark" onSave={() => void save()} disabled={!canSave || sending} />
       {dialog}
     </Screen>
   );
