@@ -9,6 +9,7 @@ import { TodayReminders } from '@/components/TodayReminders';
 import { TodayStock } from '@/components/TodayStock';
 import { Tiles } from '@/components/TodayTiles';
 import { Button, Screen, TopBar } from '@/components/ui';
+import { ModesCard } from '@/components/ModesCard';
 import { VisitCard } from '@/components/VisitCard';
 import { WorkoutToday } from '@/components/WorkoutToday';
 import { useHasDiabetes } from '@/lib/careStore';
@@ -46,6 +47,7 @@ export default function Today() {
       <TopBar eyebrow={date} title={t.today} />
       {diabetes ? <RecheckCard /> : null}
       {layout.hidden.includes('care') || layout.tiles?.includes('care') ? <HardSpell /> : null}
+      <ModesCard />
       <VisitCard />
       <WeekCard />
       <EveningWrap />

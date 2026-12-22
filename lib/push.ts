@@ -54,13 +54,31 @@ export async function enablePush(): Promise<'on' | 'denied'> {
       endpoint: sub.endpoint,
       p256dh: json.keys?.p256dh,
       auth: json.keys?.auth,
-      tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Paris',
+      tz: deviceZone(),
       lang: isFr ? 'fr' : 'en',
     },
     { onConflict: 'endpoint' },
   );
   if (error) throw error;
+  localStorage.setItem(ZONE_KEY, deviceZone());
   return 'on';
+}
+
+const ZONE_KEY = 'remeed-push-zone';
+export const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Paris';
+
+/**
+ * Reminders ring by the clock of the time zone saved with the subscription. After a flight the
+ * phone's changes: saved again, so 8:00 stays 8:00 where the person is. Once per change.
+ */
+export async function keepPushZone(): Promise<void> {
+  if (pushSupport() !== 'ok' || Notification.permission !== 'granted') return;
+  const tz = deviceZone();
+  if (localStorage.getItem(ZONE_KEY) === tz) return;
+  const sub = await (await registration()).pushManager.getSubscription();
+  if (!sub || !ownKey(sub)) return;
+  const { error } = await supabase.from('push_subscriptions').update({ tz }).eq('endpoint', sub.endpoint);
+  if (!error) localStorage.setItem(ZONE_KEY, tz);
 }
 
 export async function disablePush() {

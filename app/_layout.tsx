@@ -15,6 +15,7 @@ import { useColorScheme } from '@/components/useColorScheme';
 import { usePalette } from '@/components/ui';
 import { dismissBoot } from '@/lib/boot';
 import { startDayTally } from '@/lib/daysStore';
+import { keepPushZone } from '@/lib/push';
 import { startSync } from '@/lib/sync';
 
 export { ErrorBoundary } from 'expo-router';
@@ -25,6 +26,10 @@ SplashScreen.preventAutoHideAsync();
 if (typeof window !== 'undefined') {
   startSync();
   startDayTally();
+  // Back from a trip, or just landed: reminders follow the phone's time zone.
+  const zone = () => void keepPushZone().catch(() => undefined);
+  setTimeout(zone, 3000);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && zone());
 }
 
 export default function RootLayout() {
@@ -75,6 +80,8 @@ export default function RootLayout() {
           <Stack.Screen name="due" options={{ presentation: 'modal' }} />
           <Stack.Screen name="emergency" options={{ presentation: 'modal' }} />
           <Stack.Screen name="sources" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="sick" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="travel" options={{ presentation: 'modal' }} />
           <Stack.Screen name="visit" options={{ presentation: 'modal' }} />
           <Stack.Screen name="prescription" options={{ presentation: 'modal' }} />
           <Stack.Screen name="design" />
