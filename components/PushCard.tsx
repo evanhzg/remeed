@@ -4,6 +4,7 @@ import { SignInFirst } from '@/components/SignInFirst';
 import { space } from '@/constants/theme';
 import { tpush } from '@/lib/i18n';
 import { disablePush, enablePush, isSubscribed, pushSupport, testPush } from '@/lib/push';
+import { usePushState } from '@/lib/pushState';
 import { useSync } from '@/lib/sync';
 
 /** Réglages: turn notifications on for this device, and send a test. */
@@ -41,7 +42,7 @@ export function PushCard() {
         <Muted style={{ color: c.success }}>{tpush.on}</Muted>
         <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
           <Button icon="notifications-outline" label={tpush.test} disabled={busy} onPress={run(async () => setNote(tpush.testSent(await testPush())))} />
-          <Button variant="soft" icon="notifications-off-outline" label={tpush.disable} disabled={busy} onPress={run(async () => { await disablePush(); setOn(false); })} />
+          <Button variant="soft" icon="notifications-off-outline" label={tpush.disable} disabled={busy} onPress={run(async () => { await disablePush(); setOn(false); void usePushState.getState().refresh(); })} />
         </Row>
       </>
     );
@@ -54,6 +55,7 @@ export function PushCard() {
         onPress={run(async () => {
           const r = await enablePush();
           setOn(r === 'on');
+          void usePushState.getState().refresh();
           if (r === 'denied') setNote(tpush.denied);
         })}
       />

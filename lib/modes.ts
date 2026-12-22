@@ -5,7 +5,7 @@
 // own plan, written with their team. Pure, no I/O, unit-tested; storage in modesStore.ts.
 
 import type { Entry } from './diabetes';
-import { resolveItem } from './itemTypes';
+import { dayOf, resolveItem } from './itemTypes';
 import { effectiveUsage, type Item } from './predict';
 
 export type Trip = { id: string; name: string; from: string; to: string; tz?: string; margin: number };
@@ -73,6 +73,17 @@ export function sickTimes(every: number): string[] {
   const out: string[] = [];
   for (let h = DAY_START; h <= DAY_END; h += every) out.push(`${String(h).padStart(2, '0')}:00`);
   return out;
+}
+
+/** The checks to put in place now, each with its first day: a time already past waits for tomorrow, it never rings at once. */
+export function sickPlan(every: number, now: number): { time: string; day: string }[] {
+  const d = new Date(now);
+  const clock = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const today = dayOf(now);
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() + 1);
+  const tomorrow = dayOf(d.getTime());
+  return sickTimes(every).map((time) => ({ time, day: time > clock ? today : tomorrow }));
 }
 
 /** Minutes east of UTC of a time zone at a moment. */

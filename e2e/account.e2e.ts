@@ -165,3 +165,62 @@ test('a reminder tells someone after the delay chosen, and the ring says who and
   await page.goto('due?id=p');
   await expect(page.getByTestId('will-tell')).toHaveText('Sans réponse, alerte à Ana à 09:30, puis un message quand ce sera fait.');
 });
+
+/** A phone with the app installed and notifications as given, without a real push service. */
+async function phonePush(page: Page, permission: 'default' | 'denied') {
+  await page.addInitScript((start) => {
+    let state = sessionStorage.getItem('perm') ?? start;
+    let sub: object | null = null;
+    const made = { endpoint: 'https://web.push.apple.com/x', options: {}, toJSON: () => ({ keys: { p256dh: 'p', auth: 'a' } }), unsubscribe: async () => true };
+    if (state === 'granted') sub = made;
+    const reg = { pushManager: { getSubscription: async () => sub, subscribe: async () => (sub = made) }, addEventListener: () => undefined, update: async () => undefined };
+    const sw = { ready: Promise.resolve(reg), register: async () => reg, getRegistration: async () => reg, addEventListener: () => undefined, removeEventListener: () => undefined, controller: null };
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, get: () => sw });
+    Object.defineProperty(navigator, 'standalone', { configurable: true, get: () => true });
+    class N {
+      static get permission() {
+        return state;
+      }
+      static requestPermission = async () => {
+        state = 'granted';
+        sessionStorage.setItem('perm', state);
+        return state;
+      };
+    }
+    Object.defineProperty(window, 'Notification', { configurable: true, value: N });
+    if (!('PushManager' in window)) Object.defineProperty(window, 'PushManager', { configurable: true, value: class {} });
+    if (!localStorage.getItem('remeed-reminders')) localStorage.setItem('remeed-reminders', JSON.stringify({ state: { reminders: [{ id: 'p', kind: 'custom', title: 'Comprimé', time: '09:00', everyDays: 1, enabled: true }] }, version: 0 }));
+  }, permission);
+}
+
+test('notifications off on a device with reminders: Today offers to turn them on, once until asked again', async ({ page }) => {
+  await device(page, B, B);
+  const seen = await server(page);
+  await phonePush(page, 'default');
+  await page.goto('');
+  const prompt = page.getByTestId('push-prompt');
+  await expect(prompt).toContainText('Les notifications sont coupées sur cet appareil');
+  await button(page, 'Pas maintenant').tap();
+  await expect(prompt).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText('Comprimé').first()).toBeVisible();
+  await expect(prompt).toHaveCount(0);
+
+  // Where it matters it is still said, and one tap is enough.
+  await page.goto('sick');
+  await expect(prompt).toHaveCount(0);
+  await button(page, 'Je suis malade : commencer').tap();
+  await expect(prompt).toContainText('ne sonneront pas');
+  await button(page, 'Activer les notifications').tap();
+  await expect(prompt).toHaveCount(0);
+  expect(seen.some((r) => r.method === 'POST' && r.path.startsWith('/rest/v1/push_subscriptions'))).toBe(true);
+});
+
+test('notifications refused: it says where to allow them, without a button that would do nothing', async ({ page }) => {
+  await device(page, B, B);
+  await server(page);
+  await phonePush(page, 'denied');
+  await page.goto('');
+  await expect(page.getByTestId('push-prompt')).toContainText('Réglages de l’iPhone');
+  await expect(button(page, 'Activer les notifications')).toHaveCount(0);
+});

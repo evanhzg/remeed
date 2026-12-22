@@ -5,12 +5,13 @@ import { Chip } from '@/components/diabetes';
 import { DateField, openUrl, reminderIcon, TimeField } from '@/components/Reminders';
 import { View } from 'react-native';
 import { InsistFields } from '@/components/InsistFields';
+import { PushPrompt } from '@/components/PushPrompt';
 import { IconField } from '@/components/ItemIcon';
 import { Button, Eyebrow, Field, Muted, PageHeader, Row, SaveBar, Screen, useDirty, useLeaveGuard } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { dayKey } from '@/lib/diabetes';
 import { intakeUses } from '@/lib/consume';
-import { num as fmtNum, t, tappt, tcs, tName } from '@/lib/i18n';
+import { num as fmtNum, t, tappt, tcs, tName, tpush } from '@/lib/i18n';
 import { ALERT_AFTER, alertAfter, canAlert } from '@/lib/insist';
 import { addDays, CHECK_IN, cycleDays, DEFAULT_DURATION_MIN, DOCTOLIB_BOOK_URL, DOCTOLIB_URL, hasAt, isOnce, isRoutine, parseTime, type Reminder } from '@/lib/reminders';
 import { tin } from '@/lib/insistText';
@@ -266,6 +267,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
         </Row>
       )}
       {repeat && timed && <DateField label={t.nextDueLabel} value={next} onChange={setNext} />}
+      {timed ? <PushPrompt text={tpush.offReminder} /> : null}
       {timed && kind !== 'change' && r?.preset !== CHECK_IN && (
         <InsistFields kind={kind} canTell={canAlert({ kind, time: repeat ? time : undefined, at, preset: r?.preset })} insist={insist} onInsist={setInsist} alert={alert} onAlert={setAlert} after={after} onAfter={setAfter} />
       )}
