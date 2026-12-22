@@ -2974,7 +2974,7 @@ const menuEn = {
   groups: { health: 'Health', app: 'App', people: 'Sharing and data' },
   rows: {
     account: 'Account', care: 'My health', diabetes: 'Diabetes', sensor: 'Sensor and pump', meals: 'Meals and foods', emergency: 'Emergency card', look: 'Appearance', today: 'Today page', nav: 'Navigation', push: 'Notifications', widget: 'iPhone widget', shortcuts: 'Shortcuts',
-    install: 'Install the app', circle: 'Circle and my colour', data: 'My data',
+    install: 'Install the app', circle: 'Circle and my colour', sources: 'Data sources', data: 'My data',
   },
   signedOut: 'Not signed in: your data stays on this device',
   sync: 'Synced',
@@ -3001,7 +3001,7 @@ const menuFr: typeof menuEn = {
   groups: { health: 'Santé', app: 'Application', people: 'Partage et données' },
   rows: {
     account: 'Compte', care: 'Ma santé', diabetes: 'Diabète', sensor: 'Capteur et pompe', meals: 'Repas et aliments', emergency: 'Carte d’urgence', look: 'Apparence', today: "Page Aujourd'hui", nav: 'Navigation', push: 'Notifications', widget: 'Widget iPhone', shortcuts: 'Raccourcis',
-    install: "Installer l'app", circle: 'Cercle et ma couleur', data: 'Mes données',
+    install: "Installer l'app", circle: 'Cercle et ma couleur', sources: 'Sources des données', data: 'Mes données',
   },
   signedOut: 'Non connecté : vos données restent sur cet appareil',
   sync: 'Synchronisé',
