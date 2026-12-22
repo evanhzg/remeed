@@ -77,6 +77,7 @@ export function legal(s: typeof SELLER = SELLER): Record<LegalPart, Section[]> {
         lines: [
           "Votre e-mail et ce que vous notez (stock, rappels, mesures, ressentis, objectifs, listes, messages, frais de santé) sont enregistrés pour se retrouver sur vos appareils. Beaucoup sont des données de santé : elles ne sont enregistrées que parce que vous choisissez de créer un compte et de les y mettre. Vous pouvez revenir sur ce choix en supprimant le compte.",
           "Personne d'autre ne les lit dans l'app, sauf les personnes que vous invitez dans votre cercle, pour ce que vous cochez. Le suivi du quotidien, les questionnaires et le plan de soutien ne se partagent jamais. Il n'y a pas de chiffrement de bout en bout : la personne qui gère le service peut techniquement accéder à la base.",
+          "Quand vous ouvrez l'espace d'une personne qui partage avec vous, elle voit la date et l'heure de votre dernière visite pour chaque rubrique partagée ; aucun historique n'est gardé.",
           "Elles ne sont ni vendues, ni utilisées pour de la publicité. L'app n'a pas d'outil de mesure d'audience.",
         ],
       },
