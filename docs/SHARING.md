@@ -10,6 +10,7 @@ The data is health data (GDPR art. 9). Every rule below is enforced by the datab
 |---|---|---|
 | `profiles` | `user_id`, `name` | Everyone reads and edits their own. People in the same circle (owner and members, or two members of one owner) read each other's name. |
 | `shares` | `owner_id`, `member_id`, `role` (`viewer` or `editor`), `scopes`, `notify` | The owner reads it, changes `role` and `scopes`, and deletes it (revoke). The member reads it, changes only `notify`, and deletes it (leave). No one else sees it. Nobody creates one directly: accepting an invite does. |
+| `share_views` | `owner_id`, `member_id`, `scope`, `seen_at`: the last time a member opened each shared part | The owner and that member read it. Nobody writes it directly: the member's app calls `mark_seen(owner, scopes)`. Rows go with the share, or with the scope. |
 | `invites` | SHA-256 of the code, `owner_id`, `role`, `scopes`, `expires_at` (7 days), `used_by`, `used_at` | The owner creates, lists and deletes their own. The code itself is never stored. |
 | `invite_attempts` | salted hash of the caller's IP, time | Only the `circle` function. Used to refuse a caller after 5 bad codes in an hour. |
 | `messages` | `owner_id`, `thread` (`reminder:<id>`, `item:<id>`, `list:<id>`), `author_id`, `body` (≤ 2000), `remind_at` | Read and written by the owner and by members whose scopes cover the thread. Only the author can set or clear `remind_at` and delete the message. The text can't be edited. |
@@ -27,6 +28,8 @@ The data is health data (GDPR art. 9). Every rule below is enforced by the datab
 | `lists` | lists and their entries, and their discussions | tick and add entries | (none yet) |
 
 **Telling a relative:** the owner picks people on one reminder that insists. After 30 min, 1 h, 1 h 30 (the default) or 2 h without an answer they get one notification with the owner's name, the reminder's title and its time. The push function sends it only to someone still in the circle with that category shared (diabetes for a dose or a glucose check, reminders otherwise), whatever their other notification choices. Once the reminder is marked done (up to 12 hours after its time), those who were told, and only they, get one more: "it's done". The check-in can't be used for this. "Not this time" tells nobody, but shows on the reminder to those it is shared with.
+
+**Who saw what:** under each person of the circle (Réglages → Partage), the owner sees when they last opened the shared space, and each part on tap; otherwise "Pas encore ouvert". Both sides know: the member's page of the space says "… voit quand vous ouvrez son espace." Only the last time, per member and per scope, is kept: no history, no count, nothing per element. `mark_seen` takes the member from the session and the time from the server, counts only scopes shared with the caller, and writes at most once every 5 minutes per scope. The app calls it when the sections are loaded and on screen, once per visit, not on reloads out of sight. Without the migration, neither side shows anything.
 
 Never shared: other settings (quiet hours, bolus calculator, dismissed suggestions, stock packs: the `settings` record `packs`). Members see an item's box size with the item, never the packs. A member never deletes a row; a deletion would be a tombstone.
 
@@ -71,3 +74,4 @@ Each goes out once per person (`push_log`), and only to people who still have ac
 1. Apply `supabase/migrations/20261217000000_circle.sql`, then run `supabase/tests/circle.sql`: it must end with `ALL_OK 75 checks`.
 2. `scripts/build-functions.sh`, then deploy `supabase/functions/circle` with JWT verification **off** (it checks the caller itself, and the sign-up from an invite has no account yet).
 3. Redeploy `supabase/functions/push`, also with JWT verification off.
+4. Who saw what: apply `supabase/migrations/20261231000000_share_views.sql`, then run `supabase/tests/share_views.sql`: it must end with `ALL_OK 29 checks`. The web app may be published before or after.

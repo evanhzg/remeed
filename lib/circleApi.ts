@@ -3,6 +3,7 @@ import { cleanScopes, type Message, type Role, type Scope, type Share } from './
 import { useMyColor } from './myColor';
 import { supabase } from './supabase';
 import type { Photo } from './photo';
+import type { SeenRow } from './seenText';
 
 // The sharing circle, online: everything here talks to Supabase directly
 // (row-level security decides what comes back). Nothing in it runs signed out.
@@ -136,6 +137,25 @@ export async function updateShare(owner: string, member: string, patch: { role?:
 /** The owner removes someone, or a member leaves. */
 export async function removeShare(owner: string, member: string) {
   check(await supabase.from('shares').delete().eq('owner_id', owner).eq('member_id', member));
+}
+
+/* ---------- Who saw what ---------- */
+
+/** When the people of my circle last opened my space; null when it can't be told (offline, or the database without it yet). */
+export async function shareViews(me: string): Promise<SeenRow[] | null> {
+  const { data, error } = await supabase.from('share_views').select('member_id,scope,seen_at').eq('owner_id', me);
+  return error ? null : (data as SeenRow[]);
+}
+
+/** Whether openings of `owner`'s space are kept, so that I am only told so when they are. */
+export async function seenIsNoted(owner: string, me: string): Promise<boolean> {
+  const { error } = await supabase.from('share_views').select('scope').eq('owner_id', owner).eq('member_id', me).limit(1);
+  return !error;
+}
+
+/** I just opened these parts of `owner`'s space. A failure is silent: there is nothing to do about it. */
+export async function markSeen(owner: string, scopes: Scope[]): Promise<void> {
+  await supabase.rpc('mark_seen', { p_owner: owner, p_scopes: scopes }).then(undefined, () => undefined);
 }
 
 /* ---------- The owner's space ---------- */
