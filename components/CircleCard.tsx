@@ -1,18 +1,20 @@
 import { type Href, router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
+import { SeenLine } from '@/components/CircleSeen';
 import { Chip } from '@/components/diabetes';
 import { Body, Button, Card, Eyebrow, Field, Mono, Muted, Row, SaveBar, useDirty, usePalette } from '@/components/ui';
 import { CircleJoined } from '@/components/CircleJoined';
 import { SignInFirst } from '@/components/SignInFirst';
 import { space } from '@/constants/theme';
 import { inviteLink, type Role, type Scope, SCOPES, validName } from '@/lib/circle';
-import { CircleError, createInvite, myCircle, myName, type Person, removeShare, saveName, updateShare, useMe } from '@/lib/circleApi';
+import { CircleError, createInvite, myCircle, myName, type Person, removeShare, saveName, shareViews, updateShare, useMe } from '@/lib/circleApi';
 import { DesignLink } from '@/components/DesignLink';
 import { useDesign, useDesignStore } from '@/lib/designStore';
 import { tde } from '@/lib/designText';
 import { useHasDiabetes } from '@/lib/careStore';
 import { t, tcircle } from '@/lib/i18n';
+import type { SeenRow } from '@/lib/seenText';
 
 const ORIGIN = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://remeed.fr';
 
@@ -65,6 +67,8 @@ function Signed({ me }: { me: string }) {
   const diabetes = useHasDiabetes();
   const [link, setLink] = useState('');
   const [people, setPeople] = useState<Person[]>([]);
+  // null: not known, so nothing is said.
+  const [seen, setSeen] = useState<SeenRow[] | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const dirty = useDirty(savedName, name);
@@ -73,7 +77,10 @@ function Signed({ me }: { me: string }) {
   // The server decides (circle_room); this only says so before trying.
   const full = selling && !design && people.length > 0;
 
-  const refresh = useCallback(() => myCircle(me).then(setPeople), [me]);
+  const refresh = useCallback(() => {
+    void shareViews(me).then(setSeen, () => setSeen(null));
+    return myCircle(me).then(setPeople);
+  }, [me]);
   useEffect(() => {
     myName(me).then((n) => {
       setName(n);
@@ -181,6 +188,7 @@ function Signed({ me }: { me: string }) {
             />
           </Row>
           <CircleJoined person={p} />
+          {seen && <SeenLine rows={seen} member={p.member_id} name={p.name || tcircle.someone} scopes={p.scopes} />}
           <RoleChips value={p.role} onChange={(r) => void run(async () => { await updateShare(me, p.member_id, { role: r }); await refresh(); })()} />
           <ScopeChips short value={p.scopes} onChange={(s) => void run(async () => { await updateShare(me, p.member_id, { scopes: s }); await refresh(); })()} />
         </View>

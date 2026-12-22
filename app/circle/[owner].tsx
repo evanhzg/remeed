@@ -2,6 +2,7 @@ import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { CircleHint } from '@/components/CircleHint';
+import { useNoteSeen } from '@/components/CircleSeen';
 import { SharedGoals } from '@/components/GoalsShared';
 import { DateField } from '@/components/Reminders';
 import { SwapText, useSwapTint } from '@/components/ListSwap';
@@ -15,6 +16,7 @@ import { DEFAULT_SETTINGS, dayKey, type Entry, formatGlucose, latest, type Setti
 import type { Goal, Step } from '@/lib/goals';
 import { basalWords, dateLocale, num, t, tcircle, th, tk, tName, tpk, ts, two } from '@/lib/i18n';
 import { usesPump } from '@/lib/pump';
+import { tseen } from '@/lib/seenText';
 import { type List, type ListItem, nextOrder, parseEntry, PUT_BACK, qtyLabel, sortLists, splitEntries, swapOf, takenPatch } from '@/lib/lists';
 import { numberOf } from '@/lib/outline';
 import { boxWord } from '@/lib/packs';
@@ -33,7 +35,7 @@ export default function OwnerSpace() {
   const { owner, goal } = useLocalSearchParams<{ owner: string; goal?: string }>();
   const me = useMe();
   const back = () => goBack((goal ? '/plan?tab=goals' : '/circle') as Href);
-  if (me) return <Space owner={owner} me={me.id} goal={goal} back={back} />;
+  if (me) return <Space key={owner} owner={owner} me={me.id} goal={goal} back={back} />;
   return (
     <Screen>
       <PageHeader back onClose={back} />
@@ -96,6 +98,8 @@ function Space({ owner, me, goal, back }: { owner: string; me: string; goal?: st
 
   const share = data?.share;
   const name = data?.name || tcircle.someone;
+  // The sections on screen (with `goal`, the goals alone): their opening is noted, and said here.
+  const told = useNoteSeen(owner, me, share ? share.scopes.filter((s) => !goal || s === 'goals') : [], data);
   const of = <T,>(store: string) => (data?.recs ?? []).filter((r) => r.store === store).map((r) => r.data as T);
 
   const setting = (id: string) => data?.recs.find((r) => r.store === 'settings' && r.id === id)?.data;
@@ -106,6 +110,7 @@ function Space({ owner, me, goal, back }: { owner: string; me: string; goal?: st
       <PageHeader back title={data ? name : ''} onClose={back} />
       {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
       {data && !share && <Body>{tcircle.noAccess}</Body>}
+      {share && told ? <Muted style={{ fontSize: 13 }}>{tseen.told(name)}</Muted> : null}
       {!goal && share && <CircleHint owner={owner} name={name} share={share} />}
       {!goal && share?.scopes.includes('diabetes') && <Today pump={pump} entries={of<Entry>('entry')} readings={of<Reading>('cgm')} settings={data!.recs.find((r) => r.store === 'settings' && r.id === 'diabetes')?.data as Partial<Settings> | undefined} />}
       {!goal && share?.scopes.includes('reminders') && <Reminders pump={pump} name={name} owner={owner} share={share} reminders={of<Reminder>('reminder')} items={of<Item>('item')} moves={of<Move>('move')} entries={of<Entry>('entry')} write={write} />}
