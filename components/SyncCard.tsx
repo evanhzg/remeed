@@ -41,14 +41,19 @@ export function SyncCard() {
       <Card style={{ gap: space.md }}>
         <Eyebrow>{tsync.title}</Eyebrow>
         <Body>{tsync.signedInAs(email)}</Body>
-        <Muted style={status === 'error' ? { color: c.danger } : undefined}>
-          {status === 'syncing' ? tsync.syncing : status === 'error' ? tsync.failed : lastSync ? tsync.lastSync(when(lastSync)) : tsync.never}
-        </Muted>
-        <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-          <Button icon="sync-outline" label={tsync.syncNow} onPress={() => void syncNow()} disabled={status === 'syncing'} />
-        </Row>
+        {/* Kept on the device: the card below says so (components/Consent.tsx). */}
+        {status === 'consent' ? null : (
+          <>
+            <Muted style={status === 'error' ? { color: c.danger } : undefined}>
+              {status === 'syncing' ? tsync.syncing : status === 'error' ? tsync.failed : lastSync ? tsync.lastSync(when(lastSync)) : tsync.never}
+            </Muted>
+            <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+              <Button icon="sync-outline" label={tsync.syncNow} onPress={() => void syncNow()} disabled={status === 'syncing'} />
+            </Row>
+          </>
+        )}
         <SignOut />
-        <Muted style={{ fontSize: 13 }}>{tsync.privacy}</Muted>
+        {status === 'consent' ? null : <Muted style={{ fontSize: 13 }}>{tsync.privacy}</Muted>}
         <QuickSignIn />
         <PasswordChange />
         <Row>

@@ -22,6 +22,8 @@ begin
   /* ---------- Setup (as the database owner) ---------- */
   insert into auth.users (id, email) values
     (o, o || '@test.invalid'), (m, m || '@test.invalid'), (v, v || '@test.invalid'), (x, x || '@test.invalid'), (o2, o2 || '@test.invalid');
+  -- They agreed to be stored online (supabase/tests/consent.sql checks what happens without).
+  insert into public.consents (user_id, version, given) select id, 1, true from auth.users where email like '%@test.invalid';
   insert into public.records (user_id, store, id, data, updated_at) values
     (o, 'entry', 'e1', '{"id":"e1","kind":"glucose","value":90}', now()),
     (o, 'cgm', 'c1', '{"id":"c1","value":95}', now()),

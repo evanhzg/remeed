@@ -14,6 +14,7 @@ import { PushCard } from '@/components/PushCard';
 import { QuietHours } from '@/components/QuietHours';
 import { SensorCard } from '@/components/SensorCard';
 import { Shortcuts } from '@/components/Shortcuts';
+import { OnlineCopy, StorageCard } from '@/components/Consent';
 import { SyncCard } from '@/components/SyncCard';
 import { TodaySettings } from '@/components/TodaySettings';
 import { ThemePicker } from '@/components/ThemePicker';
@@ -29,7 +30,8 @@ import { useMyColor } from '@/lib/myColor';
 import { hiddenTabs } from '@/lib/navPrefs';
 import { useNavPrefs } from '@/lib/navPrefsStore';
 import { LANG_KEY } from '@/lib/prefs';
-import { clearPersonalData, signOut, useSync } from '@/lib/sync';
+import { tco } from '@/lib/consentText';
+import { clearPersonalData, signOut, useOnline, useSync } from '@/lib/sync';
 import type { Section } from '@/lib/settingsMenu';
 
 const web = Platform.OS === 'web';
@@ -48,6 +50,7 @@ export const SECTION: Record<Section, () => ReactNode> = {
   account: () => (
     <>
       <SyncCard />
+      <StorageCard />
       <DesignLink />
     </>
   ),
@@ -157,8 +160,9 @@ export function useLastExport() {
 function Data() {
   const c = usePalette();
   const [lastExport, setLastExport] = useLastExport();
-  // With an account, the data doesn't exist only here.
-  const signedIn = useSync((s) => s.status !== 'off');
+  const signedIn = useSync((s) => s.status !== 'off' && s.status !== 'other');
+  // Synced, the data doesn't exist only here.
+  const online = useOnline() === 'on';
   const [error, setError] = useState('');
 
   const run = (action: () => Promise<void>) => () => {
@@ -195,13 +199,19 @@ function Data() {
         {lastExport !== undefined && (
           <>
             <Body>{lastExport ? ts.lastExport(day(lastExport)) : ts.neverExported}</Body>
-            {!signedIn && needsBackup(lastExport, Date.now()) && <Muted style={{ color: c.warn }}>{ts.nudge}</Muted>}
+            {!online && needsBackup(lastExport, Date.now()) && <Muted style={{ color: c.warn }}>{ts.nudge}</Muted>}
           </>
         )}
         <Button icon="download-outline" label={ts.exportData} onPress={doExport} />
         {web && <Button variant="soft" icon="push-outline" label={ts.importData} onPress={doImport} />}
         {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
       </Card>
+      {web && signedIn && (
+        <Card style={{ gap: space.sm }}>
+          <Eyebrow>{tco.copyTitle}</Eyebrow>
+          <OnlineCopy />
+        </Card>
+      )}
       {web && (
         <Card style={{ gap: space.md }}>
           <Eyebrow>{tmenu.eraseTitle}</Eyebrow>

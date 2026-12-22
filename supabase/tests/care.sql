@@ -11,6 +11,8 @@ declare
   v text;
 begin
   insert into auth.users (id, email) values (o, o || '@test.invalid'), (m, m || '@test.invalid');
+  -- They agreed to be stored online (supabase/tests/consent.sql checks what happens without).
+  insert into public.consents (user_id, version, given) select id, 1, true from auth.users where email like '%@test.invalid';
   insert into public.shares (owner_id, member_id, role, scopes, notify) values
     (o, m, 'editor', '{diabetes,reminders,stock,lists,goals}', '{diabetes,reminders,stock,lists}');
 

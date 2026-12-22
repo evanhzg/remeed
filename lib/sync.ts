@@ -42,14 +42,17 @@ import { usePrefs } from './prefs';
 import { useStore } from './store';
 import { useWriting } from './writingPrefs';
 import type { CarelinkStatus } from './carelinkParse';
+import { afterWithdrawal, answerOf } from './consent';
+import { askConsent, eraseOnline, forgetConsent, knownAnswer, recallConsent } from './consentStore';
 import { heldByOther, personalKeys } from './localData';
-import { disablePush } from './push';
+import { disablePush, dropPushIfGone } from './push';
 import { SUPABASE_URL, supabase } from './supabase';
-import { applyToList, type Change, type Known, keyOf, type LocalMap, planPull, planPush, type Row, type Store } from './syncCore';
+import { applyToList, type Change, missingHere, type Known, keyOf, type LocalMap, planPull, planPush, type Row, type Store } from './syncCore';
 
 // Two-way sync of the local stores with public.records. Runs after a change,
 // when the app comes back to the front, and every few minutes; offline it
 // simply fails and tries again later. The phone keeps working without it.
+// Nothing is read or sent before the person agreed to online storage (lib/consent.ts).
 
 /** Under the backup prefix: a restored backup brings its sync state along, and "erase" resets it. */
 const META_KEY = 'remeed-sync';
@@ -59,11 +62,17 @@ const OVERLAP_MS = 2 * 60_000;
 /** Bumped when the app learns new stores: one full re-pull. */
 const META_V = 17;
 
-type Meta = { userId: string; cursor: string | null; known: Known; lastSync?: string; v?: number };
+/** `w`: the last "no" to online storage this state takes into account (lib/consent.ts afterWithdrawal). */
+type Meta = { userId: string; cursor: string | null; known: Known; lastSync?: string; v?: number; w?: string | null };
 
-/** 'other': signed in, but the device holds another account's data. Nothing is sent or read until the person chooses. */
-export type SyncState = { status: 'off' | 'idle' | 'syncing' | 'error' | 'other'; email?: string; lastSync?: string; error?: string };
+/**
+ * 'other': signed in, but the device holds another account's data. Nothing is sent or read until the person chooses.
+ * 'consent': signed in, without agreement to online storage (refused, or not answered). Nothing is sent or read; the app works on the device.
+ */
+export type SyncState = { status: 'off' | 'idle' | 'syncing' | 'error' | 'other' | 'consent'; email?: string; lastSync?: string; error?: string };
 export const useSync = create<SyncState>(() => ({ status: 'off' }));
+/** For what needs the account's online copy: signed out, signed in but kept on the device, or there. */
+export const useOnline = () => useSync((s) => (s.status === 'off' ? 'off' : s.status === 'consent' ? 'local' : 'on'));
 
 /* ---------- Local stores <-> records ---------- */
 
@@ -261,27 +270,68 @@ async function loadMeta(userId: string): Promise<Meta> {
   return { userId, cursor: null, known: {}, v: META_V };
 }
 
-const hydrated = () =>
-  [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useLearnStore, useRx, useVisits, useEmergency, useModes, useCosts, useDays, useNavPrefs, useWriting, useMeeds].every((s) => s.persist.hasHydrated());
+/** Everything of the person that this device saves. */
+const SAVED = [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useLearnStore, useRx, useVisits, useEmergency, useModes, useCosts, useDays, useNavPrefs, useWriting, useMeeds];
+const hydrated = () => SAVED.every((s) => s.persist.hasHydrated());
 
 /** Set once this device's data is being removed: the stores still hold it in memory, and must not send it anywhere before the reload. */
 let closed = false;
 
+/** Set while everything is being copied here and erased online: nothing may be sent meanwhile. */
+let erasing = false;
+
+/** Pulled rows go into the stores. Returns what both sides now agree on. */
+function takeIn(rows: Row[], known: Known): Known {
+  // Meeds are put together, not replaced: neither device's earnings are lost.
+  const meeds = rows.find((r) => r.store === 'settings' && r.id === 'meeds' && !r.deleted);
+  if (meeds) mergeMeeds(cleanMeeds(meeds.data));
+  const plan = planPull(readLocal(), known, rows);
+  applyChanges(plan.changes);
+  return plan.known;
+}
+
 async function run() {
-  if (closed) return;
+  if (closed || erasing) return;
   const { data } = await supabase.auth.getSession();
   const session = data.session;
   if (!session) {
     useSync.setState({ status: 'off', email: undefined });
     return;
   }
+  await recallConsent(session.user.id);
   if (!hydrated()) return;
   if (heldByOther(await AsyncStorage.getItem(META_KEY), session.user.id)) {
     useSync.setState({ status: 'other', email: session.user.email, error: undefined });
     return;
   }
-  useSync.setState({ status: 'syncing', email: session.user.email });
-  const meta = await loadMeta(session.user.id);
+  const stay = () => useSync.setState({ status: 'consent', email: session.user.email, error: undefined });
+  // Someone who keeps their data on the device doesn't see it "sync" at each opening, nor every five minutes.
+  const before = knownAnswer(session.user.id);
+  const local = before === 'no' || before === 'ask';
+  if (local) stay();
+  else useSync.setState({ status: 'syncing', email: session.user.email });
+  const consent = await askConsent(session.user.id).catch((e: unknown) => {
+    // Out of reach: what is known holds for the screen. Without a yes from the server just now, nothing leaves either way.
+    if (local) return null;
+    throw e;
+  });
+  if (!consent) return stay();
+  if (answerOf(consent) !== 'yes') {
+    stay();
+    // The plan says nothing about health, and someone may have paid for it.
+    void refreshDesign().catch(() => undefined);
+    // Refused on another device: what this one believed online is gone. Taken in once; the data here stays.
+    if (answerOf(consent) === 'no') {
+      const was = await loadMeta(session.user.id);
+      if ((was.w ?? null) !== consent.withdrawn_at) {
+        await AsyncStorage.setItem(META_KEY, JSON.stringify({ userId: session.user.id, known: {}, cursor: null, v: META_V, w: consent.withdrawn_at } satisfies Meta));
+        await dropLinks();
+      }
+    }
+    return;
+  }
+  if (local) useSync.setState({ status: 'syncing', email: session.user.email });
+  const meta = afterWithdrawal(await loadMeta(session.user.id), consent);
   let known = meta.known;
   let cursor = meta.cursor;
 
@@ -294,12 +344,7 @@ async function run() {
     if (from) q = q.gt('synced_at', from);
     const { data: rows, error } = await q;
     if (error) throw error;
-    // Meeds are put together, not replaced: neither device's earnings are lost.
-    const meeds = (rows as Row[]).find((r) => r.store === 'settings' && r.id === 'meeds' && !r.deleted);
-    if (meeds) mergeMeeds(cleanMeeds(meeds.data));
-    const plan = planPull(readLocal(), known, rows as Row[]);
-    applyChanges(plan.changes);
-    known = plan.known;
+    known = takeIn(rows as Row[], known);
     if (rows.length) {
       const last = rows[rows.length - 1].synced_at as string;
       if (!cursor || last > cursor) cursor = last;
@@ -323,7 +368,7 @@ async function run() {
   // A cosmetic plan: never a reason for a sync to fail.
   void refreshDesign().catch(() => undefined);
   const lastSync = new Date().toISOString();
-  await AsyncStorage.setItem(META_KEY, JSON.stringify({ userId: session.user.id, known: plan.known, cursor, lastSync, v: META_V } satisfies Meta));
+  await AsyncStorage.setItem(META_KEY, JSON.stringify({ userId: session.user.id, known: plan.known, cursor, lastSync, v: META_V, w: meta.w } satisfies Meta));
   useSync.setState({ status: 'idle', lastSync, error: undefined });
 }
 
@@ -349,6 +394,12 @@ async function pullReadings(userId: string) {
     if (rows.length < 1000) break;
   }
   if (!same || readings !== st.readings || cursor !== st.cursor) useCgm.setState({ userId, cursor, readings });
+}
+
+/** What went with the account's online copy: the sensor link's state, and maybe this device's push address. Readings stay. */
+async function dropLinks() {
+  if (useCgm.getState().status) useCgm.setState({ status: null });
+  await dropPushIfGone().catch(() => undefined);
 }
 
 let running: Promise<void> | null = null;
@@ -460,8 +511,10 @@ export async function deleteAccount() {
   if (!data.user) return;
   const { error } = await supabase.functions.invoke('account', { body: { action: 'delete', confirm: data.user.id } });
   if (error) throw error;
-  await AsyncStorage.multiRemove([META_KEY, 'remeed-cgm']);
-  useCgm.setState({ userId: undefined, cursor: null, readings: [], status: null });
+  await AsyncStorage.removeItem(META_KEY);
+  await forgetConsent();
+  // The readings are data of this phone like the rest, and now exist nowhere else.
+  useCgm.setState({ userId: undefined, cursor: null, status: null });
   await signOut();
 }
 
@@ -490,7 +543,9 @@ export async function unsentChanges(): Promise<number> {
   const { data } = await supabase.auth.getSession();
   const raw = await AsyncStorage.getItem(META_KEY);
   if (!data.session || heldByOther(raw, data.session.user.id)) return 0;
-  return planPush(readLocal(), (await loadMeta(data.session.user.id)).known, '').rows.length;
+  // Refused: whatever this device believed was online no longer is.
+  const known = knownAnswer(data.session.user.id) === 'no' ? {} : (await loadMeta(data.session.user.id)).known;
+  return planPush(readLocal(), known, '').rows.length;
 }
 
 /** Removes the person's data from this device, keeping its theme, language and bar. Reload right after: the stores still hold it in memory. */
@@ -500,6 +555,75 @@ export async function clearPersonalData() {
   // A run under way writes its state when it ends; offline, it isn't worth the wait.
   await Promise.race([running, new Promise((r) => setTimeout(r, 3000))]);
   for (const k of personalKeys(await AsyncStorage.getAllKeys())) await AsyncStorage.removeItem(k);
+  await forgetConsent();
+}
+
+/* ---------- "Garder sur cet appareil", "Ne plus stocker en ligne" ---------- */
+
+/** Writes every store now, and throws if the device refuses (full): each one's own saving would fail in silence. */
+async function saveAll() {
+  for (const s of SAVED) {
+    const { name, storage, partialize, version } = (s.persist as unknown as { getOptions: () => { name: string; storage?: { setItem: (k: string, v: unknown) => unknown }; partialize?: (x: unknown) => unknown; version?: number } }).getOptions();
+    const state = s.getState() as unknown;
+    await storage?.setItem(name, { state: partialize ? partialize(state) : state, version: version ?? 0 });
+  }
+}
+
+/** Everything of the account that this app keeps, read again from the start and saved here. Throws unless all of it is here. */
+async function copyHere(userId: string) {
+  const meta = await loadMeta(userId);
+  const rows: Row[] = [];
+  for (;;) {
+    // By key, not by time: no row can slip between two pages.
+    const { data, error, count } = await supabase.from('records').select('store,id,data,deleted,updated_at,synced_at', { count: 'exact' }).eq('user_id', userId).neq('store', 'cgm').order('store').order('id').range(rows.length, rows.length + PAGE - 1);
+    if (error) throw error;
+    rows.push(...(data as Row[]));
+    if (data.length < PAGE || rows.length >= (count ?? Infinity)) {
+      if (count !== null && rows.length < count) throw new Error('copy: rows missing');
+      break;
+    }
+  }
+  const known = takeIn(rows, meta.known);
+  if (missingHere(readLocal(), meta.known, rows).length) throw new Error('copy: not everything could be kept');
+  await pullReadings(userId);
+  await saveAll();
+  await AsyncStorage.setItem(META_KEY, JSON.stringify({ ...meta, known } satisfies Meta));
+}
+
+export type EraseResult = 'done' | 'other' | 'not-copied' | 'not-erased';
+
+/**
+ * The answer is no, now or after a yes. In this order: nothing more is sent; everything online is
+ * copied to this device; only then the server deletes it all, at once. Nothing here is ever deleted.
+ * Any failure before the last step leaves things as they were.
+ */
+export async function keepHere(onStep: (step: 'copy' | 'erase') => void = () => undefined): Promise<EraseResult> {
+  const { data } = await supabase.auth.getSession();
+  const user = data.session?.user;
+  if (!user) throw new Error('signed out');
+  if (heldByOther(await AsyncStorage.getItem(META_KEY), user.id)) return 'other';
+  erasing = true;
+  clearTimeout(timer);
+  try {
+    await running;
+    try {
+      onStep('copy');
+      if (!hydrated()) throw new Error('stores not read yet');
+      if ((await askConsent(user.id)).stored) await copyHere(user.id);
+    } catch {
+      return 'not-copied';
+    }
+    onStep('erase');
+    const state = await eraseOnline(user.id).catch(() => null);
+    if (!state) return 'not-erased';
+    // Still this account's device: another one that signs in here is asked before anything is mixed.
+    await AsyncStorage.setItem(META_KEY, JSON.stringify({ userId: user.id, known: {}, cursor: null, v: META_V, w: state.withdrawn_at } satisfies Meta));
+    await dropLinks();
+    useSync.setState({ status: 'consent', email: user.email, error: undefined, lastSync: undefined });
+    return 'done';
+  } finally {
+    erasing = false;
+  }
 }
 
 /** A new password, once the current one is confirmed. The other devices are signed out. */

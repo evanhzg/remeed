@@ -6,17 +6,21 @@ import { tpush } from '@/lib/i18n';
 import { usePushState } from '@/lib/pushState';
 import { hasAt, isRoutine } from '@/lib/reminders';
 import { useReminders } from '@/lib/remindersStore';
-import { useSync } from '@/lib/sync';
+import { ConsentFirst } from '@/components/Consent';
+import { tco } from '@/lib/consentText';
+import { useOnline } from '@/lib/sync';
 
 /**
  * Notifications are off on this device (new phone, app added again to the home screen) while
  * something here needs them: turn them on in one tap. Nothing when they are on, can't be, or signed out.
  * `later`: may be put off ("Not now"), for a place seen every day.
- * `bare`: inside another card, for someone known to be signed in (whether or not their own data syncs).
+ * `bare`: inside another card, for someone known to be signed in, about the reminders of someone else.
+ * Their own reminders only ring once stored online: without that agreement, the way to it comes first,
+ * even with notifications on (for the people they follow).
  */
 export function PushPrompt({ text, later, bare }: { text: string; later?: boolean; bare?: boolean }) {
   const { push, until, refresh, turnOn, snooze } = usePushState();
-  const signedIn = useSync((s) => s.status !== 'off');
+  const online = useOnline();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -27,8 +31,16 @@ export function PushPrompt({ text, later, bare }: { text: string; later?: boolea
     document.addEventListener('visibilitychange', seen);
     return () => document.removeEventListener('visibilitychange', seen);
   }, [refresh]);
-  if ((!bare && !signedIn) || push === 'unknown' || push === 'on') return null;
+  const local = !bare && online === 'local';
+  if ((!bare && online === 'off') || push === 'unknown' || (push === 'on' && !local)) return null;
   if (later && (until === undefined || until > Date.now())) return null;
+  if (local)
+    return (
+      <Card testID="push-prompt" style={{ gap: space.sm }}>
+        <ConsentFirst text={tco.needPush} />
+        {later ? <Button compact variant="ghost" label={tpush.notNow} onPress={snooze} style={{ alignSelf: 'flex-start' }} /> : null}
+      </Card>
+    );
   const Box = bare ? View : Card;
   return (
     <Box testID="push-prompt" style={{ gap: space.sm }}>

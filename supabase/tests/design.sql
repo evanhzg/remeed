@@ -14,6 +14,8 @@ declare
   fn text;
 begin
   insert into auth.users (id, email) values (o, o || '@test.invalid'), (a, a || '@test.invalid'), (b, b || '@test.invalid');
+  -- They agreed to be stored online (supabase/tests/consent.sql checks what happens without).
+  insert into public.consents (user_id, version, given) select id, 1, true from auth.users where email like '%@test.invalid';
 
   -- Not on sale: no limit.
   update public.app_config set value = '{"selling": false}' where key = 'design';

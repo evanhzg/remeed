@@ -15,6 +15,8 @@ declare
 begin
   insert into auth.users (id, email) values
     (o, o || '@test.invalid'), (m, m || '@test.invalid'), (s, s || '@test.invalid'), (x, x || '@test.invalid');
+  -- They agreed to be stored online (supabase/tests/consent.sql checks what happens without).
+  insert into public.consents (user_id, version, given) select id, 1, true from auth.users where email like '%@test.invalid';
   insert into public.shares (owner_id, member_id, role, scopes) values (o, m, 'viewer', '{reminders}'), (o, s, 'viewer', '{stock}');
 
   if has_function_privilege('anon', 'public.send_photo(uuid, text, text, text, int, int, timestamptz)', 'execute')

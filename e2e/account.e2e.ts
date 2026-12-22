@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { AGREED, CONSENT_STATE } from './agreed';
 
 // Signed in, against a pretend Supabase: what leaves the device, and what stays on it.
 // Not the shared fixture, which forbids any request to Supabase.
@@ -47,6 +48,7 @@ async function server(page: Page, rows: object[] = [], opts: { down?: boolean } 
     if (opts.down) return route.abort();
     seen.push({ method: req.method(), path: url.pathname + url.search, body: req.postData() ?? '' });
     if (url.pathname === '/auth/v1/logout') return route.fulfill({ status: 204, headers: cors });
+    if (url.pathname === CONSENT_STATE) return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(AGREED) });
     const pull = req.method() === 'GET' && url.pathname === '/rest/v1/records' && !url.search.includes('store=eq.cgm');
     return route.fulfill({ status: req.method() === 'GET' ? 200 : 201, headers: cors, contentType: 'application/json', body: JSON.stringify(pull ? rows : []) });
   });

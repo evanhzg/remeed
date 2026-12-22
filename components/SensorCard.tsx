@@ -11,7 +11,9 @@ import { useDiabetes } from '@/lib/diabetesStore';
 import { num, t, tsen } from '@/lib/i18n';
 import { sensorConnect, sensorDisconnect } from '@/lib/sensor';
 import type { DexcomRegion, Followed, Provider } from '@/lib/sensorParse';
-import { useSync } from '@/lib/sync';
+import { ConsentFirst } from '@/components/Consent';
+import { tco } from '@/lib/consentText';
+import { useOnline } from '@/lib/sync';
 
 type Source = 'carelink' | Provider;
 const SOURCES: Source[] = ['carelink', 'dexcom', 'libre'];
@@ -19,7 +21,8 @@ const REGIONS: DexcomRegion[] = ['ous', 'us', 'jp'];
 
 /** Réglages: where the sensor readings come from. One account at a time; once connected, only that one shows. */
 export function SensorCard() {
-  const signedIn = useSync((s) => s.status !== 'off');
+  const online = useOnline();
+  const signedIn = online !== 'off';
   const status = useCgm((s) => s.status);
   const last: Source | null = status ? (status.provider ?? 'carelink') : null;
   const linked = status?.status === 'connected' ? last : null;
@@ -31,6 +34,8 @@ export function SensorCard() {
       {!linked && <Muted>{tsen.intro}</Muted>}
       {!signedIn ? (
         <SignInFirst text={tsen.signInFirst} />
+      ) : online === 'local' ? (
+        <ConsentFirst text={tco.needSensor} />
       ) : (
         <>
           {linked ? (

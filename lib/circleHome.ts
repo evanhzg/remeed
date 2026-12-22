@@ -10,7 +10,7 @@ import { useStore } from './store';
 // Someone who joined mainly to help: in a circle, with nothing of their own here.
 const useOwners = create<{ owners: Person[] }>(() => ({ owners: [] }));
 
-function useNothingOfMine() {
+export function useNothingOfMine() {
   const care = useCare((s) => !!s.care);
   const items = useStore((s) => s.items.length);
   const reminders = useReminders((s) => s.reminders.length);

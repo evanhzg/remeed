@@ -181,6 +181,7 @@ What makes people come back, feel more in control and trust what they read. Each
 3. **Native apps (later):** EAS builds for Apple Health, Health Connect, widgets and Live Activities; Spanish, German, Italian; FHIR and CSV export and import.
 4. **The circle:** caregiver mode (built: told when a dose isn't marked within 30 min, 1 h, 1 h 30 or 2 h, then told once it is done; the ring says who is told and when), who saw what, a shared household stock, a better first minute after an invitation.
 5. **remeed design (premium looks):** remeed Wrapped and monthly cards, a free Today canvas, widget skins, seasonal looks, a tint that follows the range, goal covers, celebrations, designed reports, a custom accent colour.
+0. **Important: consent and data protection (GDPR).** Built: health data stays on the device until the person explicitly agrees to online storage; proof of each answer; the database refuses the rest; "Ne plus stocker en ligne" copies everything back, then erases it online; a file with everything held online. To do: `20261230010000_consent_required.sql`, applied by hand once people have had time to answer, and the list at the end of `docs/RGPD.md`. Consent does **not** replace certified health-data hosting (HDS).
 0. **Before charging strangers:** health-data hosting (HDS), staying clear of the medical-device line, our own SMTP, private measurement, error reporting, the Play Store listing. See `docs/REMEED-DESIGN.md`.
 
 ## 6. Risks and limits to know now

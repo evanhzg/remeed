@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { AGREED, CONSENT_STATE } from './agreed';
 
 // Google & co and passkeys, against a pretend Supabase that offers them (GET /auth/v1/settings).
 
@@ -60,6 +61,7 @@ async function server(page: Page, o: Opts = {}) {
       return route.fulfill(json(o.keys[0]));
     }
     if (p.startsWith('/auth/v1/passkeys')) return route.fulfill(json(o.keys ?? []));
+    if (new URL(req.url()).pathname === CONSENT_STATE) return route.fulfill(json(AGREED));
     return route.fulfill(json([]));
   });
   await page.addInitScript(

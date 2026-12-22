@@ -73,12 +73,30 @@ export function legal(s: typeof SELLER = SELLER): Record<LegalPart, Section[]> {
         lines: ["Ce que vous notez reste sur votre appareil. Rien n'est envoyé."],
       },
       {
-        title: 'Avec un compte',
+        title: 'Avec un compte, avant votre accord',
         lines: [
-          "Votre e-mail et ce que vous notez (stock, rappels, mesures, ressentis, objectifs, listes, messages, frais de santé) sont enregistrés pour se retrouver sur vos appareils. Beaucoup sont des données de santé : elles ne sont enregistrées que parce que vous choisissez de créer un compte et de les y mettre. Vous pouvez revenir sur ce choix en supprimant le compte.",
-          "Personne d'autre ne les lit dans l'app, sauf les personnes que vous invitez dans votre cercle, pour ce que vous cochez. Le suivi du quotidien, les questionnaires et le plan de soutien ne se partagent jamais. Il n'y a pas de chiffrement de bout en bout : la personne qui gère le service peut techniquement accéder à la base.",
+          "Le compte garde votre e-mail, votre nom, votre couleur dans les cercles et, s'il y en a, vos paiements : c'est nécessaire pour vous fournir le service. Ce que vous notez reste sur votre appareil.",
+          "Si vous activez les notifications, l'adresse technique de votre appareil, sa langue et son fuseau horaire sont enregistrés pour pouvoir les envoyer. Ce n'est pas une donnée de santé. Ils sont effacés quand vous coupez les notifications sur l'appareil ou supprimez le compte.",
+          "Voir l'espace d'une personne qui partage avec vous ne demande rien de plus : ces données sont enregistrées avec son accord à elle. Les messages que vous écrivez chez elle y sont enregistrés aussi.",
           "Quand vous ouvrez l'espace d'une personne qui partage avec vous, elle voit la date et l'heure de votre dernière visite pour chaque rubrique partagée ; aucun historique n'est gardé.",
+        ],
+      },
+      {
+        title: 'Avec votre accord : vos données en ligne',
+        lines: [
+          "Si vous cochez la case et l'acceptez, ce que vous notez est enregistré en ligne : mesures, ressentis, glycémies, insuline, repas, questionnaires et plan de soutien, rappels et prises, ordonnances, rendez-vous, carte d'urgence, frais de santé, lectures d'un capteur relié, stock, listes, objectifs, réglages, messages et photos des discussions. Les photos d'ordonnances restent sur l'appareil.",
+          "Beaucoup sont des données de santé. Elles ne sont enregistrées en ligne que sur la base de votre consentement explicite (articles 6 et 9 du RGPD), pour les retrouver sur vos appareils, faire sonner vos rappels, relier un capteur ou un widget, et partager avec votre cercle. Refuser ne vous prive de rien d'autre. Avant 15 ans, il faut aussi l'accord d'un parent.",
+          "Personne d'autre ne les lit dans l'app, sauf les personnes que vous invitez dans votre cercle, pour ce que vous cochez. Le suivi du quotidien, les questionnaires et le plan de soutien ne se partagent jamais. Il n'y a pas de chiffrement de bout en bout : la personne qui gère le service peut techniquement accéder à la base.",
+          "Elles sont hébergées par Supabase à Francfort, en Allemagne. Cet hébergeur n'est pas certifié « hébergeur de données de santé » (HDS).",
           "Elles ne sont ni vendues, ni utilisées pour de la publicité. L'app n'a pas d'outil de mesure d'audience.",
+        ],
+      },
+      {
+        title: "Changer d'avis",
+        lines: [
+          "Réglages → Compte → « Ne plus stocker en ligne ». Vos données sont d'abord copiées sur l'appareil, puis tout est effacé en ligne : ce que vous avez noté, les lectures et les accès au capteur, les widgets, les invitations, vos partages, vos discussions et leurs photos, et les messages que vous avez écrits chez d'autres. Votre compte reste, et rien n'est effacé sur vos appareils.",
+          "L'adresse de vos appareils pour les notifications est effacée aussi, sauf si vous êtes dans le cercle de quelqu'un : elle sert alors à vous prévenir pour cette personne.",
+          "Pour pouvoir prouver chaque accord et chaque retrait, remeed en garde la date et la version du texte, tant que le compte existe.",
         ],
       },
       {
@@ -89,10 +107,10 @@ export function legal(s: typeof SELLER = SELLER): Record<LegalPart, Section[]> {
           "Stripe (paiement de remeed design ; dans une boutique d'applications, c'est Apple ou Google) : Stripe reçoit votre e-mail et votre carte, et un identifiant de compte sans nom. remeed garde la date, le montant et le numéro du paiement, sans nom, e-mail ni carte.",
         ],
       },
-      { title: 'Combien de temps', lines: ["Tant que le compte existe. « Supprimer mon compte », dans Réglages, efface vos données. Le montant et la date d'un paiement restent, sans lien avec vous, pour la comptabilité."] },
+      { title: 'Combien de temps', lines: ["Vos données en ligne : tant que vous êtes d'accord et que le compte existe. « Ne plus stocker en ligne » les efface ; « Supprimer mon compte », dans Réglages, efface aussi le compte et la trace de vos accords. Le montant et la date d'un paiement restent, sans lien avec vous, pour la comptabilité."] },
       {
         title: 'Vos droits',
-        lines: [`Vous pouvez lire, corriger, exporter et effacer vos données dans l'app, ou le demander à ${mail}, comme la limitation de leur usage. Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).`],
+        lines: [`Vous pouvez lire et corriger vos données dans l'app, en faire un fichier (Réglages → Mes données : ce que contient l'appareil, ou tout ce qui est en ligne), les effacer et retirer votre accord, ou le demander à ${mail}, comme la limitation de leur usage. Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).`],
       },
       { title: 'Cookies et traceurs', lines: ["Aucun cookie publicitaire ou de suivi. L'app garde vos données et vos réglages sur votre appareil, ce qui est nécessaire pour qu'elle marche."] },
     ],

@@ -1,3 +1,4 @@
+import { requireConsent } from './consentStore';
 import { supabase } from './supabase';
 import { syncNow } from './sync';
 import type { DexcomRegion, Followed, Provider, SensorError } from './sensorParse';
@@ -8,6 +9,7 @@ import type { DexcomRegion, Followed, Provider, SensorError } from './sensorPars
 export type ConnectResult = { ok?: boolean; readings?: number; people?: Followed[]; error?: SensorError; warning?: SensorError };
 
 export async function sensorConnect(p: { provider: Provider; username: string; password: string; region?: DexcomRegion; person?: string }): Promise<ConnectResult> {
+  await requireConsent();
   const { data, error } = await supabase.functions.invoke('sensor', { body: { action: 'connect', ...p } });
   if (error) throw error;
   const r = data as ConnectResult;

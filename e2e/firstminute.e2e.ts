@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { AGREED, CONSENT_STATE, UNANSWERED } from './agreed';
 
 // The first minute after an invitation, signed in against a pretend Supabase (like chat.e2e.ts).
 
@@ -40,10 +41,10 @@ async function device(page: Page, user: string, seen = false) {
   );
 }
 
-type Options = { role?: 'viewer' | 'editor'; scopes?: string[] };
+type Options = { role?: 'viewer' | 'editor'; scopes?: string[]; owner?: boolean };
 
 /** Ana shares; the account is in her circle once it has accepted. */
-async function server(page: Page, { role = 'viewer', scopes = ['reminders', 'stock'] }: Options = {}) {
+async function server(page: Page, { role = 'viewer', scopes = ['reminders', 'stock'], owner = false }: Options = {}) {
   const share = { owner_id: OWNER, member_id: ME, role, scopes, notify: [] as string[], created_at: new Date().toISOString() };
   const patches: unknown[] = [];
   await page.routeWebSocket(/supabase\.co/, () => undefined);
@@ -68,6 +69,8 @@ async function server(page: Page, { role = 'viewer', scopes = ['reminders', 'sto
       return json(url.search.includes(`owner_id=eq.${ME}`) ? [] : [share]);
     }
     if (url.pathname === '/rest/v1/profiles') return json([{ user_id: OWNER, name: 'Ana' }, { user_id: ME, name: 'Léo' }]);
+    // The owner agreed to online storage; the one who joins never answered, and needn't.
+    if (url.pathname === CONSENT_STATE) return json(owner ? AGREED : UNANSWERED);
     if (req.method() === 'GET') return json([]);
     return json([], 201);
   });
@@ -143,7 +146,7 @@ test('a first start: someone invited signs in from the tour and is not asked abo
 
 test('the owner sees who joined, and the way to have them told', async ({ page }) => {
   await device(page, OWNER, true);
-  await server(page);
+  await server(page, { owner: true });
   await page.goto('settings/circle');
   const joined = page.getByTestId('circle-joined');
   await expect(joined).toContainText('a rejoint votre cercle.');

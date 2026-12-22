@@ -9,6 +9,7 @@
 // Deploy with JWT verification off: the service worker has no session, the token is the credential.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { actionSecret, redeem } from './_shared/actionToken.ts';
+import { mayStore } from './_shared/mayStore.ts';
 import { isAction, planAction } from './_shared/reminderAction.ts';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -52,7 +53,9 @@ Deno.serve(async (req) => {
         const { data, error } = await db.from('push_subscriptions').select('user_id,tz').eq('endpoint', endpoint).maybeSingle();
         if (error) throw error;
         if (data?.tz) tz = data.tz as string;
-        return (data?.user_id as string | undefined) ?? null;
+        const user = (data?.user_id as string | undefined) ?? null;
+        // No consent to online storage: nothing is written, the token isn't spent, and the phone opens the app instead.
+        return user && (await mayStore(db, user)) ? user : null;
       },
       spend: async (userId, key) => {
         const { error } = await db.from('push_log').insert({ user_id: userId, key });

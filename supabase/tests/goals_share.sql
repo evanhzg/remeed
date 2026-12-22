@@ -15,6 +15,8 @@ begin
   /* ---------- Setup (as the database owner) ---------- */
   insert into auth.users (id, email) values
     (o, o || '@test.invalid'), (e, e || '@test.invalid'), (v, v || '@test.invalid'), (x, x || '@test.invalid');
+  -- They agreed to be stored online (supabase/tests/consent.sql checks what happens without).
+  insert into public.consents (user_id, version, given) select id, 1, true from auth.users where email like '%@test.invalid';
   insert into public.shares (owner_id, member_id, role, scopes, notify) values
     (o, e, 'editor', '{goals}', '{}'),
     (o, v, 'viewer', '{goals}', '{}'),

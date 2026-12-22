@@ -723,7 +723,7 @@ export const tm = isFr ? mealsFr : mealsEn;
 // Account and sync
 const syncEn = {
   title: 'Account & sync',
-  intro: 'Sign in to keep a private copy of your data in the cloud (Supabase, EU). A new phone or a computer gets everything back. Without an account, data stays on this device only.',
+  intro: 'With an account, you can keep a copy of your data online (Supabase, Germany), if you agree to it: a new phone or a computer then gets everything back. Without an account, or without your agreement, data stays on this device only.',
   email: 'Email',
   password: 'Password (10+ characters)',
   signIn: 'Sign in',
@@ -747,7 +747,7 @@ const syncEn = {
 
 const syncFr: typeof syncEn = {
   title: 'Compte et synchronisation',
-  intro: "Connectez-vous pour garder une copie privée de vos données dans le cloud (Supabase, UE). Un nouveau téléphone ou un ordinateur récupère tout. Sans compte, les données restent sur cet appareil.",
+  intro: "Avec un compte, vous pouvez garder une copie de vos données en ligne (Supabase, en Allemagne), si vous l'acceptez : un nouveau téléphone ou un ordinateur récupère alors tout. Sans compte, ou sans votre accord, les données restent sur cet appareil.",
   email: 'E-mail',
   password: 'Mot de passe (10 caractères ou plus)',
   signIn: 'Se connecter',
@@ -783,7 +783,7 @@ const pushEn = {
   denied: 'Notifications are blocked. Allow them in iPhone Settings → Notifications → remeed.',
   install: 'On iPhone, notifications only work in the installed app: Share → Add to Home Screen, then open remeed from its icon.',
   unsupported: 'This browser does not support notifications.',
-  signInFirst: 'Sign in first: notifications are sent from your synced data.',
+  signInFirst: 'Sign in first: notifications go through your account.',
   error: 'Something went wrong. Try again.',
   delay: 'Sent within a minute of the time. Reminder, not medical advice.',
   offHere: 'Notifications are off on this device',
@@ -804,7 +804,7 @@ const pushFr: typeof pushEn = {
   denied: 'Les notifications sont bloquées. Autorisez-les dans Réglages de l’iPhone → Notifications → remeed.',
   install: "Sur iPhone, les notifications ne marchent que dans l'app installée : Partager → Sur l'écran d'accueil, puis ouvrez remeed depuis son icône.",
   unsupported: 'Ce navigateur ne gère pas les notifications.',
-  signInFirst: "Connectez-vous d'abord : les notifications partent de vos données synchronisées.",
+  signInFirst: "Connectez-vous d'abord : les notifications passent par votre compte.",
   error: "Ça n'a pas marché. Réessayez.",
   delay: "Envoyées dans la minute qui suit l'heure. Rappel, pas un avis médical.",
   offHere: 'Les notifications sont coupées sur cet appareil',
@@ -2532,7 +2532,7 @@ export const tcs = isFr ? consumeFr : consumeEn;
 
 const tourEn = {
   accountTitle: 'Your account',
-  accountBody: 'Sign in or create an account: everything is kept private and comes back on another device, and you can share with the people close to you. Without an account, remeed keeps Plan and Stock on this device.',
+  accountBody: 'Sign in or create an account for the whole app. You then choose whether your data is stored online, to find it on another device and share with the people close to you. Without an account, remeed keeps Plan and Stock on this device.',
   signedIn: (email: string) => `Signed in: ${email}`,
   noAccount: 'Continue without an account',
   skip: 'Skip',
@@ -2566,7 +2566,7 @@ const tourEn = {
 
 const tourFr: typeof tourEn = {
   accountTitle: 'Votre compte',
-  accountBody: "Connectez-vous ou créez un compte : tout est gardé en privé et revient sur un autre appareil, et vous pouvez partager avec vos proches. Sans compte, remeed garde le Plan et le Stock sur cet appareil.",
+  accountBody: "Connectez-vous ou créez un compte pour avoir toute l'app. Vous choisissez ensuite si vos données sont enregistrées en ligne, pour les retrouver sur un autre appareil et partager avec vos proches. Sans compte, remeed garde le Plan et le Stock sur cet appareil.",
   signedIn: (email: string) => `Connecté : ${email}`,
   noAccount: 'Continuer sans compte',
   skip: 'Passer',
@@ -2988,6 +2988,7 @@ const menuEn = {
   },
   signedOut: 'Not signed in: your data stays on this device',
   sync: 'Synced',
+  local: 'Signed in: your data stays on this device',
   syncing: 'Syncing…',
   syncError: 'Sync problem',
   signIn: 'Sign in',
@@ -3015,6 +3016,7 @@ const menuFr: typeof menuEn = {
   },
   signedOut: 'Non connecté : vos données restent sur cet appareil',
   sync: 'Synchronisé',
+  local: 'Connecté : vos données restent sur cet appareil',
   syncing: 'Synchronisation…',
   syncError: 'Problème de synchronisation',
   signIn: 'Se connecter',
@@ -3040,6 +3042,7 @@ export const tmenu = isFr ? menuFr : menuEn;
 
 const safeEn = {
   signOutTitle: 'Sign out of this device?',
+  signOutLocal: 'Your data is only on this device: erasing it here loses it for good. To keep it, export it first (Settings → My data).',
   signOutBody: 'Your data stays in your account. On a shared or borrowed device, erase it from here too.',
   unsent: (n: number): string => (n === 1 ? '1 change has not reached your account yet: erasing would lose it.' : `${n} changes have not reached your account yet: erasing would lose them.`),
   outErase: 'Sign out and erase here',
@@ -3050,7 +3053,7 @@ const safeEn = {
   otherTitle: "This device holds another account's data",
   otherBody: 'Nothing is synced, so the two are never mixed. Replace what is here with the data of this account, or sign out.',
   otherUse: "Use this account's data",
-  otherConfirm: "Erase what is on this device and load this account's data? Changes of the other account that were not synced are lost.",
+  otherConfirm: "Erase what is on this device and load this account's data? What the other account had not stored online is lost: everything, if it kept its data on this device.",
   password: 'Change my password',
   current: 'Current password',
   next: 'New password (10+ characters)',
@@ -3062,16 +3065,17 @@ const safeEn = {
   privacyTitle: 'Privacy',
   privacyLines: [
     'Without an account, everything stays on this device.',
-    'With an account, a copy is kept by Supabase in the European Union. You can read it, and so can the people you invite, for what you tick. It is not end-to-end encrypted: whoever runs the remeed server could technically access it.',
+    'With an account, a copy is stored online only if you agree to it, by Supabase in Germany. You can read it, and so can the people you invite, for what you tick. It is not end-to-end encrypted: whoever runs the remeed server could technically access it.',
     'The keys of your sensor account are encrypted, and erased when you disconnect it.',
     'No ads, no tracking, no data sold.',
     'An exported file is not protected: keep it somewhere safe.',
-    'Account → Delete my account erases everything stored online.',
+    'Account → Stop storing online erases everything there and keeps your account. Delete my account erases the account too.',
   ],
 };
 
 const safeFr: typeof safeEn = {
   signOutTitle: 'Se déconnecter de cet appareil ?',
+  signOutLocal: "Vos données ne sont que sur cet appareil : les effacer ici les ferait perdre pour de bon. Pour les garder, exportez-les d'abord (Réglages → Mes données).",
   signOutBody: "Vos données restent dans votre compte. Sur un appareil partagé ou prêté, effacez-les aussi d'ici.",
   unsent: (n) => (n === 1 ? "1 modification n'est pas encore dans votre compte : effacer la ferait perdre." : `${n} modifications ne sont pas encore dans votre compte : effacer les ferait perdre.`),
   outErase: 'Se déconnecter et effacer ici',
@@ -3082,7 +3086,7 @@ const safeFr: typeof safeEn = {
   otherTitle: "Cet appareil contient les données d'un autre compte",
   otherBody: "Rien n'est synchronisé, pour ne jamais mélanger les deux. Remplacez ce qui est ici par les données de ce compte, ou déconnectez-vous.",
   otherUse: 'Utiliser les données de ce compte',
-  otherConfirm: "Effacer ce qui est sur cet appareil et charger les données de ce compte ? Les modifications de l'autre compte non synchronisées seront perdues.",
+  otherConfirm: "Effacer ce qui est sur cet appareil et charger les données de ce compte ? Ce que l'autre compte n'avait pas enregistré en ligne sera perdu : tout, s'il gardait ses données sur cet appareil.",
   password: 'Changer mon mot de passe',
   current: 'Mot de passe actuel',
   next: 'Nouveau mot de passe (10 caractères ou plus)',
@@ -3094,11 +3098,11 @@ const safeFr: typeof safeEn = {
   privacyTitle: 'Confidentialité',
   privacyLines: [
     'Sans compte, tout reste sur cet appareil.',
-    "Avec un compte, une copie est gardée chez Supabase, dans l'Union européenne. Vous pouvez la lire, ainsi que les personnes que vous invitez, pour ce que vous cochez. Elle n'est pas chiffrée de bout en bout : la personne qui gère le serveur de remeed pourrait techniquement y accéder.",
+    "Avec un compte, une copie n'est enregistrée en ligne que si vous l'acceptez, chez Supabase, en Allemagne. Vous pouvez la lire, ainsi que les personnes que vous invitez, pour ce que vous cochez. Elle n'est pas chiffrée de bout en bout : la personne qui gère le serveur de remeed pourrait techniquement y accéder.",
     'Les clés de votre compte capteur sont chiffrées, et effacées quand vous le déconnectez.',
     'Pas de publicité, pas de pistage, aucune donnée vendue.',
     "Un fichier exporté n'est pas protégé : gardez-le en lieu sûr.",
-    'Compte → Supprimer mon compte efface tout ce qui est en ligne.',
+    'Compte → Ne plus stocker en ligne efface tout ce qui y est et garde votre compte. Supprimer mon compte efface aussi le compte.',
   ],
 };
 

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { button, expect, field, test } from './fixtures';
+import { AGREED, CONSENT_STATE } from './agreed';
 
 test.beforeEach(({ page }) => page.clock.install({ time: new Date('2027-01-12T09:00:00Z') }));
 
@@ -85,6 +86,7 @@ test('the chat field offers to log a health note instead of sending it', async (
     const req = route.request();
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
+    if (new URL(req.url()).pathname === CONSENT_STATE) return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(AGREED) });
     if (req.method() === 'POST' && new URL(req.url()).pathname === '/rest/v1/messages') sent.push(req.postData() ?? '');
     return route.fulfill({ status: req.method() === 'GET' ? 200 : 201, headers: cors, contentType: 'application/json', body: '[]' });
   });
