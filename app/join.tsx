@@ -1,13 +1,13 @@
-import { type Href, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { type TextInput, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
-import { ScopeChips } from '@/components/CircleCard';
+import { JoinDone } from '@/components/JoinDone';
 import { Body, Button, Card, Field, fieldText, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
-import { canSignUp, isInviteCode, type Scope, allowedNotify } from '@/lib/circle';
+import { canSignUp, isInviteCode } from '@/lib/circle';
 import { tde } from '@/lib/designText';
-import { acceptInvite, CircleError, type InviteInfo, type Joined, peekInvite, signUpWithInvite, updateShare, useMe } from '@/lib/circleApi';
+import { acceptInvite, CircleError, type InviteInfo, type Joined, peekInvite, signUpWithInvite, useMe } from '@/lib/circleApi';
 import { tcircle, tsync } from '@/lib/i18n';
 import { signIn } from '@/lib/sync';
 
@@ -35,7 +35,7 @@ export default function Join() {
       {!valid ? (
         <Body testID="join-problem">{tcircle.noCode}</Body>
       ) : joined ? (
-        <Done joined={joined} me={me?.id} />
+        <JoinDone joined={joined} me={me?.id} />
       ) : (
         <>
           <Card style={{ gap: space.sm }}>
@@ -163,37 +163,6 @@ function JoinSignedOut({ code, onJoined }: { code: string; onJoined: (j: Joined)
         onPress={go}
       />
       {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
-    </Card>
-  );
-}
-
-/** Joined: choose notifications among what is shared, then open the owner's space. */
-function Done({ joined, me }: { joined: Joined; me?: string }) {
-  const c = usePalette();
-  const [notify, setNotify] = useState<Scope[]>([]);
-  const [error, setError] = useState('');
-  const owner = joined.owner_name || tcircle.someone;
-  return (
-    <Card style={{ gap: space.md }}>
-      <Body testID="join-done">{tcircle.joined(owner)}</Body>
-      {allowedNotify(joined).length > 0 && (
-        <>
-          <Muted>{tcircle.chooseNotify}</Muted>
-          <ScopeChips
-            allowed={allowedNotify(joined)}
-            value={notify}
-            onChange={(next) => {
-              setNotify(next);
-              if (me) updateShare(joined.owner_id, me, { notify: next }).catch(() => setError(tcircle.error));
-            }}
-          />
-          <Muted style={{ fontSize: 13 }}>{tcircle.notifyHint}</Muted>
-        </>
-      )}
-      {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
-      <View>
-        <Button icon="arrow-forward" label={tcircle.open} onPress={() => router.replace(`/circle/${joined.owner_id}` as Href)} />
-      </View>
     </Card>
   );
 }

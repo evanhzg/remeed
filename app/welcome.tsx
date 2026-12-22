@@ -17,13 +17,15 @@ import { useSignedIn } from '@/lib/account';
 import { dismissBoot } from '@/lib/boot';
 import type { ConditionId } from '@/lib/care';
 import { useCare, useHasDiabetes } from '@/lib/careStore';
+import { useHelping } from '@/lib/circleHome';
+import { tcw } from '@/lib/circleWelcomeText';
 import { tca } from '@/lib/careText';
 import { classify, formatGlucose } from '@/lib/diabetes';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { useGoals } from '@/lib/goalsStore';
 import { num, tmenu, tsu, tsync, ttr } from '@/lib/i18n';
 import { suggestTabs } from '@/lib/navPrefs';
-import { useNavPrefs } from '@/lib/navPrefsStore';
+import { ONBOARDING_VERSION, useNavPrefs } from '@/lib/navPrefsStore';
 import type { SceneId } from '@/lib/scene3d';
 import { useStore } from '@/lib/store';
 import { useSync } from '@/lib/sync';
@@ -108,6 +110,14 @@ export default function Welcome() {
   const [people, setPeople] = useState(1);
   const existing = useStore((s) => s.items.length) + useDiabetes((s) => s.entries.length) + useGoals((s) => s.goals.length) > 0;
 
+  // Signed in during a first start, in a circle, nothing of their own: they came to help. The tour ends here.
+  const helping = useHelping().length > 0;
+  const synced = useSync((s) => s.status === 'idle');
+  const firstStart = useNavPrefs((p) => p.seen < ONBOARDING_VERSION);
+  useEffect(() => {
+    if (helping && synced && firstStart && !chose) leave();
+  }, [helping, synced, firstStart, chose]);
+
   // The page's loader stays until the 3D tablet can take its place; never for long.
   useEffect(() => {
     const id = setTimeout(dismissBoot, 4000);
@@ -133,7 +143,12 @@ export default function Welcome() {
   const story = step !== 'topics' && step !== 'bar' && step !== 'health' && step !== 'account';
   const range = classify(glucose, settings);
   const play: Partial<Record<Step, ReactNode>> = {
-    hello: <Muted>{ttr.touch}</Muted>,
+    hello: (
+      <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
+        <Muted>{ttr.touch}</Muted>
+        {!signedIn && firstStart ? <Button compact variant="ghost" icon="people-outline" label={tcw.invited} onPress={() => setAt(STEPS.indexOf('account'))} /> : null}
+      </View>
+    ),
     look: <ThemePicker />,
     health: (
       <View style={{ gap: space.md }}>

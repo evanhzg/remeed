@@ -101,7 +101,7 @@ test('a page loaded out of sight is noted when it is looked at, not before', asy
 test('the database without it: nothing is said and nothing is sent', async ({ page }) => {
   const marks = await device(page, { ...fromAna, views: 'missing' });
   await page.goto(`circle/${A}`);
-  await expect(page.getByText('Rien de prévu.')).toBeVisible();
+  await expect(page.getByText("Ana n'a pas encore de rappel.")).toBeVisible();
   await page.waitForTimeout(500);
   await expect(page.getByText(/voit quand vous ouvrez/)).toHaveCount(0);
   expect(marks).toEqual([]);

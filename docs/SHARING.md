@@ -41,7 +41,8 @@ The member's phone shows the owner's space online only (`app/circle/[owner].tsx`
 
 1. Réglages → **Partage**: the owner sets their name, picks what the person can do and see, and creates a link `https://remeed.fr/join?code=…` (valid once, for 7 days).
 2. The person opens it. The page shows who invites them and what will be shared. They sign in, or create an account there (public sign-ups stay off; the `circle` function creates the account only for a valid, unused code, with the email already confirmed).
-3. They choose their notifications among the shared scopes (none by default), here or later in **Cercles**.
+3. The page then says, per shared scope, what they can do, and they choose their notifications among them (none by default), here or later in **Cercles**, turning them on for the device in the same place (on an iPhone browser: how to install the app first). Then the owner's space, with a hint on what can be tapped (put away per owner, on that device).
+4. Someone who only helps is not asked about their own health: a first start through an invitation skips the welcome tour, and while they have nothing of their own, Today shows the way to the circle. The owner sees for two weeks who joined, with the way to have them told of an unanswered reminder.
 
 A failed sign-up gives the same answer whatever went wrong, so the page never tells whether an email already has an account.
 

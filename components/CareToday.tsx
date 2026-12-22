@@ -7,6 +7,7 @@ import { Body, Button, Card, Eyebrow, H2, Muted, Row, usePalette } from '@/compo
 import { font, space } from '@/constants/theme';
 import { checksToday, lowSpell } from '@/lib/care';
 import { formatValue, idsIn } from '@/lib/careFormat';
+import { useHelping } from '@/lib/circleHome';
 import { useCare, useCareReady, useChecks, useHasDiabetes } from '@/lib/careStore';
 import { measureName, tca } from '@/lib/careText';
 
@@ -47,10 +48,12 @@ export function CareToday() {
   const c = usePalette();
   const ready = useCareReady();
   const care = useCare((s) => s.care);
+  const helping = useHelping().length > 0;
   const checks = useChecks();
   const now = useNow(60_000).getTime();
   if (!ready) return null;
-  if (!care) return <Ask />;
+  // Someone here only for their circle isn't asked about their own health.
+  if (!care) return helping ? null : <Ask />;
   if (!care.measures.length) return null;
 
   const today = checksToday(checks, now);

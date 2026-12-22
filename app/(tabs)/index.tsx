@@ -1,6 +1,7 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useEffect } from 'react';
 import { CareToday, HardSpell } from '@/components/CareToday';
+import { CircleToday } from '@/components/CircleToday';
 import { EveningWrap, WeekCard } from '@/components/DayWrap';
 import { GlucosePanel, RecheckCard } from '@/components/GlucosePanel';
 import { GoalsToday } from '@/components/GoalsToday';
@@ -48,6 +49,7 @@ export default function Today() {
       <TopBar eyebrow={date} title={t.today} />
       {diabetes ? <RecheckCard /> : null}
       {layout.hidden.includes('care') || layout.tiles?.includes('care') ? <HardSpell /> : null}
+      <CircleToday />
       <TodayPushPrompt />
       <ModesCard />
       <VisitCard />
