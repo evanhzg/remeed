@@ -6,6 +6,7 @@ import { Body, Button, IconButton, Screen, TopBar, usePalette } from '@/componen
 import { radius } from '@/constants/theme';
 import { useCare, useHasDiabetes } from '@/lib/careStore';
 import { tca } from '@/lib/careText';
+import { tpat } from '@/lib/patternsText';
 import { trx } from '@/lib/rxText';
 import { tagp } from '@/lib/agpText';
 import { t } from '@/lib/i18n';
@@ -47,6 +48,7 @@ export default function Follow() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
         <Button variant="soft" icon="calendar-outline" label={t.dayWeek.weekTitle} onPress={() => router.push('/week' as Href)} />
         {current === 'glucose' ? <Button variant="soft" icon="pulse-outline" label={tagp.open} onPress={() => router.push('/glucose-report' as Href)} /> : null}
+        <Button variant="soft" icon="git-compare-outline" label={tpat.open} onPress={() => router.push('/patterns' as Href)} />
         <Button variant="soft" icon="document-text-outline" label={trx.title} onPress={() => router.push('/prescriptions' as Href)} />
       </View>
     </Screen>
