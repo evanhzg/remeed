@@ -82,6 +82,7 @@ export default function RootLayout() {
           <Stack.Screen name="sources" options={{ presentation: 'modal' }} />
           <Stack.Screen name="sick" options={{ presentation: 'modal' }} />
           <Stack.Screen name="travel" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="costs" options={{ presentation: 'modal' }} />
           <Stack.Screen name="visit" options={{ presentation: 'modal' }} />
           <Stack.Screen name="prescription" options={{ presentation: 'modal' }} />
           <Stack.Screen name="design" />
