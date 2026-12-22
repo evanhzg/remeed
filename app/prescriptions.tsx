@@ -1,12 +1,16 @@
 import { type Href, Link, router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { PhotoViewer } from '@/components/PhotoViewer';
 import { Body, Button, Card, Display, Empty, Eyebrow, goBack, H2, Muted, PageHeader, Row, Screen } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { tName } from '@/lib/i18n';
 import { dayOf } from '@/lib/itemTypes';
+import type { Photo } from '@/lib/photo';
 import { bookDay, bookPreset, nextFill, planTrip, type Rx } from '@/lib/prescriptions';
 import { useReminders } from '@/lib/remindersStore';
+import { getRxPhoto, loadRxPhotos, useRxPhotos } from '@/lib/rxPhotos';
 import { useRx } from '@/lib/rxStore';
 import { trx } from '@/lib/rxText';
 import { useStore } from '@/lib/store';
@@ -16,6 +20,8 @@ const edit = (id?: string) => router.push((id ? `/prescription?id=${id}` : '/pre
 
 /** Prescriptions picked up in several times, and the one trip that covers the next pick-ups. */
 export default function Prescriptions() {
+  const [viewing, setViewing] = useState<Photo | null>(null);
+  useEffect(() => void loadRxPhotos(), []);
   const list = useRx((s) => s.list) ?? [];
   const items = useStore((s) => s.items);
   const entries = useDiabetes((s) => s.entries);
@@ -35,16 +41,18 @@ export default function Prescriptions() {
           {trip.short.length ? <Muted>{trx.short(trip.short.map((i) => tName(i.name)).join(', '))}</Muted> : null}
         </Card>
       ) : null}
-      {order.length ? order.map((rx) => <RxCard key={rx.id} rx={rx} today={today} />) : <Empty icon="document-text-outline" title={trx.empty} hint={trx.emptyHint} />}
+      {order.length ? order.map((rx) => <RxCard key={rx.id} rx={rx} today={today} onPhoto={setViewing} />) : <Empty icon="document-text-outline" title={trx.empty} hint={trx.emptyHint} />}
       <Button icon="add" variant={order.length ? 'soft' : 'primary'} label={trx.add} onPress={() => edit()} />
       {order.length ? <Muted style={{ fontSize: 13 }}>{trx.note}</Muted> : null}
+      <PhotoViewer photo={viewing} onClose={() => setViewing(null)} />
     </Screen>
   );
 }
 
-function RxCard({ rx, today }: { rx: Rx; today: string }) {
+function RxCard({ rx, today, onPhoto }: { rx: Rx; today: string; onPhoto: (p: Photo) => void }) {
   const items = useStore((s) => s.items).filter((i) => rx.items.includes(i.id));
   const due = nextFill(rx);
+  const hasPhoto = useRxPhotos((s) => s.ids.includes(rx.id));
   const book = bookDay(rx, Date.now());
   const preset = bookPreset(rx);
   const reminder = useReminders((s) => s.reminders.find((r) => r.preset === preset));
@@ -80,6 +88,7 @@ function RxCard({ rx, today }: { rx: Rx; today: string }) {
       ) : null}
       <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
         {due ? <Button compact variant={due <= today ? 'primary' : 'soft'} icon="checkmark" label={trx.picked} onPress={pick} /> : null}
+        {hasPhoto ? <Button compact variant="soft" icon="document-text-outline" label={trx.photoSee} onPress={() => void getRxPhoto(rx.id).then((p) => p && onPhoto(p))} /> : null}
         {book && !planned ? <Button compact variant="soft" icon="notifications-outline" label={trx.book} onPress={remind} /> : null}
         <Button compact variant="ghost" icon="create-outline" label={trx.edit} accessibilityLabel={trx.editOne(rx.name)} onPress={() => edit(rx.id)} />
       </Row>
