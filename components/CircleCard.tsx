@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
 import { Body, Button, Card, Eyebrow, Field, Mono, Muted, Row, SaveBar, useDirty, usePalette } from '@/components/ui';
+import { CircleJoined } from '@/components/CircleJoined';
 import { SignInFirst } from '@/components/SignInFirst';
 import { space } from '@/constants/theme';
 import { inviteLink, type Role, type Scope, SCOPES, validName } from '@/lib/circle';
@@ -79,6 +80,11 @@ function Signed({ me }: { me: string }) {
       setSavedName(n);
     }, () => setNote(tcircle.loadFailed));
     refresh().catch(() => setNote(tcircle.loadFailed));
+    // Back from sending the link: they may have accepted meanwhile.
+    if (typeof document === 'undefined') return;
+    const seen = () => document.visibilityState === 'visible' && void refresh().catch(() => undefined);
+    document.addEventListener('visibilitychange', seen);
+    return () => document.removeEventListener('visibilitychange', seen);
   }, [me, refresh]);
 
   const run = (fn: () => Promise<void>) => async () => {
@@ -174,6 +180,7 @@ function Signed({ me }: { me: string }) {
               }}
             />
           </Row>
+          <CircleJoined person={p} />
           <RoleChips value={p.role} onChange={(r) => void run(async () => { await updateShare(me, p.member_id, { role: r }); await refresh(); })()} />
           <ScopeChips short value={p.scopes} onChange={(s) => void run(async () => { await updateShare(me, p.member_id, { scopes: s }); await refresh(); })()} />
         </View>

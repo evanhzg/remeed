@@ -1,12 +1,14 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { CircleHint } from '@/components/CircleHint';
 import { SharedGoals } from '@/components/GoalsShared';
 import { DateField } from '@/components/Reminders';
 import { SwapText, useSwapTint } from '@/components/ListSwap';
 import { Body, Button, Card, Eyebrow, Field, goBack, Mono, Muted, PageHeader, pressedState, Row, Screen, Stepper, usePalette } from '@/components/ui';
 import { font, radius, space } from '@/constants/theme';
 import { canWrite, type Share, threadKey, threadPath } from '@/lib/circle';
+import { tcw } from '@/lib/circleWelcomeText';
 import { myShareIn, names, ownerRecords, type Rec, useMe, watchOwner, writeRecord } from '@/lib/circleApi';
 import { withReadings, type Reading } from '@/lib/cgm';
 import { DEFAULT_SETTINGS, dayKey, type Entry, formatGlucose, latest, type Settings } from '@/lib/diabetes';
@@ -104,10 +106,11 @@ function Space({ owner, me, goal, back }: { owner: string; me: string; goal?: st
       <PageHeader back title={data ? name : ''} onClose={back} />
       {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
       {data && !share && <Body>{tcircle.noAccess}</Body>}
+      {!goal && share && <CircleHint owner={owner} name={name} share={share} />}
       {!goal && share?.scopes.includes('diabetes') && <Today pump={pump} entries={of<Entry>('entry')} readings={of<Reading>('cgm')} settings={data!.recs.find((r) => r.store === 'settings' && r.id === 'diabetes')?.data as Partial<Settings> | undefined} />}
-      {!goal && share?.scopes.includes('reminders') && <Reminders pump={pump} owner={owner} share={share} reminders={of<Reminder>('reminder')} items={of<Item>('item')} moves={of<Move>('move')} entries={of<Entry>('entry')} write={write} />}
-      {!goal && share?.scopes.includes('stock') && <Stock owner={owner} share={share} items={of<Item>('item')} write={write} />}
-      {!goal && share?.scopes.includes('lists') && <Lists owner={owner} me={me} share={share} lists={of<List>('list')} entries={of<ListItem>('listItem')} write={write} />}
+      {!goal && share?.scopes.includes('reminders') && <Reminders pump={pump} name={name} owner={owner} share={share} reminders={of<Reminder>('reminder')} items={of<Item>('item')} moves={of<Move>('move')} entries={of<Entry>('entry')} write={write} />}
+      {!goal && share?.scopes.includes('stock') && <Stock name={name} owner={owner} share={share} items={of<Item>('item')} write={write} />}
+      {!goal && share?.scopes.includes('lists') && <Lists name={name} owner={owner} me={me} share={share} lists={of<List>('list')} entries={of<ListItem>('listItem')} write={write} />}
       {share?.scopes.includes('goals') && <SharedGoals owner={owner} me={me} share={share} goals={of<Goal>('goal').filter((g) => !goal || g.id === goal)} steps={of<Step>('step')} write={write} />}
     </Screen>
   );
@@ -148,7 +151,7 @@ function Today({ pump, entries, readings, settings }: { pump: boolean; entries: 
   );
 }
 
-function Reminders({ pump, owner, share, reminders, items, moves, entries, write }: { pump: boolean; owner: string; share: Share; reminders: Reminder[]; items: Item[]; moves: Move[]; entries: Entry[]; write: Write }) {
+function Reminders({ pump, name, owner, share, reminders, items, moves, entries, write }: { pump: boolean; name: string; owner: string; share: Share; reminders: Reminder[]; items: Item[]; moves: Move[]; entries: Entry[]; write: Write }) {
   const [title, setTitle] = useState('');
   const [day, setDay] = useState(dayKey(new Date()));
   const due = useMemo(
@@ -180,7 +183,7 @@ function Reminders({ pump, owner, share, reminders, items, moves, entries, write
   return (
     <Card style={{ gap: space.sm }}>
       <Eyebrow>{tcircle.remindersDue}</Eyebrow>
-      {due.length === 0 && <Muted>{tcircle.nothingDue}</Muted>}
+      {due.length === 0 && <Muted>{reminders.length ? tcircle.nothingDue : tcw.noReminders(name)}</Muted>}
       {due.map((r) => (
         <Row key={r.id} style={{ justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
@@ -215,7 +218,7 @@ function Reminders({ pump, owner, share, reminders, items, moves, entries, write
   );
 }
 
-function Stock({ owner, share, items, write }: { owner: string; share: Share; items: Item[]; write: Write }) {
+function Stock({ name: who, owner, share, items, write }: { name: string; owner: string; share: Share; items: Item[]; write: Write }) {
   const [all, setAll] = useState(false);
   const [name, setName] = useState('');
   const [qty, setQty] = useState('');
@@ -232,7 +235,7 @@ function Stock({ owner, share, items, write }: { owner: string; share: Share; it
   return (
     <Card style={{ gap: space.sm }}>
       <Eyebrow>{all ? tcircle.allStock : tcircle.stockLow}</Eyebrow>
-      {shown.length === 0 && <Muted>{tcircle.stockOk}</Muted>}
+      {shown.length === 0 && <Muted>{items.length ? tcircle.stockOk : tcw.noStock(who)}</Muted>}
       {shown.map((i) => (
         <View key={i.id} style={{ gap: space.xs }}>
           <Row style={{ justifyContent: 'space-between' }}>
@@ -302,7 +305,7 @@ function SharedRoutine({ owner, list, entries }: { owner: string; list: List; en
 }
 
 /** Lists (lib/lists.ts): open entries first; editors tick and add, like on the owner's phone. */
-function Lists({ owner, me, share, lists, entries, write }: { owner: string; me: string; share: Share; lists: List[]; entries: ListItem[]; write: Write }) {
+function Lists({ name, owner, me, share, lists, entries, write }: { name: string; owner: string; me: string; share: Share; lists: List[]; entries: ListItem[]; write: Write }) {
   const c = usePalette();
   const editor = canWrite(share, 'listItem');
   const tint = useSwapTint();
@@ -310,7 +313,7 @@ function Lists({ owner, me, share, lists, entries, write }: { owner: string; me:
   return (
     <Card style={{ gap: space.sm }}>
       <Eyebrow>{tcircle.lists}</Eyebrow>
-      {lists.length === 0 && <Muted>{tcircle.noLists}</Muted>}
+      {lists.length === 0 && <Muted>{tcw.noLists(name)}</Muted>}
       {sortLists(lists).map((l) => {
         // A workout is read here, done by its owner.
         if (l.kind === 'workout') return <SharedRoutine key={l.id} owner={owner} list={l} entries={entries} />;
