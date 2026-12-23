@@ -1,17 +1,23 @@
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { callNumber } from '@/components/CrisisLines';
 import { Chip, useNow } from '@/components/diabetes';
+import { Fold, FoldCard } from '@/components/Flow';
 import { PushPrompt } from '@/components/PushPrompt';
-import { Body, Button, Card, Eyebrow, Field, goBack, Muted, PageHeader, Row, Screen } from '@/components/ui';
+import { CheckForm, CheckList } from '@/components/SickCheck';
+import { Body, Button, Card, Eyebrow, Field, goBack, H2, Muted, PageHeader, Row, Screen } from '@/components/ui';
 import { space } from '@/constants/theme';
-import { useHasDiabetes } from '@/lib/careStore';
+import { telOf } from '@/lib/care';
+import { useDiabetes } from '@/lib/diabetesStore';
+import { useEmergency } from '@/lib/emergencyStore';
 import { tpush } from '@/lib/i18n';
 import { dayOf } from '@/lib/itemTypes';
-import { EVERY_HOURS, sickPlan, sickTimes } from '@/lib/modes';
+import { dayNumber, EVERY_HOURS, nextCheck, type PastSick, sickPlan, sickTimes } from '@/lib/modes';
 import { useModes } from '@/lib/modesStore';
-import { tmo } from '@/lib/modesText';
+import { pastRange, sickSummary, sinceName, tmo } from '@/lib/modesText';
 import { useReminders } from '@/lib/remindersStore';
+import { useToast } from '@/lib/toast';
 
 const PRESET = 'sick:';
 
@@ -24,74 +30,155 @@ export function setSickReminders(every: number | null) {
   for (const { time, day } of sickPlan(every, Date.now())) r.add({ kind: 'custom', title: tmo.checkTitle, time, everyDays: 1, nextDue: day, enabled: true, preset: `${PRESET}${time}` });
 }
 
-/** Sick-day mode: more checks while ill, a checklist, and the person's own plan. Never a dose. */
-export default function Sick() {
-  const diabetes = useHasDiabetes();
-  const sick = useModes((s) => s.modes?.sick);
-  const [every, setEvery] = useState(sick?.every ?? 3);
-  const [plan, setPlan] = useState(() => useModes.getState().modes?.plan ?? '');
-  const [saved, setSaved] = useState(false);
-  const now = useNow(30_000).getTime();
-  const plans = sickPlan(every, now);
-  const next = plans.find((p) => p.day === dayOf(now)) ?? plans[0];
-  const start = (n: number) => {
-    useModes.getState().setSick({ since: sick?.since ?? dayOf(Date.now()), every: n });
-    setSickReminders(n);
-  };
+/** The interval, folded into one line until it is to be changed. */
+function Every({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+  const [open, setOpen] = useState(false);
   return (
-    <Screen>
-      <PageHeader title={tmo.sick} onClose={() => goBack('/' as Href)} />
-      <Body>{tmo.sickIntro}</Body>
-      <Card testID="sick-mode" style={{ gap: space.md }}>
-        {sick ? <Eyebrow>{tmo.sickSince(sick.since)}</Eyebrow> : null}
-        <View style={{ gap: space.sm }}>
+    <View style={{ gap: space.sm }}>
+      <Button compact variant="ghost" label={tmo.everyLine(value)} aria-expanded={open} onPress={() => setOpen(!open)} style={{ alignSelf: 'center' }} />
+      {open ? (
+        <>
           <Body>{tmo.every}</Body>
           <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
             {EVERY_HOURS.map((n) => (
-              <Chip key={n} label={tmo.hours(n)} on={every === n} onPress={() => (setEvery(n), sick && start(n))} />
+              <Chip key={n} label={tmo.hours(n)} on={value === n} onPress={() => onChange(n)} />
             ))}
           </Row>
-          <Muted style={{ fontSize: 13 }}>{`${tmo.times(sickTimes(every).join(', '))} ${tmo.next(next.time, next.day !== dayOf(now))}`}</Muted>
-        </View>
-        {sick ? (
-          <Button
-            variant="soft"
-            icon="checkmark-circle-outline"
-            label={tmo.sickStop}
-            onPress={() => {
-              useModes.getState().setSick(undefined);
-              setSickReminders(null);
-            }}
-          />
-        ) : (
-          <Button icon="thermometer-outline" label={tmo.sickStart} onPress={() => start(every)} />
-        )}
-      </Card>
-      {sick ? <PushPrompt text={tpush.offSick} /> : null}
-      <Card style={{ gap: space.xs }}>
-        <Eyebrow>{tmo.checklist}</Eyebrow>
-        {(diabetes ? tmo.checks : tmo.checksOther).map((c) => (
-          <Body key={c}>{`· ${c}`}</Body>
-        ))}
-      </Card>
-      <Card testID="sick-plan" style={{ gap: space.sm }}>
-        <Eyebrow>{tmo.plan}</Eyebrow>
-        <Muted style={{ fontSize: 13 }}>{tmo.planHint}</Muted>
-        <Field label={tmo.plan} value={plan} onChangeText={(v) => (setPlan(v), setSaved(false))} placeholder={tmo.planPh} multiline maxLength={2000} />
-        <Row style={{ gap: space.sm, alignItems: 'center' }}>
+          <Muted style={{ fontSize: 13 }}>{tmo.times(sickTimes(value).join(', '))}</Muted>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+/** The person's own plan: read at a glance, opened to be changed. */
+function Plan() {
+  const plan = useModes((s) => s.modes?.plan);
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <Card testID="sick-plan" style={{ gap: space.sm }}>
+      <Eyebrow>{tmo.plan}</Eyebrow>
+      {draft !== null ? (
+        <>
+          <Muted style={{ fontSize: 13 }}>{tmo.planHint}</Muted>
+          <Field label={tmo.plan} value={draft} onChangeText={setDraft} placeholder={tmo.planPh} multiline maxLength={2000} />
           <Button
             compact
             variant="soft"
             label={tmo.savePlan}
             onPress={() => {
-              useModes.getState().setPlan(plan);
-              setSaved(true);
+              useModes.getState().setPlan(draft);
+              setDraft(null);
             }}
+            style={{ alignSelf: 'flex-start' }}
           />
-          {saved ? <Muted>{tmo.saved}</Muted> : null}
-        </Row>
-      </Card>
+        </>
+      ) : (
+        <>
+          {plan ? <Body>{plan}</Body> : <Muted>{tmo.planHint}</Muted>}
+          <Button compact variant="soft" icon="create-outline" label={plan ? tmo.editPlan : tmo.writePlan} onPress={() => setDraft(plan ?? '')} style={{ alignSelf: 'flex-start' }} />
+        </>
+      )}
+    </Card>
+  );
+}
+
+/** The people of the emergency card, one tap to call, and the card itself. */
+function Call() {
+  const people = useEmergency((s) => s.card?.people);
+  return (
+    <View style={{ gap: space.sm }}>
+      {(people ?? []).map((p, i) => {
+        const tel = telOf(p.phone);
+        return tel ? <Button key={i} variant="outline" icon="call-outline" label={tmo.call(p.name || tel)} onPress={() => callNumber(tel)} /> : null;
+      })}
       <Button variant="ghost" icon="medkit-outline" label={tmo.emergency} onPress={() => router.push('/emergency' as Href)} />
+    </View>
+  );
+}
+
+function PastDay({ sick }: { sick: PastSick }) {
+  const unit = useDiabetes((s) => s.settings.unit);
+  const [copied, setCopied] = useState(false);
+  // Without a clipboard, the text is shown to be selected.
+  const [shown, setShown] = useState(false);
+  const copy = () => {
+    const done = navigator.clipboard?.writeText(sickSummary(sick, unit));
+    if (!done) return setShown(true);
+    done.then(() => setCopied(true), () => setShown(true));
+  };
+  return (
+    <View style={{ gap: space.xs }}>
+      <Body>{pastRange(sick)}</Body>
+      <Muted style={{ fontSize: 13 }}>{tmo.checkCount(sick.checks.length)}</Muted>
+      {shown ? <Body selectable>{sickSummary(sick, unit)}</Body> : null}
+      <Button compact variant="soft" icon={copied ? 'checkmark' : 'copy-outline'} label={copied ? tmo.copied : tmo.copy} onPress={copy} style={{ alignSelf: 'flex-start' }} />
+    </View>
+  );
+}
+
+function Past() {
+  const past = useModes((s) => s.modes?.past);
+  if (!past?.length) return null;
+  return (
+    <FoldCard testID="sick-past" title={tmo.past} hint={tmo.pastCount(past.length)}>
+      <Fold items={[...past].reverse()} first={3}>{(p, i) => <PastDay key={`${p.from}-${past.length - i}`} sick={p} />}</Fold>
+    </FoldCard>
+  );
+}
+
+function stop() {
+  const every = useModes.getState().modes?.sick?.every;
+  const undo = useModes.getState().stopSick();
+  if (!undo || !every) return;
+  setSickReminders(null);
+  useToast.getState().show({ text: tmo.stopped, action: tmo.undo, onUndo: () => void (undo() && setSickReminders(every)) });
+}
+
+/** Sick-day mode: more checks while ill, what was noted, and the person's own plan. Never a dose. */
+export default function Sick() {
+  const sick = useModes((s) => s.modes?.sick);
+  const [pick, setPick] = useState(3);
+  const now = useNow(30_000).getTime();
+  const start = (every: number) => {
+    useModes.getState().setSick({ since: useModes.getState().modes?.sick?.since ?? dayOf(Date.now()), every });
+    setSickReminders(every);
+  };
+  const header = <PageHeader title={tmo.sick} onClose={() => goBack('/' as Href)} />;
+
+  if (!sick) {
+    return (
+      <Screen>
+        {header}
+        <View testID="sick-mode" style={{ gap: space.sm }}>
+          <Body>{tmo.sickIntro}</Body>
+          <Button icon="thermometer-outline" label={tmo.sickStart} onPress={() => start(pick)} />
+          <Every value={pick} onChange={setPick} />
+        </View>
+        <Plan />
+        <Past />
+        <Button variant="ghost" icon="medkit-outline" label={tmo.emergency} onPress={() => router.push('/emergency' as Href)} />
+      </Screen>
+    );
+  }
+
+  const today = dayOf(now);
+  const next = nextCheck(sick.every, now);
+  return (
+    <Screen>
+      {header}
+      <View testID="sick-mode" style={{ gap: space.xs }}>
+        <H2>{tmo.dayLine(dayNumber(sick.since, today), sinceName(sick.since, today))}</H2>
+        <Body>{tmo.next(next.time, next.tomorrow)}</Body>
+        <Every value={sick.every} onChange={start} />
+      </View>
+      <PushPrompt text={tpush.offSick} />
+      <CheckForm />
+      <CheckList checks={sick.checks ?? []} />
+      <Plan />
+      <Call />
+      <Past />
+      <Button variant="soft" icon="checkmark-circle-outline" label={tmo.sickStop} onPress={stop} />
     </Screen>
   );
 }
