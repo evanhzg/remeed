@@ -348,8 +348,14 @@ begin
   if not (j ? 'checkins' and j ? 'checkin_mutes' and j ? 'checkin_helpers' and j ? 'no_device_since' and j ? 'messages' and j ? 'account') then
     raise exception 'FAIL export: a later migration wrote export_stored without these? %', array(select jsonb_object_keys(j));
   end if;
+  -- Everything the export held before is still there, unchanged, whichever migrations came first.
+  perform set_config('role', 'none', true);
+  if not (j - 'exportedAt' @> public.export_stored_before_checkins() - 'exportedAt') or (select count(*) from jsonb_object_keys(public.export_stored_before_checkins())) < 10 then
+    raise exception 'FAIL export lost keys: %', array(select jsonb_object_keys(public.export_stored_before_checkins()) except select jsonb_object_keys(j));
+  end if;
+  perform set_config('role', 'authenticated', true);
   if jsonb_array_length(j -> 'checkins') = 0 or j -> 'checkin_mutes' <> jsonb_build_array(o) then raise exception 'FAIL export is empty'; end if;
-  ok := ok + 2;
+  ok := ok + 3;
 
   -- The one who leaves: nothing stays between them, the rest does.
   perform set_config('request.jwt.claims', json_build_object('sub', m, 'role', 'authenticated')::text, true);

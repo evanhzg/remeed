@@ -1,6 +1,7 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { CheckinInSpace } from '@/components/Checkin';
 import { CircleHint } from '@/components/CircleHint';
 import { useNoteSeen } from '@/components/CircleSeen';
 import { SharedGoals } from '@/components/GoalsShared';
@@ -123,6 +124,7 @@ function Space({ owner, me, goal, back }: { owner: string; me: string; goal?: st
       {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
       {data && !share && <Body>{tcircle.noAccess}</Body>}
       {share && told ? <Muted style={{ fontSize: 13 }}>{tseen.told(name)}</Muted> : null}
+      {!goal && share ? <CheckinInSpace me={me} owner={owner} name={name} /> : null}
       {!goal && share && <CircleHint owner={owner} name={name} share={share} />}
       {!goal && share?.scopes.includes('diabetes') && <Today pump={pump} entries={of<Entry>('entry')} readings={of<Reading>('cgm')} settings={data!.recs.find((r) => r.store === 'settings' && r.id === 'diabetes')?.data as Partial<Settings> | undefined} />}
       {!goal && share?.scopes.includes('reminders') && <Reminders pump={pump} name={name} owner={owner} share={share} reminders={of<Reminder>('reminder')} items={of<Item>('item')} moves={of<Move>('move')} entries={of<Entry>('entry')} write={write} count={count} />}

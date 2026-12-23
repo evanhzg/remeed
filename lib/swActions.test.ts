@@ -157,3 +157,70 @@ describe('"Fait" and "Plus tard"', () => {
     expect(x.opened).toEqual([`${ORIGIN}/`]);
   });
 });
+
+describe('"Tout va bien ?"', () => {
+  const ask = {
+    title: 'Ana vous demande : tout va bien ?',
+    url: '/allwell',
+    tag: 'check:q:ask',
+    actions: [
+      { action: 'check-ok', title: 'Oui, tout va bien' },
+      { action: 'check-help', title: 'J’ai besoin d’aide' },
+    ],
+    check: { token: 'c.sig' },
+  };
+  const data = { url: '/allwell', act: null, check: { token: 'c.sig' } };
+  const said = (w: ReturnType<typeof worker>) => w.fetched.map((f) => JSON.parse(f.init.body));
+
+  it('shows its two answers, and says it arrived once shown', async () => {
+    const w = worker();
+    const n = await w.push(ask);
+    expect(n.options.actions).toEqual(ask.actions);
+    expect(n.options.data).toEqual(data);
+    expect(said(w)).toEqual([{ token: 'c.sig', action: 'arrived', endpoint: ENDPOINT }]);
+  });
+
+  it('shows no answer without a token, and says nothing for other notifications', async () => {
+    const w = worker();
+    expect((await w.push({ ...ask, check: undefined })).options.actions).toBeUndefined();
+    await w.push(ring);
+    expect(w.fetched).toEqual([]);
+  });
+
+  it('is shown even when saying so fails', async () => {
+    const w = worker({ reply: 'offline' });
+    expect((await w.push(ask)).title).toBe(ask.title);
+  });
+
+  it('"Oui" is sent and opens nothing; the open app reads again', async () => {
+    const w = worker();
+    await w.click(data, 'check-ok');
+    expect(said(w)).toEqual([{ token: 'c.sig', action: 'check-ok', endpoint: ENDPOINT }]);
+    expect(w.opened).toEqual([]);
+    expect(w.messages).toEqual([{ type: 'remeed-checkin' }]);
+  });
+
+  it('"J’ai besoin d’aide" is sent, and always opens the numbers to call', async () => {
+    const w = worker();
+    await w.click(data, 'check-help');
+    expect(said(w)).toMatchObject([{ action: 'check-help' }]);
+    expect(w.opened).toEqual([`${ORIGIN}/allwell?help=1`]);
+    const off = worker({ reply: 'offline' });
+    await off.click(data, 'check-help');
+    expect(off.opened).toEqual([`${ORIGIN}/allwell?failed=1`]);
+  });
+
+  it('an answer that did not leave, or a question that is gone: asked in the app', async () => {
+    for (const reply of ['offline', { ok: false, body: { error: 'consent' } }, { ok: true, body: { status: 'gone' } }] as Reply[]) {
+      const w = worker({ reply });
+      await w.click(data, 'check-ok');
+      expect(w.opened).toEqual([`${ORIGIN}/allwell?failed=1`]);
+    }
+  });
+
+  it('a call for help stays on screen; the rest does not', async () => {
+    const w = worker();
+    expect((await w.push({ title: 'x', tag: 't', loud: true })).options.requireInteraction).toBe(true);
+    expect((await w.push(ring)).options.requireInteraction).toBeUndefined();
+  });
+});

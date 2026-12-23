@@ -6,9 +6,12 @@
 // it is still subscribed to that account, and only once (push_log). Then the same records the
 // app would write are written (lib/reminderAction.ts), and the account's devices pull them.
 // Nothing else can be read or written through it.
+// "Tout va bien ?" (lib/checkinToken.ts): 'arrived', 'check-ok' and 'check-help', with a token of their own
+// for one question and one device.
 // Deploy with JWT verification off: the service worker has no session, the token is the credential.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { actionSecret, redeem } from './_shared/actionToken.ts';
+import { readCheckin } from './_shared/checkinToken.ts';
 import { mayStore } from './_shared/mayStore.ts';
 import { isAction, planAction } from './_shared/reminderAction.ts';
 
@@ -25,6 +28,28 @@ type Rec = { store: string; id: string; data: Record<string, unknown> };
 
 const uid = () => crypto.randomUUID().replace(/-/g, '').slice(0, 16);
 
+const CHECKIN: Record<string, 'ok' | 'help' | null> = { arrived: null, 'check-ok': 'ok', 'check-help': 'help' };
+
+async function checkin(secret: string, body: { token?: unknown; action?: unknown; endpoint?: unknown }) {
+  const c = await readCheckin(secret, body.token, body.endpoint, Date.now());
+  if (!c) return json({ error: 'refused' }, 403);
+  // Signed out, or notifications turned off, on that device: the token is dead with it.
+  const { data: sub, error } = await db.from('push_subscriptions').select('user_id').eq('endpoint', body.endpoint as string).maybeSingle();
+  if (error) throw error;
+  if (sub?.user_id !== c.u) return json({ error: 'refused' }, 403);
+  const state = CHECKIN[body.action as string];
+  if (!state) {
+    const { error } = await db.from('checkins').update({ arrived_at: new Date().toISOString() }).eq('id', c.q).eq('person_id', c.u).is('arrived_at', null);
+    if (error) throw error;
+    return json({ status: 'ok' });
+  }
+  const r = await db.rpc('checkin_answer_as', { p_me: c.u, p_id: c.q, p_state: state, p_note: null });
+  // Not agreed to online storage: the app says what is possible instead.
+  if (r.error?.message.includes('consent_required')) return json({ error: 'consent' }, 403);
+  if (r.error) throw r.error;
+  return json({ status: r.data });
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
@@ -38,9 +63,13 @@ Deno.serve(async (req) => {
         return null;
       }
     })();
-    if (!body || !isAction(body.action)) return json({ error: 'invalid' }, 400);
+    const asked = typeof body?.action === 'string' && Object.hasOwn(CHECKIN, body.action);
+    if (!body || (!asked && !isAction(body.action))) return json({ error: 'invalid' }, 400);
     const secret = await actionSecret({ PUSH_ACTION_SECRET: Deno.env.get('PUSH_ACTION_SECRET'), SUPABASE_SERVICE_ROLE_KEY: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') });
     if (!secret) return json({ error: 'unavailable' }, 503);
+
+    if (asked) return await checkin(secret, body);
+    if (!isAction(body.action)) return json({ error: 'invalid' }, 400);
 
     let tz = 'Europe/Paris';
     const now = Date.now();
