@@ -34,6 +34,7 @@ const en = {
   doneToday: (n: number): string => `Done today · ${n}`,
   inStock: 'Stock',
   details: 'Details',
+  steps: 'Steps',
 };
 type Words = typeof en;
 
@@ -70,6 +71,7 @@ const fr: Words = {
   doneToday: (n) => (n > 1 ? `Faits aujourd'hui · ${n}` : "Fait aujourd'hui · 1"),
   inStock: 'Stock',
   details: 'Détails',
+  steps: 'Étapes',
 };
 
 export const tfl = isFr ? fr : en;
