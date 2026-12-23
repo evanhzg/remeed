@@ -21,7 +21,7 @@ import { useLists } from '@/lib/listsStore';
 import { qtyInc } from '@/lib/steps';
 import { useStore } from '@/lib/store';
 
-type Props = { entry: ListItem; siblings?: ListItem[]; /** Its number, in a list with an order of its own. */ n?: string; /** The product's icon before its name. */ icons?: boolean };
+type Props = { entry: ListItem; siblings?: ListItem[]; /** Its number, in a list with an order of its own. */ n?: string; /** The product's icon before its name. */ icons?: boolean; /** The last of its card: no line under it. */ last?: boolean };
 
 const haptic = () => {
   if (Platform.OS !== 'web') void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -34,7 +34,7 @@ const holdable = Platform.OS === 'web' ? ({ userSelect: 'none', WebkitTouchCallo
  * To buy: the left side edits, the house marks it "à la maison", the right side
  * takes it (hold for "taken, but…"). Taken: a tap puts it back.
  */
-export function ListEntryRow({ entry, siblings, n, icons }: Props) {
+export function ListEntryRow({ entry, siblings, n, icons, last }: Props) {
   const c = usePalette();
   const tint = useSwapTint();
   const [editing, setEditing] = useState(false);
@@ -84,7 +84,7 @@ export function ListEntryRow({ entry, siblings, n, icons }: Props) {
     <View
       testID="list-entry"
       style={[
-        { borderBottomWidth: 1, borderBottomColor: c.line },
+        { borderBottomWidth: last ? 0 : 1, borderBottomColor: c.line },
         home && { backgroundColor: c.homeSoft, borderRadius: radius.sm, paddingLeft: space.sm },
         swap && { backgroundColor: tint(swap.kind).bg, borderRadius: radius.sm, paddingLeft: space.sm },
       ]}>
@@ -146,6 +146,54 @@ export function ListEntryRow({ entry, siblings, n, icons }: Props) {
           {entry.done && (entry.restockedAt ? <Mono style={{ color: c.success, fontSize: 12 }}>✓ {tl.restocked}</Mono> : <Restock entry={entry} stock={stock} />)}
         </Row>
       )}
+      {editing && <Editor entry={entry} siblings={siblings} close={() => setEditing(false)} askSwap={() => setAsking(true)} />}
+      {asking && <SwapSheet entry={entry} onClose={() => setAsking(false)} onTake={take} />}
+    </View>
+  );
+}
+
+/** To buy, in a grid: a tap takes it (hold for "taken, but…"), "…" edits it. */
+export function ListEntryTile({ entry, siblings, icons }: Props) {
+  const c = usePalette();
+  const [editing, setEditing] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const qty = qtyLabel(entry, num);
+  const price = linePrice(entry);
+  const icon = entry.icon ?? (icons ? defaultIcon(entry.text) : undefined);
+  const more = [qty, entry.brand, entry.variant, entry.note].filter(Boolean).join(' · ');
+  const take = (picked?: Swap) => {
+    setAsking(false);
+    haptic();
+    useLists.getState().tick(entry.id, picked);
+  };
+  return (
+    <View testID="list-entry" style={{ flexGrow: 1 }}>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: false }}
+        aria-checked={false}
+        accessibilityLabel={entry.text}
+        onPress={() => take()}
+        onLongPress={() => setAsking(true)}
+        style={({ pressed }) => [
+          { flexGrow: 1, minHeight: 104, gap: 4, padding: 10, borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: pressed ? c.successSoft : c.surface, transform: [{ scale: pressed ? 0.96 : 1 }] },
+          holdable,
+        ]}>
+        <View testID="entry-icon" style={{ height: 30, justifyContent: 'center' }}>
+          {icon ? <ItemIcon name={icon} size={24} /> : <Icon name="ellipse-outline" size={22} color={c.muted} />}
+        </View>
+        <Body numberOfLines={3} style={{ fontSize: 14, lineHeight: 18 }}>{entry.text}</Body>
+        {more ? <Mono numberOfLines={2} style={{ color: c.muted, fontSize: 11 }}>{more}</Mono> : null}
+        {price !== undefined ? <Mono testID="entry-price" style={{ color: c.muted, fontSize: 11 }}>{euros(price)}</Mono> : null}
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={tk.edit([entry.text, qty, entry.note].filter(Boolean).join(', '))}
+        aria-expanded={editing}
+        onPress={() => setEditing(!editing)}
+        style={{ position: 'absolute', right: 0, top: 0, width: size.tap, height: size.tap, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name="ellipsis-horizontal" size={16} color={c.muted} />
+      </Pressable>
       {editing && <Editor entry={entry} siblings={siblings} close={() => setEditing(false)} askSwap={() => setAsking(true)} />}
       {asking && <SwapSheet entry={entry} onClose={() => setAsking(false)} onTake={take} />}
     </View>

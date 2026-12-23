@@ -1,23 +1,26 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { CalendarPanel } from '@/components/CalendarPanel';
-import { Fold, PageTabs } from '@/components/Flow';
 import { GoalsPanel } from '@/components/GoalsPanel';
 import { useFirstOffer } from '@/components/LearnOffer';
 import { ListsPanel } from '@/components/ListsPanel';
-import { DoneToday, openEditor, ReminderList, reminderRepeat, runExport } from '@/components/Reminders';
-import { Platform } from 'react-native';
+import { TabPages } from '@/components/PageTabs';
+import { DoneToday, openEditor, reminderIcon, ReminderList, reminderRepeat, runExport } from '@/components/Reminders';
+import { type Suggestion, Suggestions } from '@/components/Suggestions';
 import { isIos } from '@/lib/backup';
-import { Body, Button, Card, Empty, Eyebrow, Mono, Muted, Row, Screen, TopBar, usePalette } from '@/components/ui';
+import { Button, Empty, Eyebrow, type IconName, Muted, Row, Screen, TopBar } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { tcal } from '@/lib/calendarText';
+import { dueState, dueSteps, localDay } from '@/lib/goals';
+import { useGoals } from '@/lib/goalsStore';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { isFr, t, tappt, tg, tl, tName, tnav } from '@/lib/i18n';
 import { useCare, useHasDiabetes } from '@/lib/careStore';
 import { hasAt, presetsFor, type Resolved, resolve } from '@/lib/reminders';
 import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
+import { REMINDER_ACCENT } from '@/lib/tint';
 import { usePump } from '@/lib/usePump';
 
 const PLAN_TABS = ['reminders', 'calendar', 'lists', 'goals'] as const;
@@ -26,26 +29,33 @@ type PlanTab = (typeof PLAN_TABS)[number];
 /** How many lines of each part show before "see the others". The late ones are never cut. */
 const FIRST: Record<string, number> = { today: 5, next: 4, past: 1, off: 1 };
 
-type Suggestion = { key: string; title: string; hint: string; add: () => void };
+const TAB_ICONS: Record<PlanTab, IconName> = { reminders: 'notifications-outline', calendar: 'calendar-outline', lists: 'list-outline', goals: 'flag-outline' };
 
 export default function Plan() {
-  const c = usePalette();
   const { tab, add } = useLocalSearchParams<{ tab?: string; add?: string }>();
   const current: PlanTab = PLAN_TABS.find((k) => k === tab) ?? 'reminders';
+  const late: Partial<Record<PlanTab, number>> = { reminders: useResolvedReminders().filter((r) => r.state === 'overdue').length, goals: useLateSteps() };
   const labels: Record<PlanTab, string> = { reminders: tl.reminders, calendar: tcal.tab, lists: tl.lists, goals: tg.goals };
   return (
     <Screen>
       <TopBar title={tnav.plan} />
 
-      <PageTabs tabs={PLAN_TABS.map((key) => ({ key, label: labels[key] }))} value={current} onChange={(tab) => router.setParams({ tab, add: undefined })} />
-
-      {current === 'calendar' ? <CalendarPanel /> : current === 'lists' ? <ListsPanel /> : current === 'goals' ? <GoalsPanel key={add ?? ''} adding={add === '1'} /> : <RemindersPanel />}
+      <TabPages tabs={PLAN_TABS.map((key) => ({ key, label: labels[key], icon: TAB_ICONS[key], badge: late[key] }))} value={current} onChange={(tab) => router.setParams({ tab, add: undefined })}>
+        {current === 'calendar' ? <CalendarPanel /> : current === 'lists' ? <ListsPanel /> : current === 'goals' ? <GoalsPanel key={add ?? ''} adding={add === '1'} /> : <RemindersPanel />}
+      </TabPages>
     </Screen>
   );
 }
 
+/** Steps whose day has gone by. */
+function useLateSteps(): number {
+  const goals = useGoals((s) => s.goals);
+  const steps = useGoals((s) => s.steps);
+  const today = localDay();
+  return dueSteps(goals, steps, today).filter((s) => dueState(s, today) === 'overdue').length;
+}
+
 function RemindersPanel() {
-  const c = usePalette();
   const list = useResolvedReminders();
   const reminders = useReminders((s) => s.reminders);
   const dismissed = useReminders((s) => s.dismissed);
@@ -63,11 +73,14 @@ function RemindersPanel() {
   );
 
   const suggestions = useMemo<Suggestion[]>(() => {
-    const { addPreset, add } = useReminders.getState();
+    const { addPreset, add, dismiss } = useReminders.getState();
     const fromPresets = presetsFor(care?.conditions ?? null, { diabetes, checks: !!care?.measures.length }).filter((p) => !(pump && p.kind === 'basal') && !dismissed.includes(p.preset) && !reminders.some((r) => r.preset === p.preset)).map((p) => ({
       key: p.preset,
       title: isFr ? p.title.fr : p.title.en,
       hint: reminderRepeat(p),
+      icon: reminderIcon(p),
+      accent: REMINDER_ACCENT[p.kind],
+      hide: () => dismiss(p.preset),
       add: () => {
         const id = addPreset(p);
         // A follow-up needs its last date before it can be scheduled.
@@ -80,6 +93,9 @@ function RemindersPanel() {
         key: `change:${i.id}`,
         title: t.changeOf(tName(i.name)),
         hint: t.everyN(i.changeEveryDays!),
+        icon: reminderIcon({ kind: 'change', itemId: i.id }),
+        accent: REMINDER_ACCENT.change,
+        hide: () => dismiss(`change:${i.id}`),
         add: () => add({ kind: 'change', title: i.name, itemId: i.id, enabled: true, preset: `change:${i.id}` }),
       }));
     return [...fromStock, ...fromPresets];
@@ -129,21 +145,7 @@ function RemindersPanel() {
 
       {suggestions.length > 0 && (
         <View style={{ gap: space.sm }}>
-          <Eyebrow>{t.suggestions}</Eyebrow>
-          <Card style={{ paddingVertical: space.sm, gap: 0 }}>
-            <Fold items={suggestions} first={2}>
-              {(sg, i) => (
-              <Row key={sg.key} style={{ paddingVertical: space.sm, borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Body>{sg.title}</Body>
-                  {sg.hint ? <Mono style={{ color: c.muted, fontSize: 12 }}>{sg.hint}</Mono> : null}
-                </View>
-                <Button compact variant="ghost" icon="close" accessibilityLabel={t.hide} onPress={() => useReminders.getState().dismiss(sg.key)} />
-                <Button compact variant="soft" icon="add" label={t.enable} onPress={sg.add} />
-              </Row>
-              )}
-            </Fold>
-          </Card>
+          <Suggestions list={suggestions} />
           {reminders.length === 0 && <Button variant="ghost" icon="add" label={t.addReminder} onPress={() => openEditor()} />}
           {reminders.length === 0 && <Button variant="ghost" icon="medkit-outline" label={tappt.add} onPress={() => openEditor(undefined, 'appointment')} />}
         </View>
