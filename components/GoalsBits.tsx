@@ -1,8 +1,9 @@
-import { type ReactNode } from 'react';
+import { type ComponentRef, type ReactNode, useRef } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { H2, IconButton, InSheet, Mono, pressedState, Row, useIsDesktop, usePalette } from '@/components/ui';
-import { useKeyboardInset } from '@/components/useKeyboardInset';
+import { useFieldInView } from '@/components/useFieldInView';
+import { useKeyboardInset, useKeyboardOpen } from '@/components/useKeyboardInset';
 import { font, type Palette, radius, size, space } from '@/constants/theme';
 import { dateLocale, tg, tnav } from '@/lib/i18n';
 import { type Accent, ACCENTS, dueState, type Priority, PRIORITIES, type Step } from '@/lib/goals';
@@ -158,7 +159,11 @@ export function Sheet({ open, title, onClose, children, testID }: { open: boolea
   const desk = useIsDesktop();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
-  const bottom = Platform.OS === 'web' ? (`max(env(safe-area-inset-bottom), ${space.lg}px)` as unknown as number) : Math.max(insets.bottom + space.sm, space.lg);
+  // The safe area grows with the keyboard on Android: already counted above.
+  const typing = useKeyboardOpen();
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  useFieldInView(scroller, 0);
+  const bottom = Platform.OS === 'web' ? (`max(env(safe-area-inset-bottom), ${space.lg}px)` as unknown as number) : typing ? space.lg : Math.max(insets.bottom + space.sm, space.lg);
   return (
     <Modal visible={open} transparent animationType={desk ? 'fade' : 'slide'} onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, justifyContent: desk ? 'center' : 'flex-end', paddingBottom: keyboard }}>
@@ -182,7 +187,7 @@ export function Sheet({ open, title, onClose, children, testID }: { open: boolea
             <IconButton icon="close" label={tnav.close} onPress={onClose} tone="ghost" />
           </Row>
           {/* Out to the edges of the sheet: a scroller cuts the shadow of a highlighted button. */}
-          <ScrollView style={{ flexGrow: 0, marginHorizontal: -space.lg }} contentContainerStyle={{ gap: space.lg, paddingHorizontal: space.lg, paddingBottom: space.lg }} keyboardShouldPersistTaps="handled">
+          <ScrollView ref={scroller} style={{ flexGrow: 0, flexShrink: 1, marginHorizontal: -space.lg }} contentContainerStyle={{ gap: space.lg, paddingHorizontal: space.lg, paddingBottom: space.lg }} keyboardShouldPersistTaps="handled">
             <InSheet.Provider value>{children}</InSheet.Provider>
           </ScrollView>
         </View>

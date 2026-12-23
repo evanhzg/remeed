@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { type Href, router } from 'expo-router';
-import { Children, type ComponentProps, type ComponentRef, createContext, isValidElement, type ReactNode, type Ref, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { type Href, router, useFocusEffect } from 'expo-router';
+import { Children, type ComponentProps, type ComponentRef, createContext, isValidElement, type ReactNode, type Ref, type RefObject, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import {
-  Keyboard,
+  BackHandler,
   Modal,
   Platform,
   Pressable,
@@ -22,7 +22,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Backdrop, type Tint } from '@/components/Backdrop';
 import { Prop3D } from '@/components/Prop3D';
 import { flowCard, flowPage, useFlow } from '@/components/useFlow';
-import { useKeyboardInset } from '@/components/useKeyboardInset';
+import { useFieldInView } from '@/components/useFieldInView';
+import { useKeyboardInset, useKeyboardOpen } from '@/components/useKeyboardInset';
 import { PATHS } from '@/lib/iconPaths';
 import { footerLift } from '@/lib/keyboard';
 import { useColorScheme } from '@/components/useColorScheme';
@@ -165,7 +166,7 @@ const headerFade = (on: boolean) =>
  * above the content, which scrolls under it. The bar has a fixed height, so
  * nothing jumps.
  */
-export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint, aside }: {
+export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint, aside, scrollRef }: {
   children: ReactNode;
   scroll?: boolean;
   /** Pinned to the bottom like a SaveBar: a chat's message field, say. */
@@ -176,6 +177,8 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint
   tint?: Tint | null;
   /** Stays on the left edge, under the header; the page flows around it as it scrolls (components/TodayBubbles.tsx, components/useFlow.ts). */
   aside?: ReactNode;
+  /** What scrolls, for a page that moves it itself. */
+  scrollRef?: RefObject<ComponentRef<typeof ScrollView> | null>;
 }) {
   const c = usePalette();
   const insets = useSafeAreaInsets();
@@ -183,8 +186,9 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint
   const [scrolled, setScrolled] = useState(false);
   const [footerH, setFooterH] = useState(0);
   const tabBar = useContext(TabBarHeight);
-  const keyboard = useKeyboardHeight();
-  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const keyboard = useKeyboardInset();
+  const own = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scroller = scrollRef ?? own;
   const atEnd = useRef(true);
   const all = Children.toArray(children);
   const header = all.find((x) => isValidElement(x) && (x.type === TopBar || x.type === PageHeader));
@@ -206,6 +210,7 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint
   const inner = <View ref={page} {...flowPage} style={[column, { gap: space.lg }]}>{all.filter((x) => x !== header && x !== saveBar)}</View>;
 
   useEffect(keepFieldInView, []);
+  useFieldInView(scroller, footer ? footerH : 0);
   // A chat at its end stays there when the field below grows (icons, a photo, a bubble) or the keyboard opens:
   // the room left for them changes, and the newest message must not end up under them.
   useEffect(() => {
@@ -253,7 +258,7 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint
             { paddingTop: headerTop, paddingHorizontal: side },
             // The page's own colour, fading in under the status bar's (same colour: no seam), never a snap.
             Platform.OS === 'web' ? headerFade(scrolled) : null,
-            scrolled && { backgroundColor: `${c.bg}e6`, borderBottomColor: c.line },
+            scrolled && { backgroundColor: Platform.OS === 'web' ? `${c.bg}e6` : c.bg, borderBottomColor: c.line },
           ]}>
           <View style={[column, { height: size.bar, justifyContent: 'center' }]}>
             <Scrolled.Provider value={scrolled}>{header}</Scrolled.Provider>
@@ -334,6 +339,14 @@ export function useLeaveGuard(dirty: boolean) {
     },
     [dirty],
   );
+  // Android's own Back button (or its gesture) asks too.
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== 'android' || !dirty) return;
+      const back = BackHandler.addEventListener('hardwareBackPress', () => (setPending(() => () => goBack('/')), true));
+      return () => back.remove();
+    }, [dirty]),
+  );
   const dialog = pending ? (
     <DiscardDialog
       onDiscard={() => {
@@ -362,23 +375,6 @@ function DiscardDialog({ onDiscard, onKeep }: { onDiscard: () => void; onKeep: (
       </View>
     </Modal>
   );
-}
-
-/** Height of the on-screen keyboard: from the visual viewport on the web, from keyboard events on native. */
-function useKeyboardHeight() {
-  const web = useKeyboardInset();
-  const [native, setNative] = useState(0);
-  useEffect(() => {
-    if (Platform.OS === 'web') return;
-    const ios = Platform.OS === 'ios';
-    const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => setNative(e.endCoordinates.height));
-    const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setNative(0));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-  return Platform.OS === 'web' ? web : native;
 }
 
 type SaveBarProps = {
@@ -447,10 +443,11 @@ function SaveFooter({ children, onHeight }: { children: ReactNode; onHeight?: (h
   const insets = useSafeAreaInsets();
   const desk = useIsDesktop();
   const bar = useContext(TabBarHeight);
-  const keyboard = useKeyboardHeight();
+  const keyboard = useKeyboardInset();
+  const typing = useKeyboardOpen();
   // The keyboard covers the tab bar, so the footer sits right on it.
   const lift = footerLift(keyboard, bar);
-  const bottomPad = keyboard > bar
+  const bottomPad = typing || keyboard > bar
     ? space.sm
     : bar
       ? space.sm + FAB_RISE
@@ -464,7 +461,7 @@ function SaveFooter({ children, onHeight }: { children: ReactNode; onHeight?: (h
       style={[
         s.footer,
         frost,
-        { bottom: lift, paddingBottom: bottomPad, paddingHorizontal: desk ? space.xxl : space.lg, backgroundColor: c.bar, borderTopColor: c.line },
+        { bottom: lift, paddingBottom: bottomPad, paddingHorizontal: desk ? space.xxl : space.lg, backgroundColor: Platform.OS === 'web' ? c.bar : c.surface, borderTopColor: c.line },
       ]}>
       <View style={{ width: '100%', maxWidth: size.maxContent, alignSelf: 'center' }}>{children}</View>
     </View>
@@ -625,7 +622,8 @@ export function inputLook(c: Palette, focused = false) {
     color: c.ink,
     borderColor: focused ? c.accent : c.lineDefault,
     backgroundColor: c.surface,
-    boxShadow: focused ? `0px 0px 0px 3px ${c.accentSoft}` : undefined,
+    // Android drops the field's padding when a shadow comes or goes: the border says it alone there.
+    boxShadow: focused && Platform.OS !== 'android' ? `0px 0px 0px 3px ${c.accentSoft}` : undefined,
   };
 }
 

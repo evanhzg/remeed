@@ -1,3 +1,5 @@
+import type { Nav } from './shareLink';
+
 // Three things a browser does in one call and a phone in another (lib/device.native.ts).
 
 /** A yes or no question, in the browser's own box. */
@@ -8,3 +10,6 @@ export const copyText = (text: string): Promise<boolean> => (navigator.clipboard
 
 /** Starts the app again, so that everything is read anew from storage. */
 export const restart = () => window.location.reload();
+
+/** What sends a link to another app or copies it (lib/shareLink.ts). */
+export const shareNav = typeof navigator === 'undefined' ? undefined : (navigator as Nav);

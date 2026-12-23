@@ -1,5 +1,5 @@
 import { type Href, router } from 'expo-router';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { LinkGroup, type LinkRow } from '@/components/Flow';
 import { space } from '@/constants/theme';
 import { tagp } from '@/lib/agpText';
@@ -26,7 +26,8 @@ export function FollowTools() {
     ...(checks ? [{ key: 'report', icon: 'document-text-outline' as const, label: tca.report, hint: tfl.reportHint, onPress: to('/report') }] : []),
     { key: 'rx', icon: 'receipt-outline', label: trx.title, hint: tfl.rxHint, onPress: to('/prescriptions') },
     { key: 'visits', icon: 'medkit-outline', label: tfl.visits, hint: tfl.visitsHint, onPress: to('/visits') },
-    ...(diabetes && logged
+    // A file: on the web only (docs/NATIVE.md).
+    ...(Platform.OS === 'web' && diabetes && logged
       ? [{ key: 'csv', icon: 'download-outline' as const, label: t.exportCsv, hint: tfl.csvHint, onPress: () => exportCsv(useDiabetes.getState().entries, useDiabetes.getState().settings) }]
       : []),
   ];

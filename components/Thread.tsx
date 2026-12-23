@@ -1,5 +1,5 @@
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Image, Modal, PanResponder, Platform, Pressable, Text, View } from 'react-native';
+import { Animated, Image, Modal, PanResponder, Platform, Pressable, type ScrollView, Text, View } from 'react-native';
 import { FloatMenu, type FloatItem, type Rect } from '@/components/FloatMenu';
 import { Sheet } from '@/components/GoalsBits';
 import { PhotoViewer } from '@/components/PhotoViewer';
@@ -172,7 +172,7 @@ function DoneBubble({ done, onEdit, onUndo }: { done: Done | null; onEdit: (a: A
   if (!shown || !d) return null;
   return (
     <Animated.View testID="done-bubble" style={[popStyle(values[0], 24), { alignSelf: 'center' }]}>
-      <Row style={{ gap: space.xs, paddingLeft: space.md, paddingRight: 4, minHeight: 44, borderRadius: radius.pill, borderWidth: 1, backgroundColor: c.bar, borderColor: c.line, boxShadow: c.shadowRaised }}>
+      <Row style={{ gap: space.xs, paddingLeft: space.md, paddingRight: 4, minHeight: 44, borderRadius: radius.pill, borderWidth: 1, backgroundColor: Platform.OS === 'web' ? c.bar : c.surface, borderColor: c.line, boxShadow: c.shadowRaised }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={d.added ? `${d.text}. ${tcircle.editAdded}` : d.text}
@@ -229,8 +229,13 @@ function EditAdded({ added, onClose, onSaved }: { added: Added | null; onClose: 
 }
 
 /** Brings a message into view (a pinned one, from the list). */
-function showMessage(id: string) {
-  if (Platform.OS !== 'web') return;
+function showMessage(id: string, page: ComponentRef<typeof ScrollView> | null, view: ComponentRef<typeof View> | undefined) {
+  if (Platform.OS !== 'web') {
+    const content = page?.getInnerViewRef?.() as Parameters<ComponentRef<typeof View>['measureLayout']>[0] | null;
+    // Under the header, with a little of what came before.
+    if (content) view?.measureLayout(content, (_x, y) => page?.scrollTo({ y: Math.max(0, y - 160), animated: true }), () => {});
+    return;
+  }
   document.getElementById(`msg-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
@@ -271,6 +276,8 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
   const lift = (m: Message, k?: Chip) =>
     cards.current[m.id]?.measureInWindow((x, y, width, height) => setFloat({ id: m.id, rect: { x, y, width, height }, chip: k }));
   const [editing, setEditing] = useState<Message | null>(null);
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const rows = useRef(new Map<string, ComponentRef<typeof View>>());
   const [pins, setPins] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
   const [changing, setChanging] = useState<Added | null>(null);
@@ -555,7 +562,7 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
   );
 
   return (
-    <Screen footer={local ? <ConsentFirst text={tco.needThread} /> : dock} stickToEnd>
+    <Screen footer={local ? <ConsentFirst text={tco.needThread} /> : dock} stickToEnd scrollRef={scroller}>
       <PageHeader
         back
         title={title}
@@ -575,7 +582,7 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
       {messages.map((m) => {
         const mine = m.author_id === me;
         return (
-          <View key={m.id} nativeID={`msg-${m.id}`} style={{ gap: space.xs, alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '92%' }}>
+          <View key={m.id} nativeID={`msg-${m.id}`} ref={(v) => void (v ? rows.current.set(m.id, v) : rows.current.delete(m.id))} style={{ gap: space.xs, alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '92%' }}>
             <SwipeRow enabled={mine} onDelete={act(() => deleteMessage(m.id))}>
               <Pressable
                 accessibilityHint={tcircle.holdHint}
@@ -627,7 +634,7 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
             accessibilityRole="button"
             onPress={() => {
               setPins(false);
-              setTimeout(() => showMessage(m.id), 250);
+              setTimeout(() => showMessage(m.id, scroller.current, rows.current.get(m.id)), 250);
             }}
             style={({ pressed }) => ({ gap: 2, padding: space.sm, borderRadius: radius.md, backgroundColor: pressed ? c.bgMuted : 'transparent' })}>
             <Muted style={{ fontSize: 12 }}>

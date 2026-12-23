@@ -8,6 +8,7 @@ import { GummyIcon, PlusSpin, SlidingPill } from '@/components/Gummy';
 import { Logo } from '@/components/Logo';
 import { QuickAddFan, QuickAddSheet } from '@/components/QuickAdd';
 import { Icon, Mono, TabBarHeight, useIsDesktop, usePalette, type IconName } from '@/components/ui';
+import { useKeyboardOpen } from '@/components/useKeyboardInset';
 import { font, radius, size, space } from '@/constants/theme';
 import { NAV_META } from '@/components/navMeta';
 import { dismissBoot } from '@/lib/boot';
@@ -94,6 +95,7 @@ export function AppNav({ children }: { children: ReactNode }) {
   const [rows, setRows] = useState<Partial<Record<TabPath, LayoutRectangle>>>({});
   const [tabs, setTabs] = useState<Partial<Record<TabPath, LayoutRectangle>>>({});
   const [icon, setIcon] = useState<LayoutRectangle>();
+  const typing = useKeyboardOpen();
   const [taps, setTaps] = useState<Partial<Record<TabPath, number>>>({});
   const keep = (set: typeof setRows, href: TabPath) => (e: LayoutChangeEvent) => {
     const rect = e.nativeEvent.layout;
@@ -162,12 +164,12 @@ export function AppNav({ children }: { children: ReactNode }) {
           <Mono style={{ fontSize: 11, color: c.muted, padding: space.md }}>{`remeed ${appVersion()}`}</Mono>
         </View>
       )}
-      <TabBarHeight.Provider value={!desk && !covered ? barHeight : 0}>
+      <TabBarHeight.Provider value={!desk && !covered && !typing ? barHeight : 0}>
         <View style={{ flex: 1 }}>{shut ? null : children}</View>
       </TabBarHeight.Provider>
       {desk ? <QuickAddSheet open={adding} onClose={() => setAdding(false)} /> : <QuickAddFan open={adding && !covered} onClose={() => setAdding(false)} bottom={barHeight} />}
-      {!desk && !covered && (
-      <View accessibilityRole="tablist" onLayout={(e) => setBarHeight(Math.round(e.nativeEvent.layout.height))} style={[st.bar, frost, { paddingBottom: barBottom, backgroundColor: c.bar, borderTopColor: c.line }]}>
+      {!desk && !covered && !typing && (
+      <View accessibilityRole="tablist" onLayout={(e) => setBarHeight(Math.round(e.nativeEvent.layout.height))} style={[st.bar, frost, { paddingBottom: barBottom, backgroundColor: Platform.OS === 'web' ? c.bar : c.surface, borderTopColor: c.line }]}>
         <SlidingPill target={pill} style={{ borderRadius: radius.pill, backgroundColor: c.accentSoft }} />
         {TABS.slice(0, split).map((tab) => (
           <TabBtn key={tab.href} {...tab} on={tab.href === section} tap={taps[tab.href] ?? 0} onPress={() => press(tab.href)} onLayout={keep(setTabs, tab.href)} onIconLayout={setIcon} />

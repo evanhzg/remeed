@@ -1,6 +1,8 @@
 import { reloadAppAsync } from 'expo';
-import { Alert, Share } from 'react-native';
+import { setStringAsync } from 'expo-clipboard';
+import { Alert, Platform, Share } from 'react-native';
 import { isFr, tsb } from './i18n';
+import type { Nav } from './shareLink';
 
 export const ask = (question: string): Promise<boolean> =>
   new Promise((done) =>
@@ -10,10 +12,16 @@ export const ask = (question: string): Promise<boolean> =>
     ], { cancelable: true, onDismiss: () => done(false) }),
   );
 
-/** The phone's share sheet, which has "Copy" in it, next to the apps to send it with. False: closed without choosing. */
-export const copyText = async (text: string): Promise<boolean> => {
-  const r = await Share.share({ message: text }).catch(() => null);
-  return r?.action === Share.sharedAction;
+export const copyText = (text: string): Promise<boolean> => setStringAsync(text).catch(() => false);
+
+/** What sends a link to another app or copies it (lib/shareLink.ts). */
+export const shareNav: Nav = {
+  share: async ({ title, text, url }) => {
+    // Android has one text only; an iPhone shows what the link leads to.
+    const r = await Share.share(Platform.OS === 'ios' ? { message: text, url } : { title, message: `${text}\n${url}` });
+    if (r.action === Share.dismissedAction) throw Object.assign(new Error('closed'), { name: 'AbortError' });
+  },
+  clipboard: { writeText: async (text) => void (await setStringAsync(text)) },
 };
 
 export const restart = () => void reloadAppAsync();
