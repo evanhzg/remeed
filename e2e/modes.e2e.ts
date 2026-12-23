@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('a trip: packing from the stock with its margin, the reminders in both clocks, a packing list', async ({ page }) => {
-  await page.goto('follow');
+  await page.goto('follow?view=tools');
   await page.getByRole('button', { name: 'Voyage' }).tap();
   await expect(page).toHaveURL(/\/travel$/);
   await page.getByLabel('Où (facultatif)').fill('Tokyo');
@@ -48,7 +48,7 @@ test('a trip: packing from the stock with its margin, the reminders in both cloc
 });
 
 test('a sick day: check reminders while it lasts, a plan written ahead, all gone once better', async ({ page }) => {
-  await page.goto('follow');
+  await page.goto('follow?view=tools');
   await page.getByRole('button', { name: 'Jour de maladie' }).tap();
   await expect(page).toHaveURL(/\/sick$/);
   await page.getByLabel('Mon plan pour les jours de maladie').fill('Appeler le service si ça ne passe pas.');

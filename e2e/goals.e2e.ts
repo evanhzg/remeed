@@ -176,6 +176,7 @@ test('steps due today show on Today, and a done goal folds away', async ({ page 
 test('quick add opens a new goal ready to type', async ({ page }) => {
   await page.goto('stock');
   await button(page, 'Ajout rapide').tap();
+  await page.getByTestId('quick-add').getByRole('button', { name: "Plus d'ajouts" }).tap();
   await page.getByTestId('quick-add').getByRole('button', { name: 'Objectif', exact: true }).tap();
   await expect(page).toHaveURL(/\/plan\?tab=goals&add=1$/);
   await expect(field(page, 'Titre')).toBeFocused();

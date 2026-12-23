@@ -2,19 +2,18 @@ import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { CareChart } from '@/components/CareChart';
-import { Chip, clock, useNow } from '@/components/diabetes';
-import { MoodFace } from '@/components/MoodFace';
+import { Chip, useNow } from '@/components/diabetes';
+import { Fold } from '@/components/Flow';
 import { Body, Button, Card, Empty, Eyebrow, Icon, Muted, Row, usePalette } from '@/components/ui';
 import { font, size, space } from '@/constants/theme';
 import { band, dayOf, defOf, EMPTY_CARE, forMind, keysOf, lastDays, maxScore, resultsOf, score, testsFor, testWait } from '@/lib/care';
-import { dayLabel, formatValue, idsIn } from '@/lib/careFormat';
+import { idsIn } from '@/lib/careFormat';
 import { useCare, useCareReady, useChecks } from '@/lib/careStore';
-import { measureName, tca } from '@/lib/careText';
+import { tca } from '@/lib/careText';
 
 const PERIODS = [7, 14, 30];
-const PAGE = 10;
 
-/** Suivi, the check-in side: how each measure goes, the questionnaires, and what was noted. */
+/** Suivi, the check-in side: how each measure goes, and the questionnaires. */
 export function CareFollow() {
   const c = usePalette();
   const ready = useCareReady();
@@ -23,7 +22,6 @@ export function CareFollow() {
   const checks = useChecks();
   const now = useNow(60_000).getTime();
   const [period, setPeriod] = useState(14);
-  const [shown, setShown] = useState(PAGE);
   if (!ready) return null;
   const care = saved ?? EMPTY_CARE;
 
@@ -44,7 +42,9 @@ export function CareFollow() {
               <Chip key={p} label={tca.period(p)} on={p === period} onPress={() => setPeriod(p)} />
             ))}
           </Row>
-          {charts.length ? charts.map((id) => <CareChart key={id} id={id} custom={care.custom} checks={checks} days={period} now={now} />) : <Muted>{tca.noneYet}</Muted>}
+          {charts.length ? (
+            <Fold items={charts} first={3}>{(id) => <CareChart key={id} id={id} custom={care.custom} checks={checks} days={period} now={now} />}</Fold>
+          ) : <Muted>{tca.noneYet}</Muted>}
         </>
       ) : (
         <Empty icon="happy-outline" title={tca.empty} hint={tca.emptyHint} action={<Button icon="add" label={tca.check} onPress={() => router.push('/check' as Href)} />} />
@@ -76,36 +76,8 @@ export function CareFollow() {
         </Card>
       ) : null}
 
-      <Card style={{ gap: space.sm }}>
-        <Eyebrow>{forMind(care) ? tca.plan : tca.report}</Eyebrow>
-        {forMind(care) ? <Button variant="soft" icon="heart-outline" label={tca.support} onPress={() => router.push('/support' as Href)} /> : null}
-        <Muted>{tca.reportHint}</Muted>
-        <Button variant="soft" icon="document-text-outline" label={tca.report} onPress={() => router.push('/report' as Href)} />
-      </Card>
+      {forMind(care) ? <Button variant="soft" icon="heart-outline" label={tca.support} onPress={() => router.push('/support' as Href)} /> : null}
 
-      {checks.length ? (
-        <View style={{ gap: space.sm }}>
-          <Eyebrow>{tca.history}</Eyebrow>
-          <Card style={{ paddingVertical: space.xs }}>
-            {checks.slice(0, shown).map((x, i) => (
-              <Pressable
-                key={x.id}
-                testID="check-row"
-                accessibilityRole="button"
-                onPress={() => router.push(`/check?id=${x.id}` as Href)}
-                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, minHeight: size.tap + 8, borderTopWidth: i ? 1 : 0, borderTopColor: c.line, backgroundColor: pressed ? c.bgMuted : 'transparent' })}>
-                {x.values.mood ? <MoodFace level={x.values.mood} size={32} /> : <View style={{ width: 32, alignItems: 'center' }}><Icon name="create-outline" size={20} color={c.muted} /></View>}
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Muted style={{ fontSize: 13 }}>{`${dayLabel(dayOf(x.at))}, ${clock(x.at)}`}</Muted>
-                  <Body style={{ fontSize: 15 }}>{idsIn(x, care).map((id) => (id === 'mood' ? formatValue(id, x.values, care.custom) : `${measureName(id, care.custom)} ${formatValue(id, x.values, care.custom)}`)).join(' · ')}</Body>
-                  {x.note ? <Muted numberOfLines={3}>{x.note}</Muted> : null}
-                </View>
-              </Pressable>
-            ))}
-          </Card>
-          {checks.length > shown ? <Button variant="soft" label={tca.more} onPress={() => setShown(shown + PAGE * 2)} /> : null}
-        </View>
-      ) : null}
     </View>
   );
 }

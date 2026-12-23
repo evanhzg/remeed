@@ -3,6 +3,7 @@ import {
   pumpMatch,
   summarize,
   classify,
+  dayRanges,
   DEFAULT_SETTINGS as S,
   defaultTag,
   type Entry,
@@ -88,6 +89,16 @@ describe('stats', () => {
   it('is empty without readings', () => {
     expect(stats([], 14, S, now)).toEqual({ count: 0, below: 0, inRange: 0, above: 0, hypos: 0, perDay: 0 });
   });
+});
+
+it('counts each of the last days in ranges, oldest first, the empty ones too', () => {
+  const now = new Date(2026, 2, 10, 18);
+  const insulin: Entry = { id: 'r', at: at(9, 12), kind: 'insulin', insulin: 'rapid', value: 4 };
+  expect(dayRanges([g(60, at(10, 8)), g(120, at(10, 9)), g(250, at(8, 9)), g(100, at(7, 23)), insulin], 3, S, now)).toEqual([
+    { day: '2026-03-08', count: 1, below: 0, inRange: 0, above: 1 },
+    { day: '2026-03-09', count: 0, below: 0, inRange: 0, above: 0 },
+    { day: '2026-03-10', count: 2, below: 1, inRange: 1, above: 0 },
+  ]);
 });
 
 it('exports CSV oldest first, escaped and formula-safe', () => {

@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('add a prescription, pick it up, undo, and it stays after a reload', async ({ page }) => {
-  await page.goto('follow');
+  await page.goto('follow?view=tools');
   await button(page, 'Vos ordonnances').tap();
   await expect(page.getByText('Aucune ordonnance')).toBeVisible();
   await button(page, 'Ajouter une ordonnance').tap();

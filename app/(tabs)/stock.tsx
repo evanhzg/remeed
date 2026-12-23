@@ -96,7 +96,7 @@ function MyStock({ sides }: { sides: ReactNode }) {
               <View style={{ gap: space.sm, ...(desk ? { flexDirection: 'row', flexWrap: 'wrap' } : {}) }}>
                 {g.items.map((i) => (
                   <View key={i.id} style={desk ? { width: '49.5%' } : undefined}>
-                    <ItemCard item={i} />
+                    <ItemCard item={i} slim={g.key === 'ok' && !desk} />
                   </View>
                 ))}
               </View>

@@ -4,19 +4,20 @@
 import type { InsulinType } from './diabetes';
 
 export type QuickAddKey = 'check' | 'glucose' | 'insulin' | 'meal' | 'reminder' | 'appointment' | 'stockItem' | 'pack' | 'listItem' | 'goal';
-export type QuickAdd = { key: QuickAddKey; group: 'health' | 'organise'; icon: string; href: string };
+export type QuickAdd = { key: QuickAddKey; group: 'health' | 'organise'; icon: string; href: string; rare?: true };
 
+/** `rare`: behind "Plus", so that the everyday ones are found at a glance. */
 export const QUICK_ADD: QuickAdd[] = [
   { key: 'glucose', group: 'health', icon: 'water', href: '/log?focus=glucose' },
   { key: 'insulin', group: 'health', icon: 'eyedrop', href: '/log?focus=insulin' },
   { key: 'meal', group: 'health', icon: 'restaurant', href: '/log?focus=carbs' },
   { key: 'check', group: 'health', icon: 'happy', href: '/check' },
   { key: 'reminder', group: 'organise', icon: 'notifications', href: '/reminder' },
-  { key: 'appointment', group: 'organise', icon: 'medkit', href: '/reminder?kind=appointment' },
+  { key: 'appointment', group: 'organise', icon: 'medkit', href: '/reminder?kind=appointment', rare: true },
   { key: 'stockItem', group: 'organise', icon: 'cube', href: '/add' },
-  { key: 'pack', group: 'organise', icon: 'gift', href: '/stock?pack=1' },
+  { key: 'pack', group: 'organise', icon: 'gift', href: '/stock?pack=1', rare: true },
   { key: 'listItem', group: 'organise', icon: 'list', href: '/lists?add=1' },
-  { key: 'goal', group: 'organise', icon: 'flag', href: '/goals?add=1' },
+  { key: 'goal', group: 'organise', icon: 'flag', href: '/goals?add=1', rare: true },
 ];
 
 /** The actions that make sense for this person. */

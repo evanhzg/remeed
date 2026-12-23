@@ -222,6 +222,7 @@ test('who someone is to me is saved for me, and hidden while the database cannot
   const s = await server(page, { shares: both });
   await page.goto(`circle/person?id=${SAM}`);
   const words = page.getByTestId('my-words');
+  await words.getByRole('button').first().tap(); // closed on its title
   await expect(words).toContainText('Vous seul·e le voyez.');
   await words.getByRole('button', { name: 'Frère ou sœur', exact: true }).tap();
   await words.getByRole('textbox', { name: 'Le nom sous lequel vous retenez cette personne' }).fill('Frangin');
@@ -240,6 +241,7 @@ test('who someone is to me is saved for me, and hidden while the database cannot
 test('removing someone says the consequence first, and leaving keeps the other way', async ({ page }) => {
   const s = await server(page, { shares: both });
   await page.goto(`circle/person?id=${SAM}`);
+  await page.getByTestId('stop-sharing').getByRole('button').first().tap(); // closed on its title
   await expect(page.getByTestId('stop-sharing')).toContainText('Sam ne verra plus rien chez vous');
   let asked = '';
   page.once('dialog', (d) => {

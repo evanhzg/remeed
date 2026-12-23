@@ -348,7 +348,7 @@ test('someone already in the circle is said to be; the entry is by the invitatio
   server.shares.push({ owner_id: ANA, member_id: LOU, role: 'editor', scopes: ['stock'], notify: [], created_at: '2026-12-01T00:00:00Z' });
   server.available[LOU] = { token: TOKEN };
   const ana = await phone(browser, server, ANA);
-  await ana.goto('circle');
+  await ana.goto('circle/invite');
   await ana.getByTestId('connect-entry').getByRole('button').tap();
   await button(ana, 'Je partage mon espace').tap();
   await byTag(ana);
@@ -358,6 +358,8 @@ test('someone already in the circle is said to be; the entry is by the invitatio
   server.old = true;
   await ana.goto('circle');
   await expect(ana.getByTestId('circle-person')).toContainText('Lou');
+  await ana.goto('circle/invite');
+  await expect(button(ana, 'Annuler').or(button(ana, 'Retour')).first()).toBeVisible();
   await expect(ana.getByTestId('connect-entry')).toHaveCount(0);
   await ana.goto('connect');
   await expect(ana.getByText("Pas disponible pour l'instant. Invitez plutôt avec un lien.")).toBeVisible();

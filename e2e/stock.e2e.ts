@@ -33,13 +33,13 @@ test('add a sensor, an insulin and a medication, count them and change the senso
   await expect(card(page, 'NovoRapid')).toContainText('stylos');
   await expect(card(page, 'Metformine')).toContainText('2 × 1 cp/j');
 
-  // The "open one" action and the stepper stay inside the card.
+  // Nothing to do about it: one line, with the stepper inside the card.
   const insulin = card(page, 'NovoRapid');
   const box = (await insulin.boundingBox())!;
   const plus = (await insulin.getByRole('button', { name: '+1' }).boundingBox())!;
   expect(plus.x + plus.width).toBeLessThanOrEqual(box.x + box.width);
-  const open = (await insulin.getByRole('button', { name: 'En ouvrir un' }).boundingBox())!;
-  expect(open.height).toBeGreaterThanOrEqual(44);
+  expect(plus.height).toBeGreaterThanOrEqual(40);
+  await expect(insulin.getByRole('button', { name: 'En ouvrir un' })).toHaveCount(0);
 
   const pills = card(page, 'Metformine');
   await expect(pills).toContainText('30');
@@ -50,7 +50,10 @@ test('add a sensor, an insulin and a medication, count them and change the senso
 
   const sensor = card(page, 'Dexcom G7');
   await expect(sensor.getByText('3', { exact: true })).toBeVisible();
-  await sensor.getByRole('button', { name: 'Changé' }).tap();
+  // Changing it is on its page, a tap away.
+  await sensor.getByRole('link').tap();
+  await button(page, 'Changé').tap();
+  await page.goto('stock');
   await expect(sensor.getByText('2', { exact: true })).toBeVisible();
 
   // Stock is still there after a reload.

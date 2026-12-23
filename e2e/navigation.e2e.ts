@@ -31,9 +31,11 @@ test('quick add opens a sheet whose actions land on the right form', async ({ pa
   const sheet = page.getByTestId('quick-add');
 
   await button(page, 'Ajout rapide').tap();
-  for (const name of ['Glycémie', 'Insuline', 'Repas · glucides', 'Rappel', 'Rendez-vous', 'Article de stock', 'Pack', 'Élément de liste']) {
+  for (const name of ['Glycémie', 'Insuline', 'Repas · glucides', 'Rappel', 'Article de stock', 'Élément de liste']) {
     await expect(sheet.getByRole('button', { name, exact: true })).toBeVisible();
   }
+  // The rarer ones wait behind "Plus".
+  for (const name of ['Rendez-vous', 'Pack', 'Objectif']) await expect(sheet.getByRole('button', { name, exact: true })).toHaveCount(0);
   // The tab bar stays in view while it is open.
   await expect(tab(page, 'Plan')).toBeVisible();
   // Tapping away closes it without going anywhere.
@@ -60,6 +62,7 @@ test('quick add opens a sheet whose actions land on the right form', async ({ pa
 
   // An appointment opens the appointment form.
   await button(page, 'Ajout rapide').tap();
+  await pick(page, "Plus d'ajouts");
   await pick(page, 'Rendez-vous');
   await expect(page.getByRole('heading', { name: 'Ajouter un rendez-vous' })).toBeVisible();
 });

@@ -9,6 +9,7 @@ import { font, radius, size, space } from '@/constants/theme';
 import { tg, tnav, tpk } from '@/lib/i18n';
 import { useCare, useHasDiabetes } from '@/lib/careStore';
 import { tca } from '@/lib/careText';
+import { tfl } from '@/lib/flowText';
 import { QUICK_ADD, type QuickAdd, quickAdds } from '@/lib/quickAdd';
 
 const native = Platform.OS !== 'web';
@@ -157,9 +158,9 @@ const fade = `linear-gradient(to bottom, transparent ${size.bar}px, #000 45%)`;
 const fadeTop = Platform.OS === 'web' ? ({ maskImage: fade, WebkitMaskImage: fade } as object) : null;
 
 /**
- * Phones: the + fans its actions out above the tab bar, which stays visible and usable.
- * Each action is a pill like the bar's own (frosted, icon in a soft bubble) that springs out of the +
- * in turn; tapping anywhere else, Escape or the back button puts them away.
+ * Phones: the + opens a small panel above the tab bar, which stays visible and usable: the everyday
+ * actions, four to a line, each springing into place, and "Plus" for the rest.
+ * Tapping anywhere else, Escape or the back button puts it away.
  */
 export function QuickAddFan({ open, onClose, bottom }: { open: boolean; onClose: () => void; bottom: number }) {
   const c = usePalette();
@@ -168,12 +169,14 @@ export function QuickAddFan({ open, onClose, bottom }: { open: boolean; onClose:
   const scrim = useRef(new Animated.Value(0)).current;
   const pills = useRef(QUICK_ADD.map(() => new Animated.Value(0))).current;
 
-  // Nearest the bar first: the health row, then the rest, the way they sit on screen.
   const order = useActions();
+  // The everyday actions; the others once asked for, and folded again the next time.
+  const [all, setAll] = useState(false);
 
   useEffect(() => {
     if (open) {
       setShown(true);
+      setAll(false);
       if (reduced) {
         scrim.setValue(1);
         pills.forEach((v) => v.setValue(1));
@@ -211,40 +214,41 @@ export function QuickAddFan({ open, onClose, bottom }: { open: boolean; onClose:
       <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom, backgroundColor: c.scrim, opacity: scrim.interpolate({ inputRange: [0, 1], outputRange: [0, 0.7] }) }, frost, fadeTop]}>
         <Pressable accessibilityRole="button" accessibilityLabel={tnav.close} onPress={onClose} style={{ flex: 1 }} />
       </Animated.View>
-      <View testID="quick-add" role="dialog" aria-label={tnav.quickTitle} pointerEvents="box-none" style={[fan.wrap, { bottom: bottom + 34 }]}>
-        <View style={fan.cloud} pointerEvents="box-none">
-          {[...order].reverse().map((a) => {
-            const i = QUICK_ADD.indexOf(a);
-            const v = pills[i];
-            const label = labelOf(a);
-            const health = a.group === 'health';
-            return (
-              // Springs up out of the + and squashes back, a little past its place.
-              <Animated.View key={a.key} style={popStyle(v, 90)}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={label}
-                  onPress={() => go(a.href)}
-                  style={({ pressed }) => [fan.pill, frost, { backgroundColor: c.bar, borderColor: c.line, boxShadow: c.shadowRaised }, pressed && { transform: [{ scale: 0.95 }], backgroundColor: c.accentSoft }]}>
-                  <View style={[fan.bubble, { backgroundColor: health ? c.accentSoft : c.bgMuted }]}>
-                    <Icon name={a.icon as IconName} size={20} color={health ? c.accentText : c.ink2} />
-                  </View>
-                  <Text numberOfLines={1} style={{ fontFamily: font.textMedium, fontSize: 15, color: c.ink }}>
-                    {label}
-                  </Text>
-                </Pressable>
-              </Animated.View>
-            );
-          })}
-        </View>
+      <View testID="quick-add" role="dialog" aria-label={tnav.quickTitle} pointerEvents="box-none" style={[fan.wrap, { bottom: bottom + 38 }]}>
+        <Animated.View style={[fan.panel, { backgroundColor: c.surface, borderColor: c.line, boxShadow: c.shadowRaised, opacity: scrim }]}>
+          {order.filter((a) => all || !a.rare).map((a) => (
+            <Animated.View key={a.key} style={[fan.cell, popStyle(pills[QUICK_ADD.indexOf(a)], 40)]}>
+              <Choice icon={a.icon as IconName} label={labelOf(a)} strong={a.group === 'health'} onPress={() => go(a.href)} />
+            </Animated.View>
+          ))}
+          <View style={fan.cell}>
+            <Choice icon={all ? 'chevron-up' : 'ellipsis-horizontal'} label={all ? tfl.less : tfl.more} name={all ? tfl.lessLabel : tfl.moreLabel} expanded={all} onPress={() => setAll(!all)} />
+          </View>
+        </Animated.View>
       </View>
     </View>
   );
 }
 
+/** An icon and its word, four to a line. `name`: what it is called for screen readers, when the word alone isn't enough. */
+function Choice({ icon, label, name = label, strong, expanded, onPress }: { icon: IconName; label: string; name?: string; strong?: boolean; expanded?: boolean; onPress: () => void }) {
+  const c = usePalette();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={name} aria-expanded={expanded} onPress={onPress} style={({ pressed }) => [fan.choice, pressed && { transform: [{ scale: 0.95 }] }]}>
+      <View style={[fan.bubble, { backgroundColor: strong ? c.accentSoft : c.bgMuted }]}>
+        <Icon name={icon} size={24} color={strong ? c.accentText : c.ink2} />
+      </View>
+      <Text numberOfLines={2} style={{ fontFamily: font.textMedium, fontSize: 13, lineHeight: 16, color: c.ink, textAlign: 'center' }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 const fan = StyleSheet.create({
-  wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  cloud: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm, maxWidth: 380, paddingHorizontal: space.lg },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48, paddingLeft: 6, paddingRight: space.lg, borderRadius: radius.pill, borderWidth: 1 },
-  bubble: { width: 36, height: 36, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  wrap: { position: 'absolute', left: space.md, right: space.md, alignItems: 'center' },
+  panel: { flexDirection: 'row', flexWrap: 'wrap', width: '100%', maxWidth: 420, padding: space.sm, rowGap: space.xs, borderRadius: radius.xl, borderWidth: 1 },
+  cell: { width: '25%' },
+  choice: { alignItems: 'center', gap: 6, paddingVertical: space.sm, paddingHorizontal: 2, minHeight: 92 },
+  bubble: { width: 48, height: 48, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
 });

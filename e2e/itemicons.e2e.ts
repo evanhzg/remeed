@@ -55,6 +55,7 @@ test('a stock item named for tobacco gets its drawing; its brand and type show o
   const st = await kept(page, 'remeed-v1');
   expect(st.items.at(-1)).toMatchObject({ name: 'Tabac à rouler', icon: 'paper-bag', brand: 'Fleur du Pays', variant: 'paquet de 40 g' });
   // Its own icon, picked on its screen.
+  await button(page, 'Détails').tap();
   await pickIcon(page, 'cigarette', 'cigarette');
   await button(page, 'Enregistrer').tap();
   await expect.poll(async () => (await kept(page, 'remeed-v1')).items.at(-1).icon).toBe('cigarette');

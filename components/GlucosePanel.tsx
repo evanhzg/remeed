@@ -41,11 +41,11 @@ function Recheck({ at }: { at: string }) {
 
 function Fact({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <Card style={{ flex: 1, padding: space.md, gap: 2 }}>
+    <View style={{ flex: 1, gap: 2 }}>
       <Muted style={{ fontSize: 12 }}>{label}</Muted>
       <Display style={{ fontSize: 20 }}>{value}</Display>
       {sub ? <Muted style={{ fontSize: 12 }}>{sub}</Muted> : null}
-    </Card>
+    </View>
   );
 }
 
@@ -126,22 +126,27 @@ export function GlucosePanel() {
         {!hide('chart') && <GlucoseChart entries={entries} settings={settings} now={now} />}
         {!hide('pumpStrip') && <PumpStrip />}
       </Card>
-      {(!hide('rapid') || !hide('basal')) && (
-        <Row style={{ alignItems: 'stretch', gap: space.sm }}>
-          {!hide('rapid') && <Fact label={t.lastRapid} value={rapid ? `${num(rapid.value)} U` : '—'} sub={rapid ? t.ago(minutes(rapid.at)) : t.none} />}
-          {!hide('basal') && <Fact label={words.today} value={today.basal ? `${num(today.basal)} U` : '—'} sub={today.basal ? words.taken : t.notLogged} />}
-        </Row>
-      )}
-      {!hide('totals') && (
-      <Card style={{ padding: space.md, gap: 2 }}>
-        <Muted style={{ fontSize: 12 }}>{t.todayTotals}</Muted>
-        <Mono>{[`${t.rapid} ${num(today.rapid)} U`, hide('basal') ? '' : `${words.basal} ${num(today.basal)} U`, `${num(today.carbs)} g`].filter(Boolean).join(' · ')}</Mono>
-        {today.avg !== undefined && (
-          <Muted style={{ fontSize: 13 }}>
-            {`${t.average} ${num(formatGlucose(today.avg, settings.unit))} · ${t.range} ${num(formatGlucose(today.min!, settings.unit))}–${num(formatGlucose(today.max!, settings.unit))}`}
-          </Muted>
-        )}
-      </Card>
+      {/* The day so far, in one card: the last dose, the basal, then the totals. */}
+      {(!hide('rapid') || !hide('basal') || !hide('totals')) && (
+        <Card style={{ padding: space.md, gap: space.sm }}>
+          {(!hide('rapid') || !hide('basal')) && (
+            <Row style={{ alignItems: 'stretch', gap: space.md }}>
+              {!hide('rapid') && <Fact label={t.lastRapid} value={rapid ? `${num(rapid.value)} U` : '—'} sub={rapid ? t.ago(minutes(rapid.at)) : t.none} />}
+              {!hide('basal') && <Fact label={words.today} value={today.basal ? `${num(today.basal)} U` : '—'} sub={today.basal ? words.taken : t.notLogged} />}
+            </Row>
+          )}
+          {!hide('totals') && (
+            <View style={{ gap: 2, ...(hide('rapid') && hide('basal') ? {} : { borderTopWidth: 1, borderTopColor: c.line, paddingTop: space.sm }) }}>
+              <Muted style={{ fontSize: 12 }}>{t.todayTotals}</Muted>
+              <Mono style={{ fontSize: 14 }}>{[`${t.rapid} ${num(today.rapid)} U`, hide('basal') ? '' : `${words.basal} ${num(today.basal)} U`, `${num(today.carbs)} g`].filter(Boolean).join(' · ')}</Mono>
+              {today.avg !== undefined && (
+                <Muted style={{ fontSize: 13 }}>
+                  {`${t.average} ${num(formatGlucose(today.avg, settings.unit))} · ${t.range} ${num(formatGlucose(today.min!, settings.unit))}–${num(formatGlucose(today.max!, settings.unit))}`}
+                </Muted>
+              )}
+            </View>
+          )}
+        </Card>
       )}
     </View>
   );

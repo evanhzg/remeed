@@ -7,6 +7,7 @@ import { AccessPicker, type Access, CircleStatus, Mark, Preview, RelationPicker 
 import { useColors } from '@/components/CircleColors';
 import { SeenLine } from '@/components/CircleSeen';
 import { PushPrompt } from '@/components/PushPrompt';
+import { FoldCard } from '@/components/Flow';
 import { TutorTie } from '@/components/Tutors';
 import { Body, Button, Card, Eyebrow, Field, goBack, H2, Muted, PageHeader, SaveBar, Screen, useDirty, usePalette } from '@/components/ui';
 import { font, space } from '@/constants/theme';
@@ -279,8 +280,7 @@ function WordsCard({ me, person, name, act, frozen }: { me: string; person: Circ
   // "Another word" still empty would take the relation away: not saved yet.
   const unfinished = words.relation === 'other' && !words.label.trim();
   return (
-    <Card testID="my-words" style={{ gap: space.md }}>
-      <Eyebrow>{tpe.relationTitle(name)}</Eyebrow>
+    <FoldCard testID="my-words" title={tpe.relationTitle(name)} hint={saved.relation === 'other' ? saved.label : saved.relation ? tpe.relations[saved.relation] : tpe.relationPrivate(name)}>
       <Muted style={{ fontSize: 13 }}>{tpe.relationPrivate(name)}</Muted>
       <RelationPicker relation={words.relation} label={words.label} onChange={(relation, label) => setWords({ ...words, relation, label })} />
       <Field label={tpe.nickname} value={words.nickname} onChangeText={(nickname) => setWords({ ...words, nickname })} maxLength={NICKNAME_MAX} />
@@ -294,7 +294,7 @@ function WordsCard({ me, person, name, act, frozen }: { me: string; person: Circ
           });
         }}
       />
-    </Card>
+    </FoldCard>
   );
 }
 
@@ -311,8 +311,7 @@ function Leave({ me, person, name, act, frozen }: { me: string; person: CirclePe
     });
   };
   return (
-    <Card testID="stop-sharing" style={{ gap: space.md }}>
-      <Eyebrow>{tpe.removeTitle}</Eyebrow>
+    <FoldCard testID="stop-sharing" title={tpe.removeTitle}>
       {person.mine ? (
         <View style={{ gap: space.sm }}>
           <Muted>{tpe.removeWhat(name)}</Muted>
@@ -325,6 +324,6 @@ function Leave({ me, person, name, act, frozen }: { me: string; person: CirclePe
           <Button variant="danger" icon="exit-outline" label={tpe.leave(name)} disabled={frozen} onPress={() => end(person.id, me, tpe.leaveWhat(name), !!person.mine)} />
         </View>
       ) : null}
-    </Card>
+    </FoldCard>
   );
 }

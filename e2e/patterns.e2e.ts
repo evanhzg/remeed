@@ -12,7 +12,7 @@ test('links in the data: described with how sure and on how many days, or what i
     });
     localStorage.setItem('remeed-care', JSON.stringify({ state: { care: { conditions: ['sleep'], measures: ['sleep', 'energy', 'headache'], custom: [] }, tracks }, version: 0 }));
   });
-  await page.goto('follow');
+  await page.goto('follow?view=tools');
   await button(page, 'Liens dans vos données').tap();
   await expect(page).toHaveURL(/\/patterns$/);
   const card = page.getByTestId('pattern').filter({ hasText: 'Sommeil et énergie' });

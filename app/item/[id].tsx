@@ -1,8 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
+import { tfl } from '@/lib/flowText';
 import { BoxRestock } from '@/components/BoxRestock';
 import { Prop3D } from '@/components/Prop3D';
+import { Fold, PageTabs } from '@/components/Flow';
 import { DiscussionButton } from '@/components/CircleDiscussion';
 import { defaultIcon } from '@/lib/icons';
 import { tic } from '@/lib/iconsText';
@@ -57,6 +59,8 @@ function MyItem({ id }: { id: string }) {
   const entries = useDiabetes((st) => st.entries);
   const reminders = useReminders((st) => st.reminders);
   const lists = useLists((st) => st.lists);
+  // How many there are, and what is set: two halves of the page, the one used every day first.
+  const [part, setPart] = useState<'stock' | 'details'>('stock');
   const [taps, setTaps] = useState(0);
   const [counting, setCounting] = useState<string | null>(null);
   const { update, remove, bump, markChanged } = useStore.getState();
@@ -203,171 +207,176 @@ function MyItem({ id }: { id: string }) {
         </View>
       </Row>
 
-      <TypeSummary item={item} type={type} resolved={resolved} entries={entries} now={now} />
+      <PageTabs tabs={[{ key: 'stock', label: tfl.inStock }, { key: 'details', label: tfl.details }]} value={part} onChange={setPart} />
 
-      <Row style={{ flexWrap: 'wrap' }}>
-        <Stepper value={item.qty} unit={item.unit} onMinus={() => tap(-1)} onPlus={() => tap(1)} />
-        <Button compact variant="soft" label="+10" onPress={() => bump(item.id, 10)} />
-        {item.changeEveryDays || type === 'insulin' ? (
-          <Button
-            compact
-            variant="soft"
-            icon="refresh"
-            label={type === 'insulin' ? tit.openNew : t.changed}
-            onPress={() => {
-              markChanged(item.id, { site: nextSite(item.details?.sites, sitesFor(type)) });
-              const fresh = useStore.getState().items.find((i) => i.id === item.id);
-              if (fresh) {
-                const sync = (f: Record<string, string>) => ({ ...f, ...initDetailsForm(fresh) });
-                setForm(sync);
-                setBase((b) => (b ? { ...b, form: sync(b.form) } : b));
-              }
-            }}
-          />
-        ) : null}
-      </Row>
+      {part === 'stock' ? (
+        <>
+          <TypeSummary item={item} type={type} resolved={resolved} entries={entries} now={now} />
 
-      <BoxRestock item={item} />
-
-      {item.qty <= 0 && (
-        <View style={{ gap: space.sm }}>
-          <Muted>{tcs.outOfStock(lists.find((l) => l.kind === listKindFor(type))?.name ?? tcs.pharmacy)}</Muted>
-          <Row>
-            <ListSendButton item={item} />
-          </Row>
-        </View>
-      )}
-
-      {intakes.length > 0 && (
-        <View style={{ gap: space.sm }}>
-          <Eyebrow>{tcs.intakes}</Eyebrow>
-          <Card style={{ gap: space.sm }}>
-            {intakes.map((k) => (
-              <Row key={k.reminder.id} testID="intake" style={{ justifyContent: 'space-between' }}>
-                <Mono>{k.time}</Mono>
-                {k.state === 'taken' && <Button compact variant="ghost" icon="arrow-undo" label={tcs.notYet} onPress={() => uncompleteReminder(k.reminder)} />}
-                <Pill text={k.state === 'taken' ? tcs.taken_ : k.state === 'late' ? tcs.late : tcs.due} level={k.state === 'taken' ? 'ok' : k.state === 'late' ? 'now' : 'soon'} />
-              </Row>
-            ))}
-          </Card>
-        </View>
-      )}
-
-      {stale !== null && (
-        <Card style={{ gap: space.sm }}>
-          <Muted>{tcs.stale(stale)}</Muted>
-          {counting === null ? (
-            <Row>
-              <Button compact variant="soft" icon="create-outline" label={tcs.fix} onPress={() => setCounting(String(item.qty))} />
-            </Row>
-          ) : (
-            <Row style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
-              <Field label={tcs.count} value={counting} onChangeText={setCounting} keyboardType="decimal-pad" inputMode="decimal" style={{ maxWidth: 160 }} />
+          <Row style={{ flexWrap: 'wrap' }}>
+            <Stepper value={item.qty} unit={item.unit} onMinus={() => tap(-1)} onPlus={() => tap(1)} />
+            <Button compact variant="soft" label="+10" onPress={() => bump(item.id, 10)} />
+            {item.changeEveryDays || type === 'insulin' ? (
               <Button
                 compact
-                icon="checkmark"
-                label={tcs.saveCount}
-                disabled={!(parseFloat(counting.replace(',', '.')) >= 0)}
+                variant="soft"
+                icon="refresh"
+                label={type === 'insulin' ? tit.openNew : t.changed}
                 onPress={() => {
-                  const n = parseFloat(counting.replace(',', '.'));
-                  if (n !== item.qty) bump(item.id, Math.round((n - item.qty) * 1000) / 1000, 'correct');
-                  setCounting(null);
+                  markChanged(item.id, { site: nextSite(item.details?.sites, sitesFor(type)) });
+                  const fresh = useStore.getState().items.find((i) => i.id === item.id);
+                  if (fresh) {
+                    const sync = (f: Record<string, string>) => ({ ...f, ...initDetailsForm(fresh) });
+                    setForm(sync);
+                    setBase((b) => (b ? { ...b, form: sync(b.form) } : b));
+                  }
                 }}
               />
-            </Row>
-          )}
-        </Card>
-      )}
-
-
-      <Card style={{ gap: space.lg }}>
-        <TypeEditor type={type} form={form} set={set} times={times} setTimes={setTimes} onReminders={createReminders} remindersMsg={remindersMsg} />
-        <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <Field label={t.name} value={form.name} onChangeText={set('name')} />
-          <Field label={t.unit} value={form.unit} onChangeText={set('unit')} />
-        </Row>
-        <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <Field label={tic.brand} value={form.brand} onChangeText={set('brand')} placeholder="Fleur du Pays" maxLength={60} />
-          <Field label={tic.variant} value={form.variant} onChangeText={set('variant')} placeholder={tic.variantHint} maxLength={60} />
-        </Row>
-        <IconField value={form.icon === autoIcon ? undefined : form.icon} auto={autoIcon} onChange={(n) => set('icon')(n ?? autoIcon)} />
-        {(showPerDay || (showChangeEvery && !timed)) && (
-          <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-            {showPerDay && <Field label={t.perDay} value={form.usagePerDay} onChangeText={set('usagePerDay')} keyboardType="decimal-pad" inputMode="decimal" placeholder="—" />}
-            {showChangeEvery && !timed && <Field label={t.changeEvery} value={form.changeEveryDays} onChangeText={set('changeEveryDays')} keyboardType="number-pad" inputMode="numeric" placeholder="—" />}
+            ) : null}
           </Row>
-        )}
-        <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <Field label={t.minQty} value={form.minQty} onChangeText={set('minQty')} keyboardType="number-pad" />
-          <Field label={t.lead} value={form.leadDays} onChangeText={set('leadDays')} keyboardType="number-pad" />
-        </Row>
-        <View style={{ gap: space.sm }}>
-          <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-            <Field label={tsv.category} value={form.category} onChangeText={set('category')} placeholder={tsv.categoryPlaceholder} maxLength={MAX_CATEGORY} />
-          </Row>
-          {categories.length > 0 && (
-            <Row style={{ flexWrap: 'wrap', gap: space.xs }}>
-              {categories.map((name) => (
-                <Button key={name} compact variant={name === (form.category ?? '').trim() ? 'primary' : 'soft'} label={name} accessibilityLabel={`${tsv.category}: ${name}`} onPress={() => set('category')(name === (form.category ?? '').trim() ? '' : name)} />
-              ))}
-            </Row>
-          )}
-          <Muted style={{ fontSize: 13 }}>{tsv.categoryHint}</Muted>
-        </View>
-        <View style={{ gap: space.sm }}>
-          <Eyebrow>{tpk.packaging}</Eyebrow>
-          <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-            <Field label={tpk.perBox} value={form.boxSize} onChangeText={set('boxSize')} keyboardType="number-pad" inputMode="numeric" placeholder={String(suggested ?? '—')} />
-            <Field label={tpk.boxName} value={form.boxLabel} onChangeText={set('boxLabel')} placeholder={boxWord(undefined, 1, tpk.words)} maxLength={20} />
-          </Row>
-          {suggested && !form.boxSize ? <Button compact variant="soft" label={tpk.suggest(suggested)} onPress={() => set('boxSize')(String(suggested))} /> : null}
-        </View>
-        {item.expiresAt ? (
-          <Row style={{ justifyContent: 'space-between', gap: space.sm }} testID="item-expiry">
-            <Body style={{ flex: 1 }}>{tscan.expiry(longDay(item.expiresAt))}</Body>
-            <Button compact variant="soft" icon="close" accessibilityLabel={tscan.noExpiry} onPress={() => useStore.getState().update(item.id, { expiresAt: undefined })} />
-          </Row>
-        ) : null}
-        {item.codes?.length ? (
-          <View style={{ gap: space.xs }} testID="item-codes">
-            <Eyebrow>{tscan.codes}</Eyebrow>
-            <Row style={{ flexWrap: 'wrap', gap: space.xs }}>
-              {item.codes.map((code) => (
-                <Button key={code} compact variant="soft" icon="close" label={code} accessibilityLabel={tscan.unlink(code)} onPress={() => useStore.getState().update(item.id, { codes: item.codes!.filter((x) => x !== code) })} />
-              ))}
-            </Row>
-          </View>
-        ) : null}
-      </Card>
 
-      <SaveBar disabled={!dirty} onSave={save} />
-      {dialog}
+          <BoxRestock item={item} />
 
-      {me ? <KeepToMyself on={!!item.private} onChange={(on) => update(item.id, { private: on })} /> : null}
-
-      {moves.length > 0 && (
-        <View style={{ gap: space.sm }}>
-          <Eyebrow>{t.history}</Eyebrow>
-          <Card style={{ gap: space.sm }}>
-            {moves.map((m) => m.by ? <MoveBy key={m.id} move={m} item={item} name={who[m.by]} /> : (
-              <Row key={m.id} style={{ justifyContent: 'space-between' }}>
-                <Mono style={{ color: c.muted, fontSize: 13 }}>{fmt(m.at)}</Mono>
-                <Mono style={{ color: c.muted, fontSize: 12, flex: 1, paddingHorizontal: space.sm }} numberOfLines={1}>
-                  {(() => {
-                    const src = moveSource(m, reminders, listName);
-                    return !src ? '' : src.kind === 'reminder' ? tcs.sourceReminder(src.time ?? '') : src.kind === 'pack' ? tcs.sourcePack : tcs.sourceList(src.name ?? '');
-                  })()}
-                </Mono>
-                <Mono style={{ color: m.delta < 0 ? c.ink : c.success }}>
-                  {m.reason === 'change' ? '↻ ' : ''}
-                  {m.delta > 0 ? `+${m.delta}` : m.delta}
-                  {m.boxes ? ` · ${m.boxes} ${boxWord(item.box?.label, m.boxes, tpk.words)}` : ''}
-                </Mono>
+          {item.qty <= 0 && (
+            <View style={{ gap: space.sm }}>
+              <Muted>{tcs.outOfStock(lists.find((l) => l.kind === listKindFor(type))?.name ?? tcs.pharmacy)}</Muted>
+              <Row>
+                <ListSendButton item={item} />
               </Row>
-            ))}
+            </View>
+          )}
+
+          {intakes.length > 0 && (
+            <View style={{ gap: space.sm }}>
+              <Eyebrow>{tcs.intakes}</Eyebrow>
+              <Card style={{ gap: space.sm }}>
+                {intakes.map((k) => (
+                  <Row key={k.reminder.id} testID="intake" style={{ justifyContent: 'space-between' }}>
+                    <Mono>{k.time}</Mono>
+                    {k.state === 'taken' && <Button compact variant="ghost" icon="arrow-undo" label={tcs.notYet} onPress={() => uncompleteReminder(k.reminder)} />}
+                    <Pill text={k.state === 'taken' ? tcs.taken_ : k.state === 'late' ? tcs.late : tcs.due} level={k.state === 'taken' ? 'ok' : k.state === 'late' ? 'now' : 'soon'} />
+                  </Row>
+                ))}
+              </Card>
+            </View>
+          )}
+
+          {stale !== null && (
+            <Card style={{ gap: space.sm }}>
+              <Muted>{tcs.stale(stale)}</Muted>
+              {counting === null ? (
+                <Row>
+                  <Button compact variant="soft" icon="create-outline" label={tcs.fix} onPress={() => setCounting(String(item.qty))} />
+                </Row>
+              ) : (
+                <Row style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                  <Field label={tcs.count} value={counting} onChangeText={setCounting} keyboardType="decimal-pad" inputMode="decimal" style={{ maxWidth: 160 }} />
+                  <Button
+                    compact
+                    icon="checkmark"
+                    label={tcs.saveCount}
+                    disabled={!(parseFloat(counting.replace(',', '.')) >= 0)}
+                    onPress={() => {
+                      const n = parseFloat(counting.replace(',', '.'));
+                      if (n !== item.qty) bump(item.id, Math.round((n - item.qty) * 1000) / 1000, 'correct');
+                      setCounting(null);
+                    }}
+                  />
+                </Row>
+              )}
+            </Card>
+          )}
+          {item.expiresAt ? (
+            <Row style={{ justifyContent: 'space-between', gap: space.sm }} testID="item-expiry">
+              <Body style={{ flex: 1 }}>{tscan.expiry(longDay(item.expiresAt))}</Body>
+              <Button compact variant="soft" icon="close" accessibilityLabel={tscan.noExpiry} onPress={() => useStore.getState().update(item.id, { expiresAt: undefined })} />
+            </Row>
+          ) : null}
+          {moves.length > 0 && (
+            <View style={{ gap: space.sm }}>
+              <Eyebrow>{t.history}</Eyebrow>
+              <Card style={{ gap: space.sm }}>
+                <Fold items={moves} first={3}>{(m) => m.by ? <MoveBy key={m.id} move={m} item={item} name={who[m.by]} /> : (
+                  <Row key={m.id} style={{ justifyContent: 'space-between' }}>
+                    <Mono style={{ color: c.muted, fontSize: 13 }}>{fmt(m.at)}</Mono>
+                    <Mono style={{ color: c.muted, fontSize: 12, flex: 1, paddingHorizontal: space.sm }} numberOfLines={1}>
+                      {(() => {
+                        const src = moveSource(m, reminders, listName);
+                        return !src ? '' : src.kind === 'reminder' ? tcs.sourceReminder(src.time ?? '') : src.kind === 'pack' ? tcs.sourcePack : tcs.sourceList(src.name ?? '');
+                      })()}
+                    </Mono>
+                    <Mono style={{ color: m.delta < 0 ? c.ink : c.success }}>
+                      {m.reason === 'change' ? '↻ ' : ''}
+                      {m.delta > 0 ? `+${m.delta}` : m.delta}
+                      {m.boxes ? ` · ${m.boxes} ${boxWord(item.box?.label, m.boxes, tpk.words)}` : ''}
+                    </Mono>
+                  </Row>
+                )}</Fold>
+              </Card>
+            </View>
+          )}
+        </>
+      ) : (
+        <>
+          <Card style={{ gap: space.lg }}>
+            <TypeEditor type={type} form={form} set={set} times={times} setTimes={setTimes} onReminders={createReminders} remindersMsg={remindersMsg} />
+            <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+              <Field label={t.name} value={form.name} onChangeText={set('name')} />
+              <Field label={t.unit} value={form.unit} onChangeText={set('unit')} />
+            </Row>
+            <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+              <Field label={tic.brand} value={form.brand} onChangeText={set('brand')} placeholder="Fleur du Pays" maxLength={60} />
+              <Field label={tic.variant} value={form.variant} onChangeText={set('variant')} placeholder={tic.variantHint} maxLength={60} />
+            </Row>
+            <IconField value={form.icon === autoIcon ? undefined : form.icon} auto={autoIcon} onChange={(n) => set('icon')(n ?? autoIcon)} />
+            {(showPerDay || (showChangeEvery && !timed)) && (
+              <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                {showPerDay && <Field label={t.perDay} value={form.usagePerDay} onChangeText={set('usagePerDay')} keyboardType="decimal-pad" inputMode="decimal" placeholder="—" />}
+                {showChangeEvery && !timed && <Field label={t.changeEvery} value={form.changeEveryDays} onChangeText={set('changeEveryDays')} keyboardType="number-pad" inputMode="numeric" placeholder="—" />}
+              </Row>
+            )}
+            <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+              <Field label={t.minQty} value={form.minQty} onChangeText={set('minQty')} keyboardType="number-pad" />
+              <Field label={t.lead} value={form.leadDays} onChangeText={set('leadDays')} keyboardType="number-pad" />
+            </Row>
+            <View style={{ gap: space.sm }}>
+              <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                <Field label={tsv.category} value={form.category} onChangeText={set('category')} placeholder={tsv.categoryPlaceholder} maxLength={MAX_CATEGORY} />
+              </Row>
+              {categories.length > 0 && (
+                <Row style={{ flexWrap: 'wrap', gap: space.xs }}>
+                  {categories.map((name) => (
+                    <Button key={name} compact variant={name === (form.category ?? '').trim() ? 'primary' : 'soft'} label={name} accessibilityLabel={`${tsv.category}: ${name}`} onPress={() => set('category')(name === (form.category ?? '').trim() ? '' : name)} />
+                  ))}
+                </Row>
+              )}
+              <Muted style={{ fontSize: 13 }}>{tsv.categoryHint}</Muted>
+            </View>
+            <View style={{ gap: space.sm }}>
+              <Eyebrow>{tpk.packaging}</Eyebrow>
+              <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                <Field label={tpk.perBox} value={form.boxSize} onChangeText={set('boxSize')} keyboardType="number-pad" inputMode="numeric" placeholder={String(suggested ?? '—')} />
+                <Field label={tpk.boxName} value={form.boxLabel} onChangeText={set('boxLabel')} placeholder={boxWord(undefined, 1, tpk.words)} maxLength={20} />
+              </Row>
+              {suggested && !form.boxSize ? <Button compact variant="soft" label={tpk.suggest(suggested)} onPress={() => set('boxSize')(String(suggested))} /> : null}
+            </View>
+            {item.codes?.length ? (
+              <View style={{ gap: space.xs }} testID="item-codes">
+                <Eyebrow>{tscan.codes}</Eyebrow>
+                <Row style={{ flexWrap: 'wrap', gap: space.xs }}>
+                  {item.codes.map((code) => (
+                    <Button key={code} compact variant="soft" icon="close" label={code} accessibilityLabel={tscan.unlink(code)} onPress={() => useStore.getState().update(item.id, { codes: item.codes!.filter((x) => x !== code) })} />
+                  ))}
+                </Row>
+              </View>
+            ) : null}
           </Card>
-        </View>
+          {me ? <KeepToMyself on={!!item.private} onChange={(on) => update(item.id, { private: on })} /> : null}
+        </>
       )}
+      {/* Not lost from sight with changes left on the other half. */}
+      {part === 'details' || dirty ? <SaveBar disabled={!dirty} onSave={save} /> : null}
+      {dialog}
     </Screen>
   );
 }

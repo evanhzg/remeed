@@ -278,6 +278,7 @@ test('the host, offline while someone else restocks: both changes count, and the
   await expect(page.getByTestId('move-by')).toContainText('Ana, +1 boîte, hier');
 
   // Kept from the circle, then shared again.
+  await button(page, 'Détails').tap();
   await button(page, 'Garder pour moi').tap();
   await expect(page.getByTestId('keep-to-myself')).toContainText('ne voient plus cet article');
   await expect.poll(() => s.find(ME, 'item', 'pads')!.data!.private, { timeout: 15_000 }).toBe(true);

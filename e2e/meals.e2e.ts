@@ -22,6 +22,6 @@ test('a saved food and a meal prefill the carbs in Saisie', async ({ page }) => 
   await expect(field(page, 'Glucides (g)')).toHaveValue('37,5');
   await button(page, 'Enregistrer').tap();
 
-  await page.goto('follow');
+  await page.goto('follow?view=journal');
   await expect(page.getByRole('button', { name: /37,5 g$/ })).toBeVisible();
 });

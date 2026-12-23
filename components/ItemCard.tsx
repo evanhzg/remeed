@@ -66,9 +66,10 @@ const NO_LOG: Parameters<typeof resolveItem>[1] = [];
  * One stock item, always in the same order: what it is and how long it lasts,
  * then how many are left with what
  * changes that (a box bought, one opened), then the shopping list.
+ * `slim`: nothing to do about it, so one line with its quantity; the rest is in its page.
  * `shared`: an item of someone else's stock (components/SharedStock.tsx).
  */
-export function ItemCard({ item, shared }: { item: Item; shared?: SharedCard }) {
+export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCard; slim?: boolean }) {
   const c = usePalette();
   const bump = useStore((st) => st.bump);
   const markChanged = useStore((st) => st.markChanged);
@@ -90,6 +91,29 @@ export function ItemCard({ item, shared }: { item: Item; shared?: SharedCard }) 
         onPress={() => markChanged(item.id, { site: nextSite(item.details?.sites, sitesFor(type)) })}
       />
     ) : null;
+  if (slim)
+    return (
+      <Card testID="item-card" style={{ padding: 0 }}>
+        <Row style={{ gap: 0, paddingRight: space.md }}>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.push(`/item/${item.id}` as Href)}
+            style={({ pressed }) => [st.top, { flex: 1, padding: space.md, paddingBottom: space.md, borderRadius: radius.lg, backgroundColor: pressed ? c.bgSubtle : 'transparent' }]}>
+            <Ring value={fill(resolveItem(item, entries))} level={info.level} icon={item.icon} sizePx={44} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Row style={{ gap: space.xs }}>
+                <Body style={{ fontSize: 16, flexShrink: 1 }} numberOfLines={2}>
+                  {tName(item.name)}
+                </Body>
+                {item.private ? <PrivateMark /> : null}
+              </Row>
+              <Muted numberOfLines={2} style={{ fontSize: 13, lineHeight: 18 }}>{[info.pill, info.sub ?? (item.brand || item.variant)].filter(Boolean).join(' · ')}</Muted>
+            </View>
+          </Pressable>
+          <Stepper value={item.qty} unit={item.unit} onMinus={() => bump(item.id, -1)} onPlus={() => bump(item.id, 1)} />
+        </Row>
+      </Card>
+    );
   // Beside the quantity: the one thing that changes it most. Below: the rest, then shopping.
   const below = boxed ? replace : null;
   return (

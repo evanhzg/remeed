@@ -2,19 +2,24 @@ import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ConditionPicker } from '@/components/ConditionPicker';
+import { useChosenFirst } from '@/components/Flow';
 import { Chip } from '@/components/diabetes';
 import { Body, Button, Card, Eyebrow, Field, Icon, IconButton, Muted, pressedState, Row, usePalette } from '@/components/ui';
 import { size, space } from '@/constants/theme';
 import { forMind, MEASURE_IDS } from '@/lib/care';
 import { useCare, useCareReady, useHasDiabetes } from '@/lib/careStore';
 import { measureName, tca } from '@/lib/careText';
+import { tfl } from '@/lib/flowText';
 import { CHECK_IN, PRESETS } from '@/lib/reminders';
 import { useReminders } from '@/lib/remindersStore';
 
 /** Réglages → Ma santé: what the person lives with, and what the check-in asks. Every tap is kept at once. */
 export function CareSettings() {
+  return useCareReady() ? <Choices /> : null;
+}
+
+function Choices() {
   const c = usePalette();
-  const ready = useCareReady();
   const care = useCare((s) => s.care);
   const { setConditions, setMeasures, setOther, addCustom, removeCustom } = useCare.getState();
   const diabetes = useHasDiabetes();
@@ -23,12 +28,11 @@ export function CareSettings() {
   const [name, setName] = useState('');
   const [kind, setKind] = useState<'level' | 'number'>('level');
   const [unit, setUnit] = useState('');
-  if (!ready) return null;
-
   // Before any choice, what the app already knows is ticked.
   const conditions = care?.conditions ?? (diabetes ? ['diabetes' as const] : []);
   const measures = care?.measures ?? [];
   const custom = care?.custom ?? [];
+  const { shown, more, open } = useChosenFirst([...MEASURE_IDS, ...custom.map((m) => m.id)] as string[], measures, !measures.length);
   const toggle = (id: string) => setMeasures(measures.includes(id) ? measures.filter((m) => m !== id) : [...measures, id]);
   const own = () => {
     if (!name.trim()) return;
@@ -49,7 +53,7 @@ export function CareSettings() {
       <Card style={{ gap: space.md }}>
         <Eyebrow>{tca.pick}</Eyebrow>
         <Muted>{tca.pickHint}</Muted>
-        <ConditionPicker value={conditions} onChange={setConditions} />
+        <ConditionPicker value={conditions} onChange={setConditions} chosenFirst={!!care} />
         {conditions.includes('other') ? (
           <Row><Field label={tca.otherName} value={care?.other ?? ''} onChangeText={setOther} maxLength={60} /></Row>
         ) : null}
@@ -59,7 +63,7 @@ export function CareSettings() {
         <Eyebrow>{tca.track}</Eyebrow>
         <Muted>{tca.trackHint}</Muted>
         <View testID="measures">
-          {[...MEASURE_IDS, ...custom.map((m) => m.id)].map((id) => {
+          {shown.map((id) => {
             const on = measures.includes(id);
             const label = measureName(id, custom);
             return (
@@ -78,6 +82,7 @@ export function CareSettings() {
             );
           })}
         </View>
+        {more ? <Button compact variant="ghost" icon="chevron-down" label={tfl.others(more)} onPress={open} style={{ alignSelf: 'flex-start' }} /> : null}
         {adding ? (
           <View style={{ gap: space.md, paddingTop: space.sm }}>
             <Row><Field label={tca.ownName} value={name} onChangeText={setName} maxLength={40} autoFocus onSubmitEditing={own} /></Row>

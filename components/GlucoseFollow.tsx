@@ -2,38 +2,19 @@ import { Explain } from '@/components/Explain';
 import type { ExplainId } from '@/lib/explain';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Platform, Share, View } from 'react-native';
-import { Chip, EntryRow, rangeColor, useNow } from '@/components/diabetes';
-import { Button, Card, Display, Empty, H2, Mono, Muted, Row, usePalette } from '@/components/ui';
+import { View } from 'react-native';
+import { Chip, rangeColor, useNow } from '@/components/diabetes';
+import { Button, Card, Display, Empty, Eyebrow, Mono, Muted, Row, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
-import { dayKey, formatGlucose, groupByDay, stats, toCsv, type Entry, type Settings } from '@/lib/diabetes';
+import { dayKey, dayRanges, formatGlucose, stats, type Entry, type Settings } from '@/lib/diabetes';
 import { useGlucoseEntries } from '@/lib/cgmStore';
 import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
-import { dateLocale, num, t, tpump } from '@/lib/i18n';
-import { useBasalWords } from '@/lib/usePump';
+import { tfl } from '@/lib/flowText';
+import { dateLocale, num, t } from '@/lib/i18n';
 
 const PERIODS = [7, 14, 30];
-const PAGE = 14;
-
-function exportCsv(entries: Entry[], settings: Settings) {
-  const csv = toCsv(entries, settings);
-  if (Platform.OS !== 'web') return void Share.share({ message: csv });
-  // The BOM makes Excel read the accents correctly.
-  const url = URL.createObjectURL(new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `remeed-${dayKey(new Date())}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-/** "Mardi 12 janvier": only the first letter is a capital in French. */
-function dayTitle(day: string) {
-  const s = new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale, { weekday: 'long', day: 'numeric', month: 'long' });
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
+/** More readings a day than this come from a sensor. */
+const BY_HAND = 24;
 
 function Stat({ label, value, id }: { label: string; value: string; id?: ExplainId }) {
   const text = <Muted style={{ fontSize: 12 }}>{label}</Muted>;
@@ -45,18 +26,15 @@ function Stat({ label, value, id }: { label: string; value: string; id?: Explain
   );
 }
 
-/** Suivi, the glucose side: averages, time in range, day by day. */
+/** Suivi, the glucose side: averages, time in range, and how each day went. */
 export function GlucoseFollow() {
   const c = usePalette();
   const ready = useDiabetesReady();
-  const words = useBasalWords();
   const entries = useDiabetes((s) => s.entries);
   const settings = useDiabetes((s) => s.settings);
   const [period, setPeriod] = useState(14);
-  const [shown, setShown] = useState(PAGE);
   const now = useNow(60_000);
-  const days = useMemo(() => groupByDay(entries), [entries]);
-  // Statistics count sensor readings too; the day list shows only what was logged.
+  // Statistics count sensor readings too, not only what was logged (that is the journal).
   const glucose = useGlucoseEntries();
   const r = stats(glucose, period, settings, now);
   const g = (v: number) => num(formatGlucose(v, settings.unit));
@@ -68,7 +46,7 @@ export function GlucoseFollow() {
 
   return (
     <View style={{ gap: space.lg }}>
-      {ready && !entries.length ? (
+      {ready && !entries.length && !glucose.length ? (
         <Empty icon="pulse-outline" scene="drop" title={t.firstLog} hint={t.firstLogHint} action={<Button icon="add" label={t.logAction} onPress={() => router.push('/log')} />} />
       ) : (
         <>
@@ -84,8 +62,13 @@ export function GlucoseFollow() {
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: space.md }}>
                   <Stat label={`${t.average} (${settings.unit})`} value={g(r.avg!)} id="avg" />
                   <Stat label={t.gmi} value={`${num(r.gmi!.toFixed(1))}\u00a0%`} id="gmi" />
-                  <Stat label={t.hypos} value={String(r.hypos)} id="hypos" />
-                  <Stat label={t.perDayReadings} value={num(r.perDay)} />
+                  {/* Counted one by one: with a sensor's hundreds of readings a day, the share below says it better. */}
+                  {r.perDay < BY_HAND ? (
+                    <>
+                      <Stat label={t.hypos} value={String(r.hypos)} id="hypos" />
+                      <Stat label={t.perDayReadings} value={num(r.perDay)} />
+                    </>
+                  ) : null}
                 </View>
                 <View style={{ gap: space.sm }}>
                   <View style={{ flexDirection: 'row', height: 14, borderRadius: radius.pill, overflow: 'hidden', backgroundColor: c.bgMuted }}>
@@ -106,34 +89,37 @@ export function GlucoseFollow() {
             )}
           </Card>
 
-          <Button variant="outline" icon="download-outline" label={t.exportCsv} onPress={() => exportCsv(entries, settings)} />
-
-          {days.slice(0, shown).map(({ day, entries: list, summary }) => (
-            <View key={day}>
-              <H2 style={{ fontSize: 18 }}>{dayTitle(day)}</H2>
-              <Muted style={{ fontSize: 13, marginBottom: space.xs }}>
-                {[
-                  summary.avg !== undefined && `${t.average} ${g(summary.avg)} (${g(summary.min!)}–${g(summary.max!)})`,
-                  `${t.rapid} ${num(summary.rapid)} U`,
-                  `${words.basal} ${num(summary.basal)} U`,
-                  `${num(summary.carbs)} g`,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Muted>
-              {summary.autoRapid || summary.autoBasal ? (
-                <Muted style={{ fontSize: 13, marginBottom: space.xs }}>
-                  {tpump.smartguard(summary.autoRapid && num(summary.autoRapid), summary.autoBasal && num(summary.autoBasal))}
-                </Muted>
-              ) : null}
-              {list.filter((e) => !e.auto).map((e) => (
-                <EntryRow key={e.id} entry={e} settings={settings} />
-              ))}
-            </View>
-          ))}
-          {days.length > shown && <Button variant="soft" label={t.showMore} onPress={() => setShown(shown + PAGE)} />}
+          <DayBars entries={glucose} settings={settings} period={period} now={now} />
         </>
       )}
     </View>
+  );
+}
+
+/** A bar a day, under, in and over the target: which days were hard, at a glance. A day without a reading stays empty. */
+function DayBars({ entries, settings, period, now }: { entries: Entry[]; settings: Settings; period: number; now: Date }) {
+  const c = usePalette();
+  const today = dayKey(now);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once a day, not at every tick of the clock
+  const days = useMemo(() => dayRanges(entries, period, settings, now), [entries, period, settings, today]);
+  const short = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' });
+  if (days.filter((d) => d.count).length < 2) return null;
+  return (
+    <Card testID="day-bars" style={{ gap: space.md }}>
+      <Eyebrow>{tfl.perDay}</Eyebrow>
+      <View role="img" aria-label={tfl.dayBars(period)} style={{ flexDirection: 'row', height: 96, gap: period > 14 ? 3 : 6 }}>
+        {days.map((d) => (
+          <View key={d.day} style={{ flex: 1, borderRadius: 4, overflow: 'hidden', gap: 1, backgroundColor: d.count ? 'transparent' : c.bgMuted }}>
+            {d.above ? <View style={{ flex: d.above, backgroundColor: rangeColor(c, 'high') }} /> : null}
+            {d.inRange ? <View style={{ flex: d.inRange, backgroundColor: rangeColor(c, 'in') }} /> : null}
+            {d.below ? <View style={{ flex: d.below, backgroundColor: rangeColor(c, 'low') }} /> : null}
+          </View>
+        ))}
+      </View>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Mono style={{ fontSize: 12, color: c.muted }}>{short(days[0].day)}</Mono>
+        <Mono style={{ fontSize: 12, color: c.muted }}>{t.today_}</Mono>
+      </Row>
+    </Card>
   );
 }

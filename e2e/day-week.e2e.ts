@@ -104,7 +104,7 @@ test.describe('the week', () => {
   test('opens from Suivi any day', async ({ page }) => {
     await page.clock.install({ time: new Date('2026-12-15T09:00:00Z') });
     await seed(page);
-    await page.goto('follow');
+    await page.goto('follow?view=tools');
     await button(page, 'Votre semaine').tap();
     await expect(page).toHaveURL(/\/week$/);
     await expect(page.getByTestId('week-closed')).toBeVisible();
