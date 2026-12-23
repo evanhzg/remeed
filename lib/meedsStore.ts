@@ -8,7 +8,7 @@ import { useDays } from './daysStore';
 import { useDiabetes } from './diabetesStore';
 import { useGoals } from './goalsStore';
 import { DEFAULT_LOOK } from './look';
-import { cleanMeeds, type Color, earned, EMPTY_MEEDS, history, keep, type Meeds, merge, unlock } from './meeds';
+import { cleanMeeds, type Color, earned, EMPTY_MEEDS, fold, history, keep, type Meeds, merge, unlock } from './meeds';
 import { useReminders } from './remindersStore';
 import { useStore } from './store';
 
@@ -79,7 +79,7 @@ function absorb() {
     actor: getActor(),
     now,
   });
-  const meeds = keep(before, events);
+  const meeds = fold(keep(before, events), now);
   const quiet = first;
   first = false;
   if (meeds === before) return;

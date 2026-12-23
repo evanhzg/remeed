@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookDay, cleanRx, nextFill, pickUp, planTrip, type Rx, tripToday } from './prescriptions';
+import { bookDay, cleanRx, nextFill, pickBoxes, pickUp, planTrip, type Rx, tripToday } from './prescriptions';
 import type { Item } from './predict';
 
 const rx = (id: string, o: Partial<Rx> = {}): Rx => ({ id, name: id, from: '2027-01-10', fills: 6, done: 0, every: 28, items: [], ...o });
@@ -82,4 +82,15 @@ describe('the synced record', () => {
     ]);
   });
   it('a count without its day is not trusted', () => expect(cleanRx({ list: [{ ...rx('a'), done: 2 }] })![0].done).toBe(0));
+});
+
+describe('what a pick-up may add to the stock', () => {
+  const box = { size: 30 };
+  const items = [{ ...item('a', 5), box }, { ...item('b', 5), box }, item('c', 5), { ...item('d', 5), box }] as Item[];
+  const move = (itemId: string, at: number, boxes?: number, reason = 'restock') => ({ itemId, at, boxes, reason });
+  it('proposes as many boxes as last time, else one, for the covered items only', () => {
+    const { lines, rest } = pickBoxes({ items: ['a', 'b', 'c', 'gone'] }, items, [move('a', 1, 4), move('a', 3, 2), move('a', 5), move('a', 6, 9, 'correct'), move('d', 9, 7)]);
+    expect(lines.map((l) => [l.item.id, l.boxes])).toEqual([['a', 2], ['b', 1]]);
+    expect(rest.map((i) => i.id)).toEqual(['c']);
+  });
 });

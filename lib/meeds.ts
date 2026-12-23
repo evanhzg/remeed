@@ -3,9 +3,12 @@
 // done has one key, so seeing it twice (sync, reopening) never counts it twice.
 // The keys already seen are kept, so a meed is never taken back when its source
 // changes (a reminder only remembers its last time, a step can be deleted).
+// After a month a day is closed for good: its keys give way to four small numbers, or the
+// synced record would outgrow its 64 KB within months.
 // Pure: no React Native here.
 
 import { dayKey, type Entry } from './diabetes';
+import { addDays } from './reminders';
 import { isStepDone, type Step } from './goals';
 import type { Track } from './care';
 import { type Reminder, resolve } from './reminders';
@@ -28,8 +31,13 @@ export type Color = Look['colors'];
 export const UNLOCKABLE: readonly Color[] = COLORS.filter((c) => c !== 'encre');
 
 export type Spend = { at: string; what: Color; cost: number; until: string };
-/** The synced record settings/meeds. `kept`: key of each thing done → its local day. */
-export type Meeds = { spent: Spend[]; kept: Record<string, string> };
+/** How many of each kind a closed day had, within the caps, in the order of KIND_ORDER. */
+export type Counts = [number, number, number, number];
+const KIND_ORDER: readonly Kind[] = ['r', 's', 'c', 'd'];
+/** The synced record settings/meeds. `kept`: key of each thing done → its local day. `folded`: the days up to `until`, closed for good. */
+export type Meeds = { spent: Spend[]; kept: Record<string, string>; folded?: { until: string; days: Record<string, Counts> } };
+/** Days whose keys are kept one by one: long enough for a device that was away to catch up. */
+export const KEEP_DAYS = 30;
 export const EMPTY_MEEDS: Meeds = { spent: [], kept: {} };
 
 /** One thing done. `at`: when, if known (only used to celebrate what just happened). */
@@ -78,11 +86,39 @@ export function history(h: History): Event[] {
 export function keep(m: Meeds, events: Event[]): Meeds {
   let kept: Meeds['kept'] | null = null;
   for (const e of events) {
+    // A closed day already has its count.
+    if (m.folded && e.day <= m.folded.until) continue;
     if ((kept ?? m.kept)[e.key]) continue;
     kept ??= { ...m.kept };
     kept[e.key] = e.day;
   }
   return kept ? { ...m, kept } : m;
+}
+
+const countsOf = (kept: Meeds['kept']) => {
+  const days: Record<string, Counts> = {};
+  for (const [key, day] of Object.entries(kept)) {
+    const i = KIND_ORDER.indexOf(key[0] as Kind);
+    const n = (days[day] ??= [0, 0, 0, 0]);
+    if (n[i] < KINDS[KIND_ORDER[i]].cap) n[i] += 1;
+  }
+  return days;
+};
+
+/** Closes the days up to `until`. A day known twice (two devices) keeps the higher count of each kind, so doing it again changes nothing. */
+function closeUntil(m: Meeds, until: string): Meeds {
+  const old = Object.entries(m.kept).filter(([, day]) => day <= until);
+  if (!old.length && m.folded && m.folded.until >= until) return m;
+  const days = { ...m.folded?.days };
+  for (const [day, n] of Object.entries(countsOf(Object.fromEntries(old)))) days[day] = higher(days[day], n);
+  return { ...m, kept: Object.fromEntries(Object.entries(m.kept).filter(([, day]) => day > until)), folded: { until: m.folded && m.folded.until > until ? m.folded.until : until, days } };
+}
+const higher = (a: Counts | undefined, b: Counts): Counts => (a ? (a.map((n, i) => Math.max(n, b[i])) as Counts) : b);
+
+/** Closes the days older than KEEP_DAYS; the same object when there is nothing to close. */
+export function fold(m: Meeds, now: number): Meeds {
+  const until = addDays(now, -KEEP_DAYS - 1);
+  return Object.values(m.kept).some((day) => day <= until) ? closeUntil(m, until) : m;
 }
 
 /** A valid record from whatever was saved or synced. */
@@ -95,7 +131,13 @@ export function cleanMeeds(raw: unknown): Meeds {
   if (r.kept && typeof r.kept === 'object') {
     for (const [k, day] of Object.entries(r.kept)) if (k[0] in KINDS && k[1] === ':' && isDay(day)) kept[k] = day;
   }
-  return { spent, kept };
+  const f = r.folded as Partial<NonNullable<Meeds['folded']>> | undefined;
+  if (!f || !isDay(f.until) || !f.days || typeof f.days !== 'object') return { spent, kept };
+  const days: Record<string, Counts> = {};
+  for (const [day, n] of Object.entries(f.days)) {
+    if (isDay(day) && Array.isArray(n) && n.length === 4 && n.every((x) => Number.isInteger(x) && x >= 0)) days[day] = n.map((x, i) => Math.min(x, KINDS[KIND_ORDER[i]].cap)) as Counts;
+  }
+  return { spent, kept, folded: { until: f.until, days } };
 }
 
 /** Two devices' records put together: nothing earned or spent is lost, nothing counts twice. */
@@ -104,23 +146,24 @@ export function merge(a: Meeds, b: Meeds): Meeds {
   const kept = { ...a.kept };
   // The same step seen on two days counts once, on the first.
   for (const [k, day] of Object.entries(b.kept)) if (!kept[k] || day < kept[k]) kept[k] = day;
-  return { spent: [...spent.values()].sort((x, y) => x.at.localeCompare(y.at) || x.what.localeCompare(y.what)), kept };
+  const out: Meeds = { spent: [...spent.values()].sort((x, y) => x.at.localeCompare(y.at) || x.what.localeCompare(y.what)), kept };
+  if (!a.folded && !b.folded) return out;
+  const days = { ...a.folded?.days };
+  for (const [day, n] of Object.entries(b.folded?.days ?? {})) days[day] = higher(days[day], n);
+  const until = [a.folded?.until ?? '', b.folded?.until ?? ''].sort()[1];
+  // What one device still kept one by one and the other had closed.
+  return closeUntil({ ...out, folded: { until, days } }, until);
 }
 
 export type DayEarned = { day: string; total: number } & Record<Kind, number>;
 
 /** What each day brought (within the daily caps), newest first. */
 export function byDay(m: Meeds): DayEarned[] {
-  const days = new Map<string, DayEarned>();
-  for (const [key, day] of Object.entries(m.kept)) {
-    const kind = key[0] as Kind;
-    let d = days.get(day);
-    if (!d) days.set(day, (d = { day, total: 0, r: 0, s: 0, c: 0, d: 0 }));
-    if (d[kind] >= KINDS[kind].cap) continue;
-    d[kind] += 1;
-    d.total += KINDS[kind].each;
-  }
-  return [...days.values()].sort((a, b) => b.day.localeCompare(a.day));
+  const days = { ...m.folded?.days };
+  for (const [day, n] of Object.entries(countsOf(m.kept))) days[day] = higher(days[day], n);
+  return Object.entries(days)
+    .map(([day, [r, s, c, d]]) => ({ day, r, s, c, d, total: r * KINDS.r.each + s * KINDS.s.each + c * KINDS.c.each + d * KINDS.d.each }))
+    .sort((a, b) => b.day.localeCompare(a.day));
 }
 
 export const earned = (m: Meeds) => byDay(m).reduce((n, d) => n + d.total, 0);
