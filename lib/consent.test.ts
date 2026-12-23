@@ -112,6 +112,8 @@ describe('nothing goes around it', () => {
       'householdApi.ts stock_change()', // someone else's stock, or one's own: a record, the database checks the owner's consent
       'householdApi.ts stock_edit()', // the same
       'mayStore.ts storage_allowed_among()', // asked by the server functions
+      'meedsStore.ts meeds_open()', // which decoration was opened: like the plan, nothing of health
+      'meedsStore.ts meeds_sync()', // numbers per day, only after a yes (e2e/meeds.e2e.ts); the database checks too
       'onlineCopy.ts export_photo()', // reads
       'onlineCopy.ts export_stored()',
       'push.ts push()', // a test ring to devices already stored

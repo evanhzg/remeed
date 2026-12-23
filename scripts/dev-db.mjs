@@ -138,13 +138,17 @@ async function copy(email) {
     'public.account_flags': `t.user_id = ${id}`,
     'public.profiles': `t.user_id = ${id}`,
     'public.plans': `t.user_id = ${id}`,
+    'public.meeds_accounts': `t.user_id = ${id}`,
+    'public.meeds_days': `t.user_id = ${id}`,
+    'public.meeds_opened': `t.user_id = ${id}`,
+    'public.meeds_extra': `t.user_id = ${id}`,
     'public.records': `t.user_id = ${id}`,
     'public.messages': `t.owner_id = ${id} and t.author_id = ${id}`,
     'public.thread_follows': `t.owner_id = ${id} and t.user_id = ${id}`,
   };
   const got = {};
   // Not there until its migration has run on remeed.fr.
-  for (const table of ['public.consents', 'public.account_flags']) if (!(await readProd(`select to_regclass('${table}') is not null as yes`))[0].yes) delete own[table];
+  for (const table of ['public.consents', 'public.account_flags', 'public.meeds_accounts', 'public.meeds_days', 'public.meeds_opened', 'public.meeds_extra']) if (!(await readProd(`select to_regclass('${table}') is not null as yes`))[0].yes) delete own[table];
   for (const [table, where] of Object.entries(own)) got[table] = (await readProd(`select coalesce(jsonb_agg(to_jsonb(t)), '[]') as rows from ${table} t where ${where}`))[0].rows;
   if (got['auth.users'].length !== 1) fail('No such account on remeed.fr.');
 
@@ -152,7 +156,7 @@ async function copy(email) {
   // Copied messages are old news: nothing to send.
   run += 'alter table public.messages disable trigger user;\n';
   // What is stored there may be from before the consent question: copied as it is.
-  const ASKS = ['records', 'thread_follows'];
+  const ASKS = ['records', 'thread_follows', ...(got['public.meeds_days'] ? ['meeds_days'] : [])];
   for (const t of ASKS) run += `alter table public.${t} disable trigger ${t}_need_consent;\n`;
   for (const [table, rows] of Object.entries(got)) {
     if (!rows.length) continue;

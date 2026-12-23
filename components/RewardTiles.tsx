@@ -8,18 +8,17 @@ import { Body, Card, Muted, usePalette } from '@/components/ui';
 import { font, space } from '@/constants/theme';
 import { useDesign } from '@/lib/designStore';
 import { t, tmenu } from '@/lib/i18n';
-import { canSpend } from '@/lib/meeds';
-import { useBalance, useMeeds } from '@/lib/meedsStore';
+import { useBalance, useCanSpend } from '@/lib/meedsStore';
 
-/** Meeds and "remeed design", side by side at the top of Réglages: two taps from any tab. */
+/** Meeds (with the plan) and "remeed design", side by side at the top of Réglages: two taps from any tab. */
 export function RewardTiles() {
   const c = usePalette();
   const n = useBalance();
   const plan = useDesign();
-  const spend = useMeeds((s) => canSpend(s.meeds, s.pieces, plan, Date.now()));
+  const spend = useCanSpend();
   return (
     <View style={{ flexDirection: 'row', gap: space.md }}>
-      <Tile testID="settings-meeds" href="/meeds" icon={<MeedMark size={24} />} name={t.meeds.count(n)} title={t.meeds.count(n)} note={spend ? tmenu.toSpend : tmenu.earned} color={spend ? c.accentText : undefined} />
+      {plan ? <Tile testID="settings-meeds" href="/meeds" icon={<MeedMark size={24} />} name={t.meeds.count(n)} title={t.meeds.count(n)} note={spend ? tmenu.toSpend : tmenu.earned} color={spend ? c.accentText : undefined} /> : null}
       <Tile testID="settings-design" href="/design" icon={<BrandMark size={26} design />} name="remeed design" title={<DesignName>remeed design</DesignName>} wide note={plan ? tmenu.designOn : tmenu.designOff} />
     </View>
   );

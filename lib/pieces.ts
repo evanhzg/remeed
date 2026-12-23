@@ -1,6 +1,6 @@
 // What meeds open with remeed design: small pieces of decoration, kept for good
-// (a colour set opened without the plan lasts 30 days, lib/meeds.ts). Drawn only
-// while the plan runs. Never anything about health, never a hue that means something.
+// on the account (`meeds_open`, whose prices are these). Drawn only while the plan
+// runs. Never anything about health, never a hue that means something.
 // Pure, and read before anything draws (lib/look.ts).
 
 import { type Mode, oklch, rgba } from './accent';

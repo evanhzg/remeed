@@ -13,6 +13,7 @@ import { useDiabetes } from '@/lib/diabetesStore';
 import { num } from '@/lib/i18n';
 import { activity, health, type Input, parsePeriod, pastPeriods, type Period, periodKey, periodQuery, recap } from '@/lib/wrapped';
 import { sharePicture, wrappedImage } from '@/lib/wrappedImage';
+import { useDesign } from '@/lib/designStore';
 import { healthPage, type Page, pagesOf, titleOf } from '@/lib/wrappedPages';
 import { useWrappedInput } from '@/lib/wrappedStore';
 import { twr } from '@/lib/wrappedText';
@@ -77,6 +78,7 @@ function Story({ input, period }: { input: Input; period: Period }) {
   const diabetes = useHasDiabetes();
   const sensor = useCgm((s) => !!s.status || s.readings.length > 0);
 
+  const plan = useDesign();
   const r = useMemo(() => recap(input, period), [input, period]);
   const h = useMemo(() => health({ now: input.now, entries, tracks, settings, diabetes, sensor }, period), [input.now, entries, tracks, settings, diabetes, sensor, period]);
   // Asked for each time: nothing about it is kept.
@@ -84,9 +86,9 @@ function Story({ input, period }: { input: Input; period: Period }) {
   const [at, setAt] = useState(0);
   const [failed, setFailed] = useState(false);
   const pages = useMemo(() => {
-    const base = pagesOf(r, twr);
+    const base = pagesOf(plan ? r : { ...r, meeds: 0 }, twr);
     return measures && h && base.length ? [...base, healthPage(h, settings.unit, twr, num)] : base;
-  }, [r, h, measures, settings.unit]);
+  }, [r, h, measures, settings.unit, plan]);
   const last = Math.max(0, pages.length - 1);
   const index = Math.min(at, last);
   const page: Page | undefined = pages[index];

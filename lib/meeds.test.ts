@@ -1,9 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { balance, byDay, canSpend, cleanMeeds, COST, earned, EMPTY_MEEDS, fold, history, type History, keep, merge, unlock, unlockedUntil } from './meeds';
+import { type Account, balance, byDay, canSpend, cleanAccount, cleanMeeds, earned, EMPTY_MEEDS, fold, history, type History, keep, KINDS, type Meeds, merge, unlockedUntil, unsent } from './meeds';
 import type { Reminder } from './reminders';
 import type { Step } from './goals';
 import { lookOf, parseSaved } from './look';
-import { PIECES } from './pieces';
+import { PIECE_COST, PIECE_KINDS, PIECES } from './pieces';
 
 const at = (s: string) => Date.parse(s);
 const NOW = at('2026-12-18T12:00:00');
@@ -49,18 +50,16 @@ describe('earning', () => {
   });
 });
 
+/** A colour set opened for 30 days, as could be done before meeds came with remeed design. */
+const withLook = (m: Meeds, what: 'lagon' | 'prune'): Meeds => ({ ...m, spent: [...m.spent, { at: new Date(NOW).toISOString(), what, cost: 60, until: new Date(NOW + 30 * 86_400_000).toISOString() }] });
+
 describe('spending', () => {
-  it('opens a colour set for 30 days', () => {
-    expect(unlock(rich(19), 'lagon', NOW)).toBeNull();
-    const m = unlock(rich(21), 'lagon', NOW)!;
-    expect(balance(m, [])).toBe(63 - COST);
-    // What the pieces cost is not there to spend twice.
-    expect(unlock(rich(21), 'lagon', NOW, [{ id: 'trefle', at: '2026-12-01T00:00:00Z', cost: 30 }])).toBeNull();
+  it('still counts a colour set opened before, and lets it run to its end', () => {
+    const m = withLook(rich(21), 'lagon');
+    expect(balance(m, [])).toBe(3);
     expect(unlockedUntil(m, 'lagon', NOW)).toBe(m.spent[0].until);
     expect(unlockedUntil(m, 'prune', NOW)).toBeNull();
     expect(unlockedUntil(m, 'lagon', NOW + 31 * 86_400_000)).toBeNull();
-    expect(unlock(m, 'lagon', NOW)).toBeNull();
-    expect(unlock(rich(41), 'encre', NOW)).toBeNull();
   });
 
   it('draws an open look like the plan does, and keeps the choice after', () => {
@@ -73,11 +72,51 @@ describe('spending', () => {
 });
 
 it('says when there is something to spend them on', () => {
-  // 30 opens a shape with the plan; without it, a colour set takes 60.
-  expect([canSpend(rich(10), [], true, NOW), canSpend(rich(10), [], false, NOW)]).toEqual([true, false]);
-  expect([canSpend(rich(9), [], true, NOW), canSpend(rich(20), [], false, NOW)]).toEqual([false, true]);
+  expect([canSpend(rich(9), []), canSpend(rich(10), [])]).toEqual([false, true]);
   const shapes = PIECES.mark.map((id) => ({ id, at: '2026-12-01T00:00:00Z', cost: 0 }));
-  expect(canSpend(rich(10), shapes, true, NOW)).toBe(false);
+  expect(canSpend(rich(10), shapes)).toBe(false);
+});
+
+describe("the account's count", () => {
+  const D = (n: number) => new Date(NOW - n * 86_400_000).toISOString().slice(0, 10);
+  const account = (patch: Partial<Account> = {}): Account => ({ user: 'u', stored: true, days: {}, extra: 0, opened: [], ...patch });
+
+  it('adds what another device or a gift brought, never the same day twice', () => {
+    const here = rich(2); // 3 today, 3 yesterday
+    expect(balance(here, [], account())).toBe(6);
+    expect(balance(here, [], account({ days: { [D(0)]: '0001', [D(1)]: '2001', [D(9)]: '5531' }, extra: 40 }))).toBe(3 + 5 + 16 + 40);
+    expect(byDay(here, account({ days: { [D(9)]: '5531' } })).map((d) => d.total)).toEqual([3, 3, 16]);
+  });
+
+  it('pays for each thing once: the pieces of both sides, and colour sets by whoever counts the days', () => {
+    const trefle = { id: 'trefle', at: '2026-12-01T00:00:00Z', cost: 30 };
+    const m = withLook(rich(40), 'lagon');
+    expect(balance(m, [trefle], account({ extra: -60, opened: [trefle] }))).toBe(120 - 60 - 30);
+    expect(balance(m, [trefle], account({ extra: 10, stored: false }))).toBe(120 - 60 - 30 + 10);
+    expect(canSpend(rich(10), [], account({ opened: PIECES.mark.map((id) => ({ ...trefle, id, cost: 0 })) }))).toBe(false);
+  });
+
+  it('sends only the days the server knows less of, as numbers', () => {
+    const m = earn({ steps: [step('secret')], closed: [D(0), D(1)] });
+    expect(unsent(m, null, NOW)).toEqual({ [D(0)]: '0101', [D(1)]: '0001' });
+    expect(unsent(m, account({ days: { [D(0)]: '0100', [D(1)]: '5001' } }), NOW)).toEqual({ [D(0)]: '0101' });
+    expect(unsent(earn({ closed: [D(398), D(500)] }), null, NOW)).toEqual({ [D(398)]: '0001' });
+  });
+
+  it('reads any answer', () => {
+    expect(cleanAccount({ plan: false }, 'u')).toBeNull();
+    expect(cleanAccount(null)).toBeNull();
+    expect(cleanAccount({ plan: true, stored: true, balance: 3, days: { [D(0)]: '0001', x: '0001', [D(1)]: 'no' }, extra: 5, opened: [{ id: 'coeur', at: '2026-12-01T00:00:00+00:00', cost: 30 }, {}] }, 'u')).toEqual({
+      user: 'u', stored: true, days: { [D(0)]: '0001' }, extra: 5, opened: [{ id: 'coeur', at: '2026-12-01T00:00:00+00:00', cost: 30 }],
+    });
+  });
+
+  it('has the same limits and prices as the server', () => {
+    const sql = readFileSync('supabase/migrations/20270107000000_meeds.sql', 'utf8');
+    expect(['reminders', 'steps', 'checkins', 'closed'].map((c) => +new RegExp(`check \\(${c} between 0 and (\\d)`).exec(sql)![1])).toEqual([KINDS.r.cap, KINDS.s.cap, KINDS.c.cap, KINDS.d.cap]);
+    expect(sql).toContain(`reminders + steps + checkins + ${KINDS.d.each} * closed`);
+    for (const k of PIECE_KINDS) expect(sql).toContain(`when p_piece in (${PIECES[k].map((id) => `'${id}'`).join(', ')}) then ${PIECE_COST[k]}`);
+  });
 });
 
 describe('two devices', () => {
@@ -88,7 +127,7 @@ describe('two devices', () => {
     expect(earned(m)).toBe(3);
     expect(m.kept['s:s1']).toBe('2026-12-16');
     expect(merge(m, m)).toEqual(m);
-    const spent = unlock(rich(21), 'prune', NOW)!;
+    const spent = withLook(rich(21), 'prune');
     expect(merge(spent, spent).spent).toHaveLength(1);
   });
 

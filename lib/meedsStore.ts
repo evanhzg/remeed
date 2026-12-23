@@ -1,33 +1,38 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { getActor } from './actor';
 import { useCare } from './careStore';
-import { saveExtra, saveLook, saveUnlocked, useDesignStore } from './designStore';
+import { knownAnswer } from './consentStore';
+import { saveExtra, saveLook, saveUnlocked, useDesign, useDesignStore } from './designStore';
 import { useDays } from './daysStore';
 import { useDiabetes } from './diabetesStore';
 import { useGoals } from './goalsStore';
-import { DEFAULT_LOOK } from './look';
-import { balance, cleanMeeds, type Color, earned, EMPTY_MEEDS, fold, history, keep, type Meeds, merge, unlock } from './meeds';
+import { DEFAULT_LOOK, planActive } from './look';
+import { type Account, allOpened, balance, canSpend, cleanAccount, cleanMeeds, type Color, earned, EMPTY_MEEDS, fold, history, keep, type Meeds, merge, unsent } from './meeds';
 import { cleanOpened, isOpened, mergeOpened, type Opened, openPiece, type PieceKind } from './pieces';
 import { useReminders } from './remindersStore';
 import { useStore } from './store';
+import { supabase } from './supabase';
 
 type State = {
   /** The synced record settings/meeds (lib/meeds.ts). */
   meeds: Meeds;
   /** Pieces opened for good (lib/pieces.ts), the synced record settings/meeds-pieces: apart, so an older app that rewrites settings/meeds can't lose them. */
   pieces: Opened[];
+  /** The account's own count, as last heard from the server. */
+  account: Account | null;
   /** What has just been earned, for the small pop; `key` tells one from the next. */
   gain: { n: number; key: number } | null;
 };
 
 export const useMeeds = create<State>()(
-  persist((): State => ({ meeds: EMPTY_MEEDS, pieces: [], gain: null }), {
+  persist((): State => ({ meeds: EMPTY_MEEDS, pieces: [], account: null, gain: null }), {
     name: 'remeed-meeds',
     storage: createJSONStorage(() => AsyncStorage),
-    partialize: (s) => ({ meeds: s.meeds, pieces: s.pieces }),
-    merge: (saved, cur) => ({ ...cur, meeds: cleanMeeds((saved as Partial<State> | undefined)?.meeds), pieces: cleanOpened((saved as Partial<State> | undefined)?.pieces) }),
+    partialize: (s) => ({ meeds: s.meeds, pieces: s.pieces, account: s.account }),
+    merge: (saved, cur) => ({ ...cur, meeds: cleanMeeds((saved as Partial<State> | undefined)?.meeds), pieces: cleanOpened((saved as Partial<State> | undefined)?.pieces), account: cleanAccount((saved as Partial<State> | undefined)?.account) }),
   }),
 );
 
@@ -47,32 +52,83 @@ export function mergePieces(other: Opened[]) {
 }
 
 /** What there is to spend. */
-export const useBalance = (): number => useMeeds((s) => balance(s.meeds, s.pieces));
+export const useBalance = (): number => useMeeds((s) => balance(s.meeds, s.pieces, s.account));
+/** Is there something they could open? Only with the plan. */
+export const useCanSpend = (): boolean => useMeeds((s) => canSpend(s.meeds, s.pieces, s.account)) && useDesign();
+/** The pieces opened, here or on another device. */
+export function useOpened(): Opened[] {
+  const pieces = useMeeds((s) => s.pieces);
+  const account = useMeeds((s) => s.account);
+  return useMemo(() => allOpened(pieces, account), [pieces, account]);
+}
 
-/** Opens a piece for good and puts it on. False when it couldn't be. */
-export function openPieceNow(kind: PieceKind, id: string): boolean {
-  const { meeds, pieces } = useMeeds.getState();
-  const next = openPiece(pieces, kind, id, balance(meeds, pieces), Date.now());
-  if (!next) return false;
-  useMeeds.setState({ pieces: next });
+/* ---------- The account's count (supabase/migrations/20270107000000_meeds.sql) ---------- */
+
+const planOn = () => planActive(useDesignStore.getState().plan, Date.now());
+/** The database doesn't have it yet: the device counts alone, as before. */
+const missing = (e: { code?: string }) => e.code === 'PGRST202';
+
+function hear(user: string, data: unknown) {
+  const account = cleanAccount(data, user);
+  if (account && JSON.stringify(account) !== JSON.stringify(useMeeds.getState().account)) useMeeds.setState({ account });
+}
+
+const EVERY_MS = 15 * 60_000;
+let asked = 0;
+let who: { user: string; stored: boolean } | null = null;
+
+/** Tells the server what these days brought, and hears the account's count. `stored`: the person agreed to online storage; without it no day leaves the device. */
+export async function syncMeeds(user: string, stored: boolean, force = false): Promise<void> {
+  who = { user, stored };
+  if (!planOn()) return;
+  const { meeds, account } = useMeeds.getState();
+  const had = account?.user === user ? account : null;
+  // Asked again here: consent may have been taken back since the sync that said yes.
+  const days = stored && knownAnswer(user) === 'yes' ? unsent(meeds, had, Date.now()) : {};
+  if (!force && had && !Object.keys(days).length && Date.now() - asked < EVERY_MS) return;
+  const { data, error } = await supabase.rpc('meeds_sync', { p_days: days });
+  if (error) return;
+  asked = Date.now();
+  hear(user, data);
+  // Opened here before the account kept them, or by an older version of the app since.
+  const now = useMeeds.getState();
+  if (now.account?.user !== user) return;
+  for (const o of now.pieces) {
+    if (isOpened(now.account.opened, o.id)) continue;
+    const r = await supabase.rpc('meeds_open', { p_piece: o.id });
+    if (!r.error) hear(user, r.data);
+  }
+}
+/** On the meeds page: what another device or a gift brought shows at once. */
+export const refreshMeeds = () => (who ? syncMeeds(who.user, who.stored, true).catch(() => undefined) : Promise.resolve());
+
+/** Opens a piece for good on the account, and puts it on. 'few': not enough meeds; 'offline': the server didn't answer. */
+export async function openPieceNow(kind: PieceKind, id: string): Promise<'ok' | 'few' | 'offline'> {
+  const { meeds, pieces, account } = useMeeds.getState();
+  const next = openPiece(allOpened(pieces, account), kind, id, balance(meeds, pieces, account), Date.now());
+  if (!next) return 'few';
+  const user = (await supabase.auth.getSession()).data.session?.user.id;
+  if (!user) return 'offline';
+  // What was just earned first, or the account might fall short of it.
+  await syncMeeds(user, who?.user === user && who.stored).catch(() => undefined);
+  const { data, error } = await supabase.rpc('meeds_open', { p_piece: id });
+  if (error?.message === 'not_enough') {
+    void refreshMeeds();
+    return 'few';
+  }
+  if (error && !missing(error)) return 'offline';
+  if (!error) hear(user, data);
+  useMeeds.setState({ pieces: mergeOpened(useMeeds.getState().pieces, next.filter((o) => o.id === id)) });
   wear(kind, id);
-  return true;
+  return 'ok';
 }
 
 /** Puts an opened piece on, or away (null). */
 export function wear(kind: PieceKind, id: string | null) {
-  if (id !== null && !isOpened(useMeeds.getState().pieces, id)) return;
+  const { pieces, account } = useMeeds.getState();
+  if (id !== null && !isOpened(allOpened(pieces, account), id)) return;
   // Onto what is stored, so what another version wrote stays.
   void saveExtra({ ...useDesignStore.getState().extra, [kind]: id });
-}
-
-/** Opens a colour set for 30 days and puts it on. False when it couldn't be. */
-export function openLook(what: Color): boolean {
-  const next = unlock(useMeeds.getState().meeds, what, Date.now(), useMeeds.getState().pieces);
-  if (!next) return false;
-  useMeeds.setState({ meeds: next });
-  putOn(what);
-  return true;
 }
 
 /** Puts an open colour set on, keeping the chosen titles, corners and background. */
@@ -87,7 +143,7 @@ const publish = () => {
   if (JSON.stringify(unlocked) !== JSON.stringify(useDesignStore.getState().unlocked ?? [])) void saveUnlocked(unlocked);
 };
 
-/** What happened just now is celebrated; what arrives from the past is only counted. */
+/** What happened just now is celebrated (with the plan); what arrives from the past is only counted. */
 const FRESH_MS = 2 * 60_000;
 const sources = [useReminders, useStore, useDiabetes, useGoals, useCare, useDays] as const;
 let pops = 0;
@@ -113,7 +169,7 @@ function absorb() {
   first = false;
   if (meeds === before) return;
   const recent = events.filter((e) => !before.kept[e.key] && e.at !== undefined && now - e.at < FRESH_MS);
-  const n = recent.length && !quiet ? earned(keep(before, recent)) - earned(before) : 0;
+  const n = recent.length && !quiet && planOn() ? earned(keep(before, recent)) - earned(before) : 0;
   useMeeds.setState({ meeds, ...(n > 0 ? { gain: { n, key: ++pops } } : {}) });
 }
 

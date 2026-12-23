@@ -10,7 +10,7 @@ import { font, radius, space } from '@/constants/theme';
 import { setPreview, useDesignStore, useLook } from '@/lib/designStore';
 import { t } from '@/lib/i18n';
 import { haloHexes, isOpened, MOTIFS, PIECE_COST, PIECE_KINDS, type PieceId, type PieceKind, pieceOf, PIECES, TILE } from '@/lib/pieces';
-import { openPieceNow, useBalance, useMeeds, wear } from '@/lib/meedsStore';
+import { openPieceNow, useBalance, useOpened, wear } from '@/lib/meedsStore';
 import { tpi } from '@/lib/piecesText';
 
 type Tried = Partial<Record<PieceKind, string | null>>;
@@ -20,10 +20,12 @@ const ALL = PIECE_KINDS.reduce((n, k) => n + PIECES[k].length, 0);
 export function MeedsCollection() {
   const c = usePalette();
   const have = useBalance();
-  const pieces = useMeeds((s) => s.pieces);
+  const pieces = useOpened();
   const extra = useDesignStore((s) => s.extra);
   const look = useLook();
   const [tried, setTried] = useState<Tried>({});
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   // Leaving the page, by any way, puts the kept look back.
   useFocusEffect(useCallback(() => () => {
     setPreview(null);
@@ -31,6 +33,7 @@ export function MeedsCollection() {
   }, []));
 
   const show = (next: Tried) => {
+    setFailed(false);
     setTried(next);
     setPreview(Object.keys(next).length ? { look, extra: { ...useDesignStore.getState().extra, ...next } } : null);
   };
@@ -40,8 +43,13 @@ export function MeedsCollection() {
     wear(kind, id);
     show(without(kind));
   };
-  const open = (kind: PieceKind, id: PieceId) => {
-    if (openPieceNow(kind, id)) show(without(kind));
+  const open = async (kind: PieceKind, id: PieceId) => {
+    setBusy(true);
+    setFailed(false);
+    const r = await openPieceNow(kind, id).catch(() => 'offline' as const);
+    setBusy(false);
+    if (r === 'ok') show(without(kind));
+    else setFailed(true);
   };
 
   return (
@@ -83,7 +91,8 @@ export function MeedsCollection() {
                   {kind === 'mark' ? <MeedMark size={72} /> : null}
                 </View>
                 <Muted style={{ fontSize: 14 }}>{tpi.trying(tpi.names[trying])}</Muted>
-                <Button label={tpi.open(tpi.names[trying], cost)} disabled={have < cost} onPress={() => open(kind, trying)} />
+                <Button label={tpi.open(tpi.names[trying], cost)} disabled={busy || have < cost} onPress={() => void open(kind, trying)} />
+                {failed ? <Body style={{ fontSize: 14, color: c.danger }}>{tpi.offline}</Body> : null}
                 {have < cost ? <Muted style={{ fontSize: 13 }}>{tpi.missing(cost - have)}</Muted> : null}
               </View>
             ) : null}
