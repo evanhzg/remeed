@@ -7,6 +7,13 @@ const clock = (iso: string) => {
   return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString(dateLocale, { weekday: 'long' })} ${time}`;
 };
 
+/** "à 14:10", "lundi à 14:10": after a verb. */
+const when = (iso: string) => {
+  const d = new Date(iso);
+  const time = `${isFr ? 'à' : 'at'} ${d.toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' })}`;
+  return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString(dateLocale, { weekday: 'long' })} ${time}`;
+};
+
 const en = {
   title: 'Are you OK?',
   intro: 'One tap to ask someone close to you, one tap to answer.',
@@ -40,15 +47,15 @@ const en = {
   ask: 'Ask',
   askName: (name: string): string => `Ask ${name}: are you OK?`,
   askAgain: 'Ask again',
-  sent: (iso: string): string => `Sent at ${clock(iso)}`,
-  arrived: (iso: string): string => `Arrived on their phone at ${clock(iso)}`,
-  late: 'No answer yet. They may be busy, or away from their phone.',
+  sent: (iso: string): string => `Sent ${when(iso)}`,
+  arrived: (iso: string): string => `Arrived on their phone ${when(iso)}`,
+  late: 'No answer yet. Their phone may be far away, or silent.',
   ok: (iso: string): string => `“I’m OK”, ${clock(iso)}`,
   helpAt: (iso: string): string => `“I need help”, ${clock(iso)}`,
   tooMany: 'That’s 6 in an hour. If you’re worried, call.',
   // Sections
   askTitle: 'Ask someone',
-  askHint: 'During their quiet hours, the question waits until they end. An answer is kept for 7 days, only between the two of you.',
+  askHint: 'During their quiet hours, the question waits until they end. They may also have turned these notifications off. An answer is kept for 7 days, only between the two of you.',
   tellTitle: 'Say that I’m OK',
   tellHint: 'Without being asked: “All is well”, to the people you choose.',
   tell: 'Say it',
@@ -99,14 +106,14 @@ const fr: typeof en = {
   ask: 'Demander',
   askName: (name) => `Demander à ${name} : tout va bien ?`,
   askAgain: 'Redemander',
-  sent: (iso) => `Envoyée à ${clock(iso)}`,
-  arrived: (iso) => `Arrivée sur son téléphone à ${clock(iso)}`,
-  late: 'Pas encore de réponse. Peut-être une occupation, ou le téléphone loin de soi.',
+  sent: (iso) => `Envoyée ${when(iso)}`,
+  arrived: (iso) => `Arrivée sur son téléphone ${when(iso)}`,
+  late: 'Pas encore de réponse. Son téléphone est peut-être loin, ou silencieux.',
   ok: (iso) => `« Tout va bien », ${clock(iso)}`,
   helpAt: (iso) => `« J’ai besoin d’aide », ${clock(iso)}`,
   tooMany: 'C’est la limite : 6 par heure. En cas d’inquiétude, appelez.',
   askTitle: 'Demander à quelqu’un',
-  askHint: 'Pendant ses heures calmes, la question attend leur fin. Une réponse est gardée 7 jours, entre vous deux seulement.',
+  askHint: 'Pendant ses heures calmes, la question attend leur fin. La personne a aussi pu couper ces notifications. Une réponse est gardée 7 jours, entre vous deux seulement.',
   tellTitle: 'Dire que tout va bien',
   tellHint: 'Sans qu’on vous le demande : « Tout va bien », aux personnes de votre choix.',
   tell: 'Le dire',
