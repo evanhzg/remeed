@@ -1,6 +1,7 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { dropped } from '@/components/Drop';
 import { FoldCard, PageSummary } from '@/components/Flow';
 import { ItemIcon } from '@/components/ItemIcon';
 import { ListSendButton } from '@/components/ListSendButton';
@@ -21,8 +22,10 @@ import { useToast } from '@/lib/toast';
 
 const back = () => goBack('/stock?tab=pouches' as Href);
 
+export default dropped(PouchScreen);
+
 /** One pouch: what is to put back, what is in it. `/pouch/new` makes one. */
-export default function PouchScreen() {
+function PouchScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const all = useShownPouches();
   if (!all) return null;

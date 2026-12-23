@@ -38,7 +38,7 @@ export type SeasonChoice = Season | 'auto';
  * look with the four fields it knows, leaves these alone. Held exactly as saved:
  * what this version can't read is kept for the one that can.
  */
-export type Extra = { season?: unknown; accent?: unknown; rangeTint?: unknown; /** Pieces opened with meeds and in use (lib/pieces.ts). */ motif?: unknown; halo?: unknown; mark?: unknown; [later: string]: unknown };
+export type Extra = { season?: unknown; accent?: unknown; rangeTint?: unknown; /** Pieces opened with meeds and in use (lib/pieces.ts). */ motif?: unknown; halo?: unknown; mark?: unknown; /** Today's blocks shown as a line (lib/todayLayout.ts). */ todayLines?: unknown; [later: string]: unknown };
 
 export const cleanExtra = (raw: unknown): Extra | null => (raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Extra) : null);
 export const seasonChoice = (x: Extra | null | undefined): SeasonChoice | null => (x?.season === 'auto' || SEASONS.includes(x?.season as Season) ? (x!.season as SeasonChoice) : null);

@@ -21,6 +21,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Backdrop, type Tint } from '@/components/Backdrop';
 import { Prop3D } from '@/components/Prop3D';
+import { flowCard, flowPage, useFlow } from '@/components/useFlow';
 import { useKeyboardInset } from '@/components/useKeyboardInset';
 import { PATHS } from '@/lib/iconPaths';
 import { footerLift } from '@/lib/keyboard';
@@ -29,6 +30,7 @@ import { DESKTOP_BREAKPOINT, font, paletteOf, radius, size, space, type Palette 
 import { usePaint } from '@/lib/designStore';
 import type { Range } from '@/lib/diabetes';
 import { isDirty } from '@/lib/dirty';
+import { InDrop, leaveWith } from '@/lib/dropStore';
 import { tnav, tsb } from '@/lib/i18n';
 import type { Level } from '@/lib/predict';
 import type { SceneId } from '@/lib/scene3d';
@@ -66,7 +68,7 @@ export function pressedState(on: boolean) {
 }
 
 /** Back from a modal or a pushed screen; a deep link with no history goes to `fallback`. */
-export const goBack = (fallback: Href = '/') => (router.canGoBack() ? router.back() : router.replace(fallback));
+export const goBack = (fallback: Href = '/') => leaveWith(() => (router.canGoBack() ? router.back() : router.replace(fallback)));
 
 /* ---------- Icons ---------- */
 
@@ -163,7 +165,7 @@ const headerFade = (on: boolean) =>
  * above the content, which scrolls under it. The bar has a fixed height, so
  * nothing jumps.
  */
-export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint }: {
+export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint, aside }: {
   children: ReactNode;
   scroll?: boolean;
   /** Pinned to the bottom like a SaveBar: a chat's message field, say. */
@@ -172,6 +174,8 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint
   stickToEnd?: boolean;
   /** Today's glow in the colour of the last reading (lib/rangeTint.ts). */
   tint?: Tint | null;
+  /** Stays on the left edge, under the header; the page flows around it as it scrolls (components/TodayBubbles.tsx, components/useFlow.ts). */
+  aside?: ReactNode;
 }) {
   const c = usePalette();
   const insets = useSafeAreaInsets();
@@ -197,7 +201,9 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint
     paddingBottom: (footer ? Math.max(168, footerH + tabBar + space.lg) : desk ? space.xxl : 128) + keyboard,
   };
   const column = { width: '100%', maxWidth: size.maxContent, alignSelf: 'center' } as const;
-  const inner = <View style={[column, { gap: space.lg }]}>{all.filter((x) => x !== header && x !== saveBar)}</View>;
+  const [page, edge, rim] = [useRef<ComponentRef<typeof View>>(null), useRef<ComponentRef<typeof View>>(null), useRef<ComponentRef<typeof View>>(null)];
+  useFlow(!!aside && scroll, scroller, page, edge, rim);
+  const inner = <View ref={page} {...flowPage} style={[column, { gap: space.lg }]}>{all.filter((x) => x !== header && x !== saveBar)}</View>;
 
   useEffect(keepFieldInView, []);
   // A chat at its end stays there when the field below grows (icons, a photo, a bubble) or the keyboard opens:
@@ -230,6 +236,14 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint
       ) : (
         <View style={[{ flex: 1 }, pad]}>{inner}</View>
       )}
+      {aside ? (
+        <View ref={rim} aria-hidden pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 5 }, { color: c.line } as object]} />
+      ) : null}
+      {aside ? (
+        <View ref={edge} pointerEvents="box-none" style={{ position: 'absolute', left: 0, top: headerTop + size.bar + space.md, zIndex: 6, ...asideEdge }}>
+          {aside}
+        </View>
+      ) : null}
       {footer ? <SaveFooter onHeight={setFooterH}>{footer}</SaveFooter> : null}
       {header ? (
         <View
@@ -249,6 +263,9 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint
     </View>
   );
 }
+
+/** What passes the left edge isn't drawn over the sidebar. */
+const asideEdge = Platform.OS === 'web' ? ({ clipPath: 'inset(-20px -400px -20px 0)' } as object) : null;
 
 /**
  * Web: the field being typed in stays above the keyboard, the tab bar and a pinned footer: on
@@ -457,7 +474,7 @@ function SaveFooter({ children, onHeight }: { children: ReactNode; onHeight?: (h
 /** A raised surface: off-white on paper (ink-blue at night), soft layered shadow, hairline edge. */
 export function Card({ style, ...p }: ViewProps) {
   const c = usePalette();
-  return <View style={[s.card, { backgroundColor: c.surface, borderColor: c.line, boxShadow: c.shadowCard }, style]} {...p} />;
+  return <View {...flowCard} style={[s.card, { backgroundColor: c.surface, borderColor: c.line, boxShadow: c.shadowCard }, style]} {...p} />;
 }
 
 export function Row({ style, ...p }: ViewProps) {
@@ -759,6 +776,9 @@ export function TopBar({ title, eyebrow, actions }: { title: string; eyebrow?: s
 export function PageHeader({ title, mark, scrollTitle, onClose, back, right }: { title?: string; mark?: ReactNode; scrollTitle?: ReactNode; onClose: () => void; back?: boolean; right?: ReactNode }) {
   const c = usePalette();
   const scrolled = useContext(Scrolled);
+  // Opened over Today: closed, not gone back from.
+  const inDrop = useContext(InDrop);
+  if (inDrop) back = false;
   const text = title ?? (scrolled ? scrollTitle : undefined);
   const long = (title?.length ?? 0) > 22;
   return (

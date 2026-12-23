@@ -1,6 +1,7 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { dropped } from '@/components/Drop';
 import { AskOk, CallPerson, EmergencyCalls, HelpCard, nameOf, Question, whyNot } from '@/components/Checkin';
 import { ConsentFirst } from '@/components/Consent';
 import { Chip } from '@/components/diabetes';
@@ -13,8 +14,10 @@ import { listed, tok } from '@/lib/checkinText';
 import { useMe } from '@/lib/circleApi';
 import { useOnline } from '@/lib/sync';
 
+export default dropped(AllWell);
+
 /** "Tout va bien ?": answer, ask, say it, and who hears a call for help. `sending`, `failed`: opened by a notification's button (public/sw.js). */
-export default function AllWell() {
+function AllWell() {
   const me = useMe();
   const { sending } = useLocalSearchParams<{ sending?: string }>();
   const back = () => goBack('/circle' as Href);

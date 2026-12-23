@@ -1,6 +1,7 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { dropped } from '@/components/Drop';
 import { Chip } from '@/components/diabetes';
 import { visitDate, VisitRow } from '@/components/VisitRow';
 import { Body, Button, Card, Eyebrow, Field, goBack, H2, Icon, IconButton, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
@@ -16,15 +17,17 @@ import { typeOf } from '@/lib/itemTypes';
 import { useReminders } from '@/lib/remindersStore';
 import { useRx } from '@/lib/rxStore';
 import { useStore } from '@/lib/store';
-import { before, leftOver, MAX_AFTER, MAX_QUESTION, MAX_QUESTIONS, type Visit, visitFor } from '@/lib/visits';
+import { before, leftOver, MAX_AFTER, MAX_QUESTION, MAX_QUESTIONS, type Visit, visitFor, visitToday } from '@/lib/visits';
 import { useVisits, visitId } from '@/lib/visitsStore';
 import { tvi } from '@/lib/visitText';
 
 const DAY = 86_400_000;
 const close = () => goBack('/plan' as Href);
 
+export default dropped(VisitScreen);
+
 /** /visit?id=<appointment>: its visit now. /visit?v=<visit>: that one, even if the appointment is gone. */
-export default function VisitScreen() {
+function VisitScreen() {
   const { id, v } = useLocalSearchParams<{ id?: string; v?: string }>();
   const hydrated = () => useVisits.persist.hasHydrated() && useReminders.persist.hasHydrated();
   const [ready, setReady] = useState(hydrated);
@@ -70,6 +73,9 @@ function Page({ visit, visits, now, onDelete }: { visit: Visit; visits: Visit[];
     add(text);
     setText('');
   };
+  // It just took place and nothing is noted: saying so is an answer too.
+  const waits = visitToday(useReminders((s) => s.reminders), visits, now);
+  const asked = waits?.state === 'past' && waits.reminder.id === visit.reminderId;
   const left = leftOver(visits, visit);
   const past = before(visits, visit);
   const ideas = tvi.ideas.filter((x) => !visit.ask.some((q) => q.text === x));
@@ -125,6 +131,18 @@ function Page({ visit, visits, now, onDelete }: { visit: Visit; visits: Visit[];
         <Row>
           <Field label={tvi.after} value={visit.after ?? ''} onChangeText={(after) => save({ after })} placeholder={tvi.afterPh} multiline maxLength={MAX_AFTER} />
         </Row>
+        {asked ? (
+          <Button
+            compact
+            variant="ghost"
+            label={tvi.quiet}
+            onPress={() => {
+              save({ quiet: true });
+              close();
+            }}
+            style={{ alignSelf: 'flex-start' }}
+          />
+        ) : null}
       </Card>
 
       {past.length ? (

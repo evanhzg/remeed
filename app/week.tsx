@@ -1,11 +1,12 @@
 import { type Href, router } from 'expo-router';
 import { type ReactNode, useEffect, useMemo } from 'react';
 import { Pressable, View } from 'react-native';
+import { dropped } from '@/components/Drop';
 import { MoodFace } from '@/components/MoodFace';
 import { useNow } from '@/components/diabetes';
 import { Body, Card, Display, Eyebrow, goBack, Mono, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
 import { WeekBars } from '@/components/WeekBars';
-import { WrappedLink } from '@/components/WrappedCard';
+import { WrappedLink } from '@/components/WrappedLink';
 import { size, space } from '@/constants/theme';
 import { useChecks, useHasDiabetes } from '@/lib/careStore';
 import { useGlucoseEntries } from '@/lib/cgmStore';
@@ -49,8 +50,10 @@ function Item({ title, sub, onPress }: { title: string; sub: string; onPress?: (
   );
 }
 
+export default dropped(Week);
+
 /** The last 7 days beside the 7 before: what was noted and what is coming. Descriptive only. */
-export default function Week() {
+function Week() {
   const now = useNow(60_000).getTime();
   const days = useDays((s) => s.days);
   const seeWeek = useDays((s) => s.seeWeek);

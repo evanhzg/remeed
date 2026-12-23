@@ -83,10 +83,6 @@ const en = {
   hint: 'Tap, swipe or use the arrow keys.',
 
   card: 'A gentle look at what you noted.',
-  open: 'Have a look',
-  openYear: 'See my year',
-  openMonth: (year: number, month: number): string => `See ${enDate(monthDay(year, month), { month: 'long' })}`,
-  putAway: 'Put away',
   listTitle: 'Your months and years',
   listHint: 'What you noted, month by month.',
   listOpen: 'Look back',
@@ -172,10 +168,6 @@ const fr: typeof en = {
   hint: 'Touchez, balayez ou utilisez les flèches.',
 
   card: 'Un regard tout doux sur ce que vous avez noté.',
-  open: 'Regarder',
-  openYear: 'Voir mon année',
-  openMonth: (year, month) => `Voir ${frMonth(year, month)}`,
-  putAway: 'Ranger',
   listTitle: 'Vos mois et vos années',
   listHint: 'Ce que vous avez noté, mois par mois.',
   listOpen: 'Revoir',

@@ -15,6 +15,7 @@ import { useColorScheme } from '@/components/useColorScheme';
 import { usePalette } from '@/components/ui';
 import { dismissBoot } from '@/lib/boot';
 import { startDayTally } from '@/lib/daysStore';
+import { useDrop } from '@/lib/dropStore';
 import { startOutbox } from '@/lib/outboxStore';
 import { keepPushZone } from '@/lib/push';
 import { startSync } from '@/lib/sync';
@@ -66,7 +67,11 @@ export default function RootLayout() {
     document.documentElement.style.backgroundColor = p.bg;
     document.body.style.backgroundColor = p.bg;
   }, [p.bg]);
+  // The page that opens from a bubble of Today lets it show while it moves; still, it is a page like the others.
+  const moving = useDrop((s) => (s.phase !== 'open' ? s.at?.route : undefined));
   if (!loaded) return null;
+  const panel = (name: string, presentation?: 'modal') =>
+    name === moving ? { presentation: 'transparentModal' as const, contentStyle: { backgroundColor: 'transparent' } } : { ...(presentation ? { presentation } : {}), contentStyle: { backgroundColor: p.bg } };
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
 
   return (
@@ -82,12 +87,15 @@ export default function RootLayout() {
           <Stack.Screen name="due" options={{ presentation: 'modal' }} />
           <Stack.Screen name="emergency" options={{ presentation: 'modal' }} />
           <Stack.Screen name="sources" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="sick" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="travel" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="sick" options={panel('sick', 'modal')} />
+          <Stack.Screen name="travel" options={panel('travel', 'modal')} />
           <Stack.Screen name="costs" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="visit" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="visit" options={panel('visit', 'modal')} />
           <Stack.Screen name="prescription" options={{ presentation: 'modal' }} />
           <Stack.Screen name="consent" options={{ presentation: 'modal' }} />
+          {['week', 'wrapped', 'allwell', 'evening', 'pouches', 'pouch/[id]'].map((name) => (
+            <Stack.Screen key={name} name={name} options={panel(name)} />
+          ))}
           <Stack.Screen name="design" />
           <Stack.Screen name="item/[id]" />
           <Stack.Screen name="meals" />

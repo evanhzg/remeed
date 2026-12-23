@@ -11,7 +11,7 @@ import type { Item } from '@/lib/predict';
 import { useToast } from '@/lib/toast';
 
 export const openPouch = (id: string) => router.push(`/pouch/${encodeURIComponent(id)}` as Href);
-const openAll = () => router.push('/stock?tab=pouches' as Href);
+export const openAll = () => router.push('/stock?tab=pouches' as Href);
 
 /** What a line is called: its item's name now, else the one kept with it. */
 export const lineName = (r: LineView) => tName(r.item?.name ?? r.line.name);
@@ -76,27 +76,8 @@ function PouchCard({ pouch, rows }: { pouch: Pouch; rows: LineView[] }) {
   );
 }
 
-/** Today: one line, only when something is to put back. Several pouches: all of them, a tap away. */
-export function PouchToday() {
-  const c = usePalette();
-  const all = useShownPouches();
-  if (!all) return null;
-  const waiting = all.pouches.map((p) => ({ p, n: linesOf(all.pouches, all.items, p.id).filter((r) => r.missing > 0).length })).filter((x) => x.n > 0);
-  if (!waiting.length) return null;
-  const [{ p, n }] = waiting;
-  const one = waiting.length === 1;
-  return (
-    <Pressable accessibilityRole="link" onPress={() => (one ? openPouch(p.id) : openAll())}>
-      <Card testID="pouch-today" style={{ paddingVertical: space.sm }}>
-        <Row style={{ gap: space.md, minHeight: size.tap - 16 }}>
-          <ItemIcon name={one ? (p.icon ?? POUCH_ICON) : POUCH_ICON} size={20} color={c.accentText} />
-          <Body numberOfLines={2} style={{ flex: 1 }}>{one ? tpo.today(p.name, n) : tpo.todayMany(waiting.length, waiting.reduce((a, x) => a + x.n, 0))}</Body>
-          <Icon name="chevron-forward" size={18} color={c.muted} />
-        </Row>
-      </Card>
-    </Pressable>
-  );
-}
+/** The pouches with something to put back, and how many lines each: Today's bubble (components/TodayBubbles.tsx). */
+export const pouchWaiting = (all: { pouches: Pouch[]; items: Item[] }) => all.pouches.map((p) => ({ p, n: linesOf(all.pouches, all.items, p.id).filter((r) => r.missing > 0).length })).filter((x) => x.n > 0);
 
 /** On an item's page: how many are in which pouch, and how many are at home. Nothing when it is in none. */
 export function ItemPouches({ item }: { item: Item }) {

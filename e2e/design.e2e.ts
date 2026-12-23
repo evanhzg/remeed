@@ -57,6 +57,7 @@ test('with the plan: the look is kept, titles and corners after a restart', asyn
 test('with the plan: Today in my order, with tiles', async ({ page }) => {
   await seed(page, { ...PLAN, plan: { active: true, until: inDays(3) } });
   await page.goto('settings/today');
+  await button(page, 'Cartes').tap();
   await button(page, 'Stock en tuile').tap();
   await button(page, 'Objectifs en tuile').tap();
   for (let i = 0; i < 6; i++) await button(page, 'Monter Stock').tap();
@@ -70,6 +71,55 @@ test('with the plan: Today in my order, with tiles', async ({ page }) => {
   expect(row!.y).toBeLessThan(glucose!.y);
   await page.getByTestId('tile-goals').tap();
   await expect(page).toHaveURL(/plan/);
+});
+
+test('with the plan: ready-made layouts, more on one screen, and lines that open in place', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install({ time: new Date('2027-01-12T20:00:00Z') }); // 21:00 in Paris
+  await seed(page, PLAN);
+  await page.addInitScript(() => {
+    if (localStorage.getItem('today-seeded')) return;
+    localStorage.setItem('today-seeded', '1');
+    const at = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+    const put = (k: string, state: object, version = 0) => localStorage.setItem(k, JSON.stringify({ state, version }));
+    put('remeed-diabetes', { entries: [120, 140, 110].map((value, i) => ({ id: `g${i}`, kind: 'glucose', at: at(i + 1), value })) });
+    put('remeed-care', { care: { conditions: ['diabetes'], measures: ['mood'], custom: [] }, tracks: [] });
+    put('remeed-reminders', { reminders: [{ id: 'w', kind: 'custom', title: 'Boire un verre', time: '00:01', everyDays: 1, enabled: true }], dismissed: [] }, 1);
+  });
+  await page.goto('settings/today');
+  // Mixed until chosen otherwise: the glucose keeps its graph. Full cards are a choice, and stay one.
+  await expect(button(page, 'Mixte')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'Glycémie en carte')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Cartes').tap();
+  await page.reload();
+  await expect(button(page, 'Cartes')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Mosaïque').tap();
+  await page.goto('./');
+  await expect(page.getByTestId('today-tiles').getByRole('link')).toHaveCount(7);
+  // Every tile above the bar, without scrolling.
+  const bar = (await page.getByRole('tablist').boundingBox())!.y;
+  const last = (await page.getByTestId('tile-stock').boundingBox())!;
+  expect(last.y + last.height).toBeLessThan(bar);
+
+  await page.goto('settings/today');
+  await button(page, 'Lignes').tap();
+  await page.reload();
+  await expect(button(page, 'Lignes')).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('./');
+  await expect(page.getByTestId('today-lines').getByTestId(/^line-/)).toHaveCount(6);
+  await page.getByTestId('line-reminders').tap();
+  await expect(page).not.toHaveURL(/plan/);
+  await page.getByTestId('today-line-open').getByRole('button', { name: 'Fait' }).tap();
+  await expect(page.getByTestId('line-reminders')).toContainText('Rien');
+  await expect(page.getByTestId('today-line-open')).toHaveCount(0);
+  await page.getByTestId('line-care').tap();
+  await expect(page.getByTestId('care-today')).toBeVisible();
+
+  // One block changed: one's own mix.
+  await page.goto('settings/today');
+  await button(page, 'Rappels en carte').tap();
+  await expect(page.getByTestId('today-presets')).toContainText('Votre propre mélange');
+  await expect(button(page, 'Lignes')).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('an ended plan: back to the usual look and order, and the choices are not lost', async ({ page }) => {

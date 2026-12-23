@@ -36,6 +36,7 @@ test.describe('the evening wrap-up', () => {
     await page.clock.install({ time: new Date('2026-12-15T19:30:00Z') }); // Tuesday, 20:30 in Paris
     await seed(page, { entries: [{ id: 'g1', kind: 'glucose', at: '2026-12-15T08:00:00Z', value: 110 }, { id: 'g2', kind: 'glucose', at: '2026-12-15T12:00:00Z', value: 220 }] });
     await page.goto('./');
+    await page.getByTestId('bubble-evening').tap();
     const wrap = page.getByTestId('evening-wrap');
     await expect(wrap).toContainText('Votre journée');
     await expect(wrap.getByTestId('wrap-doses')).toContainText('1 prise notée sur 2');
@@ -45,10 +46,13 @@ test.describe('the evening wrap-up', () => {
     await expect(wrap).toContainText('Journée clôturée 5 jours sur 7');
     await expect(wrap).toContainText("Prises à l'heure 1 jour sur 2");
     // No weekly card on a Tuesday.
-    await expect(page.getByTestId('week-card')).toHaveCount(0);
+    await expect(page.getByTestId('bubble-week')).toHaveCount(0);
 
+    // Closed: the panel goes back into its bubble, and Today says so.
     await button(page, 'Clôturer la journée').tap();
     await expect(page.getByTestId('evening-wrap')).toHaveCount(0);
+    await expect(page).not.toHaveURL(/evening/);
+    await expect(page.getByTestId('bubble-evening')).toHaveCount(0);
     await expect(page.getByTestId('day-closed')).toContainText('Journée clôturée. Bonne soirée.');
     await expect.poll(async () => (await stored(page)).days.closed).toContain('2026-12-15');
     // Today's doses are counted for the week.
@@ -57,7 +61,7 @@ test.describe('the evening wrap-up', () => {
     await page.reload();
     await expect(page.getByTestId('day-closed')).toBeVisible();
     await button(page, 'Rouvrir').tap();
-    await expect(page.getByTestId('evening-wrap')).toBeVisible();
+    await expect(page.getByTestId('bubble-evening')).toBeVisible();
   });
 
   test('waits for the evening, and for a day with something in it', async ({ page }) => {
@@ -65,10 +69,10 @@ test.describe('the evening wrap-up', () => {
     await seed(page);
     await page.goto('./');
     await expect(page.getByRole('heading', { name: "Aujourd'hui" })).toBeVisible();
-    await expect(page.getByTestId('evening-wrap')).toHaveCount(0);
+    await expect(page.getByTestId('bubble-evening')).toHaveCount(0);
     await page.clock.setSystemTime(new Date('2026-12-15T18:01:00Z'));
     await page.clock.runFor(61_000);
-    await expect(page.getByTestId('evening-wrap')).toBeVisible();
+    await expect(page.getByTestId('bubble-evening')).toBeVisible();
   });
 
   test('says nothing on an empty day', async ({ page }) => {
@@ -76,7 +80,7 @@ test.describe('the evening wrap-up', () => {
     await seed(page, { reminders: [], days: null });
     await page.goto('./');
     await expect(page.getByRole('heading', { name: "Aujourd'hui" })).toBeVisible();
-    await expect(page.getByTestId('evening-wrap')).toHaveCount(0);
+    await expect(page.getByTestId('bubble-evening')).toHaveCount(0);
   });
 });
 
@@ -86,7 +90,7 @@ test.describe('the week', () => {
     // No dose today: today's count is 0 of 0, the week's is 13 December's 2 of 2.
     await seed(page, { reminders: [reminders[2]] });
     await page.goto('./');
-    await page.getByTestId('week-card').getByRole('button', { name: 'Voir la semaine' }).tap();
+    await page.getByRole('link', { name: 'Voir la semaine' }).tap();
     await expect(page).toHaveURL(/\/week$/);
     await expect(page.getByTestId('week-doses')).toContainText("100 % des prises notées ces 7 jours, 50 % les 7 jours d'avant.");
     await expect(page.getByTestId('week-closed')).toContainText('5 / 7');
@@ -98,7 +102,7 @@ test.describe('the week', () => {
 
     await page.goto('./');
     await expect(page.getByRole('heading', { name: "Aujourd'hui" })).toBeVisible();
-    await expect(page.getByTestId('week-card')).toHaveCount(0);
+    await expect(page.getByTestId('bubble-week')).toHaveCount(0);
   });
 
   test('opens from Suivi any day', async ({ page }) => {

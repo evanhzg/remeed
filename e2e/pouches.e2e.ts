@@ -62,7 +62,8 @@ test('make a pouch from the stock, use one, undo, use one again and put it back'
   await button(page, 'Utilisé : Cathéters').tap();
   await expect.poll(() => qty(page, 'set')).toBe(8);
   await page.goto('');
-  await expect(page.getByTestId('pouch-today')).toContainText('Trousse du sac · 1 à remettre');
+  await expect(page.getByTestId('bubble-pouches')).toContainText('1 à remettre');
+  await expect(page.getByRole('link', { name: 'Trousse du sac · 1 à remettre' })).toBeVisible();
   await page.goto('stock?tab=pouches');
   await expect(button(page, 'Trousses · 1')).toBeVisible();
   const card = page.getByTestId('pouch-card');

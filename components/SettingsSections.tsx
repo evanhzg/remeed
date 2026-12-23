@@ -20,7 +20,7 @@ import { TodaySettings } from '@/components/TodaySettings';
 import { ThemePicker } from '@/components/ThemePicker';
 import { Body, Button, Card, Eyebrow, Muted, pressedState, Row, usePalette } from '@/components/ui';
 import { WidgetCard } from '@/components/WidgetCard';
-import { WrappedLink } from '@/components/WrappedCard';
+import { WrappedLink } from '@/components/WrappedLink';
 import { space } from '@/constants/theme';
 import { useWriting } from '@/lib/writingPrefs';
 import { eraseData, exportData, isIos, pickFile, restoreData } from '@/lib/backup';
