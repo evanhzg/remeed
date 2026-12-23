@@ -9,7 +9,7 @@ const ORIGIN = 'https://app.example.test';
 const API = 'https://api.example.test';
 const ENDPOINT = 'https://push.example.test/device';
 
-type Reply = { ok: boolean; body?: unknown } | 'offline';
+type Reply = { ok: boolean; body?: unknown } | 'offline' | Promise<{ ok: boolean; body?: unknown }>;
 
 function worker(opts: { api?: string; reply?: Reply; subscribed?: boolean; open?: boolean } = {}) {
   const handlers: Record<string, (e: unknown) => void> = {};
@@ -36,10 +36,11 @@ function worker(opts: { api?: string; reply?: Reply; subscribed?: boolean; open?
   const fetchFake = async (url: string, init: { method: string; body: string }) => {
     fetched.push({ url, init });
     if (reply === 'offline') throw new TypeError('offline');
-    return { ok: reply.ok, json: async () => reply.body };
+    const r = await reply;
+    return { ok: r.ok, json: async () => r.body };
   };
   const code = SOURCE.replace("const API = '';", `const API = '${opts.api ?? API}';`);
-  runInNewContext(code, { self, fetch: fetchFake, caches: {}, URL, Request, Response, console });
+  runInNewContext(code, { self, fetch: fetchFake, caches: {}, setTimeout: (fn: () => void) => setTimeout(fn, 5), URL, Request, Response, console });
 
   const push = async (msg: unknown) => {
     let wait: Promise<unknown> = Promise.resolve();
@@ -155,5 +156,96 @@ describe('"Fait" and "Plus tard"', () => {
     const x = worker();
     await x.click({ url: 'https://elsewhere.example/x' });
     expect(x.opened).toEqual([`${ORIGIN}/`]);
+  });
+});
+
+describe('"Tout va bien ?"', () => {
+  const ask = {
+    title: 'Ana vous demande : tout va bien ?',
+    url: '/allwell',
+    tag: 'check:q:ask',
+    actions: [
+      { action: 'check-ok', title: 'Oui, tout va bien' },
+      { action: 'check-help', title: 'J’ai besoin d’aide' },
+    ],
+    check: { token: 'c.sig' },
+  };
+  const data = { url: '/allwell', act: null, check: { token: 'c.sig' } };
+  const said = (w: ReturnType<typeof worker>) => w.fetched.map((f) => JSON.parse(f.init.body));
+
+  it('shows its two answers, and says it arrived once shown', async () => {
+    const w = worker();
+    const n = await w.push(ask);
+    expect(n.options.actions).toEqual(ask.actions);
+    expect(n.options.data).toEqual(data);
+    expect(said(w)).toEqual([{ token: 'c.sig', action: 'arrived', endpoint: ENDPOINT }]);
+  });
+
+  it('shows no answer without a token, and says nothing for other notifications', async () => {
+    const w = worker();
+    expect((await w.push({ ...ask, check: undefined })).options.actions).toBeUndefined();
+    await w.push(ring);
+    expect(w.fetched).toEqual([]);
+  });
+
+  it('is shown even when saying so fails', async () => {
+    const w = worker({ reply: 'offline' });
+    expect((await w.push(ask)).title).toBe(ask.title);
+  });
+
+  it('"Oui" is sent and opens nothing; the open app reads again', async () => {
+    const w = worker();
+    await w.click(data, 'check-ok');
+    expect(said(w)).toEqual([{ token: 'c.sig', action: 'check-ok', endpoint: ENDPOINT }]);
+    expect(w.opened).toEqual([]);
+    expect(w.messages).toEqual([{ type: 'remeed-checkin' }]);
+  });
+
+  it('"J’ai besoin d’aide" is sent, and opens the numbers to call, whatever happens to it', async () => {
+    for (const reply of [{ ok: true, body: { status: 'ok' } }, 'offline', { ok: false }] as Reply[]) {
+      const w = worker({ reply });
+      await w.click(data, 'check-help');
+      expect(said(w)).toMatchObject([{ action: 'check-help' }]);
+      expect(w.opened).toEqual([`${ORIGIN}/allwell?sending=1`]);
+    }
+  });
+
+  it('on a network that hangs, the numbers are open before any answer; a late one only tells the app', async () => {
+    let arrive: (r: { ok: boolean; body: unknown }) => void = () => undefined;
+    const w = worker({ reply: new Promise((r) => (arrive = r)) });
+    const click = w.click(data, 'check-help');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(w.opened).toEqual([`${ORIGIN}/allwell?sending=1`]);
+    expect(w.messages).toEqual([]);
+    arrive({ ok: true, body: { status: 'ok' } });
+    await click;
+    expect(w.opened).toHaveLength(1);
+    expect(w.messages).toEqual([{ type: 'remeed-checkin' }]);
+  });
+
+  it('"Oui" on a network that hangs: the app asks; a late one only tells it', async () => {
+    let arrive: (r: { ok: boolean; body: unknown }) => void = () => undefined;
+    const w = worker({ reply: new Promise((r) => (arrive = r)) });
+    const click = w.click(data, 'check-ok');
+    await new Promise((r) => setTimeout(r, 30));
+    expect(w.opened).toEqual([`${ORIGIN}/allwell?failed=1`]);
+    arrive({ ok: true, body: { status: 'already' } });
+    await click;
+    expect(w.opened).toHaveLength(1);
+    expect(w.messages).toEqual([{ type: 'remeed-checkin' }]);
+  });
+
+  it('an answer that did not leave, or a question that is gone: asked in the app', async () => {
+    for (const reply of ['offline', { ok: false, body: { error: 'consent' } }, { ok: true, body: { status: 'gone' } }] as Reply[]) {
+      const w = worker({ reply });
+      await w.click(data, 'check-ok');
+      expect(w.opened).toEqual([`${ORIGIN}/allwell?failed=1`]);
+    }
+  });
+
+  it('a call for help stays on screen; the rest does not', async () => {
+    const w = worker();
+    expect((await w.push({ title: 'x', tag: 't', loud: true })).options.requireInteraction).toBe(true);
+    expect((await w.push(ring)).options.requireInteraction).toBeUndefined();
   });
 });

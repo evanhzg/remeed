@@ -23,6 +23,7 @@ import { isSubscribed } from '@/lib/push';
 import { DIABETES_ROWS, hrefOf, MENU, type RowKey } from '@/lib/settingsMenu';
 import { tco } from '@/lib/consentText';
 import { useOnline, useSync } from '@/lib/sync';
+import { accountName } from '@/lib/tutorText';
 import { useTodayLayout } from '@/lib/todayStore';
 import { usePump } from '@/lib/usePump';
 
@@ -73,7 +74,8 @@ export function SettingsMenu({ current }: { current?: RowKey }) {
   const desk = useIsDesktop();
   const values = useValues();
   const color = useMyColor((s) => s.color);
-  const { status, email } = useSync();
+  const { status, email: address } = useSync();
+  const email = address && accountName(address);
   const signedIn = status !== 'off' && !!email;
   // Beside its page, a row swaps the page; alone, it opens it.
   const open = (k: RowKey) => (desk && hrefOf(k).startsWith('/settings/') ? router.replace(hrefOf(k) as Href) : router.push(hrefOf(k) as Href));

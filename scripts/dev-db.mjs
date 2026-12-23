@@ -86,10 +86,12 @@ function migrate() {
     console.log('migrated', f);
   }
   sql(mark);
-  // The small server drops runs when its functions all start on the same second (reminders then ring a
-  // minute late): the sensors go after the reminders. remeed.fr has no such trouble.
-  sql(`select cron.alter_job(jobid, command := 'select pg_sleep(' || case jobname when 'remeed-sensor' then 25 else 40 end || ');' || command)
-    from cron.job where jobname in ('remeed-sensor', 'remeed-carelink') and command not like 'select pg_sleep%';`);
+  // The small server kills its functions when several start together (512 MB in all), and reminders then ring
+  // late or not at all: the sensors go after the reminders, and only when someone has one connected.
+  sql(`select cron.alter_job(j.jobid, command := format('select pg_sleep(%s) where exists (select 1 from public.%I);', w.wait, w.links)
+      || regexp_replace(regexp_replace(j.command, '^select pg_sleep[^;]*;', ''), '\\s*(where exists \\(select 1 from public\\.\\w+\\))?\\s*;?\\s*$', '')
+      || format(' where exists (select 1 from public.%I);', w.links))
+    from cron.job j join (values ('remeed-sensor', 25, 'sensor_links'), ('remeed-carelink', 40, 'carelink_links')) w(name, wait, links) on w.name = j.jobname;`);
 }
 
 function functions() {

@@ -78,17 +78,59 @@ self.addEventListener('push', (event) => {
   // A ring may come with "Fait" and "Plus tard" (Android, desktop Chrome; iOS shows none) and the token they use.
   const act = msg.act && typeof msg.act.token === 'string' ? { token: msg.act.token, done: String(msg.act.done || ''), due: String(msg.act.due || '') } : null;
   const actions = act && Array.isArray(msg.actions) ? msg.actions.filter((a) => a && (a.action === 'done' || a.action === 'later') && typeof a.title === 'string').slice(0, 2) : [];
+  // "Tout va bien ?": its two answers, and the token they use.
+  const check = msg.check && typeof msg.check.token === 'string' ? { token: msg.check.token } : null;
+  if (check && Array.isArray(msg.actions)) actions.push(...msg.actions.filter((a) => a && (a.action === 'check-ok' || a.action === 'check-help') && typeof a.title === 'string').slice(0, 2));
   event.waitUntil(
     self.registration.showNotification(msg.title || 'remeed', {
       body: msg.body || '',
       tag: msg.tag,
       icon: BASE + 'pwa-192.png',
       badge: BASE + 'badge.png',
-      data: { url: msg.url || BASE, act },
+      data: { url: msg.url || BASE, act, ...(check ? { check } : {}) },
+      // A call for help stays on screen until it is seen.
+      ...(msg.loud === true ? { requireInteraction: true, renotify: !!msg.tag, vibrate: [400, 200, 400, 200, 400] } : {}),
       ...(actions.length ? { actions: actions.map((a) => ({ action: a.action, title: a.title })) } : {}),
-    }),
+    }).then(() => (check ? tellServer('arrived', check.token) : null)),
   );
 });
+
+/** Hands a token to the reminder-action function, with this device's push address, which it is tied to. null: no answer, or refused. */
+async function tellServer(action, token) {
+  try {
+    const sub = await self.registration.pushManager.getSubscription();
+    if (!API || !sub) return null;
+    const r = await fetch(API + '/functions/v1/reminder-action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, action, endpoint: sub.endpoint }),
+    });
+    return r.ok ? await r.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** How long "Oui, tout va bien" may take before the app opens to ask. */
+const ANSWER_MS = 4000;
+
+/**
+ * "J'ai besoin d'aide": the app opens at once on the numbers to call, whatever the network does; the
+ * page finds out by itself whether the call for help left. "Oui, tout va bien": sent, nothing to
+ * open, unless it didn't leave or that isn't known in time. The sending goes on either way: arriving
+ * late, or twice, changes nothing.
+ */
+async function answerCheck(action, check, url) {
+  const sending = tellServer(action, check.token).then(async (res) => {
+    const done = !!res && (res.status === 'ok' || res.status === 'already');
+    if (done) for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage({ type: 'remeed-checkin' });
+    return done;
+  });
+  if (action === 'check-help') return Promise.all([show(url + '?sending=1'), sending]);
+  const done = await Promise.race([sending, new Promise((r) => setTimeout(() => r(false), ANSWER_MS))]);
+  if (!done) await show(url + '?failed=1');
+  return sending;
+}
 
 /** One of our own pages, never another site's. */
 function ownPage(path) {
@@ -138,6 +180,7 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = event.notification.data || {};
   const act = data.act;
+  if (data.check && (event.action === 'check-ok' || event.action === 'check-help')) return event.waitUntil(answerCheck(event.action, data.check, data.url));
   if (act && event.action === 'later') return event.waitUntil(answer('later', act));
   // Logging a dose is done in the app: "Fait" opens the log, as the app's own button does.
   if (act && event.action === 'done') return event.waitUntil(act.done === 'server' ? answer('done', act) : show(act.done));

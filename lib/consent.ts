@@ -49,5 +49,5 @@ export function afterWithdrawal<M extends { known: Record<string, string>; curso
 }
 
 /** Screens the question never interrupts: an invitation, someone else's space, a reminder that rings, the tour (which asks by itself), reading the terms. */
-const LEFT_ALONE = ['welcome', 'join', 'auth', 'legal', 'consent', 'circle', 'thread', 'due', 'emergency', 'log', 'check', 'add', 'reminder'];
+const LEFT_ALONE = ['welcome', 'join', 'connect', 'meedling', 'tutors', 'auth', 'legal', 'consent', 'circle', 'thread', 'allwell', 'due', 'emergency', 'log', 'check', 'add', 'reminder'];
 export const mayInterrupt = (path: string) => !LEFT_ALONE.includes(path.split('/')[1] ?? '');

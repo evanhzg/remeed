@@ -119,8 +119,8 @@ test('a fresh account joins, sets notifications, and gets to the space with a hi
   await page.goto('./');
   await expect(page.getByTestId('circle-today')).toBeVisible();
   await expect(page.getByTestId('care-ask')).toHaveCount(0);
-  await button(page, 'Cercles').tap();
-  await expect(page.getByTestId('circle-owner')).toContainText('Ana');
+  await button(page, 'Mon cercle').tap();
+  await expect(page.getByTestId('circle-person')).toContainText('Je vois chez Ana');
 });
 
 test('a viewer reads what they can do, and the hint offers nothing to change', async ({ page }) => {
@@ -147,7 +147,10 @@ test('a first start: someone invited signs in from the tour and is not asked abo
 test('the owner sees who joined, and the way to have them told', async ({ page }) => {
   await device(page, OWNER, true);
   await server(page, { owner: true });
-  await page.goto('settings/circle');
+  await page.goto('circle');
+  const person = page.getByTestId('circle-person');
+  await expect(person.getByTestId('person-new')).toBeVisible();
+  await person.getByRole('button', { name: /^Réglages pour / }).tap();
   const joined = page.getByTestId('circle-joined');
   await expect(joined).toContainText('a rejoint votre cercle.');
   await joined.getByRole('button', { name: /^Prévenir .* si un rappel reste sans réponse$/ }).tap();

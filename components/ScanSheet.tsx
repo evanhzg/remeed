@@ -1,11 +1,11 @@
-import { CameraView, useCameraPermissions } from 'expo-camera';
 import { type Href, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
+import { CodeCamera } from '@/components/CodeCamera';
 import { Chip } from '@/components/diabetes';
 import { Sheet } from '@/components/GoalsBits';
-import { Body, Button, Card, Field, Muted, Row, usePalette } from '@/components/ui';
-import { radius, space } from '@/constants/theme';
+import { Body, Button, Card, Field, Muted, Row } from '@/components/ui';
+import { space } from '@/constants/theme';
 import { expiryAfter, expiryOf, fetchProduct, isFrenchMedicine, itemByCode, normalizeCode, type Product, withCode } from '@/lib/barcodes';
 import { longDay } from '@/lib/careFormat';
 import { useCodes } from '@/lib/codesStore';
@@ -22,21 +22,6 @@ import { makeItem, TEMPLATES, useStore } from '@/lib/store';
 import { useToast } from '@/lib/toast';
 
 const TYPES = ['ean13', 'ean8', 'upc_a', 'upc_e', 'datamatrix', 'code128'] as const;
-
-/**
- * Without a built-in detector (iPhone), the reader is a WebAssembly file served
- * by remeed itself, never fetched from elsewhere. Set once, before the first scan.
- */
-let decoder: Promise<void> | undefined;
-function prepareDecoder(): Promise<void> {
-  if (Platform.OS !== 'web' || 'BarcodeDetector' in globalThis) return Promise.resolve();
-  decoder ??= import('barcode-detector')
-    .then((m) => {
-      m.prepareZXingModule({ overrides: { locateFile: (file: string, prefix: string) => (file.endsWith('.wasm') ? '/zxing_reader.wasm' : prefix + file) } });
-    })
-    .catch(() => undefined);
-  return decoder;
-}
 
 /** Where the scan was started: the stock, one list, or the stock of someone who lets me add to it. */
 export type ScanFor = { kind: 'stock' } | { kind: 'list'; listId: string } | { kind: 'shared'; owner: string; name: string; stock: SharedStock };
@@ -60,17 +45,8 @@ export function ScanSheet({ open, onClose, target }: { open: boolean; onClose: (
 }
 
 function Scanner({ onCode }: { onCode: (scan: Scan) => void }) {
-  const c = usePalette();
-  const [perm, ask] = useCameraPermissions();
-  const [ready, setReady] = useState(false);
-  const [camera, setCamera] = useState<boolean | null>(null);
   const [typed, setTyped] = useState('');
   const done = useRef(false);
-  useEffect(() => {
-    void prepareDecoder().then(() => setReady(true));
-    if (Platform.OS === 'web') setCamera(!!navigator.mediaDevices?.getUserMedia);
-    else setCamera(true);
-  }, []);
   const found = (data: string) => {
     if (done.current) return;
     const code = normalizeCode(data);
@@ -78,22 +54,9 @@ function Scanner({ onCode }: { onCode: (scan: Scan) => void }) {
     done.current = true;
     onCode({ code, expiresAt: expiryOf(data) });
   };
-  const granted = !!perm?.granted;
   return (
     <View style={{ gap: space.md }}>
-      {camera === false ? (
-        <Muted>{tscan.noCamera}</Muted>
-      ) : granted && ready ? (
-        <View testID="scan-camera" style={{ height: 260, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: '#000' }}>
-          <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: [...TYPES] }} onBarcodeScanned={(r) => found(r.data)} />
-          <View pointerEvents="none" style={{ position: 'absolute', left: '12%', right: '12%', top: '42%', height: 2, backgroundColor: c.accent, opacity: 0.8 }} />
-        </View>
-      ) : perm && !perm.granted && !perm.canAskAgain ? (
-        <Muted>{tscan.denied}</Muted>
-      ) : (
-        <Button icon="camera-outline" label={tscan.allow} onPress={() => void ask()} style={{ alignSelf: 'flex-start' }} />
-      )}
-      {granted && ready && <Muted style={{ fontSize: 13 }}>{tscan.aim}</Muted>}
+      <CodeCamera types={TYPES} onData={found} aim={tscan.aim} />
       <Row style={{ alignItems: 'flex-end', gap: space.sm }}>
         <Field label={tscan.typeCode} value={typed} onChangeText={(v) => setTyped(v.replace(/[^\d]/g, '').slice(0, 14))} inputMode="numeric" keyboardType="number-pad" onSubmitEditing={() => typed.length >= 8 && found(typed)} />
         <Button icon="arrow-forward" accessibilityLabel={tscan.useCode} disabled={typed.length < 8} onPress={() => found(typed)} />

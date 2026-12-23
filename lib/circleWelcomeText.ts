@@ -1,5 +1,5 @@
 // The first minute after an invitation: what one can do, notifications, a hint in the
-// owner's space, the way to Cercles, and what the owner sees once someone joined.
+// owner's space, the way to the circle, and what the owner sees once someone joined.
 import type { Role, Scope } from './circle';
 import { isFr } from './i18n';
 
@@ -15,7 +15,7 @@ const en = {
     return edit ? 'You see the shared goals, tick their steps, and discuss them.' : 'You see the shared goals and can discuss them.';
   },
   notifications: 'Your notifications',
-  choose: 'Choose what you want to hear about. Nothing is on unless you pick it; you can change this later in Circles.',
+  choose: 'Choose what you want to hear about. Nothing is on unless you pick it; you can change this later in My circle.',
   alerts: (name: string) => `${name} may also choose to have you told when a reminder stays undone. That needs notifications on for your device.`,
   pushWhy: 'Turn them on to receive what you chose here.',
   install: 'On iPhone, notifications need the installed app: tap Share, then "Add to Home Screen". Open remeed from its icon, sign in with the same email, and turn notifications on.',
@@ -35,9 +35,9 @@ const en = {
   noLists: (name: string) => `${name} has no list yet.`,
 
   homeTitle: 'Your circle',
-  homeBody: 'What is shared with you is in Circles, also found in Settings → Sharing.',
+  homeBody: 'What is shared with you is in My circle, also reached from Settings → Sharing.',
   homeOpen: (name: string) => `See ${name}'s space`,
-  circles: 'Circles',
+  circles: 'My circle',
   invited: 'I was invited: sign in',
 
   joined: (name: string) => `${name} joined your circle.`,
@@ -57,7 +57,7 @@ const fr: typeof en = {
     return edit ? 'Vous voyez les objectifs partagés, vous pouvez cocher leurs étapes et en discuter.' : 'Vous voyez les objectifs partagés et vous pouvez en discuter.';
   },
   notifications: 'Vos notifications',
-  choose: 'Choisissez ce dont vous voulez des nouvelles. Rien n’est activé sans votre choix, et vous pourrez le changer dans Cercles.',
+  choose: 'Choisissez ce dont vous voulez des nouvelles. Rien n’est activé sans votre choix, et vous pourrez le changer dans Mon cercle.',
   alerts: (name) => `${name} peut aussi choisir de vous prévenir si un rappel reste sans réponse. Il faut pour cela que les notifications soient activées sur votre appareil.`,
   pushWhy: 'Activez-les pour recevoir ce que vous avez choisi ici.',
   install: "Sur iPhone, les notifications demandent l'app installée : touchez Partager, puis « Sur l'écran d'accueil ». Ouvrez remeed depuis son icône, connectez-vous avec le même e-mail et activez les notifications.",
@@ -77,9 +77,9 @@ const fr: typeof en = {
   noLists: (name) => `${name} n'a pas encore de liste.`,
 
   homeTitle: 'Votre cercle',
-  homeBody: 'Ce qu’on partage avec vous est dans Cercles, aussi accessible par Réglages → Partage.',
+  homeBody: 'Ce qu’on partage avec vous est dans Mon cercle, aussi accessible par Réglages → Partage.',
   homeOpen: (name) => `Voir l'espace de ${name}`,
-  circles: 'Cercles',
+  circles: 'Mon cercle',
   invited: 'J’ai été invité·e : me connecter',
 
   joined: (name) => `${name} a rejoint votre cercle.`,

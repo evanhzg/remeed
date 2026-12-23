@@ -54,7 +54,7 @@ describe('the copy kept here before anything is erased', () => {
 
 describe('where the question shows', () => {
   it('never over an invitation, a ring or the space of someone else', () => {
-    for (const p of ['/join', '/welcome', '/auth', '/due', '/circle/x', '/thread/reminder:1', '/legal', '/consent', '/emergency']) expect(mayInterrupt(p)).toBe(false);
+    for (const p of ['/join', '/connect', '/welcome', '/auth', '/due', '/circle/x', '/thread/reminder:1', '/legal', '/consent', '/emergency']) expect(mayInterrupt(p)).toBe(false);
     for (const p of ['/', '/stock', '/settings/account', '/plan']) expect(mayInterrupt(p)).toBe(true);
   });
 });
@@ -70,6 +70,14 @@ describe('nothing goes around it', () => {
     });
     expect([...new Set(found)].sort()).toEqual([
       'carelink.ts carelink()', // requireConsent, except to disconnect
+      'checkinApi.ts checkin_answer()', // how I am: requireConsent, and the database checks
+      'checkinApi.ts checkin_arrived()', // the question is on my screen: not health
+      'checkinApi.ts checkin_ask()', // a question says nothing about anyone's health; the answer rests on their consent
+      'checkinApi.ts checkin_helpers.insert', // requireConsent
+      'checkinApi.ts checkin_mutes.insert', // a choice of notifications: not health data
+      'checkinApi.ts checkin_tell()', // requireConsent
+      'checkinApi.ts checkin_unreached()', // reads
+      'checkinApi.ts circle_silent()', // reads
       'circleApi.ts circle()', // creating an invitation: requireConsent; joining: the owner's consent
       'circleApi.ts mark_seen()', // when I last opened someone's space: about the visit, not health; said on the page
       'circleApi.ts message_flag()', // two flags on a stored message
@@ -82,6 +90,20 @@ describe('nothing goes around it', () => {
       'circleApi.ts send_photo()', // in one's own space: requireConsent
       'circleApi.ts shares.update', // narrower or wider, on a share that exists
       'circleApi.ts thread_follows.insert', // in one's own space: requireConsent
+      'circleRelationsApi.ts circle_relations.upsert', // my own words for someone already linked to me (a relation, a name): no health data, no consent needed, gone with the link
+      'circleRelationsApi.ts invites.update', // the same words on an invitation, which itself needed consent
+      'connectApi.ts connect_accept()', // the receiver's yes: about joining, not their health
+      'connectApi.ts connect_ask()', // sharing one's space: requireConsent, and the database checks
+      'connectApi.ts connect_block()', // who may not reach me this way
+      'connectApi.ts connect_blocked()', // reads
+      'connectApi.ts connect_confirm()', // creates the share: requireConsent, and the database checks
+      'connectApi.ts connect_end()',
+      'connectApi.ts connect_find()', // a position, rounded, used for the search and not kept
+      'connectApi.ts connect_set_tag()', // the account: like the name
+      'connectApi.ts connect_start()', // available for 5 minutes, with a rounded position if asked for at the tap
+      'connectApi.ts connect_state()', // reads
+      'connectApi.ts connect_stop()',
+      'connectApi.ts connect_unblock()',
       'consentStore.ts consent_give()',
       'consentStore.ts consent_state()',
       'consentStore.ts consent_withdraw()',
@@ -99,6 +121,27 @@ describe('nothing goes around it', () => {
       'sync.ts account()', // deletes the account
       'sync.ts records.upsert', // after the server said yes in the same run
       'sync.ts stock_push()', // the same
+      // Meed Tutors (docs/TUTORS.md): who is responsible for a minor, and codes. A child under 15 is stored online with
+      // their tutor's recorded yes, checked by the database in the same call.
+      'tutorApi.ts account()', // deletes a Meedling's account, twice confirmed
+      'tutorApi.ts adult_answer()',
+      'tutorApi.ts child_link_start()',
+      'tutorApi.ts meedling_code()',
+      'tutorApi.ts minor_age()', // reads
+      'tutorApi.ts minor_consent()', // the answer itself
+      'tutorApi.ts minor_delete_ask()',
+      'tutorApi.ts minor_delete_cancel()',
+      'tutorApi.ts minor_delete_confirm()',
+      'tutorApi.ts minor_own_yes()', // the answer itself
+      'tutorApi.ts tutor_code_accept()',
+      'tutorApi.ts tutor_code_cancel()',
+      'tutorApi.ts tutor_code_confirm()',
+      'tutorApi.ts tutor_code_state()', // reads
+      'tutorApi.ts tutor_invite()',
+      'tutorApi.ts tutor_leave()',
+      'tutorApi.ts tutors()', // makes a Meedling's account, or opens it with a code
+      'tutorApi.ts tutors_open()', // reads
+      'tutorApi.ts tutors_state()', // reads
       'widget.ts widget_tokens.insert', // requireConsent
     ]);
   });

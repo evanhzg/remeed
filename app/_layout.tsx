@@ -15,6 +15,7 @@ import { useColorScheme } from '@/components/useColorScheme';
 import { usePalette } from '@/components/ui';
 import { dismissBoot } from '@/lib/boot';
 import { startDayTally } from '@/lib/daysStore';
+import { startOutbox } from '@/lib/outboxStore';
 import { keepPushZone } from '@/lib/push';
 import { startSync } from '@/lib/sync';
 
@@ -25,6 +26,7 @@ SplashScreen.preventAutoHideAsync();
 // Background sync with the account, when signed in (Réglages), and today's dose count for the weekly review.
 if (typeof window !== 'undefined') {
   startSync();
+  startOutbox();
   startDayTally();
   // Back from a trip, or just landed: reminders follow the phone's time zone.
   const zone = () => void keepPushZone().catch(() => undefined);

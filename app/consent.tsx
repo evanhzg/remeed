@@ -1,7 +1,7 @@
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { StopStoring, useKeepHere } from '@/components/Consent';
+import { StopStoring, TutorAnswers, useKeepHere, useTutorAnswers } from '@/components/Consent';
 import { SignInFirst } from '@/components/SignInFirst';
 import { Body, Button, Card, goBack, Icon, Muted, PageHeader, Screen, usePalette } from '@/components/ui';
 import { font, size, space } from '@/constants/theme';
@@ -18,6 +18,7 @@ export default function Consent() {
   const answer = useAnswer();
   const at = useConsent((s) => s.state?.at);
   const stored = useConsent((s) => s.state?.stored);
+  const child = useTutorAnswers();
   const { terms } = tco;
   return (
     <Screen>
@@ -36,7 +37,7 @@ export default function Consent() {
         ))}
         <Button compact variant="ghost" icon="document-text-outline" label={tco.more} onPress={() => router.push('/legal?part=donnees' as Href)} style={{ alignSelf: 'flex-start' }} />
       </Card>
-      {online === 'off' ? null : answer === 'yes' ? <StopStoring onDone={leave} /> : answer ? <Choice /> : null}
+      {online === 'off' ? null : child ? <TutorAnswers /> : answer === 'yes' ? <StopStoring onDone={leave} /> : answer ? <Choice /> : null}
     </Screen>
   );
 }
