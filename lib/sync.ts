@@ -21,6 +21,8 @@ import { cleanEmergency } from './emergency';
 import { useEmergency } from './emergencyStore';
 import { cleanCosts } from './costs';
 import { useCosts } from './costsStore';
+import { cleanPouches } from './pouches';
+import { usePouches } from './pouchesStore';
 import { cleanModes } from './modes';
 import { useModes } from './modesStore';
 import { cleanLearn } from './reminderLearn';
@@ -63,7 +65,7 @@ const PAGE = 500;
 /** Re-read this much before the cursor, for rows committed slightly out of order. */
 const OVERLAP_MS = 2 * 60_000;
 /** Bumped when the app learns new stores: one full re-pull. */
-const META_V = 19;
+const META_V = 20;
 
 /** `w`: the last "no" to online storage this state takes into account (lib/consent.ts afterWithdrawal). */
 type Meta = { userId: string; cursor: string | null; known: Known; /** Stock items as last seen on the server, to merge changes made on both sides. */ base?: Base; lastSync?: string; v?: number; w?: string | null };
@@ -131,6 +133,9 @@ function readLocal(): LocalMap {
   if (modes) out[keyOf('settings', 'modes')] = modes;
   const { costs } = useCosts.getState();
   if (costs) out[keyOf('settings', 'costs')] = { costs };
+  // Only once one was made, so an empty device never replaces the account's.
+  const { pouches } = usePouches.getState();
+  if (pouches) out[keyOf('settings', 'pouches')] = { list: pouches };
   const td = useTodayStore.getState().layout;
   if (td) out[keyOf('settings', 'today')] = td;
   const { look, extra } = useDesignStore.getState();
@@ -222,6 +227,8 @@ function applyChanges(changes: Change[]) {
     if (modes) useModes.setState({ modes });
     const costs = cleanCosts((setting('costs') as { costs?: unknown } | undefined)?.costs);
     if (costs) useCosts.setState({ costs });
+    const pouches = cleanPouches((setting('pouches') as { list?: unknown } | undefined)?.list);
+    if (pouches) usePouches.setState({ pouches });
     const layout = cleanLayout(setting('today'));
     if (layout) useTodayStore.setState({ layout });
     const look = cleanLook(setting('look'));
@@ -248,7 +255,7 @@ function applyChanges(changes: Change[]) {
 async function loadMeta(userId: string): Promise<Meta> {
   try {
     const m = JSON.parse((await AsyncStorage.getItem(META_KEY)) ?? 'null') as Meta | null;
-    // v2 (lists), v3 (goals), v4 (packs), v5 (care), v6 (widget, today), v7 (look), v8 (alerts), v9 (prefs), v10 (days, day-push), v11 (meeds), v12 (learn), v13 (prescriptions), v14 (visits), v15 (emergency), v16 (modes), v17 (costs), v18 (the items' `base`), v19 (look-extra): read everything once more, so a device
+    // v2 (lists), v3 (goals), v4 (packs), v5 (care), v6 (widget, today), v7 (look), v8 (alerts), v9 (prefs), v10 (days, day-push), v11 (meeds), v12 (learn), v13 (prescriptions), v14 (visits), v15 (emergency), v16 (modes), v17 (costs), v18 (the items' `base`), v19 (look-extra), v20 (pouches): read everything once more, so a device
     // updated from an older version gets the records it pulled but could not keep.
     if (m && m.userId === userId) {
       if (m.v === META_V) return m;
@@ -271,6 +278,7 @@ async function loadMeta(userId: string): Promise<Meta> {
       if ((m.v ?? 0) < 16) delete known[keyOf('settings', 'modes')];
       if ((m.v ?? 0) < 17) delete known[keyOf('settings', 'costs')];
       if ((m.v ?? 0) < 19) delete known[keyOf('settings', 'look-extra')];
+      if ((m.v ?? 0) < 20) delete known[keyOf('settings', 'pouches')];
       delete known[keyOf('settings', 'prefs')];
       return { ...m, known, cursor: null, v: META_V };
     }
@@ -281,7 +289,7 @@ async function loadMeta(userId: string): Promise<Meta> {
 }
 
 /** Everything of the person that this device saves. */
-const SAVED = [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useLearnStore, useRx, useVisits, useEmergency, useModes, useCosts, useDays, useNavPrefs, useWriting, useMeeds];
+const SAVED = [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useLearnStore, useRx, useVisits, useEmergency, useModes, useCosts, usePouches, useDays, useNavPrefs, useWriting, useMeeds];
 const hydrated = () => SAVED.every((s) => s.persist.hasHydrated());
 
 /** Set once this device's data is being removed: the stores still hold it in memory, and must not send it anywhere before the reload. */
@@ -508,7 +516,7 @@ export function syncSoon(delay = 4000) {
 
 /** Starts syncing on changes, focus and a timer. Returns a stop function. */
 export function startSync(): () => void {
-  const offs = [useStore, useDiabetes, useReminders, useMeals, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useLearnStore, useRx, useVisits, useEmergency, useModes, useCosts, useDays, useMeeds].map((s) => s.subscribe(() => syncSoon()));
+  const offs = [useStore, useDiabetes, useReminders, useMeals, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useLearnStore, useRx, useVisits, useEmergency, useModes, useCosts, usePouches, useDays, useMeeds].map((s) => s.subscribe(() => syncSoon()));
   offs.push(useDesignStore.subscribe((now, before) => (now.look !== before.look || now.extra !== before.extra) && syncSoon()));
   offs.push(usePrefs.subscribe((now, before) => now.theme !== before.theme && syncSoon()));
   offs.push(...[useNavPrefs, useWriting].map((s) => s.subscribe(() => syncSoon())));
@@ -537,7 +545,7 @@ export function startSync(): () => void {
     if (event === 'SIGNED_OUT') useSync.setState({ status: 'off', email: undefined });
   });
   // Stores load asynchronously: sync once they are all ready.
-  const hyd = [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useLearnStore, useRx, useVisits, useEmergency, useModes, useCosts, useDays, useNavPrefs, useWriting, useMeeds].map((s) => s.persist.onFinishHydration(() => !tabs?.reading() && hydrated() && void syncNow()));
+  const hyd = [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useLearnStore, useRx, useVisits, useEmergency, useModes, useCosts, usePouches, useDays, useNavPrefs, useWriting, useMeeds].map((s) => s.persist.onFinishHydration(() => !tabs?.reading() && hydrated() && void syncNow()));
   AsyncStorage.getItem(META_KEY).then((m) => {
     const lastSync = m ? (JSON.parse(m) as Meta).lastSync : undefined;
     if (lastSync && !useSync.getState().lastSync) useSync.setState({ lastSync });

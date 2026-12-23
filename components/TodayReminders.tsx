@@ -5,12 +5,13 @@ import { ReminderList } from '@/components/Reminders';
 import { Button, Eyebrow, Row } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { t } from '@/lib/i18n';
+import { isPouchReminder } from '@/lib/pouches';
 import { CHECK_IN, needsAttention } from '@/lib/reminders';
 import { useResolvedReminders } from '@/lib/remindersStore';
 
 /** Late and due-today reminders under the glucose panel; nothing when all is done. */
 export function TodayReminders() {
-  const list = useResolvedReminders().filter((r) => needsAttention(r) && r.preset !== CHECK_IN); // asked by its own card
+  const list = useResolvedReminders().filter((r) => needsAttention(r) && r.preset !== CHECK_IN && !isPouchReminder(r)); // each has its own card
   const asks = useFirstOffer(list);
   if (list.length === 0) return null;
   return (

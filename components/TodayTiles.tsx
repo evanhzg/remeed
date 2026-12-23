@@ -20,6 +20,7 @@ import { num, t, ttoday } from '@/lib/i18n';
 import { sortLists } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
 import { sortByUrgency, status } from '@/lib/predict';
+import { isPouchReminder } from '@/lib/pouches';
 import { CHECK_IN, needsAttention } from '@/lib/reminders';
 import { useResolvedReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
@@ -90,7 +91,7 @@ function Care() {
 
 function Reminders() {
   const c = usePalette();
-  const list = useResolvedReminders().filter((r) => needsAttention(r) && r.preset !== CHECK_IN);
+  const list = useResolvedReminders().filter((r) => needsAttention(r) && r.preset !== CHECK_IN && !isPouchReminder(r));
   const late = list.some((r) => r.state === 'overdue');
   return <Tile block="reminders" icon="alarm-outline" value={list.length ? tx.left(list.length) : tx.none} sub={list[0]?.title ?? tx.today} color={late ? c.warn : undefined} href="/plan" />;
 }

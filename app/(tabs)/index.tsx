@@ -13,6 +13,7 @@ import { TodayStock } from '@/components/TodayStock';
 import { Tiles } from '@/components/TodayTiles';
 import { Button, Screen, TopBar } from '@/components/ui';
 import { ModesCard } from '@/components/ModesCard';
+import { PouchToday } from '@/components/Pouches';
 import { useRangeTint } from '@/components/useRangeTint';
 import { VisitCard } from '@/components/VisitCard';
 import { WorkoutToday } from '@/components/WorkoutToday';
@@ -57,6 +58,7 @@ export default function Today() {
       <CheckinToday />
       <CircleToday />
       <ModesCard />
+      <PouchToday />
       <VisitCard />
       <WeekCard />
       <WrappedCard />

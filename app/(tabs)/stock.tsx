@@ -2,7 +2,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { cardInfo, ItemCard } from '@/components/ItemCard';
+import { PageTabs } from '@/components/Flow';
 import { PacksSheet } from '@/components/Packs';
+import { PouchesTab, useToPutBack } from '@/components/Pouches';
 import { ScanSheet } from '@/components/ScanSheet';
 import { SharedStock, StockSides } from '@/components/SharedStock';
 import { SortChips, StockList, ViewToggle } from '@/components/StockList';
@@ -10,6 +12,7 @@ import { Button, Empty, Eyebrow, IconButton, Mono, Row, Screen, TopBar, useIsDes
 import { UndoToast } from '@/components/UndoToast';
 import { space } from '@/constants/theme';
 import { t, tnav, tpk, tsv } from '@/lib/i18n';
+import { tpo } from '@/lib/pouchesText';
 import { stockSummary } from '@/lib/stockView';
 import { tscan } from '@/lib/scanText';
 import { useDiabetes } from '@/lib/diabetesStore';
@@ -45,7 +48,9 @@ function MyStock({ sides }: { sides: ReactNode }) {
   const desk = useIsDesktop();
   const list = useNavPrefs((p) => p.stockList);
   const sort = useNavPrefs((p) => p.stockSort);
-  const { pack } = useLocalSearchParams<{ pack?: string }>();
+  const { pack, tab } = useLocalSearchParams<{ pack?: string; tab?: string }>();
+  const part = tab === 'pouches' ? 'pouches' : 'stock';
+  const toPut = useToPutBack();
   const [packs, setPacks] = useState(false);
   const [scan, setScan] = useState(false);
   const [added, setAdded] = useState<{ name: string; ids: string[] } | null>(null);
@@ -69,7 +74,9 @@ function MyStock({ sides }: { sides: ReactNode }) {
       <Screen>
         <TopBar title={t.stock} eyebrow={sorted.length > 0 ? count : undefined} actions={<IconButton icon="barcode-outline" label={tscan.scan} onPress={() => setScan(true)} />} />
         {sides}
-        {sorted.length > 0 && (
+        <PageTabs tabs={[{ key: 'stock', label: tpo.stock }, { key: 'pouches', label: toPut ? tpo.tabCount(toPut) : tpo.tab }]} value={part} onChange={(k) => router.setParams({ tab: k === 'stock' ? undefined : k })} />
+        {part === 'pouches' ? <PouchesTab /> : null}
+        {part === 'stock' && sorted.length > 0 && (
           <View style={{ gap: space.sm }}>
             <Row style={{ gap: space.sm }}>
               <ViewToggle list={list} onChange={(on) => useNavPrefs.getState().setStockList(on)} />
@@ -80,7 +87,7 @@ function MyStock({ sides }: { sides: ReactNode }) {
             {list && <SortChips value={sort} onChange={(k) => useNavPrefs.getState().setStockSort(k)} />}
           </View>
         )}
-        {sorted.length === 0 ? (
+        {part === 'pouches' ? null : sorted.length === 0 ? (
           <Empty icon="cube-outline" scene="blister" title={t.emptyStock} action={<Button icon="add" label={t.addFirst} onPress={() => router.push('/add')} />} />
         ) : list ? (
           <StockList items={items} sort={sort} />

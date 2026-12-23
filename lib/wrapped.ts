@@ -10,6 +10,7 @@ import { type Goal, isStepDone, type Step } from './goals';
 import type { List, ListItem } from './lists';
 import { fold } from './meals';
 import { byDay, closedCounts, type Folded, type Meeds } from './meeds';
+import { isPouchReminder } from './pouches';
 import { CHECK_IN, type Reminder } from './reminders';
 import type { Move } from './store';
 import { glucoseOver } from './week';
@@ -237,7 +238,7 @@ export function recap(input: Input, period: Period, a: Activity = activity(input
     count += n;
     const r = titles.get(id);
     // Insulin and glucose checks stay on the optional page of measures.
-    if (!r || n < HABIT_MIN || r.kind === 'basal' || r.kind === 'check' || r.kind === 'appointment' || r.preset === CHECK_IN || !r.title.trim()) continue;
+    if (!r || n < HABIT_MIN || r.kind === 'basal' || r.kind === 'check' || r.kind === 'appointment' || r.preset === CHECK_IN || isPouchReminder(r) || !r.title.trim()) continue;
     if (!habit || n > habit.days || (n === habit.days && r.title.localeCompare(habit.title) < 0)) habit = { title: r.title, days: n };
   }
 
