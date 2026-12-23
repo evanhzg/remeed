@@ -26,6 +26,8 @@ export type Outgoing = {
 
 /** The server's answer, as supabase-js gives it. `status` 0: there was none. */
 export type Answer = { status?: number; code?: string; message?: string };
+/** Taken: the same mark as a duplicate's code, which means the same. */
+export const SENT = '23505';
 export type Verdict = { is: 'sent' } | { is: 'again'; /** Nobody answered: no use trying the next one either. */ offline: boolean } | { is: 'refused'; why: Why };
 
 const SEC = 1000;
@@ -35,7 +37,7 @@ export const waitAfter = (tries: number) => WAITS[Math.min(Math.max(tries, 1), W
 
 export function verdict(a: Answer): Verdict {
   const { status = 0, code = '', message = '' } = a;
-  if (code === '23505') return { is: 'sent' };
+  if (code === SENT) return { is: 'sent' };
   // Told apart from a refusal before the status: these come with a 400 or a 403.
   if (message.includes('other_account')) return { is: 'again', offline: false };
   if (message.includes('consent_required')) return { is: 'refused', why: 'consent' };

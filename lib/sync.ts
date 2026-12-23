@@ -45,6 +45,7 @@ import type { CarelinkStatus } from './carelinkParse';
 import { afterWithdrawal, answerOf } from './consent';
 import { askConsent, eraseOnline, forgetConsent, knownAnswer, recallConsent } from './consentStore';
 import { heldByOther, personalKeys } from './localData';
+import { closeOutbox, unsentMessages } from './outboxStore';
 import { disablePush, dropPushIfGone } from './push';
 import { SUPABASE_URL, supabase } from './supabase';
 import { applyToList, type Base, type Change, type ItemPush, missingHere, type Known, keyOf, type LocalMap, planItems, planPull, planPush, type Row, settleItems, type Store } from './syncCore';
@@ -593,13 +594,14 @@ export async function unsentChanges(): Promise<number> {
   if (!data.session || heldByOther(raw, data.session.user.id)) return 0;
   // Refused: whatever this device believed was online no longer is.
   const known = knownAnswer(data.session.user.id) === 'no' ? {} : (await loadMeta(data.session.user.id)).known;
-  return planPush(readLocal(), known, '').rows.length;
+  return planPush(readLocal(), known, '').rows.length + unsentMessages(data.session.user.id);
 }
 
 /** Removes the person's data from this device, keeping its theme, language and bar. Reload right after: the stores still hold it in memory. */
 export async function clearPersonalData() {
   closed = true;
   clearTimeout(timer);
+  await closeOutbox();
   // A run under way writes its state when it ends; offline, it isn't worth the wait.
   await Promise.race([running, new Promise((r) => setTimeout(r, 3000))]);
   for (const k of personalKeys(await AsyncStorage.getAllKeys())) await AsyncStorage.removeItem(k);
