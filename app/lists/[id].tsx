@@ -1,20 +1,25 @@
-import { useLocalSearchParams } from 'expo-router';
+import { type Href, useLocalSearchParams } from 'expo-router';
 import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { DiscussionButton } from '@/components/CircleDiscussion';
 import { CatBar, CatSheet, useCatScope } from '@/components/ListCats';
+import { ChipBar, PageSummary } from '@/components/Flow';
+import { Sheet } from '@/components/GoalsBits';
+import { LIST_ICONS } from '@/components/ListsPanel';
 import { ScanSheet } from '@/components/ScanSheet';
 import { ListEntryRow } from '@/components/ListEntryRow';
 import { Reorder } from '@/components/Reorder';
 import { RoutineScreen } from '@/components/Routine';
-import { Body, Button, Eyebrow, goBack, Muted, PageHeader, Row, Screen, Title, usePalette } from '@/components/ui';
+import { Body, Button, Eyebrow, Field, goBack, Icon, Muted, PageHeader, Row, SaveBar, Screen, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
-import { ItemIcon } from '@/components/ItemIcon';
+import { IconField, ItemIcon } from '@/components/ItemIcon';
+import { euros } from '@/lib/costsText';
 import { productName, productOf, suggestProducts } from '@/lib/groceries';
 import { defaultIcon } from '@/lib/icons';
 import { isFr, t, tcs, tk, tl, tst } from '@/lib/i18n';
 import { tscan } from '@/lib/scanText';
-import { catGroups, normalize, parseEntry, sections, sortLists, suggest } from '@/lib/lists';
+import { catGroups, type List, type ListItem, listTotals, normalize, parseEntry, sections, sortLists, suggest } from '@/lib/lists';
+import { tlx } from '@/lib/listsText';
 import { useWriting } from '@/lib/writingPrefs';
 import { useLists, useListsReady } from '@/lib/listsStore';
 import { useLiveSync } from '@/lib/liveSync';
@@ -34,6 +39,7 @@ export default function ListScreen() {
   const capitalize = useWriting((s) => s.capitalize);
   const [ordering, setOrdering] = useState(false);
   const [catsOpen, setCatsOpen] = useState(false);
+  const [options, setOptions] = useState(false);
   const [scan, setScan] = useState(false);
   const [scope, setScope] = useCatScope(list);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
@@ -41,25 +47,12 @@ export default function ListScreen() {
   const onList = [...toBuy, ...taken.filter((e) => !e.done)];
   const chips = suggestions(history ?? [], onList.map((e) => e.text), typed, list?.kind === 'workout' || list?.kind === 'todo');
 
-  const header = (
-    <PageHeader
-      back
-      onClose={() => goBack('/plan?tab=lists')}
-      right={
-        list && list.kind !== 'workout' ? (
-          <Row>
-            <DiscussionButton kind="list" id={list.id} title={list.name} />
-            <Button variant="ghost" icon="pricetags-outline" accessibilityLabel={tl.cats} onPress={() => setCatsOpen(true)} />
-          </Row>
-        ) : undefined
-      }
-    />
-  );
+  const back = () => goBack('/plan?tab=lists');
   if (!ready) return null;
   if (!list) {
     return (
       <Screen>
-        {header}
+        <PageHeader back onClose={back} />
         <Muted>{tl.missing}</Muted>
       </Screen>
     );
@@ -76,16 +69,53 @@ export default function ListScreen() {
   const numbered = list.kind === 'todo' || list.kind === 'custom';
   const cats = list.cats ?? [];
   const canOrder = list.kind !== 'groceries' && toBuy.length > 1 && !cats.length;
+  const sorting = canOrder && ordering;
   const groups = catGroups(toBuy, cats, { aisles: list.kind === 'groceries', only: scope });
   const icons = list.kind !== 'todo';
   // "2 lait" then a suggestion: the suggestion, with the 2.
   const parsed = parseEntry(typed);
-  const withQty = (text: string) => (parsed.qty && parsed.text !== typed.trim() ? `${parsed.qty}${parsed.unit ? ` ${parsed.unit}` : ''} ${text}` : text);
+  const withQty = (text: string) =>
+    [parsed.qty && parsed.text !== typed.trim() ? `${parsed.qty}${parsed.unit ? ` ${parsed.unit}` : ''}` : '', text, parsed.price === undefined ? '' : `${parsed.price / 100} €`].filter(Boolean).join(' ');
+
+  // Left to get, how many in all, and the money once something has a price.
+  const total = toBuy.length + taken.length;
+  const sums = listTotals([...toBuy, ...taken]);
+  const shop = list.kind === 'groceries' || list.kind === 'pharmacy';
+  const facts = !total
+    ? []
+    : [
+        !toBuy.length ? (shop ? tlx.allTaken : tl.left(0)) : !taken.length ? (shop ? tlx.toGet(toBuy.length) : tl.left(toBuy.length)) : shop ? tlx.toGetOf(toBuy.length, total) : tlx.leftOf(toBuy.length, total),
+        !sums.priced ? '' : taken.some((e) => e.done) ? tlx.basket(euros(sums.taken), euros(sums.left)) : euros(sums.left),
+        sums.priced && sums.unpriced ? tlx.unpriced(sums.unpriced) : '',
+      ];
 
   return (
     <Screen>
-      {header}
-      <Title numberOfLines={2}>{list.name}</Title>
+      <PageHeader
+        back
+        mark={<ItemIcon name={list.icon ?? LIST_ICONS[list.kind]} size={20} />}
+        title={list.name}
+        onClose={back}
+        right={
+          <Row style={{ gap: 0 }}>
+            <DiscussionButton kind="list" id={list.id} title={list.name} />
+            <Button variant="ghost" icon="ellipsis-horizontal" accessibilityLabel={tl.options(list.name)} aria-expanded={options} onPress={() => setOptions(true)} />
+          </Row>
+        }
+      />
+      {total > 0 && <PageSummary facts={facts.filter(Boolean).join(' · ')} />}
+      <Sheet open={options} title={list.name} onClose={() => setOptions(false)} testID="list-sheet">
+        {options && (
+          <ListOptions
+            list={list}
+            close={() => setOptions(false)}
+            onCats={() => setCatsOpen(true)}
+            order={canOrder ? () => setOrdering(!ordering) : undefined}
+            ordering={ordering}
+            clear={taken.some((e) => e.done)}
+          />
+        )}
+      </Sheet>
       <CatSheet list={list} open={catsOpen} onClose={() => setCatsOpen(false)} />
       <ScanSheet open={scan} onClose={() => setScan(false)} target={{ kind: 'list', listId: list.id }} />
       {cats.length > 0 && <CatBar cats={cats} scope={scope} onScope={setScope} />}
@@ -112,48 +142,32 @@ export default function ListScreen() {
       </Row>
 
       {chips.length > 0 && (
-        <View style={{ gap: space.sm }}>
-          <Eyebrow>{typed.trim() ? tl.suggest : tk.usual}</Eyebrow>
-          <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-            {chips.map(({ text, icon }) => (
-              <Pressable
-                key={text}
-                testID="suggestion"
-                accessibilityRole="button"
-                accessibilityLabel={text}
-                onPress={() => submit(withQty(text))}
-                style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: c.bgMuted }}>
-                {icons && icon ? <ItemIcon name={icon} size={16} /> : null}
-                <Body style={{ fontSize: 14 }}>{text}</Body>
-              </Pressable>
-            ))}
-          </Row>
-        </View>
+        <ChipBar label={typed.trim() ? tl.suggest : tk.usual}>
+          {chips.map(({ text, icon }) => (
+            <Pressable
+              key={text}
+              testID="suggestion"
+              accessibilityRole="button"
+              accessibilityLabel={text}
+              onPress={() => submit(withQty(text))}
+              style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: c.bgMuted }}>
+              {icons && icon ? <ItemIcon name={icon} size={16} /> : null}
+              <Body style={{ fontSize: 14 }}>{text}</Body>
+            </Pressable>
+          ))}
+        </ChipBar>
       )}
-
-      <View testID="taken">
-        <Row style={{ justifyContent: 'space-between', minHeight: size.tap }}>
-          <Eyebrow>{tk.taken}</Eyebrow>
-          {taken.some((e) => e.done) && <Button compact variant="ghost" icon="trash-outline" label={tl.clearDone} onPress={() => useLists.getState().clearDone(list.id)} />}
-        </Row>
-        {taken.length === 0 && <Muted style={{ fontSize: 13 }}>{tk.takenHint}</Muted>}
-        {taken.map((e) => (
-          <ListEntryRow key={e.id} entry={e} />
-        ))}
-      </View>
 
       <View testID="to-buy" style={{ gap: space.sm }}>
         <Row style={{ justifyContent: 'space-between' }}>
           <Eyebrow>{tk.toGet}</Eyebrow>
-          {canOrder && (
-            <Button compact variant={ordering ? 'primary' : 'ghost'} icon={ordering ? 'checkmark' : 'swap-vertical'} label={ordering ? tst.reorderDone : tst.reorder} onPress={() => setOrdering(!ordering)} />
-          )}
+          {sorting && <Button compact variant="soft" icon="checkmark" label={tst.reorderDone} onPress={() => setOrdering(false)} />}
         </Row>
         {toBuy.length === 0 && <Muted>{taken.length ? tk.nothingLeft : tl.nothing}</Muted>}
-        {canOrder && ordering && (
+        {sorting && (
           <Reorder sections={[{ key: '', ids: toBuy.map((e) => e.id) }]} label={(x) => toBuy.find((e) => e.id === x)?.text ?? ''} noSection="" onChange={(next) => useLists.getState().arrange(list.id, next)} />
         )}
-        {toBuy.length > 0 && !(canOrder && ordering) &&
+        {toBuy.length > 0 && !sorting &&
           groups.map((g) => (
             <View key={g.cat ?? '_none'} testID="cat-group" style={{ gap: space.sm }}>
               {cats.length > 0 && (!scope || !g.cat) && (
@@ -176,7 +190,82 @@ export default function ListScreen() {
             </View>
           ))}
       </View>
+
+      {taken.length > 0 && <Taken key={list.id} listId={list.id} entries={taken} />}
     </Screen>
+  );
+}
+
+/**
+ * Already taken, under what is left. A long one arrives folded, and then stays as the person leaves it:
+ * ticking never closes it under the finger.
+ */
+function Taken({ listId, entries }: { listId: string; entries: ListItem[] }) {
+  const c = usePalette();
+  const [open, setOpen] = useState(() => entries.length <= 3);
+  const [since] = useState(() => Date.now());
+  // Folded, a stock item just ticked still shows, so it can go back into the stock.
+  const shown = open ? entries : entries.filter((e) => e.done && e.itemId && !e.restockedAt && (e.doneAt ?? 0) >= since);
+  return (
+    <View testID="taken">
+      <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
+        <Pressable
+          accessibilityRole="button"
+          aria-expanded={open}
+          onPress={() => setOpen(!open)}
+          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: size.tap }}>
+          <Eyebrow>{tlx.taken(entries.length)}</Eyebrow>
+          <Icon name={open ? 'chevron-up' : 'chevron-down'} size={16} color={c.muted} />
+        </Pressable>
+        {entries.some((e) => e.done) && <Button compact variant="ghost" icon="trash-outline" label={tl.clearDone} onPress={() => useLists.getState().clearDone(listId)} />}
+      </Row>
+      {shown.map((e) => (
+        <ListEntryRow key={e.id} entry={e} />
+      ))}
+    </View>
+  );
+}
+
+/** Behind "…": rename and icon, categories, order, clear what is taken, delete (second tap). */
+function ListOptions({ list, close, onCats, order, ordering, clear }: { list: List; close: () => void; onCats: () => void; order?: () => void; ordering: boolean; clear: boolean }) {
+  const [name, setName] = useState(list.name);
+  const [armed, setArmed] = useState(false);
+  const ok = !!name.trim() && name.trim() !== list.name.trim();
+  const rename = () => {
+    if (!ok) return;
+    useLists.getState().renameList(list.id, name);
+    close();
+  };
+  const then = (go: () => void) => () => {
+    close();
+    go();
+  };
+  return (
+    <View style={{ gap: space.lg }}>
+      <View style={{ gap: space.md }}>
+        <Row>
+          <Field label={tl.listName} value={name} onChangeText={setName} onSubmitEditing={rename} />
+        </Row>
+        <IconField value={list.icon} auto={LIST_ICONS[list.kind]} onChange={(icon) => useLists.getState().setListIcon(list.id, icon)} />
+        <SaveBar inline icon="checkmark" label={tl.rename} onSave={rename} disabled={!ok} />
+      </View>
+      <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
+        <Button compact variant="soft" icon="pricetags-outline" label={tl.cats} onPress={then(onCats)} />
+        {order && <Button compact variant="soft" icon={ordering ? 'checkmark' : 'swap-vertical'} label={ordering ? tst.reorderDone : tst.reorder} onPress={then(order)} />}
+        {clear && <Button compact variant="soft" icon="checkmark-done" label={tl.clearDone} onPress={then(() => useLists.getState().clearDone(list.id))} />}
+        <Button
+          compact
+          variant="danger"
+          icon="trash-outline"
+          label={armed ? t.confirmDelete : tl.deleteList}
+          onPress={() => {
+            if (!armed) return setArmed(true);
+            goBack('/plan?tab=lists' as Href);
+            useLists.getState().removeList(list.id);
+          }}
+        />
+      </View>
+    </View>
   );
 }
 

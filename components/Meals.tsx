@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { ChipBar } from '@/components/Flow';
 import { Chip } from '@/components/diabetes';
 import { Body, Button, Card, Eyebrow, Field, H2, Muted, Row, SaveBar, Screen, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
@@ -71,12 +72,12 @@ export function MealsRow({ picks, onAdd }: { picks: Pick[]; onAdd: (o: Option, p
   return (
     <View style={{ gap: space.sm }}>
       <Eyebrow>{tm.row}</Eyebrow>
-      <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+      <ChipBar>
         <Chip label={all.length ? '＋' : `＋ ${tm.addFood}`} onPress={() => setOpen(true)} />
         {all.slice(0, 6).map((o) => (
           <Chip key={o.id} label={`${o.name} · ${num(o.carbs)} g`} on={picks.some((p) => p.id === o.id)} onPress={() => onAdd(o, 1)} />
         ))}
-      </ScrollView>
+      </ChipBar>
       {picked.map(({ o, portions }) => (
         <Row key={o.id} style={{ gap: space.sm, backgroundColor: c.bgMuted, borderRadius: radius.md, paddingLeft: space.md }}>
           <Body numberOfLines={1} style={{ flex: 1, fontSize: 14 }}>

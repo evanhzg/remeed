@@ -1,6 +1,7 @@
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { ChipBar } from '@/components/Flow';
 import { ItemIcon } from '@/components/ItemIcon';
 import { cardInfo, PrivateMark } from '@/components/ItemCard';
 import { Body, Eyebrow, Icon, levelColors, Mono, Row, usePalette } from '@/components/ui';
@@ -22,7 +23,7 @@ export const groupTitle = (g: StockGroup, sort: StockSort): string => {
 export function SortChips({ value, onChange }: { value: StockSort; onChange: (s: StockSort) => void }) {
   const c = usePalette();
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel={tsv.sortBy} contentContainerStyle={{ gap: space.sm }}>
+    <ChipBar label={tsv.sortBy}>
       {STOCK_SORTS.map((k) => {
         const on = k === value;
         return (
@@ -37,7 +38,7 @@ export function SortChips({ value, onChange }: { value: StockSort; onChange: (s:
           </Pressable>
         );
       })}
-    </ScrollView>
+    </ChipBar>
   );
 }
 

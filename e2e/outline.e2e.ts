@@ -132,6 +132,7 @@ test('a to-do list: numbered, quantities stepped, entries duplicated and reorder
   await button(page, /^Modifier Vitres/).tap();
   await button(page, 'Dupliquer').tap();
   await expect(rows).toContainText(['Vitres', 'Vitres', 'Poussière', 'Linge']);
+  await button(page, 'Options de Maison').tap();
   await button(page, 'Réorganiser').tap();
   await drag(page, 'Linge', 'Poussière');
   await button(page, 'Terminé').tap();

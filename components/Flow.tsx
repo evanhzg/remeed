@@ -1,6 +1,6 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useContext, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { Body, Button, Card, Eyebrow, Icon, type IconName, Mono, Muted, Row, usePalette } from '@/components/ui';
+import { Body, Button, Card, Eyebrow, Icon, type IconName, InSheet, Mono, Muted, Row, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { tfl } from '@/lib/flowText';
 
@@ -33,6 +33,10 @@ const SHADE = { top: 8, bottom: 22 };
 
 /** Choices on one line that scrolls sideways, from edge to edge of the page. The line takes no more room than its chips. */
 export function ChipBar({ label, testID, children }: { label?: string; testID?: string; children: ReactNode }) {
+  // A sheet cuts at the edge of its text, so no bleed there: only room for the shadow.
+  const sheet = useContext(InSheet);
+  const bleed = sheet ? 0 : space.lg;
+  const side = sheet ? space.sm : space.lg;
   return (
     <ScrollView
       horizontal
@@ -40,8 +44,8 @@ export function ChipBar({ label, testID, children }: { label?: string; testID?: 
       keyboardShouldPersistTaps="handled"
       accessibilityLabel={label}
       testID={testID}
-      style={{ flexGrow: 0, marginHorizontal: -space.lg, marginTop: -SHADE.top, marginBottom: -SHADE.bottom }}
-      contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg, paddingTop: SHADE.top, paddingBottom: SHADE.bottom }}>
+      style={{ flexGrow: 0, marginHorizontal: -bleed, marginTop: -SHADE.top, marginBottom: -SHADE.bottom }}
+      contentContainerStyle={{ gap: space.sm, paddingHorizontal: side, paddingTop: SHADE.top, paddingBottom: SHADE.bottom }}>
       {children}
     </ScrollView>
   );

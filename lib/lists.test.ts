@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aisleOf, groupByAisle, type List, type ListItem, moveOrder, nextOrder, parseEntry, pendingFor, PUT_BACK, redundantSeeds, remember, restockQty, sections, splitEntries, suggest, swapOf, takenPatch,
+  aisleOf, groupByAisle, linePrice, type List, type ListItem, listTotals, moveOrder, pastPrice, keepPrices, priceKey, nextOrder, parseEntry, pendingFor, PUT_BACK, redundantSeeds, remember, restockQty, sections, splitEntries, suggest, swapOf, takenPatch,
 } from './lists';
 import { keyOf, planPull, planPush, type Row } from './syncCore';
 
@@ -26,6 +26,46 @@ describe('parseEntry', () => {
     ['42', { text: '42' }],
     ['0 lait', { text: '0 lait' }],
   ])('%s', (input, out) => expect(parseEntry(input)).toEqual(out));
+});
+
+describe('prices', () => {
+  it.each([
+    ['lait 1,20€', { text: 'lait', price: 120 }],
+    ['2 lait 1,20 €', { text: 'lait', qty: 2, price: 120 }],
+    ['café 3€50', { text: 'café', price: 350 }],
+    ['tomates 2.5 €', { text: 'tomates', price: 250 }],
+    ['500 g farine 2 €', { text: 'farine', qty: 500, unit: 'g', price: 200 }],
+    ['lait x2 1€', { text: 'lait', qty: 2, price: 100 }],
+    // Never guessed: no €, or nothing but the price.
+    ['lait 1,20', { text: 'lait 1,20' }],
+    ['piles 9', { text: 'piles 9' }],
+    ['€ symbole', { text: '€ symbole' }],
+  ])('%s', (input, out) => expect(parseEntry(input)).toEqual(out));
+
+  it('costs the price times how many, but once for a weight', () => {
+    expect(linePrice({ price: 120, qty: 3 })).toBe(360);
+    expect(linePrice({ price: 120, qty: 1.5 })).toBe(180);
+    expect(linePrice({ price: 120, qty: 500, unit: 'g' })).toBe(120);
+    expect(linePrice({ price: 120 })).toBe(120);
+    expect(linePrice({ qty: 2 })).toBeUndefined();
+  });
+
+  it('sums what is left and what is ticked, leaving out what is at home', () => {
+    const all = [entry('a', { price: 100, qty: 2 }), entry('b'), entry('c', { price: 50, done: true }), entry('d', { done: true }), entry('h', { price: 999, home: true })];
+    expect(listTotals(all)).toEqual({ left: 200, taken: 50, priced: 2, unpriced: 2 });
+  });
+
+  it('takes over the last price of the same thing in this list, counted the same way first', () => {
+    const all = [
+      entry('1', { text: 'Œufs', price: 250, updatedAt: 1 }),
+      entry('2', { text: 'oeuf', price: 300, updatedAt: 2 }),
+      entry('3', { text: 'oeuf', price: 900, unit: 'kg', updatedAt: 3 }),
+      entry('4', { text: 'pain', price: 110, listId: 'b' }),
+    ];
+    expect(pastPrice(all, 'a', { text: 'œuf' })).toBe(300);
+    expect(pastPrice(all, 'a', { text: 'oeufs', unit: 'kg' })).toBe(900);
+    expect(pastPrice(all, 'a', { text: 'pain' })).toBeUndefined();
+  });
 });
 
 describe('aisleOf', () => {
@@ -154,5 +194,20 @@ describe('already taken', () => {
     expect(swapOf({ ...e, done: false })).toBeUndefined();
     expect(takenPatch(5, { kind: 'qty', text: '  ' }).swap).toBeUndefined();
     expect({ ...e, ...PUT_BACK }).toMatchObject({ done: false, home: false, swap: undefined });
+  });
+});
+
+describe('prices kept once a list is cleared', () => {
+  const e = (text: string, price?: number, unit?: string, updatedAt = 1) => ({ id: text, listId: 'l', text, done: true, createdAt: 1, updatedAt, ...(price !== undefined ? { price } : {}), ...(unit ? { unit } : {}) });
+  it('keeps the newest price, apart for a weight', () => {
+    const kept = keepPrices({ [priceKey({ text: 'lait' })]: 90 }, [e('Laits', 130, undefined, 5), e('Lait', 120, undefined, 2), e('Lait', 300, 'L'), e('Pain')]);
+    expect(kept[priceKey({ text: 'lait' })]).toBe(130);
+    expect(kept[priceKey({ text: 'lait', unit: 'L' })]).toBe(300);
+    expect(Object.keys(kept)).toHaveLength(2);
+  });
+  it('drops the oldest past 300', () => {
+    const kept = keepPrices({ old: 1 }, Array.from({ length: 300 }, (_, i) => e(`a${i}b`, i, undefined, i)));
+    expect(Object.keys(kept)).toHaveLength(300);
+    expect(kept.old).toBeUndefined();
   });
 });

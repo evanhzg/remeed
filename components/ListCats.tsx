@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
+import { ChipBar } from '@/components/Flow';
 import { Sheet } from '@/components/GoalsBits';
 import { Body, Button, Eyebrow, Field, Icon, Muted, Row, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
@@ -29,12 +30,12 @@ export function useCatScope(list: List | undefined): [string | undefined, (s: st
 /** "Tout", then each category: what the list shows, and where new entries go. */
 export function CatBar({ cats, scope, onScope }: { cats: Cat[]; scope?: string; onScope: (s: string | undefined) => void }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, paddingVertical: 2 }}>
+    <ChipBar>
       <Chip label={tl.all} on={!scope} onPress={() => onScope(undefined)} />
       {cats.map((c) => (
         <Chip key={c.name} label={c.name} on={scope === c.name} onPress={() => onScope(scope === c.name ? undefined : c.name)} />
       ))}
-    </ScrollView>
+    </ChipBar>
   );
 }
 

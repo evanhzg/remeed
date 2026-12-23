@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Platform, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
+import { Platform, Pressable, Switch, TextInput, View } from 'react-native';
+import { ChipBar } from '@/components/Flow';
 import { Segments, Sheet } from '@/components/GoalsBits';
 import { Repeat } from '@/components/GoalsSheets';
 import { StepperField } from '@/components/StepperField';
@@ -59,11 +60,11 @@ function Picker({ listId, block }: { listId: string; block: string }) {
           Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
         ]}
       />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
+      <ChipBar>
         {(['all', ...GROUPS] as const).map((g) => (
           <Button key={g} compact variant={g === group ? 'primary' : 'soft'} label={g === 'all' ? two.all : two.groups[g]} {...pressedState(g === group)} onPress={() => setGroup(g)} />
         ))}
-      </ScrollView>
+      </ChipBar>
       <View>
         {own && !known ? (
           <Line label={two.own(own)} icon="create-outline" count={added[`own:${q}`]} onPress={() => add(`own:${q}`, own, DEFAULT_EXERCISE)} />
