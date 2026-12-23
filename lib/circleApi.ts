@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { cleanScopes, type Message, type Role, type Scope, type Share } from './circle';
 import { ConsentNeeded, requireConsent } from './consentStore';
 import { useMyColor } from './myColor';
+import { giveUpAfter } from './giveUp';
 import { supabase } from './supabase';
 import { type Answer, type Outgoing, SENT } from './outbox';
 import type { Photo } from './photo';
@@ -209,7 +210,7 @@ export async function loadMessages(owner: string, thread: string): Promise<Messa
 }
 
 /** Long enough for a weak network; after that it counts as unanswered, and goes again later. */
-const patience = (photo: boolean) => AbortSignal.timeout(photo ? 90_000 : 30_000);
+const patience = (photo: boolean) => giveUpAfter(photo ? 90_000 : 30_000);
 
 /**
  * Sends one message of the outbox (lib/outboxStore.ts), under the id this device gave it: the database

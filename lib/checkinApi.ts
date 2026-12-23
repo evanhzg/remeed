@@ -4,6 +4,8 @@ import type { Checkin } from './checkin';
 import { circlesIBelong, myCircle } from './circleApi';
 import { myWords } from './circleRelationsApi';
 import { requireConsent } from './consentStore';
+import { giveUpAfter } from './giveUp';
+import { usePushState } from './pushState';
 import { supabase } from './supabase';
 
 // "Tout va bien ?" and phones gone silent, online: the database decides everything
@@ -93,9 +95,12 @@ function watch(me: string) {
     window.addEventListener('online', again);
   }
   sw?.addEventListener('message', told);
+  // Notifications just turned on or off here: whether my phone can ring changed with it.
+  const rings = usePushState.subscribe((now, before) => now.push !== before.push && before.push !== 'unknown' && again());
   again();
   return () => {
     clearTimeout(soon);
+    rings();
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', seen);
       window.removeEventListener('online', again);
@@ -151,7 +156,7 @@ const ANSWER_MS = 10_000;
 /** 'gone': the question isn't there any more. Rests on my consent. */
 export async function answerOk(id: string, state: 'ok' | 'help', note: string): Promise<'ok' | 'already' | 'gone'> {
   await requireConsent();
-  const r = check(await supabase.rpc('checkin_answer', { p_id: id, p_state: state, p_note: note.trim() || null }).abortSignal(AbortSignal.timeout(ANSWER_MS))) as 'ok' | 'already' | 'gone';
+  const r = check(await supabase.rpc('checkin_answer', { p_id: id, p_state: state, p_note: note.trim() || null }).abortSignal(giveUpAfter(ANSWER_MS))) as 'ok' | 'already' | 'gone';
   await reloadCheckins();
   return r;
 }

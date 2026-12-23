@@ -321,3 +321,16 @@ test('asking for help in the app while the network hangs: said in time, with the
   await expect(q).toContainText('Nous ne savons pas si votre appel à l’aide est parti', { timeout: 14_000 });
   await expect(q.getByRole('button', { name: 'J’ai besoin d’aide' })).toBeEnabled();
 });
+
+test('a phone not updated since 2022: messages leave, and a call for help too', async ({ page }) => {
+  await page.addInitScript(() => delete (AbortSignal as { timeout?: unknown }).timeout);
+  const s = await start(page, { checkins: [row(1, {})] });
+  await thread(page);
+  await say(page, 'Bien partie');
+  await expect(page.getByTestId('message')).toHaveCount(1);
+  await expect(page.getByTestId('outgoing')).toHaveCount(0);
+  await page.goto('allwell');
+  await page.getByTestId('checkin-question').getByRole('button', { name: 'J’ai besoin d’aide' }).click();
+  await expect(page.getByTestId('checkin-calling')).toContainText('a été envoyé à Ana');
+  expect(s.checkins[0]).toMatchObject({ state: 'help' });
+});
