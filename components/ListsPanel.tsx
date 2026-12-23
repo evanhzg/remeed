@@ -3,38 +3,43 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
 import { Sheet } from '@/components/GoalsBits';
-import { ItemIcon } from '@/components/ItemIcon';
-import { Body, Button, Card, Empty, Field, FieldLabel, Icon, Mono, Row, SaveBar, usePalette, type IconName } from '@/components/ui';
-import { radius, size, space } from '@/constants/theme';
+import { Disc, Fill, Grid, GridToggle } from '@/components/Tinted';
+import { Body, Button, Empty, Eyebrow, Field, FieldLabel, Icon, Mono, Row, SaveBar, usePalette, type IconName } from '@/components/ui';
+import { font, size, space } from '@/constants/theme';
 import { euros } from '@/lib/costsText';
 import { TEMPLATES } from '@/lib/exercises';
 import { isFr, tcs, tl, two } from '@/lib/i18n';
 import { type List, type ListItem, type ListKind, listTotals, sortLists, splitEntries } from '@/lib/lists';
 import { useLists, useListsReady } from '@/lib/listsStore';
 import { tlx } from '@/lib/listsText';
+import { tplan } from '@/lib/planText';
+import { usePlanView } from '@/lib/planView';
+import { KIND_ACCENT, tintOf } from '@/lib/tint';
 import { blocksOf, buildPlan, estimateSec, exercisesOf, sessionsOf } from '@/lib/workout';
 import { dayText } from '@/lib/workoutText';
 
 export const LIST_ICONS: Record<ListKind, IconName> = { groceries: 'cart-outline', pharmacy: 'medkit-outline', todo: 'checkbox-outline', custom: 'list-outline', workout: 'barbell-outline' };
 
-/** Plan → Listes: every list on a line of one card. Renaming and deleting are inside each list. */
+/** Plan → Listes: a card per list, in the colour of its kind, as lines or as a grid. Renaming and deleting are inside each list. */
 export function ListsPanel() {
   const ready = useListsReady();
   const lists = useLists((s) => s.lists);
   const [adding, setAdding] = useState(false);
+  const grid = usePlanView((s) => !!s.grid.lists);
   if (!ready) return null;
 
+  const cards = sortLists(lists).map((l) => <ListCard key={l.id} list={l} tile={grid} />);
   return (
     <View style={{ gap: space.md }}>
       {lists.length === 0 ? (
         <Empty icon="list-outline" scene="circle" title={tl.noLists} />
       ) : (
-        <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
-          {sortLists(lists).map((l, i) => (
-            <ListLine key={l.id} list={l} first={i === 0} />
-          ))}
-        </Card>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Eyebrow>{tplan.lists(lists.length)}</Eyebrow>
+          <GridToggle what="lists" />
+        </Row>
       )}
+      {lists.length > 0 && (grid ? <Grid>{cards}</Grid> : <View style={{ gap: space.sm }}>{cards}</View>)}
       <Button variant="soft" icon="add" label={tl.newList} onPress={() => setAdding(true)} />
       <Sheet open={adding} title={tl.newList} onClose={() => setAdding(false)} testID="new-list-sheet">
         {adding && <NewList close={() => setAdding(false)} />}
@@ -102,34 +107,47 @@ function listFacts(list: List, entries: ListItem[]): string {
   return [shop ? tlx.toGet(open.length) : tl.left(open.length), left ? euros(left) : ''].filter(Boolean).join(' · ');
 }
 
-function ListLine({ list, first }: { list: List; first: boolean }) {
+/** Its colour fills up as things are ticked. */
+function ListCard({ list, tile }: { list: List; tile: boolean }) {
   const c = usePalette();
+  const accent = KIND_ACCENT[list.kind];
+  const t = tintOf(c, accent);
   const entries = useLists((s) => s.entries);
-  const { open, done } = splitEntries(entries, list.id);
-  // A bar only while it is under way: something ticked, something left.
-  const share = list.kind !== 'workout' && open.length && done.length ? done.length / (open.length + done.length) : 0;
+  const { open, home, done } = splitEntries(entries, list.id);
+  const share = list.kind !== 'workout' && done.length ? done.length / (open.length + done.length) : 0;
+  const over = share === 1 && !home.length;
+  const facts = list.kind === 'workout' ? routineFacts(list, entries) : listFacts(list, entries);
+  const disc = <Disc icon={list.icon ?? LIST_ICONS[list.kind]} accent={accent} size={44} />;
+  const words = (
+    <View style={{ flex: tile ? undefined : 1, gap: 4 }}>
+      <Body style={{ fontSize: 17, fontFamily: font.textMedium }} numberOfLines={tile ? 2 : 1}>
+        {list.name}
+      </Body>
+      <Mono style={{ color: c.ink2, fontSize: 12 }}>{facts}</Mono>
+    </View>
+  );
+  const end = over ? <Icon name="checkmark-circle" size={22} color={c.success} /> : <Icon name="chevron-forward" size={18} color={c.ink2} />;
 
   return (
-    <View testID="list-card" style={{ borderTopWidth: first ? 0 : 1, borderTopColor: c.line }}>
+    <View testID="list-card" style={{ flexGrow: 1, borderRadius: 20, borderWidth: 1, borderColor: t.line, backgroundColor: t.soft, overflow: 'hidden' }}>
+      <Fill value={share} color={t.fill} />
       <Pressable
         accessibilityRole="link"
         onPress={() => router.push(`/lists/${list.id}`)}
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: size.tap + 20, paddingHorizontal: space.lg, paddingVertical: space.md, backgroundColor: pressed ? c.bgMuted : 'transparent' })}>
-        <View style={{ width: 40, height: 40, borderRadius: radius.pill, backgroundColor: c.bgMuted, alignItems: 'center', justifyContent: 'center' }}>
-          <ItemIcon name={list.icon ?? LIST_ICONS[list.kind]} size={20} />
-        </View>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Body style={{ fontSize: 17 }} numberOfLines={1}>
-            {list.name}
-          </Body>
-          <Mono style={{ color: c.muted, fontSize: 12 }}>{list.kind === 'workout' ? routineFacts(list, entries) : listFacts(list, entries)}</Mono>
-          {share > 0 && (
-            <View style={{ height: 4, borderRadius: radius.pill, backgroundColor: c.bgMuted, overflow: 'hidden' }}>
-              <View style={{ height: 4, width: `${share * 100}%`, backgroundColor: c.success }} />
-            </View>
-          )}
-        </View>
-        <Icon name="chevron-forward" size={18} color={c.muted} />
+        style={({ pressed }) => [
+          { gap: space.md, padding: space.md, backgroundColor: pressed ? t.fill : 'transparent' },
+          tile ? { flexGrow: 1, minHeight: 138, justifyContent: 'space-between' } : { flexDirection: 'row', alignItems: 'center', minHeight: size.tap + 24 },
+        ]}>
+        {tile ? (
+          <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            {disc}
+            {end}
+          </Row>
+        ) : (
+          disc
+        )}
+        {words}
+        {tile ? null : end}
       </Pressable>
     </View>
   );

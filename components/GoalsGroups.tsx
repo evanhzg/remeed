@@ -107,7 +107,7 @@ export function GroupedSteps({ goal, steps, mode, onMode, today, canEdit = true 
             </Mono>
           ))}
           {!isFolded && (
-            <View>
+            <View style={{ gap: 6 }}>
               {g.steps.map((s, i) => (
                 <StepRow key={s.id} step={s} n={mode === 'chapter' ? numberOf(g.key ? gi : undefined, i) : mode === 'all' ? numberOf(undefined, i) : undefined} accent={accent} today={today} siblings={mode === 'chapter' ? g.steps : steps} />
               ))}

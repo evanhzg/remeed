@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { cardInfo, ItemCard } from '@/components/ItemCard';
-import { PageTabs } from '@/components/Flow';
+import { PageTabs } from '@/components/PageTabs';
 import { PacksSheet } from '@/components/Packs';
 import { PouchesTab, useToPutBack } from '@/components/Pouches';
 import { ScanSheet } from '@/components/ScanSheet';

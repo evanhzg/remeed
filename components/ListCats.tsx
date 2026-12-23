@@ -8,6 +8,7 @@ import { shelfPresets } from '@/lib/groceries';
 import { isFr, tl } from '@/lib/i18n';
 import { type Cat, type List, normalize } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
+import { catAccent, tintOf } from '@/lib/tint';
 
 /** Which category a list shows, kept while the app is open. */
 const scopes = new Map<string, string>();
@@ -28,11 +29,12 @@ export function useCatScope(list: List | undefined): [string | undefined, (s: st
 
 /** "Tout", then each category: what the list shows, and where new entries go. */
 export function CatBar({ cats, scope, onScope }: { cats: Cat[]; scope?: string; onScope: (s: string | undefined) => void }) {
+  const p = usePalette();
   return (
     <ChipBar>
       <Chip label={tl.all} on={!scope} onPress={() => onScope(undefined)} />
       {cats.map((c) => (
-        <Chip key={c.name} label={c.name} on={scope === c.name} onPress={() => onScope(scope === c.name ? undefined : c.name)} />
+        <Chip key={c.name} label={c.name} dot={tintOf(p, catAccent(cats, c.name)).fg} on={scope === c.name} onPress={() => onScope(scope === c.name ? undefined : c.name)} />
       ))}
     </ChipBar>
   );
