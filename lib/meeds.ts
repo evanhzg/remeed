@@ -13,6 +13,7 @@ import { isStepDone, type Step } from './goals';
 import type { Track } from './care';
 import { type Reminder, resolve } from './reminders';
 import { COLORS, type Look } from './look';
+import { type Opened, spentOn } from './pieces';
 
 export const COST = 60;
 export const UNLOCK_DAYS = 30;
@@ -213,8 +214,8 @@ export function byDay(m: Meeds): DayEarned[] {
 }
 
 export const earned = (m: Meeds) => byDay(m).reduce((n, d) => n + d.total, 0);
-/** Never below zero, even if two offline devices spent the same meeds. */
-export const balance = (m: Meeds) => Math.max(0, earned(m) - m.spent.reduce((n, s) => n + s.cost, 0));
+/** What is left once the colour sets and the pieces (lib/pieces.ts) are paid for. Never below zero, even if two offline devices spent the same meeds. */
+export const balance = (m: Meeds, opened: Opened[]) => Math.max(0, earned(m) - m.spent.reduce((n, s) => n + s.cost, 0) - spentOn(opened));
 
 /** Until when this colour set is open, or null. */
 export function unlockedUntil(m: Meeds, what: Color, now: number): string | null {
@@ -223,8 +224,8 @@ export function unlockedUntil(m: Meeds, what: Color, now: number): string | null
 }
 
 /** Opens a colour set for 30 days; null when it is already open or there aren't enough meeds. */
-export function unlock(m: Meeds, what: Color, now: number): Meeds | null {
-  if (!UNLOCKABLE.includes(what) || unlockedUntil(m, what, now) || balance(m) < COST) return null;
+export function unlock(m: Meeds, what: Color, now: number, opened: Opened[] = []): Meeds | null {
+  if (!UNLOCKABLE.includes(what) || unlockedUntil(m, what, now) || balance(m, opened) < COST) return null;
   const until = new Date(now);
   until.setDate(until.getDate() + UNLOCK_DAYS);
   return { ...m, spent: [...m.spent, { at: new Date(now).toISOString(), what, cost: COST, until: until.toISOString() }] };

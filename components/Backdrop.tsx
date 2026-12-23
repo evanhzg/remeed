@@ -4,18 +4,17 @@ import Svg, { Circle, Defs, Path, Pattern, RadialGradient, Rect, Stop } from 're
 import { useColorScheme } from '@/components/useColorScheme';
 import { paletteOf, seasonDrawn } from '@/constants/theme';
 import { rgba } from '@/lib/accent';
-import { useLook, usePaint } from '@/lib/designStore';
+import { useLook, usePaint, useWorn } from '@/lib/designStore';
 import type { Range } from '@/lib/diabetes';
 import type { Season } from '@/lib/look';
+import { haloOf, MOTIFS, TILE, type Tile } from '@/lib/pieces';
 import { TINT_ALPHA } from '@/lib/rangeTint';
 
 /** Today's glow in a glucose zone's colour (components/useRangeTint.ts). */
 export type Tint = { range: Range; color: string };
 
-// Each season's quiet ground, drawn here: one 56×56 tile, repeated like the dots.
-// `line`: stroked rather than filled.
-const TILE = 56;
-const GROUND: Record<Season, { d: string; line?: boolean }> = {
+// Each season's quiet ground, drawn here: one tile, repeated like the dots.
+const GROUND: Record<Season, Tile> = {
   // Petals
   printemps: { d: 'M14 9c3 0 3 5 0 5s-3-5 0-5zm5 5c0 3-5 3-5 0s5-3 5 0zm-5 5c-3 0-3-5 0-5s3 5 0 5zm-5-5c0-3 5-3 5 0s-5 3-5 0zM42 38a2 2 0 1 0 .1 0z' },
   // Water
@@ -34,37 +33,44 @@ const GROUND: Record<Season, { d: string; line?: boolean }> = {
  * repaints while scrolling, and it has no animation (nothing to reduce for
  * prefers-reduced-motion). Pure CSS on the web, SVG on native; hidden from
  * screen readers and from touches.
+ * `sample`: shown in a small box rather than behind a screen.
  */
-export function Backdrop({ tint }: { tint?: Tint | null }) {
+export function Backdrop({ tint, sample }: { tint?: Tint | null; sample?: boolean }) {
   const look = useLook();
   const paint = usePaint();
   const mode = useColorScheme() === 'dark' ? 'dark' : 'light';
   const c = paletteOf(paint, mode);
   const season = seasonDrawn(paint);
   const textured = look.ground === 'points';
-  const dots = textured && !season;
-  const ground = textured && season ? GROUND[season] : null;
-  const glowA = tint ? rgba(tint.color, TINT_ALPHA[mode].top) : c.glowA;
-  const glowB = tint ? rgba(tint.color, TINT_ALPHA[mode].bottom) : c.glowB;
+  // Opened with meeds: the motif takes the place of the ground, the halo that of the glow.
+  // A glucose tint always wins, so its colour is never mixed with a decoration.
+  const motif = useWorn('motif');
+  const worn = useWorn('halo');
+  const halo = worn && !tint ? haloOf(worn, mode) : null;
+  const dots = textured && !season && !motif;
+  const ground = motif ? MOTIFS[motif] : textured && season ? GROUND[season] : null;
+  const glowA = tint ? rgba(tint.color, TINT_ALPHA[mode].top) : (halo?.[0] ?? c.glowA);
+  const glowB = tint ? rgba(tint.color, TINT_ALPHA[mode].bottom) : (halo?.[1] ?? c.glowB);
   const faint = rgba(c.accentText, 0.09);
   if (Platform.OS === 'web') {
     const layer = { position: 'absolute', inset: 0, pointerEvents: 'none' } as const;
     return createElement(
       'div',
-      { 'aria-hidden': true, 'data-backdrop': '', 'data-tint': tint?.range, style: { ...layer, overflow: 'hidden', zIndex: 0 } },
+      { 'aria-hidden': true, 'data-backdrop': '', 'data-tint': tint?.range, 'data-halo': halo ? worn : undefined, style: { ...layer, overflow: 'hidden', zIndex: 0 } },
       createElement('div', {
         style: {
           ...layer,
           backgroundImage: [
             // The status bar takes the page colour (ThemeColor): the glow fades in below it, not against it.
-            `linear-gradient(to bottom, ${c.bg} 0, transparent 72px)`,
+            ...(sample ? [] : [`linear-gradient(to bottom, ${c.bg} 0, transparent 72px)`]),
             `radial-gradient(70% 42% at 100% 0%, ${glowA}, transparent 72%)`,
             `radial-gradient(60% 38% at 0% 100%, ${glowB}, transparent 70%)`,
+            ...(halo ? [`radial-gradient(60% 34% at 0% 12%, ${halo[2]}, transparent 72%)`] : []),
           ].join(', '),
         },
       }),
       (dots || ground) && createElement('div', {
-        'data-ground': ground ? season : 'points',
+        'data-ground': ground ? (motif ?? season) : 'points',
         style: {
           ...layer,
           ...(ground
@@ -88,6 +94,12 @@ export function Backdrop({ tint }: { tint?: Tint | null }) {
             <Stop offset="0" stopColor={glowB} />
             <Stop offset="0.7" stopColor={glowB} stopOpacity={0} />
           </RadialGradient>
+          {halo ? (
+            <RadialGradient id="gc" cx="0%" cy="12%" rx="60%" ry="34%">
+              <Stop offset="0" stopColor={halo[2]} />
+              <Stop offset="0.72" stopColor={halo[2]} stopOpacity={0} />
+            </RadialGradient>
+          ) : null}
           <Pattern id="dots" width={22} height={22} patternUnits="userSpaceOnUse">
             <Circle cx={11} cy={11} r={1} fill={c.dot} />
           </Pattern>
@@ -100,12 +112,13 @@ export function Backdrop({ tint }: { tint?: Tint | null }) {
         {dots || ground ? <Rect width="100%" height="45%" fill={ground ? 'url(#ground)' : 'url(#dots)'} /> : null}
         <Rect width="100%" height="100%" fill="url(#ga)" />
         <Rect width="100%" height="100%" fill="url(#gb)" />
+        {halo ? <Rect width="100%" height="100%" fill="url(#gc)" /> : null}
       </Svg>
     </View>
   );
 }
 
-function tileUrl(g: { d: string; line?: boolean }, color: string): string {
+function tileUrl(g: Tile, color: string): string {
   const paint = g.line ? `fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round"` : `fill="${color}"`;
   return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${TILE}" height="${TILE}"><path d="${g.d}" ${paint}/></svg>`)}")`;
 }

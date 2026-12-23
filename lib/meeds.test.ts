@@ -52,7 +52,9 @@ describe('spending', () => {
   it('opens a colour set for 30 days', () => {
     expect(unlock(rich(19), 'lagon', NOW)).toBeNull();
     const m = unlock(rich(21), 'lagon', NOW)!;
-    expect(balance(m)).toBe(63 - COST);
+    expect(balance(m, [])).toBe(63 - COST);
+    // What the pieces cost is not there to spend twice.
+    expect(unlock(rich(21), 'lagon', NOW, [{ id: 'trefle', at: '2026-12-01T00:00:00Z', cost: 30 }])).toBeNull();
     expect(unlockedUntil(m, 'lagon', NOW)).toBe(m.spent[0].until);
     expect(unlockedUntil(m, 'prune', NOW)).toBeNull();
     expect(unlockedUntil(m, 'lagon', NOW + 31 * 86_400_000)).toBeNull();

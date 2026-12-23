@@ -3,28 +3,31 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { getActor } from './actor';
 import { useCare } from './careStore';
-import { saveLook, saveUnlocked, useDesignStore } from './designStore';
+import { saveExtra, saveLook, saveUnlocked, useDesignStore } from './designStore';
 import { useDays } from './daysStore';
 import { useDiabetes } from './diabetesStore';
 import { useGoals } from './goalsStore';
 import { DEFAULT_LOOK } from './look';
-import { cleanMeeds, type Color, earned, EMPTY_MEEDS, fold, history, keep, type Meeds, merge, unlock } from './meeds';
+import { balance, cleanMeeds, type Color, earned, EMPTY_MEEDS, fold, history, keep, type Meeds, merge, unlock } from './meeds';
+import { cleanOpened, isOpened, mergeOpened, type Opened, openPiece, type PieceKind } from './pieces';
 import { useReminders } from './remindersStore';
 import { useStore } from './store';
 
 type State = {
   /** The synced record settings/meeds (lib/meeds.ts). */
   meeds: Meeds;
+  /** Pieces opened for good (lib/pieces.ts), the synced record settings/meeds-pieces: apart, so an older app that rewrites settings/meeds can't lose them. */
+  pieces: Opened[];
   /** What has just been earned, for the small pop; `key` tells one from the next. */
   gain: { n: number; key: number } | null;
 };
 
 export const useMeeds = create<State>()(
-  persist((): State => ({ meeds: EMPTY_MEEDS, gain: null }), {
+  persist((): State => ({ meeds: EMPTY_MEEDS, pieces: [], gain: null }), {
     name: 'remeed-meeds',
     storage: createJSONStorage(() => AsyncStorage),
-    partialize: (s) => ({ meeds: s.meeds }),
-    merge: (saved, cur) => ({ ...cur, meeds: cleanMeeds((saved as Partial<State> | undefined)?.meeds) }),
+    partialize: (s) => ({ meeds: s.meeds, pieces: s.pieces }),
+    merge: (saved, cur) => ({ ...cur, meeds: cleanMeeds((saved as Partial<State> | undefined)?.meeds), pieces: cleanOpened((saved as Partial<State> | undefined)?.pieces) }),
   }),
 );
 
@@ -37,9 +40,35 @@ export function mergeMeeds(other: Meeds) {
   if (JSON.stringify(meeds) !== JSON.stringify(useMeeds.getState().meeds)) useMeeds.setState({ meeds });
 }
 
+/** The account's pieces, put together with this device's. */
+export function mergePieces(other: Opened[]) {
+  const pieces = mergeOpened(useMeeds.getState().pieces, other);
+  if (JSON.stringify(pieces) !== JSON.stringify(useMeeds.getState().pieces)) useMeeds.setState({ pieces });
+}
+
+/** What there is to spend. */
+export const useBalance = (): number => useMeeds((s) => balance(s.meeds, s.pieces));
+
+/** Opens a piece for good and puts it on. False when it couldn't be. */
+export function openPieceNow(kind: PieceKind, id: string): boolean {
+  const { meeds, pieces } = useMeeds.getState();
+  const next = openPiece(pieces, kind, id, balance(meeds, pieces), Date.now());
+  if (!next) return false;
+  useMeeds.setState({ pieces: next });
+  wear(kind, id);
+  return true;
+}
+
+/** Puts an opened piece on, or away (null). */
+export function wear(kind: PieceKind, id: string | null) {
+  if (id !== null && !isOpened(useMeeds.getState().pieces, id)) return;
+  // Onto what is stored, so what another version wrote stays.
+  void saveExtra({ ...useDesignStore.getState().extra, [kind]: id });
+}
+
 /** Opens a colour set for 30 days and puts it on. False when it couldn't be. */
 export function openLook(what: Color): boolean {
-  const next = unlock(useMeeds.getState().meeds, what, Date.now());
+  const next = unlock(useMeeds.getState().meeds, what, Date.now(), useMeeds.getState().pieces);
   if (!next) return false;
   useMeeds.setState({ meeds: next });
   putOn(what);

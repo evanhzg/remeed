@@ -9,6 +9,7 @@ const en = {
   gives: 'What it opens',
   features: [
     { icon: 'color-palette-outline', title: 'Your own look', text: 'Colours, seasons, your own accent, titles, corners and background.' },
+    { icon: 'sparkles-outline', title: 'More to open with your meeds', text: 'Motifs, halos and shapes, yours to keep.' },
     { icon: 'grid-outline', title: 'Today, laid out your way', text: 'Put the blocks in any order, and turn some into small tiles.' },
     { icon: 'people-outline', title: 'A circle of several people', text: 'Without it, one person at a time.' },
   ],
@@ -71,6 +72,7 @@ const fr: typeof en = {
   gives: "Ce que ça ouvre",
   features: [
     { icon: 'color-palette-outline', title: 'Votre propre allure', text: 'Couleurs, saisons, accent à vous, titres, angles et fond.' },
+    { icon: 'sparkles-outline', title: 'Plus à ouvrir avec vos meeds', text: 'Des motifs, des halos et des formes, à garder.' },
     { icon: 'grid-outline', title: "Aujourd'hui, à votre façon", text: "Les blocs dans l'ordre que vous voulez, et certains en petites tuiles." },
     { icon: 'people-outline', title: 'Un cercle à plusieurs', text: 'Sans lui, une personne à la fois.' },
   ],

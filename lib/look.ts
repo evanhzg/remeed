@@ -3,6 +3,7 @@
 // from it at launch, so those two change with a reload, the colours at once.
 
 import { allowedHue } from './accent';
+import { PIECE_KINDS, type PieceKind, pieceOf } from './pieces';
 
 export const COLORS = ['encre', 'lagon', 'prune', 'argile', 'graphite'] as const;
 export const TITLES = ['ronds', 'sobres', 'machine'] as const;
@@ -37,7 +38,7 @@ export type SeasonChoice = Season | 'auto';
  * look with the four fields it knows, leaves these alone. Held exactly as saved:
  * what this version can't read is kept for the one that can.
  */
-export type Extra = { season?: unknown; accent?: unknown; rangeTint?: unknown; [later: string]: unknown };
+export type Extra = { season?: unknown; accent?: unknown; rangeTint?: unknown; /** Pieces opened with meeds and in use (lib/pieces.ts). */ motif?: unknown; halo?: unknown; mark?: unknown; [later: string]: unknown };
 
 export const cleanExtra = (raw: unknown): Extra | null => (raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Extra) : null);
 export const seasonChoice = (x: Extra | null | undefined): SeasonChoice | null => (x?.season === 'auto' || SEASONS.includes(x?.season as Season) ? (x!.season as SeasonChoice) : null);
@@ -93,3 +94,8 @@ export function paintOf(s: Saved, now: number, tried?: { look: Look; extra: Extr
   const hue = accentHue(extra);
   return hue === null ? base : `${base}:${hue}`;
 }
+
+/** The piece of a kind to draw (lib/pieces.ts), or null: like the seasons, only with the plan. */
+export const wornOf = <K extends PieceKind>(kind: K, s: Saved, now: number, tried?: { extra: Extra } | null) => pieceOf(kind, (tried ? tried.extra : planActive(s.plan, now) ? s.extra : null)?.[kind]);
+/** Is any piece in use in these choices? */
+export const wearsPiece = (x: Extra): boolean => PIECE_KINDS.some((k) => pieceOf(k, x[k]) !== null);

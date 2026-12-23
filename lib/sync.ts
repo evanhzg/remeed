@@ -21,6 +21,7 @@ import { cleanEmergency } from './emergency';
 import { useEmergency } from './emergencyStore';
 import { cleanCosts } from './costs';
 import { useCosts } from './costsStore';
+import { cleanOpened } from './pieces';
 import { cleanPouches } from './pouches';
 import { usePouches } from './pouchesStore';
 import { cleanModes } from './modes';
@@ -35,7 +36,7 @@ import { useDiabetes } from './diabetesStore';
 import { useGoals } from './goalsStore';
 import { useLists } from './listsStore';
 import { cleanMeeds } from './meeds';
-import { mergeMeeds, useMeeds } from './meedsStore';
+import { mergeMeeds, mergePieces, useMeeds } from './meedsStore';
 import { useMeals } from './mealsStore';
 import type { Pack } from './packs';
 import { useReminders } from './remindersStore';
@@ -65,7 +66,7 @@ const PAGE = 500;
 /** Re-read this much before the cursor, for rows committed slightly out of order. */
 const OVERLAP_MS = 2 * 60_000;
 /** Bumped when the app learns new stores: one full re-pull. */
-const META_V = 20;
+const META_V = 21;
 
 /** `w`: the last "no" to online storage this state takes into account (lib/consent.ts afterWithdrawal). */
 type Meta = { userId: string; cursor: string | null; known: Known; /** Stock items as last seen on the server, to merge changes made on both sides. */ base?: Base; lastSync?: string; v?: number; w?: string | null };
@@ -141,8 +142,9 @@ function readLocal(): LocalMap {
   const { look, extra } = useDesignStore.getState();
   if (look) out[keyOf('settings', 'look')] = look;
   if (extra) out[keyOf('settings', 'look-extra')] = extra;
-  const { meeds } = useMeeds.getState();
+  const { meeds, pieces } = useMeeds.getState();
   if (meeds.spent.length || meeds.folded || Object.keys(meeds.kept).length) out[keyOf('settings', 'meeds')] = meeds;
+  if (pieces.length) out[keyOf('settings', 'meeds-pieces')] = { list: pieces };
   // A device that never synced it holds defaults: the account's choices win (syncCore planPull).
   out[keyOf('settings', 'prefs')] = readPrefs();
   // Only once there is something: a new device never replaces the account's days or choice.
@@ -255,7 +257,7 @@ function applyChanges(changes: Change[]) {
 async function loadMeta(userId: string): Promise<Meta> {
   try {
     const m = JSON.parse((await AsyncStorage.getItem(META_KEY)) ?? 'null') as Meta | null;
-    // v2 (lists), v3 (goals), v4 (packs), v5 (care), v6 (widget, today), v7 (look), v8 (alerts), v9 (prefs), v10 (days, day-push), v11 (meeds), v12 (learn), v13 (prescriptions), v14 (visits), v15 (emergency), v16 (modes), v17 (costs), v18 (the items' `base`), v19 (look-extra), v20 (pouches): read everything once more, so a device
+    // v2 (lists), v3 (goals), v4 (packs), v5 (care), v6 (widget, today), v7 (look), v8 (alerts), v9 (prefs), v10 (days, day-push), v11 (meeds), v12 (learn), v13 (prescriptions), v14 (visits), v15 (emergency), v16 (modes), v17 (costs), v18 (the items' `base`), v19 (look-extra), v20 (pouches), v21 (meeds-pieces): read everything once more, so a device
     // updated from an older version gets the records it pulled but could not keep.
     if (m && m.userId === userId) {
       if (m.v === META_V) return m;
@@ -279,6 +281,7 @@ async function loadMeta(userId: string): Promise<Meta> {
       if ((m.v ?? 0) < 17) delete known[keyOf('settings', 'costs')];
       if ((m.v ?? 0) < 19) delete known[keyOf('settings', 'look-extra')];
       if ((m.v ?? 0) < 20) delete known[keyOf('settings', 'pouches')];
+      if ((m.v ?? 0) < 21) delete known[keyOf('settings', 'meeds-pieces')];
       delete known[keyOf('settings', 'prefs')];
       return { ...m, known, cursor: null, v: META_V };
     }
@@ -323,6 +326,8 @@ function takeIn(rows: Row[], known: Known, base: Base): { known: Known; base: Ba
   // Meeds are put together, not replaced: neither device's earnings are lost.
   const meeds = rows.find((r) => r.store === 'settings' && r.id === 'meeds' && !r.deleted);
   if (meeds) mergeMeeds(cleanMeeds(meeds.data));
+  const pieces = rows.find((r) => r.store === 'settings' && r.id === 'meeds-pieces' && !r.deleted);
+  if (pieces) mergePieces(cleanOpened((pieces.data as { list?: unknown } | null)?.list));
   const plan = planPull(readLocal(), known, rows, base);
   applyChanges(plan.changes);
   return { known: plan.known, base: plan.base };

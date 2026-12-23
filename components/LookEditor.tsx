@@ -9,8 +9,10 @@ import { HUES, rgba } from '@/lib/accent';
 import { useHasDiabetes } from '@/lib/careStore';
 import { saveExtra, saveLook, setPreview, useDesign, useDesignStore, useLook } from '@/lib/designStore';
 import { tde } from '@/lib/designText';
-import { accentHue, COLORS, CORNERS, DEFAULT_LOOK, type Extra, GROUNDS, isUnlocked, type Look, paintOf, rangeTintOn, seasonChoice, SEASONS, seasonOn, TITLES } from '@/lib/look';
+import { accentHue, COLORS, CORNERS, DEFAULT_LOOK, type Extra, GROUNDS, isUnlocked, type Look, paintOf, rangeTintOn, seasonChoice, SEASONS, seasonOn, TITLES, wearsPiece } from '@/lib/look';
 import { tlooks } from '@/lib/looksText';
+import { pieceOf } from '@/lib/pieces';
+import { tpi } from '@/lib/piecesText';
 
 /** Picks the look. With the plan, or colours opened with meeds, each choice is kept; otherwise the colours are tried on the whole app until the page is left. */
 export function LookEditor() {
@@ -28,6 +30,7 @@ export function LookEditor() {
     active || (seasonChoice(x) === null && accentHue(x) === null && !rangeTintOn(x) && (open(colors) || (colors === 'encre' && !!saved.look && open(saved.look.colors))));
   const season = seasonChoice(extra);
   const hue = accentHue(extra);
+  const motif = pieceOf('motif', extra.motif);
 
   const pick = (patch: Partial<Look>, more?: Extra) => {
     const next = { ...look, ...patch };
@@ -89,7 +92,8 @@ export function LookEditor() {
       </View>
       <View style={{ gap: space.sm }}>
         <Eyebrow>{tde.ground}</Eyebrow>
-        <Segments options={names(GROUNDS, tde.groundNames)} value={look.ground} onChange={(ground) => pick({ ground })} />
+        <Segments options={names(GROUNDS, tde.groundNames)} value={look.ground} onChange={(ground) => pick({ ground }, motif ? { motif: null } : undefined)} />
+        {motif ? <Muted style={{ fontSize: 13 }}>{tpi.worn(tpi.names[motif])}</Muted> : null}
       </View>
       {follows ? (
         <Pressable
@@ -113,7 +117,7 @@ export function LookEditor() {
           <Muted style={{ fontSize: 13 }}>{tde.applyHint}</Muted>
         </View>
       ) : null}
-      {JSON.stringify(look) !== JSON.stringify(DEFAULT_LOOK) || season || hue !== null ? <Button compact variant="ghost" icon="arrow-undo-outline" label={tde.reset} onPress={() => pick(DEFAULT_LOOK, season || hue !== null ? { season: null, accent: null } : undefined)} style={{ alignSelf: 'flex-start' }} /> : null}
+      {JSON.stringify(look) !== JSON.stringify(DEFAULT_LOOK) || season || hue !== null || wearsPiece(extra) ? <Button compact variant="ghost" icon="arrow-undo-outline" label={tde.reset} onPress={() => pick(DEFAULT_LOOK, { ...(season || hue !== null ? { season: null, accent: null } : {}), ...(wearsPiece(extra) ? { motif: null, halo: null, mark: null } : {}) })} style={{ alignSelf: 'flex-start' }} /> : null}
     </Card>
   );
 }

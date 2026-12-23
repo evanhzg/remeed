@@ -4,13 +4,12 @@ import { MeedMark } from '@/components/MeedMark';
 import { Body, Card, Icon, Mono, usePalette } from '@/components/ui';
 import { font, space } from '@/constants/theme';
 import { t } from '@/lib/i18n';
-import { balance } from '@/lib/meeds';
-import { useMeeds } from '@/lib/meedsStore';
+import { useBalance } from '@/lib/meedsStore';
 
 /** The meeds counter, the way to their page. In Réglages only, next to "remeed design". */
 export function MeedsLink() {
   const c = usePalette();
-  const n = useMeeds((s) => balance(s.meeds));
+  const n = useBalance();
   return (
     <Pressable accessibilityRole="link" accessibilityLabel={t.meeds.count(n)} onPress={() => router.push('/meeds' as Href)}>
       {({ pressed }) => (

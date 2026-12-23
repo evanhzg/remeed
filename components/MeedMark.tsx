@@ -1,9 +1,13 @@
 import { useId } from 'react';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { usePalette } from '@/components/ui';
+import { useWorn } from '@/lib/designStore';
+import { MARKS } from '@/lib/pieces';
 
-/** The ✱ of the meeds, in the metallic accent (like the broken-off piece of the design mark). */
-export function MeedMark({ size }: { size: number }) {
+/** The ✱ of the meeds, or the shape opened with them, in the metallic accent (like the broken-off piece of the design mark). */
+export function MeedMark({ size, shape }: { size: number; shape?: keyof typeof MARKS }) {
+  const worn = useWorn('mark');
+  const mark = MARKS[shape ?? worn ?? 'etoile'];
   const [base, sheen] = usePalette().metal;
   const id = `meed-${useId().replace(/[^\w-]/g, '')}`;
   return (
@@ -14,7 +18,7 @@ export function MeedMark({ size }: { size: number }) {
           <Stop offset="1" stopColor={base} />
         </LinearGradient>
       </Defs>
-      <Path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9" stroke={`url(#${id})`} strokeWidth={4} strokeLinecap="round" />
+      <Path d={mark.d} fill={mark.fill ? `url(#${id})` : 'none'} {...(mark.width ? { stroke: `url(#${id})`, strokeWidth: mark.width, strokeLinecap: 'round' as const } : {})} />
     </Svg>
   );
 }
