@@ -2,12 +2,13 @@
 //   npm run dev:db -- migrate       runs the migrations it doesn't have yet
 //   npm run dev:db -- functions     puts supabase/functions on it
 //   npm run dev:db -- copy EMAIL    replaces that account on dev with its current state on remeed.fr
+//   npm run dev:db -- demo          makes (again) the made-up test account and its year of data, up to now
 // Reads ~/.config/remeed/dev.env (written once by deploy/setup-dev.sh's "db" step, see docs/DEPLOY.md) and
 // goes through the deploy user's SSH tunnel. "copy" also needs SUPABASE_ACCESS_TOKEN, to read production.
 // Production is only ever read, and only by "copy". No personal data is printed.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { randomBytes, randomInt } from 'node:crypto';
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -72,6 +73,10 @@ function migrate() {
     delete from vault.secrets where name = 'push_cron_secret';`);
   sql(`do $do$ begin perform vault.create_secret(${lit(env.DEV_CRON_SECRET)}, 'push_cron_secret'); end $do$;`);
   const done = new Set(sql('select name from dev_ops.applied', true).map((r) => r.name));
+  // This is the dev database: only here can accounts flagged dev be used (20270102000000_dev_accounts.sql).
+  const mark = `do $do$ begin if to_regclass('public.app_config') is not null then
+    insert into public.app_config (key, value) values ('env', '{"dev": true}') on conflict (key) do update set value = excluded.value;
+  end if; end $do$;`;
   for (const f of readdirSync('supabase/migrations').filter((n) => n.endsWith('.sql')).sort()) {
     if (done.has(f)) continue;
     // Its own functions, from inside: never the real ones.
@@ -80,6 +85,7 @@ function migrate() {
     sql(`begin;\n${text}\n;insert into dev_ops.applied (name) values (${lit(f)});\nnotify pgrst, 'reload schema';\ncommit;`);
     console.log('migrated', f);
   }
+  sql(mark);
   // The small server drops runs when its functions all start on the same second (reminders then ring a
   // minute late): the sensors go after the reminders. remeed.fr has no such trouble.
   sql(`select cron.alter_job(jobid, command := 'select pg_sleep(' || case jobname when 'remeed-sensor' then 25 else 40 end || ');' || command)
@@ -127,6 +133,7 @@ async function copy(email) {
     'auth.users': `t.id = ${id}`,
     'auth.identities': `t.user_id = ${id}`,
     'public.consents': `t.user_id = ${id}`,
+    'public.account_flags': `t.user_id = ${id}`,
     'public.profiles': `t.user_id = ${id}`,
     'public.plans': `t.user_id = ${id}`,
     'public.records': `t.user_id = ${id}`,
@@ -135,7 +142,7 @@ async function copy(email) {
   };
   const got = {};
   // Not there until its migration has run on remeed.fr.
-  if (!(await readProd("select to_regclass('public.consents') is not null as yes"))[0].yes) delete own['public.consents'];
+  for (const table of ['public.consents', 'public.account_flags']) if (!(await readProd(`select to_regclass('${table}') is not null as yes`))[0].yes) delete own[table];
   for (const [table, where] of Object.entries(own)) got[table] = (await readProd(`select coalesce(jsonb_agg(to_jsonb(t)), '[]') as rows from ${table} t where ${where}`))[0].rows;
   if (got['auth.users'].length !== 1) fail('No such account on remeed.fr.');
 
@@ -152,6 +159,8 @@ async function copy(email) {
     const list = cols.map((c) => `"${c}"`).join(', ');
     run += `insert into ${table} (${list}) select ${list} from jsonb_populate_recordset(null::${table}, ${lit(rows)}::jsonb);\n`;
   }
+  // A dev account is shut out of remeed.fr by this date; not here.
+  run += `update auth.users set banned_until = null where id = ${lit(got['auth.users'][0].id)}::uuid and banned_until = '2999-12-31T00:00:00Z';\n`;
   for (const t of ASKS) run += `alter table public.${t} enable trigger ${t}_need_consent;\n`;
   sql(`${run}alter table public.messages enable trigger user;\ncommit;`);
   for (const [table, rows] of Object.entries(got)) {
@@ -161,9 +170,65 @@ async function copy(email) {
   }
 }
 
+const DEMO = {
+  camille: { id: 'de300000-0000-4000-8000-000000000001', email: 'camille@demo.test', name: 'Camille (démo)' },
+  sam: { id: 'de300000-0000-4000-8000-000000000002', email: 'sam@demo.test', name: 'Sam (démo)' },
+};
+/** The password of both, made once and kept beside the other dev secrets, never in the repo. */
+const DEMO_FILE = join(homedir(), '.config/remeed/demo-account.txt');
+function demoPassword() {
+  if (existsSync(DEMO_FILE)) return readFileSync(DEMO_FILE, 'utf8').match(/^password: (.+)$/m)[1];
+  const word = () => Array.from({ length: 5 }, (_, i) => (i % 2 ? 'aeiou' : 'bdfglmnprstv')).map((set) => set[randomInt(set.length)]).join('');
+  const password = `${word()}-${word()}-${word()}-${randomInt(100, 999)}`;
+  writeFileSync(DEMO_FILE, `Test accounts of https://dev.remeed.fr (made-up data)\n${DEMO.camille.email}\n${DEMO.sam.email}\npassword: ${password}\n`, { mode: 0o600 });
+  chmodSync(DEMO_FILE, 0o600);
+  return password;
+}
+
+/** Camille, with a year of made-up data up to now, and Sam, in Camille's circle. Both flagged dev. Made again from nothing each time. */
+async function demo() {
+  process.env.TZ = 'Europe/Paris';
+  const { demoYear, demoFriend } = await import('./demo-year.ts');
+  if (!sql('select public.is_dev_database() as dev', true)[0].dev) throw new Error('Not marked as the dev database: run migrate first.');
+  const { camille, sam } = DEMO;
+  const { records, messages } = demoYear(Date.now(), camille.id);
+  const both = [[camille, records], [sam, demoFriend(Date.now())]];
+  const password = demoPassword();
+  let run = `begin;\ndelete from auth.users where id in ('${camille.id}', '${sam.id}') or email in ('${camille.email}', '${sam.email}');\n`;
+  for (const [who] of both) {
+    run += `insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+        confirmation_token, recovery_token, email_change, email_change_token_new)
+      values ('00000000-0000-0000-0000-000000000000', '${who.id}', 'authenticated', 'authenticated', '${who.email}', extensions.crypt(${lit(password)}, extensions.gen_salt('bf', 10)), now(),
+        '{"provider": "email", "providers": ["email"]}', '{}', now() - interval '1 year', now(), '', '', '', '');
+      insert into auth.identities (id, user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
+      values (gen_random_uuid(), '${who.id}', '${who.id}', 'email', jsonb_build_object('sub', '${who.id}', 'email', '${who.email}', 'email_verified', true), now(), now(), now());
+      insert into public.account_flags (user_id, dev) values ('${who.id}', true);
+      insert into public.consents (user_id, version, given) values ('${who.id}', public.consent_min_version(), true);
+      insert into public.profiles (user_id, name) values ('${who.id}', ${lit(who.name)});\n`;
+  }
+  for (const [who, rows] of both) {
+    run += `insert into public.records (user_id, store, id, data, updated_at)
+      select '${who.id}', store, id, data, now() from jsonb_to_recordset(${lit(rows)}::jsonb) as t(store text, id text, data jsonb);\n`;
+  }
+  // Everything of "remeed design" open, to try it.
+  run += `insert into public.plans (user_id, until, source) values ('${camille.id}', null, 'gift');
+    insert into public.shares (owner_id, member_id, role, scopes) values
+      ('${camille.id}', '${sam.id}', 'editor', '{diabetes,reminders,stock,lists,goals}'), ('${sam.id}', '${camille.id}', 'viewer', '{reminders,stock}');
+    insert into public.share_views (owner_id, member_id, scope, seen_at) values
+      ('${camille.id}', '${sam.id}', 'reminders', now() - interval '2 hours'), ('${camille.id}', '${sam.id}', 'stock', now() - interval '3 days');
+    alter table public.messages disable trigger user;
+    insert into public.messages (owner_id, thread, author_id, body, created_at)
+      select '${camille.id}', thread, case when mine then '${camille.id}'::uuid else '${sam.id}'::uuid end, body, at
+      from jsonb_to_recordset(${lit(messages)}::jsonb) as t(thread text, mine boolean, body text, at timestamptz);
+    alter table public.messages enable trigger user;\ncommit;`;
+  sql(run);
+  for (const { store, n } of sql(`select store, count(*)::int n from public.records where user_id = '${camille.id}' group by store order by n desc`, true)) console.log(store, n);
+  console.log(`${camille.email} and ${sam.email} are ready; their password is in ${DEMO_FILE}`);
+}
+
 const [what, arg] = process.argv.slice(2);
-const job = { migrate, functions, copy: () => copy(arg) }[what];
-if (!job) fail('migrate, functions or copy EMAIL');
+const job = { migrate, functions, copy: () => copy(arg), demo }[what];
+if (!job) fail('migrate, functions, copy EMAIL or demo');
 try {
   if (what !== 'functions') await reach();
   await job();

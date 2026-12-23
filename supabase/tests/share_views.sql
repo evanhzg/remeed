@@ -166,7 +166,7 @@ begin
   if n <> 0 then raise exception 'FAIL % rows after leaving', n; end if;
   perform set_config('role', 'none', true);
   delete from auth.users where id = v;
-  select count(*) into n from public.share_views;
+  select count(*) into n from public.share_views where owner_id in (o, m, v, x, o2) or member_id in (o, m, v, x, o2);
   if n <> 0 then raise exception 'FAIL % rows after the account is gone', n; end if;
   ok := ok + 4;
 
