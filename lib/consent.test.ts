@@ -70,6 +70,14 @@ describe('nothing goes around it', () => {
     });
     expect([...new Set(found)].sort()).toEqual([
       'carelink.ts carelink()', // requireConsent, except to disconnect
+      'checkinApi.ts checkin_answer()', // how I am: requireConsent, and the database checks
+      'checkinApi.ts checkin_arrived()', // the question is on my screen: not health
+      'checkinApi.ts checkin_ask()', // a question says nothing about anyone's health; the answer rests on their consent
+      'checkinApi.ts checkin_helpers.insert', // requireConsent
+      'checkinApi.ts checkin_mutes.insert', // a choice of notifications: not health data
+      'checkinApi.ts checkin_tell()', // requireConsent
+      'checkinApi.ts checkin_unreached()', // reads
+      'checkinApi.ts circle_silent()', // reads
       'circleApi.ts circle()', // creating an invitation: requireConsent; joining: the owner's consent
       'circleApi.ts mark_seen()', // when I last opened someone's space: about the visit, not health; said on the page
       'circleApi.ts message_flag()', // two flags on a stored message

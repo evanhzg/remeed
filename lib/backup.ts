@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform, Share } from 'react-native';
-import { backupFileName, CIRCLE_DEVICE_KEY, KEY_PREFIX, LAST_EXPORT_KEY, makeBackup, type Backup } from './backup-format';
+import { backupFileName, CIRCLE_DEVICE_KEY, KEY_PREFIX, LAST_EXPORT_KEY, makeBackup, OUTBOX_KEY, type Backup } from './backup-format';
 
 // On web the origin is shared with other tools, so only our prefix is ours.
 // Any new store named `remeed-*` is picked up automatically.
@@ -12,7 +12,7 @@ async function ownKeys(): Promise<string[]> {
 export async function exportData(): Promise<string | null> {
   const now = new Date();
   // The circle's own device notes stay out: they hold invitation links, which open an account's doors.
-  const keys = (await ownKeys()).filter((k) => k !== LAST_EXPORT_KEY && k !== CIRCLE_DEVICE_KEY);
+  const keys = (await ownKeys()).filter((k) => k !== LAST_EXPORT_KEY && k !== CIRCLE_DEVICE_KEY && k !== OUTBOX_KEY);
   const entries = await Promise.all(keys.map(async (k) => [k, await AsyncStorage.getItem(k)] as const));
   const json = JSON.stringify(makeBackup(entries, now), null, 2);
   const name = backupFileName(now);

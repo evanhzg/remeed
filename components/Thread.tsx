@@ -12,8 +12,11 @@ import { type Added, addSuggestion } from '@/lib/chatAdd';
 import { pieces } from '@/lib/chatSuggest';
 import type { Message } from '@/lib/circle';
 import {
-  clearMark, deleteMessage, editMessage, flagMessage, isFollowing, loadMarks, loadMessages, loadPhoto, type Mark, names, sendMessage, sendPhoto, setFollow, setMark, setReminder, useMe, watchThread,
+  clearMark, deleteMessage, editMessage, flagMessage, isFollowing, loadMarks, loadMessages, loadPhoto, type Mark, names, setFollow, setMark, setReminder, useMe, watchThread,
 } from '@/lib/circleApi';
+import { OutgoingCard } from '@/components/Outbox';
+import { inThread } from '@/lib/outbox';
+import { forgetOutgoing, sendLater, useOutbox } from '@/lib/outboxStore';
 import { ConsentFirst } from '@/components/Consent';
 import { tco } from '@/lib/consentText';
 import { useOnline } from '@/lib/sync';
@@ -246,6 +249,10 @@ export function Thread({ owner, thread, title, onBack }: { owner: string; thread
 function Signed({ me, owner, thread, title, onBack }: { me: string; owner: string; thread: string; title: string; onBack: () => void }) {
   const c = usePalette();
   const [messages, setMessages] = useState<Message[]>([]);
+  // Written here, not on the server yet as far as this device knows.
+  const outbox = useOutbox((s) => s.list);
+  const outgoing = inThread(outbox, me, owner, thread, new Set(messages.map((m) => m.id)));
+  const left = outbox.filter((m) => m.state === 'sent').length;
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   const [who, setWho] = useState<Record<string, string>>({});
   /** null until loaded, so the switch never shows a wrong state. */
@@ -276,9 +283,12 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
   const load = useCallback(async () => {
     // The owner starts following when someone else first writes, so read it again each time.
     isFollowing(me, owner, thread).then(setFollowing, () => undefined);
+    // Those that had left before reading are in what is read (or were deleted since).
+    const sent = inThread(useOutbox.getState().list, me, owner, thread, new Set()).filter((m) => m.state === 'sent');
     try {
       const list = await loadMessages(owner, thread);
       setMessages(list);
+      forgetOutgoing([...sent.map((m) => m.id), ...list.map((m) => m.id)]);
       const withTags = list.filter((m) => m.body.includes('/')).map((m) => m.id);
       const got = await loadMarks(withTags).catch(() => [] as Mark[]);
       setMarks(Object.fromEntries(got.map((k) => [markKey(k.message_id, k.tag), k])));
@@ -293,6 +303,11 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
     void load();
     return watchThread(owner, thread, () => void load());
   }, [me, owner, thread, load]);
+
+  // One just left: it takes its place among the others.
+  useEffect(() => {
+    if (left) void load();
+  }, [left, load]);
 
   // The confirmation shrinks away by itself, unless its entry is being changed.
   useEffect(() => {
@@ -419,20 +434,21 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
   };
 
   const pinned = messages.filter((m) => m.pinned);
-  const send = act(async () => {
-    if (editing) {
-      await editMessage(editing.id, text);
-      setEditing(null);
-      setText('');
-      return;
-    }
-    if (photo) await sendPhoto(me, owner, thread, text, photo, remind);
-    else await sendMessage(me, owner, thread, text, remind);
+  const saveEdit = act(async () => {
+    if (!editing) return;
+    await editMessage(editing.id, text);
+    setEditing(null);
+    setText('');
+  });
+  // Out of the field at once, and sent when it can be (lib/outboxStore.ts).
+  const send = () => {
+    if (editing) return void saveEdit();
+    void sendLater({ me, owner, thread, body: text, remindAt: remind, photo });
     setPhoto(null);
     setText('');
     setRemind(null);
-    setFollowing(true);
-  });
+    setError('');
+  };
 
   const dock = (
     <View testID="chat-dock" style={{ gap: space.sm }}>
@@ -530,7 +546,7 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
         <Button
           icon={editing ? 'checkmark' : 'send'}
           accessibilityLabel={editing ? tcircle.saveEdit : tcircle.send}
-          disabled={busy || (editing ? !text.trim() && !editing.photo : !text.trim() && !photo)}
+          disabled={editing ? busy || (!text.trim() && !editing.photo) : !text.trim() && !photo}
           onPress={send}
         />
       </Row>
@@ -555,7 +571,7 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
           ) : undefined
         }
       />
-      {messages.length === 0 && <Muted testID="thread-empty">{tcircle.empty}</Muted>}
+      {messages.length === 0 && outgoing.length === 0 && <Muted testID="thread-empty">{tcircle.empty}</Muted>}
       {messages.map((m) => {
         const mine = m.author_id === me;
         return (
@@ -582,6 +598,9 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
           </View>
         );
       })}
+      {outgoing.map((m) => (
+        <OutgoingCard key={m.id} m={m} />
+      ))}
       <FloatMenu
         open={!!float && !!held}
         testID={float?.chip ? 'suggest-bubbles' : 'message-menu'}

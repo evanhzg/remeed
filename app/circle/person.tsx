@@ -1,6 +1,7 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { CheckinInSpace } from '@/components/Checkin';
 import { ScopeChips } from '@/components/CircleCard';
 import { AccessPicker, type Access, CircleStatus, Mark, Preview, RelationPicker } from '@/components/CircleBits';
 import { useColors } from '@/components/CircleColors';
@@ -91,6 +92,7 @@ function Loaded({ me, id }: { me: string; id: string }) {
       {person && (
         <>
           <Who person={person} name={name} color={color(id)} />
+          <CheckinInSpace me={me} owner={id} name={name} />
           <AtMine me={me} person={person} name={name} seen={data!.seen} act={act} frozen={frozen} />
           <AtTheirs person={person} name={name} />
           {person.theirs ? <Notifications me={me} share={person.theirs} name={name} act={act} frozen={frozen} /> : null}

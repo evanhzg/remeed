@@ -19,7 +19,7 @@ begin
   insert into public.consents (user_id, version, given) select id, 1, true from auth.users where email like '%@test.invalid';
   insert into public.shares (owner_id, member_id, role, scopes) values (o, m, 'viewer', '{reminders}'), (o, s, 'viewer', '{stock}');
 
-  if has_function_privilege('anon', 'public.send_photo(uuid, text, text, text, int, int, timestamptz)', 'execute')
+  if has_function_privilege('anon', 'public.send_photo(uuid, text, text, text, int, int, timestamptz, uuid, uuid)', 'execute')
      or has_function_privilege('authenticated', 'public.message_photos_limit()', 'execute') then
     raise exception 'FAIL clients may run what they should not';
   end if;

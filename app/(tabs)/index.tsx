@@ -1,8 +1,10 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useEffect } from 'react';
 import { CareToday, HardSpell } from '@/components/CareToday';
+import { CheckinToday } from '@/components/Checkin';
 import { CircleToday } from '@/components/CircleToday';
 import { EveningWrap, WeekCard } from '@/components/DayWrap';
+import { OutboxNotice } from '@/components/Outbox';
 import { GlucosePanel, RecheckCard } from '@/components/GlucosePanel';
 import { GoalsToday } from '@/components/GoalsToday';
 import { PharmacyTrip } from '@/components/PharmacyTrip';
@@ -11,7 +13,6 @@ import { TodayStock } from '@/components/TodayStock';
 import { Tiles } from '@/components/TodayTiles';
 import { Button, Screen, TopBar } from '@/components/ui';
 import { ModesCard } from '@/components/ModesCard';
-import { TodayPushPrompt } from '@/components/PushPrompt';
 import { useRangeTint } from '@/components/useRangeTint';
 import { VisitCard } from '@/components/VisitCard';
 import { WorkoutToday } from '@/components/WorkoutToday';
@@ -52,8 +53,9 @@ export default function Today() {
       <TopBar eyebrow={date} title={t.today} />
       {diabetes ? <RecheckCard /> : null}
       {layout.hidden.includes('care') || layout.tiles?.includes('care') ? <HardSpell /> : null}
+      <OutboxNotice />
+      <CheckinToday />
       <CircleToday />
-      <TodayPushPrompt />
       <ModesCard />
       <VisitCard />
       <WeekCard />

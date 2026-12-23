@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { cleanScopes, type Message, type Role, type Scope, type Share } from './circle';
-import { requireConsent } from './consentStore';
+import { ConsentNeeded, requireConsent } from './consentStore';
 import { useMyColor } from './myColor';
 import { supabase } from './supabase';
+import { type Answer, type Outgoing, SENT } from './outbox';
 import type { Photo } from './photo';
 import type { SeenRow } from './seenText';
 
@@ -207,21 +208,36 @@ export async function loadMessages(owner: string, thread: string): Promise<Messa
   ) as Message[];
 }
 
-/** Sends a message; its author follows the thread from then on. */
-export async function sendMessage(me: string, owner: string, thread: string, body: string, remindAt?: string | null) {
-  if (owner === me) await requireConsent();
-  check(await supabase.from('messages').insert({ owner_id: owner, thread, author_id: me, body: body.trim(), remind_at: remindAt ?? null }));
-  await setFollow(me, owner, thread, true).catch(() => undefined);
-}
+/** Long enough for a weak network; after that it counts as unanswered, and goes again later. */
+const patience = (photo: boolean) => AbortSignal.timeout(photo ? 90_000 : 30_000);
 
-/** Sends a photo (from lib/photo.ts), with or without words, as one message. */
-export async function sendPhoto(me: string, owner: string, thread: string, body: string, photo: Photo, remindAt?: string | null) {
-  if (owner === me) await requireConsent();
-  const { error } = await supabase.rpc('send_photo', {
-    p_owner: owner, p_thread: thread, p_body: body.trim(), p_data: photo.data, p_width: photo.width, p_height: photo.height, p_remind_at: remindAt ?? null,
-  });
-  if (error) throw error;
-  await setFollow(me, owner, thread, true).catch(() => undefined);
+/**
+ * Sends one message of the outbox (lib/outboxStore.ts), under the id this device gave it: the database
+ * keeps it once, however often it is sent. Its author follows the thread from then on. Never throws.
+ */
+export async function post(m: Pick<Outgoing, 'id' | 'me' | 'owner' | 'thread' | 'body' | 'remindAt'>, photo: Photo | null): Promise<Answer> {
+  try {
+    if (m.owner === m.me) await requireConsent();
+    const of = (r: { status: number; error: { code?: string; message: string } | null }): Answer => ({ status: r.status, code: r.error?.code, message: r.error?.message });
+    let r: Answer;
+    if (photo) {
+      const args = { p_owner: m.owner, p_thread: m.thread, p_body: m.body, p_data: photo.data, p_width: photo.width, p_height: photo.height, p_remind_at: m.remindAt };
+      r = of(await supabase.rpc('send_photo', { ...args, p_id: m.id, p_author: m.me }).abortSignal(patience(true)));
+      // A database that doesn't take ids yet.
+      if (r.code === 'PGRST202') r = of(await supabase.rpc('send_photo', args).abortSignal(patience(true)));
+    } else {
+      const row = { owner_id: m.owner, thread: m.thread, author_id: m.me, body: m.body, remind_at: m.remindAt };
+      r = of(await supabase.from('messages').insert({ id: m.id, ...row }).abortSignal(patience(false)));
+      if (r.status === 403 && r.message?.includes('permission denied')) r = of(await supabase.from('messages').insert(row).abortSignal(patience(false)));
+    }
+    if (!r.code && (r.status ?? 0) < 300 && r.status) {
+      await setFollow(m.me, m.owner, m.thread, true).catch(() => undefined);
+      return { ...r, code: SENT };
+    }
+    return r;
+  } catch (e) {
+    return e instanceof ConsentNeeded ? { status: 403, message: 'consent_required' } : { status: 0, message: String(e) };
+  }
 }
 
 const photos = new Map<string, Promise<Photo | null>>();

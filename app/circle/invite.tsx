@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { AccessPicker, CircleStatus, Preview, RelationPicker } from '@/components/CircleBits';
 import { ConsentFirst } from '@/components/Consent';
+import { ConnectEntry } from '@/components/ConnectEntry';
 import { DesignLink } from '@/components/DesignLink';
 import { QrCode } from '@/components/QrCode';
 import { Body, Button, Card, Field, goBack, H2, Mono, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
@@ -102,7 +103,7 @@ function Steps({ me }: { me: string }) {
           <Reading name={name}>
             <Body>{tpe.invites(mine || '…')}</Body>
           </Reading>
-          {/* CONNECT ENTRY (worker A): "Côte à côte ?" goes here: <ConnectEntry /> from components/ConnectEntry.tsx. */}
+          <ConnectEntry />
           <Button
             label={tpe.next}
             icon="arrow-forward"

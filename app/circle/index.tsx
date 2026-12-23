@@ -1,6 +1,7 @@
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, View } from 'react-native';
+import { CheckinLink } from '@/components/Checkin';
 import { CircleStatus, Mark } from '@/components/CircleBits';
 import { ConnectEntry } from '@/components/ConnectEntry';
 import { ConsentFirst } from '@/components/Consent';
@@ -71,6 +72,7 @@ function Home({ me }: { me: string }) {
               ))}
             </View>
           )}
+          <CheckinLink />
           <Button icon="person-add-outline" label={started ? tpe.resume(draft.nickname.trim()) : tpe.add} onPress={add} />
           <ConnectEntry />
           <Pending me={me} invites={data.invites} myName={data.myName} stale={status === 'stale'} reload={reload} />
