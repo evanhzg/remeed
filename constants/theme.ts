@@ -1,4 +1,5 @@
-import { DESIGN_KEY, type Look, lookOf, parseSaved } from '../lib/look';
+import { accentFamily, type Mode, oklab, oklch, rgba } from '../lib/accent';
+import { COLORS, DESIGN_KEY, type Look, lookOf, parseSaved, type Season, SEASONS } from '../lib/look';
 
 // remeed design tokens.
 // Light: warm paper canvas, ink-blue text, white-ish cards with soft layered
@@ -173,6 +174,49 @@ export const PALETTES: Record<Look['colors'], { light: Palette; dark: Palette }>
     }),
   },
 };
+
+// The four seasons: the usual paper and ink turned towards the season's light
+// (same lightness, so the text reads the same), and an accent of its own.
+const SEASON_HUES: Record<Season, { paper: number; accent: number }> = {
+  printemps: { paper: 135, accent: 315 },
+  ete: { paper: 85, accent: 245 },
+  automne: { paper: 55, accent: 350 },
+  hiver: { paper: 240, accent: 222 },
+};
+const PAPER = ['bg', 'bgSubtle', 'bgMuted', 'surface'] as const;
+const INK = ['ink', 'ink2', 'muted'] as const;
+const LINES = ['line', 'lineDefault', 'lineStrong'] as const;
+
+function seasonPalette(season: Season, mode: Mode): Palette {
+  const base = mode === 'light' ? light : dark;
+  const { paper, accent } = SEASON_HUES[season];
+  const turned = (keys: readonly (typeof PAPER | typeof INK | typeof LINES)[number][], chroma: number) =>
+    Object.fromEntries(keys.map((k) => [k, oklch(oklab(base[k])[0] - (k === 'muted' && mode === 'light' ? 0.02 : 0), chroma, paper)])) as Partial<Palette>;
+  const p = paint(base, { ...turned(PAPER, mode === 'light' ? 0.017 : 0.022), ...turned(INK, mode === 'light' ? 0.028 : 0.018), ...turned(LINES, 0.028) });
+  return paint(p, {
+    ...accentFamily(accent, mode, p),
+    bar: rgba(p.surface, 0.87),
+    scrim: mode === 'light' ? rgba(p.ink, 0.38) : base.scrim,
+    dot: rgba(p.ink, mode === 'light' ? 0.07 : 0.05),
+    glowB: rgba(oklch(0.75, 0.12, paper), mode === 'light' ? 0.12 : 0.07),
+  });
+}
+
+const drawn = new Map<string, Palette>();
+/** The palette of a paint (lib/look.ts `paintOf`): a colour set or a season, then maybe a custom hue. */
+export function paletteOf(key: string, mode: Mode): Palette {
+  const at = `${key} ${mode}`;
+  let p = drawn.get(at);
+  if (!p) {
+    const [name, hue] = key.split(':');
+    const base = SEASONS.includes(name as Season) ? seasonPalette(name as Season, mode) : PALETTES[COLORS.includes(name as Look['colors']) ? (name as Look['colors']) : 'encre'][mode];
+    p = hue === undefined || !Number.isFinite(Number(hue)) ? base : paint(base, accentFamily(Number(hue), mode, base));
+    drawn.set(at, p);
+  }
+  return p;
+}
+/** The season a paint draws, for its ground; null for a colour set. */
+export const seasonDrawn = (key: string): Season | null => SEASONS.find((s) => key.split(':')[0] === s) ?? null;
 
 // Titles and corners sit in style sheets built once, so they are read here, at launch.
 const launch = lookOf(parseSaved(globalThis.localStorage?.getItem?.(DESIGN_KEY)), Date.now());

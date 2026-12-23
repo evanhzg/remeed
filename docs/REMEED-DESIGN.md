@@ -7,10 +7,15 @@
 | | Free | With the plan |
 | --- | --- | --- |
 | Colours, titles, corners, background | the usual look, light and dark | 5 colour sets, 3 titles, 2 corners, 2 backgrounds (`constants/theme.ts`, `lib/look.ts`) |
+| Seasons | | four seasonal looks, each with its own ground, or "Au fil des saisons" (`lib/look.ts`) |
+| Accent | the usual one | one hue of one's own, over any colour set or season (`lib/accent.ts`) |
+| Tint of Today | | the glow takes the colour of a glucose reading under 15 minutes old, off by default: decoration only, the figures and alerts stay free (`lib/rangeTint.ts`) |
 | Today | hide blocks | any order, blocks as tiles (`lib/todayLayout.ts`) |
 | Circle | one person | several |
 
 Never behind the plan: anything about health or safety, reminders and notifications, sensors, the widget, export and deletion, and **people already in someone's circle** (they stay when the plan ends or the sale opens). When a plan ends, choices are kept but not drawn.
+
+Seasons, accent and tint can be tried without the plan, and are kept and drawn only with it. Meeds don't open them. Danger, warning, success and glucose colours never change, and hues close to them are refused. These choices are in their own record, `settings/look-extra`, so an older version of the app doesn't erase them.
 
 ## The other way in: meeds
 

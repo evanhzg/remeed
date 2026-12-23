@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
-import { DESIGN_KEY, type Look, lookOf, parseSaved, planActive, type Saved, type Unlock } from './look';
+import { DESIGN_KEY, type Extra, type Look, lookOf, paintOf, parseSaved, planActive, type Saved, type Unlock } from './look';
 import { supabase } from './supabase';
 
 // "remeed design" on this device: the chosen look, and the plan as last heard
@@ -10,7 +10,7 @@ import { supabase } from './supabase';
 
 type State = Saved & {
   /** Being tried on the design page: drawn, never kept. */
-  preview: Look | null;
+  preview: { look: Look; extra: Extra } | null;
   /** May order with test cards, before the sale. */
   test: boolean;
   /** The last order can be taken back until then. */
@@ -27,19 +27,23 @@ if (Platform.OS !== 'web') AsyncStorage.getItem(DESIGN_KEY).then((v) => useDesig
 
 async function save(patch: Partial<Saved>) {
   useDesignStore.setState(patch);
-  const { look, plan, selling, unlocked } = useDesignStore.getState();
-  await AsyncStorage.setItem(DESIGN_KEY, JSON.stringify({ look, plan, selling, unlocked } satisfies Saved));
+  const { look, extra, plan, selling, unlocked } = useDesignStore.getState();
+  await AsyncStorage.setItem(DESIGN_KEY, JSON.stringify({ look, extra, plan, selling, unlocked } satisfies Saved));
 }
 
 export const saveLook = (look: Look) => save({ look });
+/** Seasons, custom accent, tint. Given whole: what another version wrote is carried over. */
+export const saveExtra = (extra: Extra) => save({ extra });
 /** What meeds have opened, kept here so the first frame has the right look. */
 export const saveUnlocked = (unlocked: Unlock[]) => save({ unlocked });
-export const setPreview = (preview: Look | null) => useDesignStore.setState({ preview });
+export const setPreview = (preview: State['preview']) => useDesignStore.setState({ preview });
 
 /** The plan is running. */
 export const useDesign = (): boolean => useDesignStore((s) => planActive(s.plan, Date.now()));
 /** The look to draw now. */
-export const useLook = (): Look => useDesignStore((s) => s.preview ?? lookOf(s, Date.now()));
+export const useLook = (): Look => useDesignStore((s) => s.preview?.look ?? lookOf(s, Date.now()));
+/** The colours to draw now (lib/look.ts `paintOf`). */
+export const usePaint = (): string => useDesignStore((s) => paintOf(s, Date.now(), s.preview));
 
 const EVERY_MS = 15 * 60_000;
 let asked = 0;
