@@ -11,6 +11,14 @@ export type Row = { store: Store; id: string; data: unknown; deleted: boolean; u
 export type LocalMap = Record<string, unknown>;
 /** `${store}/${id}` → hash of the value both sides last agreed on. */
 export type Known = Record<string, string>;
+/**
+ * A stock item as the server last gave it, or last took it: others change it too (the circle,
+ * "Fait" in a notification), so a change made here is merged with theirs instead of replacing it.
+ * `sent`: what was being sent when nothing more was heard.
+ */
+export type Seen = { data?: unknown; at?: string; sent?: { data: unknown; at: string } };
+/** `item/${id}` → what was last seen of it. */
+export type Base = Record<string, Seen>;
 /** What to change locally: a value, or undefined to remove. */
 export type Change = { store: Store; id: string; value: unknown };
 
@@ -48,15 +56,41 @@ export function hash(v: unknown): string {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * One stock item changed on both sides since `base`. The quantity is counted: both changes add up,
+ * never under 0. Any other field: ours if we changed it, else theirs.
+ */
+export function mergeItem(base: Obj, mine: Obj, theirs: Obj): Obj {
+  const out: Obj = {};
+  for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) {
+    const v = stable(mine[k]) === stable(base[k]) ? theirs[k] : mine[k];
+    if (v !== undefined) out[k] = v;
+  }
+  const [b, m, t] = [base.qty, mine.qty, theirs.qty];
+  if (typeof b === 'number' && typeof m === 'number' && typeof t === 'number') out.qty = Math.max(0, Math.round((t + m - b) * 1000) / 1000);
+  return out;
+}
+
+/** The version our own change started from: the one last seen, or the one we sent if it did arrive. */
+function baseOf(seen: Seen | undefined, r: Row): Obj | undefined {
+  const arrived = seen?.sent && (seen.data === undefined || Date.parse(seen.sent.at) === Date.parse(r.updated_at));
+  const from = arrived ? seen.sent!.data : seen?.data;
+  return isObj(from) ? from : undefined;
+}
+
 const localHash = (local: LocalMap, key: string) => (key in local ? hash(local[key]) : undefined);
 
 /**
  * Applies pulled rows. A key changed locally since the last sync is left alone
- * (it is pushed next); otherwise the server's version replaces the local one.
- * Mutates nothing: returns the changes and the next known map.
+ * (it is pushed next), a stock item merged; otherwise the server's version replaces the local one.
+ * Mutates nothing: returns the changes, the next known map and the next `base`.
  */
-export function planPull(local: LocalMap, known: Known, rows: Row[]): { changes: Change[]; known: Known } {
+export function planPull(local: LocalMap, known: Known, rows: Row[], base: Base = {}): { changes: Change[]; known: Known; base: Base } {
   const next = { ...known };
+  const seen = { ...base };
   const changes: Change[] = [];
   for (const r of rows) {
     const key = keyOf(r.store, r.id);
@@ -65,11 +99,20 @@ export function planPull(local: LocalMap, known: Known, rows: Row[]): { changes:
     // A device that never synced a setting holds only its defaults: the account's wins.
     const fresh = r.store === 'settings' && known[key] === undefined && !r.deleted;
     const dirty = mine !== known[key] && !fresh;
+    if (r.store === 'item') seen[key] = { data: r.deleted ? null : r.data, at: r.updated_at };
     if (dirty) {
       // Both sides already agree: nothing to push or apply.
       if (mine === remote) {
         if (remote === undefined) delete next[key];
         else next[key] = remote;
+      } else if (r.store === 'item' && key in local && isObj(local[key])) {
+        const ours = local[key];
+        const from = baseOf(base[key], r);
+        let merged = from && !r.deleted && isObj(r.data) ? mergeItem(from, ours, r.data) : ours;
+        // Restored from an older backup: what was kept from the circle since stays so.
+        if (merged.private === undefined && isObj(r.data) && r.data.private === true) merged = { ...merged, private: true };
+        if (hash(merged) !== mine) changes.push({ store: 'item', id: r.id, value: merged });
+        if (remote !== undefined) next[key] = remote;
       }
       continue;
     }
@@ -83,7 +126,7 @@ export function planPull(local: LocalMap, known: Known, rows: Row[]): { changes:
     if (remote === undefined) delete next[key];
     else next[key] = remote;
   }
-  return { changes, known: next };
+  return { changes, known: next, base: seen };
 }
 
 /** Rows to upsert for every local change since the last sync, deletions as tombstones. */
@@ -115,6 +158,44 @@ export function planPush(local: LocalMap, known: Known, now: string): { rows: Ro
  */
 export const missingHere = (local: LocalMap, knownBefore: Known, rows: Row[]): string[] =>
   rows.filter((r) => !r.deleted && r.store !== 'settings').map((r) => keyOf(r.store, r.id)).filter((k) => !(k in local) && knownBefore[k] === undefined);
+/** An item as public.stock_push takes it: with the version it was made from, and a date the server will take. */
+export type ItemPush = { id: string; data: unknown; deleted: boolean; updated_at: string; base: string | null };
+
+/** Splits what goes through stock_push from the rest, and notes what is being sent, in case no answer comes. */
+export function planItems(rows: Row[], base: Base): { items: ItemPush[]; rest: Row[]; base: Base } {
+  const next = { ...base };
+  const items: ItemPush[] = [];
+  for (const r of rows) {
+    if (r.store !== 'item') continue;
+    const key = keyOf('item', r.id);
+    const at = base[key]?.at;
+    // A phone whose clock is late would send something older than what is there: refused.
+    const updated_at = at && Date.parse(at) >= Date.parse(r.updated_at) ? new Date(Date.parse(at) + 1).toISOString() : r.updated_at;
+    items.push({ id: r.id, data: r.data, deleted: r.deleted, updated_at, base: at ?? null });
+    next[key] = { ...base[key], sent: { data: r.data, at: updated_at } };
+  }
+  return { items, rest: rows.filter((r) => r.store !== 'item'), base: next };
+}
+
+/** After the answer: what was written is the new version seen; what wasn't is still to send (`known` as before). */
+export function settleItems(items: ItemPush[], written: readonly string[], before: Known, known: Known, base: Base): { known: Known; base: Base; refused: string[] } {
+  const next = { ...known };
+  const seen = { ...base };
+  const refused: string[] = [];
+  for (const i of items) {
+    const key = keyOf('item', i.id);
+    if (written.includes(i.id)) {
+      seen[key] = { data: i.data, at: i.updated_at };
+      continue;
+    }
+    refused.push(i.id);
+    // Not written: nothing of ours is on its way any more.
+    seen[key] = { data: base[key]?.data, at: base[key]?.at };
+    if (before[key] === undefined) delete next[key];
+    else next[key] = before[key];
+  }
+  return { known: next, base: seen, refused };
+}
 
 /** Applies changes to a list of records by id, keeping order; new ones go first or last. */
 export function applyToList<T extends { id: string }>(list: T[], changes: { id: string; value: unknown }[], newFirst = false): T[] {

@@ -22,7 +22,7 @@ import { planRxPushes } from './_shared/rxPush.ts';
 import { cleanDays } from './_shared/days.ts';
 import { cleanAlerts, type Quiet, quietAt } from './_shared/quiet.ts';
 import { usesPump } from './_shared/pump.ts';
-import { memberPushes, type Message, messagePushes, LATE_REMINDER_MS, NEW_MESSAGE_MS, parseThread, type Share, TIMER_PUSH_MS, type TimerPushInput, timerPushes } from './_shared/circle.ts';
+import { forMembers, memberPushes, type Message, messagePushes, LATE_REMINDER_MS, NEW_MESSAGE_MS, parseThread, type Share, TIMER_PUSH_MS, type TimerPushInput, timerPushes } from './_shared/circle.ts';
 
 type Sub = { endpoint: string; user_id: string; p256dh: string; auth: string; tz: string; lang: 'fr' | 'en' };
 type Rec = { store: string; id: string; data: Record<string, unknown> };
@@ -313,7 +313,8 @@ async function scanCircle(byUser: Map<string, Sub[]>, dataOf: (id: string) => Pr
   let sent = 0;
   for (const share of shares) {
     const subs = byUser.get(share.member_id)!;
-    const d = await dataOf(share.owner_id);
+    // An item its owner keeps to themselves is none of the circle's business.
+    const d = forMembers(await dataOf(share.owner_id));
     // deno-lint-ignore no-explicit-any
     const all = planPushes({ now: Date.now(), tz: subs[0].tz, lang: subs[0].lang, ...(d as any), alerts: null });
     // In the member's quiet hours only a low to recheck gets through; the rest comes after, if it still matters.
@@ -325,12 +326,17 @@ async function scanCircle(byUser: Map<string, Sub[]>, dataOf: (id: string) => Pr
 
 const STORE_OF = { reminder: 'reminder', item: 'item', list: 'list', goal: 'goal' } as const;
 
-/** The goal threads closed to members: the goal isn't shared (mirrors public.thread_visible). */
-async function unsharedGoalThreads(messages: Message[]): Promise<Set<string>> {
+/** The threads closed to members: a goal that isn't shared, a stock item its owner keeps (mirrors public.thread_visible). */
+async function closedThreads(messages: Message[]): Promise<Set<string>> {
   const hidden = new Set<string>();
   for (const key of new Set(messages.map((m) => `${m.owner_id}|${m.thread}`))) {
     const [owner, thread] = key.split('|');
     const t = parseThread(thread);
+    if (t?.kind === 'item') {
+      // A deleted one says so too.
+      const { data, error } = await db.from('records').select('data').eq('user_id', owner).eq('store', 'item').eq('id', t.id).maybeSingle();
+      if (error || (data?.data as { private?: boolean } | null)?.private === true) hidden.add(key);
+    }
     if (t?.kind !== 'goal') continue;
     const { data, error } = await db.from('records').select('data').eq('user_id', owner).eq('store', 'goal').eq('id', t.id).eq('deleted', false).maybeSingle();
     if (error || (data?.data as { shared?: boolean } | null)?.shared !== true) hidden.add(key);
@@ -402,7 +408,7 @@ async function deliver(all: Message[]) {
     names: await names(messages.map((m) => m.author_id)),
     titles,
     langs,
-    hidden: await unsharedGoalThreads(messages),
+    hidden: await closedThreads(messages),
     quiet: await quietOf(byUser),
   });
   let sent = 0;

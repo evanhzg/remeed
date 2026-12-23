@@ -59,7 +59,7 @@ export const threadScope = (key: string): Scope | null => {
 
 /**
  * The owner, or a member whose scopes cover the thread. `hidden` holds the
- * `${owner}|${thread}` keys closed to members (a goal that isn't shared).
+ * `${owner}|${thread}` keys closed to members (a goal that isn't shared, a private stock item).
  */
 export function canSeeThread(userId: string, ownerId: string, thread: string, shares: Pick<Share, 'owner_id' | 'member_id' | 'scopes'>[], hidden?: ReadonlySet<string>): boolean {
   if (userId === ownerId) return true;
@@ -76,10 +76,19 @@ export const threadPath = (ownerId: string, thread: string, title?: string) =>
 
 const BASE = '';
 
+/** Without what the owner keeps to themselves (public.item_visible): what a member's notifications are planned from. */
+export const forMembers = <T extends { items: { private?: unknown }[] }>(d: T): T => ({ ...d, items: d.items.filter((i) => i.private !== true) });
+
+/** A stock notification is about one item, named by its key (pushPlan.ts): it opens there. */
+const pushPath = (owner: string, p: Push) => {
+  const item = p.category === 'stock' ? /^([^:]+):(?:low|rx|open):/.exec(p.key)?.[1] : undefined;
+  return item ? `${BASE}/item/${encodeURIComponent(item)}?owner=${owner}` : `${BASE}/circle/${owner}`;
+};
+
 /**
  * The owner's notifications that a member gets: only categories both granted
  * by the owner (scopes) and chosen by the member (notify), titled with the
- * owner's name, opening the owner's space, logged under their own key.
+ * owner's name, opening the owner's space (or the stock item), logged under their own key.
  */
 export function memberPushes(pushes: Push[], share: Pick<Share, 'owner_id' | 'scopes' | 'notify'>, ownerName: string): Push[] {
   const wanted = share.notify.filter((n) => share.scopes.includes(n));
@@ -89,7 +98,7 @@ export function memberPushes(pushes: Push[], share: Pick<Share, 'owner_id' | 'sc
       ...p,
       key: `circle:${share.owner_id}:${p.key}`,
       title: `${ownerName} · ${p.title}`,
-      url: `${BASE}/circle/${share.owner_id}`,
+      url: pushPath(share.owner_id, p),
     }));
 }
 

@@ -87,6 +87,8 @@ describe('nothing goes around it', () => {
       'consentStore.ts consent_withdraw()',
       'designStore.ts design()', // the plan and its payment
       'designStore.ts design_state()',
+      'householdApi.ts stock_change()', // someone else's stock, or one's own: a record, the database checks the owner's consent
+      'householdApi.ts stock_edit()', // the same
       'mayStore.ts storage_allowed_among()', // asked by the server functions
       'onlineCopy.ts export_photo()', // reads
       'onlineCopy.ts export_stored()',
@@ -96,6 +98,7 @@ describe('nothing goes around it', () => {
       'sensor.ts sensor()', // requireConsent, except to disconnect
       'sync.ts account()', // deletes the account
       'sync.ts records.upsert', // after the server said yes in the same run
+      'sync.ts stock_push()', // the same
       'widget.ts widget_tokens.insert', // requireConsent
     ]);
   });

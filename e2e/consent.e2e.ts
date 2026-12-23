@@ -71,6 +71,7 @@ async function server(page: Page, start: Consent, { rows = [] as ReturnType<type
     }
     if (url.pathname === '/rest/v1/rpc/export_stored') return json({ messages: [{ id: 'm1', photo: true, body: 'coucou' }] });
     if (url.pathname === '/rest/v1/rpc/export_photo') return json({ message: 'm1', data: '/9j/photo' });
+    if (url.pathname === '/rest/v1/rpc/stock_push') return json((req.postDataJSON() as { p_rows: { id: string }[] }).p_rows.map((r) => r.id));
     if (url.pathname === '/rest/v1/records' && req.method() === 'GET') {
       if (s.broken) return json({ message: 'down' }, 500);
       const out = url.search.includes('store=eq.cgm') || url.search.includes(OWNER) ? [] : s.rows;
@@ -87,6 +88,8 @@ async function server(page: Page, start: Consent, { rows = [] as ReturnType<type
 }
 
 /** Everything that left the device and isn't a question: what is written, and the words of the person anywhere. */
+/** Where what one notes is sent: the records, and the stock items (public.stock_push). */
+const DATA = /^\/rest\/v1\/(records|rpc\/stock_push)/;
 const written = (seen: Seen[]) => seen.filter((r) => r.method !== 'GET' && !/^\/rest\/v1\/rpc\/(consent_state|design_state)/.test(r.path)).map((r) => `${r.method} ${r.path.split('?')[0]}`);
 const said = (seen: Seen[]) => seen.map((r) => decodeURIComponent(r.path) + r.body).join('\n');
 const local = (page: Page) => page.evaluate(() => JSON.stringify(localStorage));
@@ -120,7 +123,7 @@ test('before an answer, nothing of the person leaves; the question comes by itse
 
   expect(s.seen.some((r) => r.path === '/rest/v1/rpc/consent_state')).toBe(true);
   expect(written(s.seen)).toEqual([]);
-  expect(s.seen.filter((r) => r.path.startsWith('/rest/v1/records'))).toEqual([]);
+  expect(s.seen.filter((r) => DATA.test(r.path))).toEqual([]);
   expect(said(s.seen)).not.toContain('Stylos');
 });
 
@@ -134,9 +137,9 @@ test('agreeing needs the box, then everything is sent', async ({ page }) => {
   await page.getByRole('checkbox').tap();
   await button(page, 'Accepter et synchroniser').tap();
   await expect(page.getByTestId('consent-terms')).toHaveCount(0);
-  await expect.poll(() => said(s.seen.filter((r) => r.method === 'POST' && r.path.startsWith('/rest/v1/records')))).toContain('Stylos à moi');
+  await expect.poll(() => said(s.seen.filter((r) => r.method === 'POST' && DATA.test(r.path)))).toContain('Stylos à moi');
   const order = written(s.seen);
-  expect(order.indexOf('POST /rest/v1/rpc/consent_give')).toBeLessThan(order.indexOf('POST /rest/v1/records'));
+  expect(order.indexOf('POST /rest/v1/rpc/consent_give')).toBeLessThan(order.findIndex((w) => /(records|stock_push)$/.test(w)));
   expect(s.seen.find((r) => r.path.startsWith('/rest/v1/rpc/consent_give'))?.body).toBe('{"p_version":1}');
 
   // Agreed: never asked again, not even for an instant.
@@ -211,7 +214,7 @@ test('no longer storing online: all of it is copied here first, then erased, and
   await expect(page.getByText('Stylos à moi').first()).toBeVisible();
   await expect(page.getByText("Capteurs de l'ordinateur").first()).toBeVisible();
   await back(page);
-  expect(written(s.seen).filter((w) => w.endsWith('/records'))).toEqual([]);
+  expect(written(s.seen).filter((w) => /(records|stock_push)$/.test(w))).toEqual([]);
 });
 
 test('withdrawn on another device: this one keeps its copy and sends nothing, until a new yes sends all of it', async ({ page }) => {
@@ -222,13 +225,13 @@ test('withdrawn on another device: this one keeps its copy and sends nothing, un
   await expect(page.getByText('Stylos à moi').first()).toBeVisible();
   await expect(page.getByTestId('consent-terms')).toHaveCount(0);
   expect(written(s.seen)).toEqual([]);
-  expect(s.seen.filter((r) => r.path.startsWith('/rest/v1/records'))).toEqual([]);
+  expect(s.seen.filter((r) => DATA.test(r.path))).toEqual([]);
 
   await page.goto('consent');
   await page.getByRole('checkbox').tap();
   await button(page, 'Accepter et synchroniser').tap();
   // This device believed it was online already: it isn't any more.
-  await expect.poll(() => said(s.seen.filter((r) => r.method === 'POST' && r.path.startsWith('/rest/v1/records')))).toContain('Stylos à moi');
+  await expect.poll(() => said(s.seen.filter((r) => r.method === 'POST' && DATA.test(r.path)))).toContain('Stylos à moi');
   await page.goto('stock');
   await expect(page.getByText('Stylos à moi').first()).toBeVisible();
 });
@@ -251,7 +254,7 @@ test('someone who only helps joins, gets notifications, and stores nothing of th
   // Not asked about data they don't have.
   await expect(page.getByTestId('consent-terms')).toHaveCount(0);
   expect(written(s.seen).filter((w) => !/\/(functions\/v1\/circle|push_subscriptions|shares)$/.test(w))).toEqual([]);
-  expect(s.seen.filter((r) => r.method !== 'GET' && r.path.startsWith('/rest/v1/records'))).toEqual([]);
+  expect(s.seen.filter((r) => r.method !== 'GET' && DATA.test(r.path))).toEqual([]);
 });
 
 test('the tour does not hold back a helper who never answered', async ({ page }) => {

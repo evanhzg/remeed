@@ -34,6 +34,8 @@ export type Item = {
   category?: string;
   /** Barcodes of its boxes (normalized, see lib/barcodes), latest first: a scan finds it. */
   codes?: string[];
+  /** Kept to its owner: hidden from their circle, with its moves and its discussion (public.item_visible). */
+  private?: boolean;
 };
 
 export type Box = { size: number; label?: string };

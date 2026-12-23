@@ -26,6 +26,8 @@ export type Move = {
   /** A restock from ticking an entry of this list, or from a pack. */
   listId?: string;
   pack?: boolean;
+  /** The member of the circle who made it (set by the server, never here); none = the owner. */
+  by?: string;
 };
 
 export type Template = Omit<Item, 'id' | 'createdAt' | 'qty' | 'lastChangedAt'> & { key: string };
@@ -41,6 +43,21 @@ export const TEMPLATES: Template[] = [
 ];
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+/** A new item from a template, not yet in anyone's stock. */
+export function makeItem(t: Template, name: string, qty: number, extra?: Partial<Item>): Item {
+  const { key: _k, ...rest } = t;
+  const now = Date.now();
+  return {
+    ...rest,
+    id: uid(),
+    name: name.trim() || t.name || 'Item',
+    qty,
+    createdAt: now,
+    lastChangedAt: t.changeEveryDays ? now : undefined,
+    ...extra,
+  };
+}
 
 type State = {
   items: Item[];
@@ -124,20 +141,9 @@ export const useStore = create<State>()(
         return true;
       },
       add: (t, name, qty, extra) => {
-        const id = uid();
-        const { key: _k, ...rest } = t;
-        const now = Date.now();
-        const item: Item = {
-          ...rest,
-          id,
-          name: name.trim() || t.name || 'Item',
-          qty,
-          createdAt: now,
-          lastChangedAt: t.changeEveryDays ? now : undefined,
-          ...extra,
-        };
+        const item = makeItem(t, name, qty, extra);
         set({ items: [...get().items, item] });
-        return id;
+        return item.id;
       },
       update: (id, patch) =>
         set({ items: get().items.map((i) => (i.id === id ? { ...i, ...patch } : i)) }),

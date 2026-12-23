@@ -24,6 +24,9 @@ import { type Item, status } from '@/lib/predict';
 import { consumes, doneOn, type Reminder, resolveAll } from '@/lib/reminders';
 import { occurrenceKey, occurrenceOf, planUse } from '@/lib/consume';
 import type { Move } from '@/lib/store';
+import { changed } from '@/lib/household';
+import { type Change, stockChange } from '@/lib/householdApi';
+import { thh } from '@/lib/householdText';
 import { blocksOf, exerciseOf, exercisesOf, sessionsOf } from '@/lib/workout';
 import { dayText, exerciseText } from '@/lib/workoutText';
 
@@ -96,6 +99,15 @@ function Space({ owner, me, goal, back }: { owner: string; me: string; goal?: st
     });
   };
 
+  // A quantity is counted by the server, so two people at once never lose one.
+  const count: Count = (itemId, delta, change) => {
+    setData((d) => d && { ...d, recs: d.recs.map((r) => (r.store === 'item' && r.id === itemId ? { ...r, data: changed(r.data as unknown as Item, delta) } : r)) });
+    void stockChange(owner, itemId, delta, change).then(load, async () => {
+      await load();
+      setError(tcircle.error);
+    });
+  };
+
   const share = data?.share;
   const name = data?.name || tcircle.someone;
   // The sections on screen (with `goal`, the goals alone): their opening is noted, and said here.
@@ -113,8 +125,8 @@ function Space({ owner, me, goal, back }: { owner: string; me: string; goal?: st
       {share && told ? <Muted style={{ fontSize: 13 }}>{tseen.told(name)}</Muted> : null}
       {!goal && share && <CircleHint owner={owner} name={name} share={share} />}
       {!goal && share?.scopes.includes('diabetes') && <Today pump={pump} entries={of<Entry>('entry')} readings={of<Reading>('cgm')} settings={data!.recs.find((r) => r.store === 'settings' && r.id === 'diabetes')?.data as Partial<Settings> | undefined} />}
-      {!goal && share?.scopes.includes('reminders') && <Reminders pump={pump} name={name} owner={owner} share={share} reminders={of<Reminder>('reminder')} items={of<Item>('item')} moves={of<Move>('move')} entries={of<Entry>('entry')} write={write} />}
-      {!goal && share?.scopes.includes('stock') && <Stock name={name} owner={owner} share={share} items={of<Item>('item')} write={write} />}
+      {!goal && share?.scopes.includes('reminders') && <Reminders pump={pump} name={name} owner={owner} share={share} reminders={of<Reminder>('reminder')} items={of<Item>('item')} moves={of<Move>('move')} entries={of<Entry>('entry')} write={write} count={count} />}
+      {!goal && share?.scopes.includes('stock') && <Stock name={name} owner={owner} share={share} items={of<Item>('item')} write={write} count={count} />}
       {!goal && share?.scopes.includes('lists') && <Lists name={name} owner={owner} me={me} share={share} lists={of<List>('list')} entries={of<ListItem>('listItem')} write={write} />}
       {share?.scopes.includes('goals') && <SharedGoals owner={owner} me={me} share={share} goals={of<Goal>('goal').filter((g) => !goal || g.id === goal)} steps={of<Step>('step')} write={write} />}
     </Screen>
@@ -122,6 +134,7 @@ function Space({ owner, me, goal, back }: { owner: string; me: string; goal?: st
 }
 
 type Write = (store: string, id: string, value: Record<string, unknown>) => Promise<void>;
+type Count = (itemId: string, delta: number, change?: Change) => void;
 
 function Discuss({ owner, thread, title }: { owner: string; thread: string; title: string }) {
   return <Button compact variant="ghost" icon="chatbubbles-outline" accessibilityLabel={`${tcircle.discussion} · ${title}`} onPress={() => router.push(threadPath(owner, thread, title) as Href)} />;
@@ -156,7 +169,7 @@ function Today({ pump, entries, readings, settings }: { pump: boolean; entries: 
   );
 }
 
-function Reminders({ pump, name, owner, share, reminders, items, moves, entries, write }: { pump: boolean; name: string; owner: string; share: Share; reminders: Reminder[]; items: Item[]; moves: Move[]; entries: Entry[]; write: Write }) {
+function Reminders({ pump, name, owner, share, reminders, items, moves, entries, write, count }: { pump: boolean; name: string; owner: string; share: Share; reminders: Reminder[]; items: Item[]; moves: Move[]; entries: Entry[]; write: Write; count: Count }) {
   const [title, setTitle] = useState('');
   const [day, setDay] = useState(dayKey(new Date()));
   const due = useMemo(
@@ -179,11 +192,7 @@ function Reminders({ pump, name, owner, share, reminders, items, moves, entries,
     const at = consumes(raw) ? occurrenceOf(raw, now) : null;
     if (!stockEditor || at === null || !raw.itemId || !raw.uses) return;
     const plan = planUse(items, moves, { id: uid(), itemId: raw.itemId, uses: raw.uses, reminderId: raw.id, occurrence: occurrenceKey(at), at: now });
-    const item = plan?.items.find((i) => i.id === raw.itemId);
-    if (plan && item) {
-      void write('move', plan.move.id, plan.move as unknown as Record<string, unknown>);
-      void write('item', item.id, item as unknown as Record<string, unknown>);
-    }
+    if (plan) count(raw.itemId, plan.move.delta, { reason: 'use', reminderId: raw.id, occurrence: occurrenceKey(at) });
   };
   return (
     <Card style={{ gap: space.sm }}>
@@ -223,7 +232,7 @@ function Reminders({ pump, name, owner, share, reminders, items, moves, entries,
   );
 }
 
-function Stock({ name: who, owner, share, items, write }: { name: string; owner: string; share: Share; items: Item[]; write: Write }) {
+function Stock({ name: who, owner, share, items, write, count }: { name: string; owner: string; share: Share; items: Item[]; write: Write; count: Count }) {
   const [all, setAll] = useState(false);
   const [name, setName] = useState('');
   const [qty, setQty] = useState('');
@@ -232,11 +241,6 @@ function Stock({ name: who, owner, share, items, write }: { name: string; owner:
   const low = items.filter((i) => status(i, now).level !== 'ok');
   const shown = all ? items : low;
   const editor = canWrite(share, 'item') && canWrite(share, 'move');
-  const bump = (i: Item, delta: number) => {
-    void write('item', i.id, { ...i, qty: Math.max(0, i.qty + delta) });
-    const id = uid();
-    void write('move', id, { id, itemId: i.id, delta, reason: delta < 0 ? 'use' : 'restock', at: Date.now() });
-  };
   return (
     <Card style={{ gap: space.sm }}>
       <Eyebrow>{all ? tcircle.allStock : tcircle.stockLow}</Eyebrow>
@@ -249,7 +253,7 @@ function Stock({ name: who, owner, share, items, write }: { name: string; owner:
           </Row>
           {i.box ? <Muted>{tpk.boxOf(boxWord(i.box.label, 1, tpk.words), i.box.size, i.unit)}</Muted> : null}
           {editor ? (
-            <Stepper value={i.qty} unit={i.unit} onMinus={() => bump(i, -1)} onPlus={() => bump(i, 1)} />
+            <Stepper value={i.qty} unit={i.unit} onMinus={() => count(i.id, -1)} onPlus={() => count(i.id, 1)} />
           ) : (
             <Mono>
               {i.qty} {i.unit}
@@ -257,6 +261,7 @@ function Stock({ name: who, owner, share, items, write }: { name: string; owner:
           )}
         </View>
       ))}
+      <Button compact variant="soft" icon="cube-outline" label={thh.open} onPress={() => router.push(`/stock?chez=${owner}` as Href)} style={{ alignSelf: 'flex-start' }} />
       {items.length > low.length && <Button compact variant="ghost" label={all ? tcircle.stockLow : tcircle.allStock} onPress={() => setAll(!all)} />}
       {editor && (
         <View style={{ gap: space.sm }}>
