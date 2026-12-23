@@ -5,7 +5,7 @@ import { MoodFace } from '@/components/MoodFace';
 import { useNow } from '@/components/diabetes';
 import { Body, Card, Display, Eyebrow, goBack, Mono, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
 import { WeekBars } from '@/components/WeekBars';
-import { WrappedLink } from '@/components/WrappedCard';
+import { WrappedLink } from '@/components/WrappedLink';
 import { size, space } from '@/constants/theme';
 import { useChecks, useHasDiabetes } from '@/lib/careStore';
 import { useGlucoseEntries } from '@/lib/cgmStore';

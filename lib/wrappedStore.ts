@@ -47,8 +47,8 @@ function useLoaded() {
   return ready;
 }
 
-/** What the look back is worked out from; null while loading. */
-export function useWrappedInput(now: number): Input | null {
+/** What the look back is worked out from; null while loading, or when it isn't wanted (`now` null). */
+export function useWrappedInput(now: number | null): Input | null {
   const ready = useLoaded();
   const entries = useDiabetes((s) => s.entries);
   const tracks = useCare((s) => s.tracks);
@@ -61,7 +61,7 @@ export function useWrappedInput(now: number): Input | null {
   const listEntries = useLists((s) => s.entries);
   const days = useDays((s) => s.days);
   return useMemo(
-    () => (ready ? { now, entries, tracks, reminders, moves, meeds, goals, steps, lists, listEntries, closed: days?.closed ?? [], actor: getActor() } : null),
+    () => (ready && now !== null ? { now, entries, tracks, reminders, moves, meeds, goals, steps, lists, listEntries, closed: days?.closed ?? [], actor: getActor() } : null),
     [ready, now, entries, tracks, reminders, moves, meeds, goals, steps, lists, listEntries, days],
   );
 }

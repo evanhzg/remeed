@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { MoodFace } from '@/components/MoodFace';
 import { clock, useNow } from '@/components/diabetes';
-import { Body, Button, Card, Eyebrow, H2, Icon, Muted, Row, usePalette } from '@/components/ui';
+import { Body, Button, Card, Eyebrow, Icon, Muted, Row, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { useCare, useChecks, useHasDiabetes } from '@/lib/careStore';
 import { useGlucoseEntries } from '@/lib/cgmStore';
@@ -15,7 +15,6 @@ import { num, t } from '@/lib/i18n';
 import { useResolvedReminders } from '@/lib/remindersStore';
 import { closedRhythm, onTimeRhythm, windowDays } from '@/lib/rhythm';
 import { useStore } from '@/lib/store';
-import { weekCardShown, weekKey } from '@/lib/week';
 
 const tx = t.dayWeek;
 
@@ -30,8 +29,19 @@ function Line({ icon, children, testID }: { icon: Parameters<typeof Icon>[0]['na
   );
 }
 
-/** Today in the evening: what was noted, then "Clôturer la journée". Once closed, one quiet line. */
-export function EveningWrap() {
+/** In the evening, with something noted and the day still open. */
+export function useEveningDue(): boolean {
+  const now = useNow(60_000).getTime();
+  const resolved = useResolvedReminders(now);
+  const entries = useGlucoseEntries();
+  const checks = useChecks();
+  const { days, push } = useDays();
+  const evening = push && !push.evening ? null : (push?.time ?? null);
+  return wrapShown(now, evening) && dayHasSomething({ now, resolved, entries, checks }) && !isClosed(days, dayKey(new Date(now)));
+}
+
+/** Today in the evening: what was noted, then "Clôturer la journée". Once closed, one quiet line. `folded`: behind its pin (components/TodayPins.tsx). */
+export function EveningWrap({ folded }: { folded?: boolean }) {
   const c = usePalette();
   const now = useNow(60_000).getTime();
   const resolved = useResolvedReminders(now);
@@ -60,6 +70,7 @@ export function EveningWrap() {
     );
   }
 
+  if (folded) return null;
   const doses = dosesToday(resolved, now, logged);
   const g = diabetes ? glucoseOn(glucose, day, settings) : null;
   const mood = moodOn(checks, day);
@@ -103,20 +114,6 @@ export function EveningWrap() {
         {onTime.of ? <Muted style={{ fontSize: 13 }}>{tx.onTimeDays(onTime.days, onTime.of)}</Muted> : null}
       </View>
       <Button icon="moon-outline" label={tx.close} onPress={() => close(day)} />
-    </Card>
-  );
-}
-
-/** Sunday evening and Monday: the way to the weekly review, until it is opened. */
-export function WeekCard() {
-  const now = useNow(60_000).getTime();
-  const seen = useDays((s) => s.seenWeek);
-  if (!weekCardShown(now) || seen === weekKey(now)) return null;
-  return (
-    <Card testID="week-card" style={{ gap: space.sm }}>
-      <H2>{tx.weekTitle}</H2>
-      <Muted>{tx.weekBody}</Muted>
-      <Button icon="calendar-outline" label={tx.weekOpen} onPress={() => router.push('/week' as Href)} style={{ alignSelf: 'flex-start' }} />
     </Card>
   );
 }

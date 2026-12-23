@@ -3,8 +3,14 @@
 
 export const TODAY_BLOCKS = ['glucose', 'care', 'reminders', 'pharmacy', 'workout', 'goals', 'stock'] as const;
 export type TodayBlock = (typeof TODAY_BLOCKS)[number];
-/** `tiles`: the blocks shown as a small tile, two to a row. */
-export type TodayLayout = { order: TodayBlock[]; hidden: TodayBlock[]; tiles?: TodayBlock[] };
+/** How much room a block takes. */
+export const BLOCK_SIZES = ['card', 'tile', 'line'] as const;
+export type BlockSize = (typeof BLOCK_SIZES)[number];
+/**
+ * `tiles`: the blocks shown as a small tile, two to a row. `lines`: those shown as one line that opens in place.
+ * The lines are saved in settings/look-extra (`todayLines`): an older app would erase them from settings/today.
+ */
+export type TodayLayout = { order: TodayBlock[]; hidden: TodayBlock[]; tiles?: TodayBlock[]; lines?: TodayBlock[] };
 
 export const DEFAULT_LAYOUT: TodayLayout = { order: [...TODAY_BLOCKS], hidden: [] };
 
@@ -29,23 +35,48 @@ export const toggleBlock = (l: TodayLayout, b: TodayBlock): TodayLayout => ({ ..
 
 export const shownBlocks = (l: TodayLayout, diabetes: boolean): TodayBlock[] => l.order.filter((b) => !l.hidden.includes(b) && (b !== 'glucose' || diabetes));
 
-export function toggleTile(l: TodayLayout, b: TodayBlock): TodayLayout {
-  const { tiles = [], ...rest } = l;
-  const next = tiles.includes(b) ? tiles.filter((x) => x !== b) : [...tiles, b];
-  return next.length ? { ...rest, tiles: next } : rest;
+export const sizeOf = (l: TodayLayout, b: TodayBlock): BlockSize => (l.lines?.includes(b) ? 'line' : l.tiles?.includes(b) ? 'tile' : 'card');
+
+/** The same layout with these sizes; the other blocks keep theirs. */
+export function setSizes(l: TodayLayout, sizes: Partial<Record<TodayBlock, BlockSize>>): TodayLayout {
+  const { tiles: _t, lines: _l, ...rest } = l;
+  const of = (size: BlockSize) => TODAY_BLOCKS.filter((b) => (sizes[b] ?? sizeOf(l, b)) === size);
+  const [tiles, lines] = [of('tile'), of('line')];
+  return { ...rest, ...(tiles.length ? { tiles } : {}), ...(lines.length ? { lines } : {}) };
 }
 
-/** Order and tiles come with "remeed design"; what is hidden stays hidden for everyone. */
+/** Ready-made layouts: a size for every block, whatever the order and what is hidden. */
+export const PRESETS = ['cards', 'mix', 'mosaic', 'lines'] as const;
+export type Preset = (typeof PRESETS)[number];
+const all = (size: BlockSize) => Object.fromEntries(TODAY_BLOCKS.map((b) => [b, size])) as Record<TodayBlock, BlockSize>;
+export const PRESET_SIZES: Record<Preset, Record<TodayBlock, BlockSize>> = {
+  cards: all('card'),
+  // What is answered every day stays open.
+  mix: { ...all('tile'), care: 'card', reminders: 'card' },
+  mosaic: all('tile'),
+  // The glucose keeps its curve.
+  lines: { ...all('line'), glucose: 'tile' },
+};
+/** The ready-made layout these sizes are, or null for one's own mix. */
+export const presetOf = (l: TodayLayout): Preset | null => PRESETS.find((p) => TODAY_BLOCKS.every((b) => PRESET_SIZES[p][b] === sizeOf(l, b))) ?? null;
+
+/** What settings/look-extra holds of the layout. */
+export const cleanLines = (raw: unknown): TodayBlock[] => (Array.isArray(raw) ? [...new Set(raw.filter(isBlock))] : []);
+
+/** Order and sizes come with "remeed design"; what is hidden stays hidden for everyone. */
 export const drawnLayout = (l: TodayLayout, design: boolean): TodayLayout => (design ? l : { order: [...TODAY_BLOCKS], hidden: l.hidden });
 
-/** The page from top to bottom: a block on its own, or neighbouring tiles as one group. */
-export function groupsOf(l: TodayLayout, diabetes: boolean): ({ block: TodayBlock } | { tiles: TodayBlock[] })[] {
-  const out: ({ block: TodayBlock } | { tiles: TodayBlock[] })[] = [];
+export type Group = { block: TodayBlock } | { tiles: TodayBlock[] } | { lines: TodayBlock[] };
+/** The page from top to bottom: a block on its own, or neighbours of the same small size as one group. */
+export function groupsOf(l: TodayLayout, diabetes: boolean): Group[] {
+  const out: Group[] = [];
   for (const b of shownBlocks(l, diabetes)) {
+    const size = sizeOf(l, b);
     const last = out[out.length - 1];
-    if (!l.tiles?.includes(b)) out.push({ block: b });
-    else if (last && 'tiles' in last) last.tiles.push(b);
-    else out.push({ tiles: [b] });
+    if (size === 'card') out.push({ block: b });
+    else if (size === 'tile') last && 'tiles' in last ? last.tiles.push(b) : out.push({ tiles: [b] });
+    else if (last && 'lines' in last) last.lines.push(b);
+    else out.push({ lines: [b] });
   }
   return out;
 }

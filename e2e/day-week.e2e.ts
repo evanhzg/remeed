@@ -86,7 +86,7 @@ test.describe('the week', () => {
     // No dose today: today's count is 0 of 0, the week's is 13 December's 2 of 2.
     await seed(page, { reminders: [reminders[2]] });
     await page.goto('./');
-    await page.getByTestId('week-card').getByRole('button', { name: 'Voir la semaine' }).tap();
+    await page.getByRole('link', { name: 'Voir la semaine' }).tap();
     await expect(page).toHaveURL(/\/week$/);
     await expect(page.getByTestId('week-doses')).toContainText("100 % des prises notées ces 7 jours, 50 % les 7 jours d'avant.");
     await expect(page.getByTestId('week-closed')).toContainText('5 / 7');

@@ -42,20 +42,19 @@ const shown = (page: Page, id: string) => page.getByTestId(`wrapped-page-${id}`)
 const bar = (page: Page) => page.getByRole('progressbar');
 
 test.describe('the monthly card', () => {
-  test('appears at the start of the month, opens the month, and can be put away', async ({ page }) => {
+  test('appears at the start of the month, opens the month, then goes', async ({ page }) => {
     await page.clock.install({ time: new Date('2026-12-03T09:00:00Z') });
     await seed(page);
     await page.goto('./');
     const card = page.getByTestId('wrapped-card');
     await expect(card).toContainText('Votre mois de novembre');
-    await card.getByRole('button', { name: 'Regarder' }).tap();
+    await card.tap();
     await expect(page).toHaveURL(/\/wrapped\?month=2026-11$/);
     await expect(shown(page, 'days')).toContainText('Vous notez depuis le 12 novembre');
     // Full screen: no tab bar under the pages.
     await expect(page.getByRole('tablist')).toHaveCount(0);
     await button(page, 'Fermer').tap();
 
-    await card.getByRole('button', { name: 'Ranger' }).tap();
     await expect(card).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole('heading', { name: "Aujourd'hui" })).toBeVisible();
@@ -77,7 +76,7 @@ test.describe('the monthly card', () => {
     const card = page.getByTestId('wrapped-card');
     await expect(card).toContainText('2026, depuis le 12 novembre');
     await expect(card).not.toContainText('Votre année');
-    await card.getByRole('button', { name: 'Voir mon année' }).tap();
+    await card.tap();
     await expect(page).toHaveURL(/\/wrapped\?year=2026$/);
     await expect(shown(page, 'days')).toContainText('Pas une année entière');
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanLayout, DEFAULT_LAYOUT, drawnLayout, groupsOf, shownBlocks, TODAY_BLOCKS, toggleBlock, toggleTile } from './todayLayout';
+import { cleanLayout, DEFAULT_LAYOUT, drawnLayout, groupsOf, cleanLines, PRESET_SIZES, presetOf, PRESETS, setSizes, shownBlocks, sizeOf, TODAY_BLOCKS, toggleBlock } from './todayLayout';
 
 describe('today layout', () => {
   it('shows every block by default, glucose only with diabetes', () => {
@@ -32,8 +32,27 @@ describe('today layout', () => {
     expect(drawnLayout(l, true)).toBe(l);
     expect(drawnLayout(l, false)).toEqual({ order: [...TODAY_BLOCKS], hidden: ['care'] });
   });
-  it('turns a block into a tile and back', () => {
-    expect(toggleTile(toggleTile(DEFAULT_LAYOUT, 'stock'), 'stock')).toEqual(DEFAULT_LAYOUT);
-    expect(toggleTile(DEFAULT_LAYOUT, 'stock').tiles).toEqual(['stock']);
+  it('gives a block a size, and only one', () => {
+    const tile = setSizes(DEFAULT_LAYOUT, { stock: 'tile' });
+    expect(tile.tiles).toEqual(['stock']);
+    const line = setSizes(tile, { stock: 'line' });
+    expect([line.tiles, line.lines, sizeOf(line, 'stock')]).toEqual([undefined, ['stock'], 'line']);
+    expect(setSizes(line, { stock: 'card' })).toEqual(DEFAULT_LAYOUT);
+  });
+  it('knows its ready-made layouts, whatever the order and what is hidden', () => {
+    const own = { ...DEFAULT_LAYOUT, order: [...TODAY_BLOCKS].reverse(), hidden: ['goals' as const] };
+    for (const p of PRESETS) {
+      const l = setSizes(own, PRESET_SIZES[p]);
+      expect(presetOf(l)).toBe(p);
+      expect([l.order, l.hidden]).toEqual([own.order, own.hidden]);
+    }
+    expect(presetOf(setSizes(DEFAULT_LAYOUT, { stock: 'line' }))).toBeNull();
+  });
+  it('puts neighbouring lines in one card, and draws none without the plan', () => {
+    const l = setSizes(DEFAULT_LAYOUT, PRESET_SIZES.lines);
+    expect(groupsOf(l, true)).toEqual([{ tiles: ['glucose'] }, { lines: TODAY_BLOCKS.slice(1) }]);
+    expect(groupsOf(drawnLayout(l, false), true)).toEqual(TODAY_BLOCKS.map((block) => ({ block })));
+    expect(cleanLines(['stock', 'zzz', 'stock'])).toEqual(['stock']);
+    expect(cleanLines('stock')).toEqual([]);
   });
 });

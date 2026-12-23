@@ -11,7 +11,7 @@
 | Accent | the usual one | one hue of one's own, over any colour set or season (`lib/accent.ts`) |
 | Tint of Today | | the glow takes the colour of a glucose reading under 15 minutes old, off by default: decoration only, the figures and alerts stay free (`lib/rangeTint.ts`) |
 | Meeds | one colour set for 30 days | motifs, halos and shapes, opened for good (`lib/pieces.ts`) |
-| Today | hide blocks | any order, blocks as tiles (`lib/todayLayout.ts`) |
+| Today | hide blocks | any order, each block as a card, a tile or a line that opens in place, and four ready-made layouts (`lib/todayLayout.ts`) |
 | Circle | one person | several |
 
 Never behind the plan: anything about health or safety, reminders and notifications, sensors, the widget, export and deletion, and **people already in someone's circle** (they stay when the plan ends or the sale opens). When a plan ends, choices are kept but not drawn.

@@ -44,8 +44,8 @@ test('a trip: packing from the stock with its margin, the reminders in both cloc
 
   // Today shows the trip coming, and what it still needs.
   await page.goto('');
-  await expect(page.getByTestId('trip-card')).toContainText('Voyage : Tokyo dans 3 jours');
-  await expect(page.getByTestId('trip-card')).toContainText('1 article à prévoir');
+  await expect(page.getByTestId('trip-card')).toContainText('Tokyo · J-3 · 1 à prévoir');
+  await expect(page.getByRole('link', { name: 'Voyage : Tokyo dans 3 jours. 1 article à prévoir avant de partir' })).toBeVisible();
 });
 
 const sickReminders = (page: Page) =>
@@ -69,8 +69,8 @@ test('a sick day: a plan written ahead, check reminders while it lasts, all gone
   await expect(page.getByTestId('sick-mode')).toContainText("Jour 1 · depuis aujourd'hui");
 
   await page.goto('');
-  await expect(page.getByTestId('sick-card')).toContainText('Jour de maladie · jour 1');
-  await expect(page.getByTestId('sick-card')).toContainText('Prochain point');
+  await expect(page.getByTestId('sick-card')).toContainText('Malade · ');
+  await expect(page.getByRole('link', { name: /^Jour de maladie · jour 1\. Prochain point/ })).toBeVisible();
   await page.getByTestId('sick-card').tap();
   await expect(page.getByTestId('sick-plan')).toContainText('Appeler le service si ça ne passe pas.');
   await page.getByRole('button', { name: 'Ça va mieux : arrêter' }).tap();

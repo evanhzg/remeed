@@ -13,14 +13,15 @@ const seed = (page: Page, at: string, visits: object[] | null = null) =>
     [appt(at), visits] as const,
   );
 const card = (page: Page) => page.getByTestId('visit-card');
+const pin = (page: Page) => page.getByTestId('visit-pin');
 
 test.beforeEach(({ page }) => page.clock.install({ time: new Date('2027-01-12T09:00:00Z') })); // 10:00 in Paris
 
 test('the day before: questions to ask, kept, and never written on the appointment', async ({ page }) => {
   await seed(page, '2027-01-13T09:30:00Z');
   await page.goto('./');
-  await expect(card(page)).toContainText('Diabétologue · Demain 10:30');
-  await button(page, 'Préparer').tap();
+  await expect(pin(page)).toContainText('Diabétologue · Demain 10:30');
+  await pin(page).tap();
   await expect(page).toHaveURL(/visit\?id=r$/);
   await page.getByLabel('Ajouter une question').fill('Ma question à moi');
   await button(page, 'Ajouter').tap();
@@ -32,7 +33,7 @@ test('the day before: questions to ask, kept, and never written on the appointme
   // The circle may read reminders: the questions are not there.
   expect(await page.evaluate(() => localStorage.getItem('remeed-reminders'))).not.toContain('question');
   await page.goto('./');
-  await expect(card(page)).toContainText('2 questions prêtes');
+  await expect(page.getByRole('link', { name: 'Diabétologue · Demain 10:30. 2 questions prêtes' })).toBeVisible();
 });
 
 test('afterwards: a note, then Today stops asking; the visit stays in the list', async ({ page }) => {

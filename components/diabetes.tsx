@@ -89,11 +89,12 @@ export function EntryRow({ entry, settings }: { entry: Entry; settings: Settings
 }
 
 const HOUR = 3600_000;
-const H = 150;
-const PAD = 30;
+const FULL_H = 150;
 
-/** Last 24 h of readings over the target band. */
-export function GlucoseChart({ entries, settings, now }: { entries: Entry[]; settings: Settings; now: Date }) {
+/** Last 24 h of readings over the target band. `bare`: the curve alone, small, for a tile. */
+export function GlucoseChart({ entries, settings, now, bare }: { entries: Entry[]; settings: Settings; now: Date; bare?: number }) {
+  const H = bare ?? FULL_H;
+  const PAD = bare ? 0 : 30;
   const c = usePalette();
   const [w, setW] = useState(0);
   const end = now.getTime();
@@ -101,9 +102,10 @@ export function GlucoseChart({ entries, settings, now }: { entries: Entry[]; set
   const points = entries
     .filter((e) => e.kind === 'glucose' && Date.parse(e.at) >= start && Date.parse(e.at) <= end + 60_000)
     .sort((a, b) => a.at.localeCompare(b.at));
-  const top = Math.max(300, ...points.map((p) => p.value + 20));
-  const bottom = Math.min(40, ...points.map((p) => p.value - 10));
-  const plot = H - 18;
+  // Small, it keeps close to the target band, or the curve would be flat.
+  const top = Math.max(bare ? settings.high + 15 : 300, ...points.map((p) => p.value + (bare ? 8 : 20)));
+  const bottom = Math.min(bare ? settings.low - 15 : 40, ...points.map((p) => p.value - (bare ? 8 : 10)));
+  const plot = bare ? H - 6 : H - 18;
   const x = (ms: number) => PAD + ((ms - start) / (24 * HOUR)) * (w - PAD - 6);
   const y = (v: number) => 6 + (1 - (v - bottom) / (top - bottom)) * (plot - 6);
 
@@ -113,17 +115,17 @@ export function GlucoseChart({ entries, settings, now }: { entries: Entry[]; set
         {w > 0 && (
           <Svg width={w} height={H}>
             <Rect x={PAD} y={y(settings.high)} width={w - PAD} height={y(settings.low) - y(settings.high)} fill={c.successSoft} />
-            {[settings.low, settings.high].map((v) => (
+            {!bare && [settings.low, settings.high].map((v) => (
               <SvgText key={v} x={0} y={y(v) + 4} fontSize={10} fontFamily={font.mono} fill={c.muted}>
                 {num(formatGlucose(v, settings.unit))}
               </SvgText>
             ))}
-            {[20, 14, 8, 0].map((h) => (
+            {!bare && [20, 14, 8, 0].map((h) => (
               <SvgText key={h} x={x(end - h * HOUR)} y={H - 3} fontSize={10} fontFamily={font.mono} fill={c.muted} textAnchor={h ? 'middle' : 'end'}>
                 {h ? clock(new Date(end - h * HOUR).toISOString()) : t.nowChip}
               </SvgText>
             ))}
-            <Line x1={PAD} x2={w} y1={plot} y2={plot} stroke={c.line} />
+            {bare ? null : <Line x1={PAD} x2={w} y1={plot} y2={plot} stroke={c.line} />}
             {points.length > 1 && (
               <Polyline
                 points={points.map((p) => `${x(Date.parse(p.at))},${y(p.value)}`).join(' ')}
@@ -133,7 +135,7 @@ export function GlucoseChart({ entries, settings, now }: { entries: Entry[]; set
               />
             )}
             {points.map((p) => (
-              <Circle key={p.id} cx={x(Date.parse(p.at))} cy={y(p.value)} r={p.id.startsWith('cl-') ? 2 : 4} fill={rangeColor(c, classify(p.value, settings))} />
+              <Circle key={p.id} cx={x(Date.parse(p.at))} cy={y(p.value)} r={(p.id.startsWith('cl-') ? 2 : 4) * (bare ? 0.6 : 1)} fill={rangeColor(c, classify(p.value, settings))} />
             ))}
           </Svg>
         )}
