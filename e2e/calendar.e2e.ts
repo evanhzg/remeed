@@ -30,12 +30,13 @@ test('the month, a day, and what is on it', async ({ page }) => {
   await page.goto('plan?tab=calendar');
   await expect(page.getByTestId('calendar-heading')).toHaveText('Janvier 2027');
   // Today is chosen: the daily pill is on it.
-  await expect(day(page)).toContainText("Aujourd'hui · Mardi 12 janvier");
-  await expect(day(page)).toContainText('Comprimé');
+  await expect(day(page)).toContainText("Aujourd'hui · mardi 12 janvier");
+  // Its hour has passed: though daily, it is not folded away.
+  await expect(day(page).getByTestId('calendar-event')).toContainText('En retard');
 
   await page.getByRole('button', { name: /^mercredi 20 janvier, 2 éléments/ }).tap();
-  await expect(day(page).getByTestId('calendar-event').nth(0)).toContainText(/^09:00.Comprimé/);
-  await expect(day(page).getByTestId('calendar-event').nth(1)).toContainText(/^10:30.Ophtalmologue/);
+  await expect(day(page).getByTestId('calendar-event')).toHaveCount(1);
+  await expect(day(page).getByTestId('calendar-event')).toContainText(/^10:30.Ophtalmologue/);
   await expect(day(page)).toContainText('Dr Martin');
   await day(page).getByTestId('calendar-event').filter({ hasText: 'Ophtalmologue' }).tap();
   await expect(page).toHaveURL(/reminder\?id=eye/);
@@ -43,6 +44,7 @@ test('the month, a day, and what is on it', async ({ page }) => {
 
   // A new appointment on a chosen day starts on that day.
   await page.getByRole('button', { name: /^vendredi 22 janvier/ }).tap();
+  await day(page).getByRole('button', { name: 'Ajouter', exact: true }).tap();
   await day(page).getByRole('button', { name: 'Rendez-vous' }).tap();
   await expect(page.getByLabel('Date', { exact: true })).toHaveValue('2027-01-22');
   await page.goBack();
@@ -57,18 +59,20 @@ test('the week and the list leave the daily ones aside', async ({ page }) => {
   await seed(page);
   await page.goto('plan?tab=calendar');
   await button(page, 'Semaine').tap();
-  await expect(page.getByTestId('calendar-heading')).toHaveText('11 janv. – 17 janv. 2027');
-  await expect(page.getByText('Chaque jour : Comprimé 09:00')).toBeVisible();
+  await expect(page.getByTestId('calendar-heading')).toHaveText('11 – 17 janv.');
   await expect(day(page).filter({ hasText: 'Vendredi 15' })).toContainText('Ordonnance');
   await expect(day(page).filter({ hasText: 'Dimanche 17' })).toContainText('Sortie longue');
   await expect(day(page).filter({ hasText: 'Dimanche 17' })).toContainText('Semi-marathon');
 
   await button(page, 'À venir').tap();
   const days = day(page);
-  await expect(days).toHaveCount(4);
-  await expect(days.nth(0)).toContainText('Ordonnance');
-  await expect(days.nth(3)).toContainText("Date de l'objectif");
-  await days.nth(3).getByTestId('calendar-event').tap();
+  // Today, for what is late, then the four days with something.
+  await expect(days).toHaveCount(5);
+  await expect(days.nth(0)).toContainText('En retard');
+  await expect(days.nth(1)).toContainText('Ordonnance');
+  await expect(days.nth(4)).toContainText("Date de l'objectif");
+  await expect(page.getByTestId('calendar').getByText('Cette semaine')).toBeVisible();
+  await days.nth(4).getByTestId('calendar-event').tap();
   await expect(page).toHaveURL(/goals\/run/);
 });
 
@@ -89,6 +93,7 @@ test('an event dragged onto another day moves there; undo, and tap-to-place', as
   // The day it went to is shown, at the same hour.
   await expect(day(page)).toContainText('Vendredi 22 janvier');
   await expect(day(page).getByTestId('calendar-event').filter({ hasText: 'Ophtalmologue' })).toContainText(/^10:30/);
+  await expect(page.getByText(/maintenez-le pour le déplacer/)).toHaveCount(0);
 
   await button(page, 'Annuler').tap();
   await page.getByRole('button', { name: /^mercredi 20 janvier/ }).tap();
@@ -110,6 +115,7 @@ test('an event dragged onto another day moves there; undo, and tap-to-place', as
   await expect(day(page)).toContainText('Sortie longue');
 
   // Routines stay where they are: holding one does nothing.
+  await day(page).getByRole('button', { name: 'Chaque jour · 1' }).tap();
   const pill = day(page).getByTestId('calendar-event').filter({ hasText: 'Comprimé' });
   await pill.scrollIntoViewIfNeeded();
   const p = (await pill.boundingBox())!;
@@ -118,4 +124,35 @@ test('an event dragged onto another day moves there; undo, and tap-to-place', as
   await page.mouse.move(p.x + 80, p.y + p.height / 2, { steps: 3 });
   await page.mouse.up();
   await expect(page.getByTestId('calendar-moving')).toHaveCount(0);
+});
+
+test('what comes back every day is folded on one line, and a day is added to from there', async ({ page }) => {
+  await seed(page);
+  await page.goto('plan?tab=calendar');
+  await page.getByRole('button', { name: /^jeudi 14 janvier/ }).tap();
+  await expect(day(page).getByTestId('calendar-event')).toHaveCount(0);
+  const folded = day(page).getByRole('button', { name: 'Chaque jour · 1' });
+  await folded.tap();
+  await expect(day(page).getByTestId('calendar-event')).toContainText('Comprimé');
+  await folded.tap();
+  await expect(day(page).getByTestId('calendar-event')).toHaveCount(0);
+
+  await day(page).getByRole('button', { name: 'Ajouter', exact: true }).tap();
+  await day(page).getByRole('button', { name: 'Rappel', exact: true }).tap();
+  await expect(page).toHaveURL(/reminder\?day=2027-01-14/);
+});
+
+test('the view is remembered after a reload', async ({ page }) => {
+  await seed(page);
+  await page.goto('plan?tab=calendar');
+  await button(page, 'Semaine').tap();
+  await expect(button(page, 'Semaine')).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(button(page, 'Semaine')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('calendar-heading')).toHaveText('11 – 17 janv.');
+  // Another week: a tap on the heading comes back.
+  await button(page, 'Semaine suivante').tap();
+  await expect(page.getByTestId('calendar-heading')).toHaveText('18 – 24 janv.');
+  await button(page, "Aujourd'hui").tap();
+  await expect(page.getByTestId('calendar-heading')).toHaveText('11 – 17 janv.');
 });

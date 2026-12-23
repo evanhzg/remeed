@@ -3,7 +3,7 @@ import { heldByOther, personalKeys } from './localData';
 
 describe('personalKeys', () => {
   it('keeps the device choices and other apps, and takes everything else', () => {
-    expect(personalKeys(['remeed-v1', 'remeed-theme', 'remeed-nav-prefs', 'remeed-sync', 'remeed-anything-new', 'hud-scene', 'sb-x-auth-token'])).toEqual(['remeed-v1', 'remeed-sync', 'remeed-anything-new']);
+    expect(personalKeys(['remeed-v1', 'remeed-theme', 'remeed-nav-prefs', 'remeed-calendar', 'remeed-sync', 'remeed-anything-new', 'hud-scene', 'sb-x-auth-token'])).toEqual(['remeed-v1', 'remeed-sync', 'remeed-anything-new']);
   });
 });
 

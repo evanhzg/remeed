@@ -1,5 +1,6 @@
 // Words of the calendar in Plan (calendar.ts).
-import { isFr } from './i18n';
+import type { CalEvent } from './calendar';
+import { isFr, t, tName } from './i18n';
 
 const en = {
   tab: 'Calendar',
@@ -9,6 +10,11 @@ const en = {
   today: 'Today',
   allDay: 'All day',
   daily: 'Every day',
+  dailyCount: (n: number): string => `Every day · ${n}`,
+  add: 'Add',
+  tomorrow: 'Tomorrow',
+  thisWeek: 'This week',
+  later: 'Later',
   late: 'Late',
   done: 'Done',
   proposed: 'Proposed date',
@@ -37,6 +43,11 @@ const fr: typeof en = {
   today: "Aujourd'hui",
   allDay: 'Journée',
   daily: 'Chaque jour',
+  dailyCount: (n) => `Chaque jour · ${n}`,
+  add: 'Ajouter',
+  tomorrow: 'Demain',
+  thisWeek: 'Cette semaine',
+  later: 'Plus tard',
   late: 'En retard',
   done: 'Fait',
   proposed: 'Date proposée',
@@ -58,3 +69,5 @@ const fr: typeof en = {
 };
 
 export const tcal = isFr ? fr : en;
+
+export const titleOf = (e: CalEvent) => (e.kind === 'change' ? t.changeOf(tName(e.title)) : e.kind === 'runout' ? tcal.runsOut(tName(e.title)) : e.title);
