@@ -29,6 +29,8 @@ export const test = base.extend<{ guard: void; skipSetup: boolean; guest: boolea
       await context.route(/supabase\.(co|in)/, (route) => {
         // Which ways to sign in the server offers (lib/auth.ts): public, nothing of anyone's. None here.
         if (new URL(route.request().url()).pathname === '/auth/v1/settings') return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{}' });
+        // Whether children's accounts are open (lib/tutorApi.ts), asked by the sign-in form: public too. Closed here.
+        if (new URL(route.request().url()).pathname === '/rest/v1/rpc/tutors_open') return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: 'false' });
         problems.push(`request to Supabase: ${route.request().url()}`);
         return route.abort();
       });

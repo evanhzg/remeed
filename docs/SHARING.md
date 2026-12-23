@@ -130,6 +130,7 @@ Each goes out once per person (`push_log`), and only to people who still have ac
 
 - The owner: **Mon cercle** → the person → **Retirer … de chez moi**. Access stops at once (records, messages, names, notifications). Their own messages stay in the threads until they delete them or their account.
 - A member: **Mon cercle** → the person → **Quitter l'espace de …**.
+- A minor's tutor (closed to the public, `docs/TUTORS.md`) is an ordinary share that neither side ends here: it has its own rules, and gives nothing after the 18th birthday (`shares.ends_at`).
 - When no link remains either way, both people's `circle_relations` rows about each other are deleted.
 - Deleting an account removes its profile, shares (both ways), invites, messages and follows.
 - **Ne plus stocker en ligne** (`docs/RGPD.md`) removes the shares the person gave, their invites, their space's discussions and the messages they wrote elsewhere. They stay in the circles of others, and their devices keep being told of those.

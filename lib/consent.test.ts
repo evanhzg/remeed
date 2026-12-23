@@ -121,6 +121,27 @@ describe('nothing goes around it', () => {
       'sync.ts account()', // deletes the account
       'sync.ts records.upsert', // after the server said yes in the same run
       'sync.ts stock_push()', // the same
+      // Meed Tutors (docs/TUTORS.md): who is responsible for a minor, and codes. A child under 15 is stored online with
+      // their tutor's recorded yes, checked by the database in the same call.
+      'tutorApi.ts account()', // deletes a Meedling's account, twice confirmed
+      'tutorApi.ts adult_answer()',
+      'tutorApi.ts child_link_start()',
+      'tutorApi.ts meedling_code()',
+      'tutorApi.ts minor_age()', // reads
+      'tutorApi.ts minor_consent()', // the answer itself
+      'tutorApi.ts minor_delete_ask()',
+      'tutorApi.ts minor_delete_cancel()',
+      'tutorApi.ts minor_delete_confirm()',
+      'tutorApi.ts minor_own_yes()', // the answer itself
+      'tutorApi.ts tutor_code_accept()',
+      'tutorApi.ts tutor_code_cancel()',
+      'tutorApi.ts tutor_code_confirm()',
+      'tutorApi.ts tutor_code_state()', // reads
+      'tutorApi.ts tutor_invite()',
+      'tutorApi.ts tutor_leave()',
+      'tutorApi.ts tutors()', // makes a Meedling's account, or opens it with a code
+      'tutorApi.ts tutors_open()', // reads
+      'tutorApi.ts tutors_state()', // reads
       'widget.ts widget_tokens.insert', // requireConsent
     ]);
   });

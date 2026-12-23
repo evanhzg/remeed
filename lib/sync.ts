@@ -48,6 +48,7 @@ import { heldByOther, personalKeys } from './localData';
 import { closeOutbox, unsentMessages } from './outboxStore';
 import { disablePush, dropPushIfGone } from './push';
 import { SUPABASE_URL, supabase } from './supabase';
+import { forgetTutors } from './tutorStore';
 import { applyToList, type Base, type Change, type ItemPush, missingHere, type Known, keyOf, type LocalMap, planItems, planPull, planPush, type Row, settleItems, type Store } from './syncCore';
 
 // Two-way sync of the local stores with public.records. Runs after a change,
@@ -572,6 +573,7 @@ export async function signOut() {
   // First, while the account may still remove them. Offline, the phone's own side is enough.
   await disablePush().catch(() => undefined);
   await supabase.auth.signOut({ scope: 'local' });
+  await forgetTutors();
   useSync.setState({ status: 'off', email: undefined, error: undefined });
 }
 
@@ -606,6 +608,7 @@ export async function clearPersonalData() {
   await Promise.race([running, new Promise((r) => setTimeout(r, 3000))]);
   for (const k of personalKeys(await AsyncStorage.getAllKeys())) await AsyncStorage.removeItem(k);
   await forgetConsent();
+  await forgetTutors();
 }
 
 /* ---------- "Garder sur cet appareil", "Ne plus stocker en ligne" ---------- */

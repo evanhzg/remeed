@@ -25,6 +25,7 @@ import { tpe } from '@/lib/peopleText';
 import { qrMatrix } from '@/lib/qr';
 import { shareOrCopy } from '@/lib/shareLink';
 import { useOnline } from '@/lib/sync';
+import { ttu } from '@/lib/tutorText';
 
 const ORIGIN = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://remeed.fr';
 const leave = () => goBack('/circle' as Href);
@@ -192,7 +193,7 @@ function Send({ me, draft, name, myName, gate, needName, reload }: { me: string;
       await nameInvite(me, expires_at, words()).catch(() => undefined);
     } catch (e) {
       const why = e instanceof CircleError ? e.message : '';
-      setNote({ text: why === 'full' ? tde.circleFull : why === 'too_many' ? tpe.tooMany : why === 'consent' || why === 'consent_required' ? tco.needShare : tcircle.error, bad: true });
+      setNote({ text: why === 'full' ? tde.circleFull : why === 'too_many' ? tpe.tooMany : why === 'minor' ? ttu.minorInvite : why === 'consent' || why === 'consent_required' ? tco.needShare : tcircle.error, bad: true });
     } finally {
       setBusy(false);
     }

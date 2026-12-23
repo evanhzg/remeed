@@ -27,7 +27,7 @@ const frost = Platform.OS === 'web' ? ({ backdropFilter: 'blur(18px) saturate(1.
 
 /** Readable before the set-up: an invitation, the QR code of someone available, and the legal texts (French law: one tap from anywhere). */
 // Back from a sign-in page (app/auth.tsx) the tour waits: it goes on where it was once the session is made.
-const opensFirst = (path: string) => path.startsWith('/join') || path === '/connect' || path === '/legal' || path === '/auth';
+const opensFirst = (path: string) => path.startsWith('/join') || path === '/connect' || path === '/meedling' || path === '/legal' || path === '/auth';
 
 /**
  * The app's navigation around every screen: the bottom bar on phones, the

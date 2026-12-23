@@ -10,6 +10,7 @@ import { tde } from '@/lib/designText';
 import { acceptInvite, CircleError, type InviteInfo, type Joined, peekInvite, signUpWithInvite, useMe } from '@/lib/circleApi';
 import { tcircle, tsync } from '@/lib/i18n';
 import { signIn } from '@/lib/sync';
+import { accountName, ttu } from '@/lib/tutorText';
 
 const home = () => router.replace('/');
 
@@ -71,6 +72,7 @@ function explain(e: unknown, fallback: string) {
   if (e instanceof CircleError) {
     if (e.message === 'invalid') return tcircle.invalid;
     if (e.message === 'full') return tde.circleFullJoin;
+    if (e.message === 'minor') return ttu.minorInvite;
     if (e.message === 'rate') return tcircle.rate;
     if (e.message === 'signup') return tcircle.signupFailed;
   }
@@ -100,7 +102,7 @@ function JoinSignedIn({ code, email, onJoined }: { code: string; email?: string;
   const { busy, error, run } = useAction();
   return (
     <Card style={{ gap: space.md }}>
-      {email ? <Muted>{tcircle.joinAs(email)}</Muted> : null}
+      {email ? <Muted>{tcircle.joinAs(accountName(email))}</Muted> : null}
       <Button icon="people-outline" label={tcircle.join} disabled={busy} onPress={run(async () => onJoined(await acceptInvite(code)))} />
       {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
     </Card>

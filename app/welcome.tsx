@@ -10,6 +10,7 @@ import { Faces } from '@/components/CareInputs';
 import { ConditionPicker } from '@/components/ConditionPicker';
 import { Stage3D } from '@/components/Stage3D';
 import { SignInForm } from '@/components/SyncCard';
+import { CodeEntry } from '@/components/Tutors';
 import { ThemePicker } from '@/components/ThemePicker';
 import { Body, Button, Display, IconButton, Muted, RangeBadge, Row, Title, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
@@ -31,6 +32,7 @@ import { ONBOARDING_VERSION, useNavPrefs } from '@/lib/navPrefsStore';
 import type { SceneId } from '@/lib/scene3d';
 import { useStore } from '@/lib/store';
 import { useSync } from '@/lib/sync';
+import { accountName } from '@/lib/tutorText';
 
 const ALL = ['hello', 'look', 'health', 'glucose', 'feel', 'stock', 'reminders', 'circle', 'account', 'topics', 'bar', 'done'] as const;
 type Step = (typeof ALL)[number];
@@ -178,7 +180,7 @@ export default function Welcome() {
       </View>
     ),
     feel: <Faces value={mood} onChange={setMood} />,
-    account: signedIn ? <Body testID="tour-signed-in">{ttr.signedIn(email ?? '')}</Body> : <View style={{ gap: space.md }}><SignInForm back="/welcome?at=account" /></View>,
+    account: signedIn ? <Body testID="tour-signed-in">{ttr.signedIn(accountName(email ?? ''))}</Body> : <View style={{ gap: space.md }}><SignInForm back="/welcome?at=account" /><CodeEntry /></View>,
     glucose: (
       <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
         <Row>

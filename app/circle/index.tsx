@@ -7,6 +7,7 @@ import { ConnectEntry } from '@/components/ConnectEntry';
 import { ConsentFirst } from '@/components/Consent';
 import { useColors } from '@/components/CircleColors';
 import { Prop3D } from '@/components/Prop3D';
+import { TutorsEntry } from '@/components/Tutors';
 import { Body, Button, Card, Eyebrow, H2, Icon, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
 import { font, radius, space } from '@/constants/theme';
 import { inviteLink, threadPath } from '@/lib/circle';
@@ -57,6 +58,7 @@ function Home({ me }: { me: string }) {
   return (
     <>
       <CircleStatus status={status} at={data?.at} onRetry={() => void reload()} />
+      <TutorsEntry />
       {data && (
         <>
           {people.length === 0 ? (

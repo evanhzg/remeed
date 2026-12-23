@@ -90,7 +90,7 @@ async function server(page: Page, start: Consent, { rows = [] as ReturnType<type
 /** Everything that left the device and isn't a question: what is written, and the words of the person anywhere. */
 /** Where what one notes is sent: the records, and the stock items (public.stock_push). */
 const DATA = /^\/rest\/v1\/(records|rpc\/stock_push)/;
-const written = (seen: Seen[]) => seen.filter((r) => r.method !== 'GET' && !/^\/rest\/v1\/rpc\/(consent_state|design_state|connect_state)/.test(r.path)).map((r) => `${r.method} ${r.path.split('?')[0]}`);
+const written = (seen: Seen[]) => seen.filter((r) => r.method !== 'GET' && !/^\/rest\/v1\/rpc\/(consent_state|design_state|connect_state|tutors_state)/.test(r.path)).map((r) => `${r.method} ${r.path.split('?')[0]}`);
 const said = (seen: Seen[]) => seen.map((r) => decodeURIComponent(r.path) + r.body).join('\n');
 const local = (page: Page) => page.evaluate(() => JSON.stringify(localStorage));
 /** Coming back to the front syncs, or would. */

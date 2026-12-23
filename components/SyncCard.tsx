@@ -2,13 +2,29 @@ import { type ComponentRef, useRef, useState } from 'react';
 import type { TextInput } from 'react-native';
 import { OtherAccount, PasswordChange, SignOut } from '@/components/AccountSafety';
 import { QuickSignIn, SignInOptions } from '@/components/QuickSignIn';
+import { CodeEntry } from '@/components/Tutors';
 import { Body, Button, Card, Eyebrow, Field, fieldText, Muted, Row, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { dateLocale, tauth, tsafe, tsync } from '@/lib/i18n';
 import { deleteAccount, signIn, signUp, syncNow, useSync } from '@/lib/sync';
+import { deletionRefusal, useTutors } from '@/lib/tutorApi';
+import { isMadeAccount } from '@/lib/tutors';
+import { ttu } from '@/lib/tutorText';
+
+/** Refused because of a minor (docs/TUTORS.md). */
+class NotDeleted extends Error {}
+async function removeMe() {
+  try {
+    await deleteAccount();
+  } catch (e) {
+    const why = await deletionRefusal(e);
+    throw why ? new NotDeleted(why === 'minor' ? ttu.minorDelete : ttu.lastTutor) : e;
+  }
+}
 
 /** Sign-ups closed (by invitation), e-mail sign-ups closed (lib/auth.ts, the sign-up hook), the server out of reach, or `bad`. */
 function explain(e: unknown, bad: string) {
+  if (e instanceof NotDeleted) return e.message;
   const code = (e as { code?: string }).code;
   if (code === 'signup_disabled') return tsafe.byInvite;
   if (/email_signup_closed/.test(String((e as Error)?.message))) return tauth.closed;
@@ -21,6 +37,9 @@ const when = (iso: string) => new Date(iso).toLocaleString(dateLocale, { day: 'n
 export function SyncCard() {
   const c = usePalette();
   const { status, email, lastSync } = useSync();
+  const { state: tutors } = useTutors();
+  const minor = !!tutors?.open && !!tutors.me && tutors.me.band !== 'adult';
+  const made = isMadeAccount(email);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -40,7 +59,7 @@ export function SyncCard() {
     return (
       <Card style={{ gap: space.md }}>
         <Eyebrow>{tsync.title}</Eyebrow>
-        <Body>{tsync.signedInAs(email)}</Body>
+        <Body>{made ? ttu.signedAs : tsync.signedInAs(email)}</Body>
         {/* Kept on the device: the card below says so (components/Consent.tsx). */}
         {status === 'consent' ? null : (
           <>
@@ -53,21 +72,30 @@ export function SyncCard() {
           </>
         )}
         <SignOut />
+        {made ? <Muted style={{ fontSize: 13 }}>{ttu.noPassword}</Muted> : null}
         {status === 'consent' ? null : <Muted style={{ fontSize: 13 }}>{tsync.privacy}</Muted>}
-        <QuickSignIn />
-        <PasswordChange />
-        <Row>
-          <Button
-            variant="ghost"
-            icon="trash-outline"
-            label={tsync.deleteAccount}
-            disabled={busy}
-            onPress={() => {
-              if (!window.confirm(tsync.deleteConfirm)) return;
-              void act(deleteAccount, tsync.deleteFailed)();
-            }}
-          />
-        </Row>
+        {made ? null : (
+          <>
+            <QuickSignIn />
+            <PasswordChange />
+          </>
+        )}
+        {minor ? (
+          <Muted testID="minor-delete" style={{ fontSize: 13 }}>{ttu.minorDelete}</Muted>
+        ) : (
+          <Row>
+            <Button
+              variant="ghost"
+              icon="trash-outline"
+              label={tsync.deleteAccount}
+              disabled={busy}
+              onPress={() => {
+                if (!window.confirm(tsync.deleteConfirm)) return;
+                void act(removeMe, tsync.deleteFailed)();
+              }}
+            />
+          </Row>
+        )}
         {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
       </Card>
     );
@@ -78,6 +106,7 @@ export function SyncCard() {
       <Eyebrow>{tsync.title}</Eyebrow>
       <Muted>{tsync.intro}</Muted>
       <SignInForm />
+      <CodeEntry />
     </Card>
   );
 }
