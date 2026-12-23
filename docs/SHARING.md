@@ -74,6 +74,33 @@ The host's phone works offline, so it sends its items with the version each one 
 
 A failed sign-up gives the same answer whatever went wrong, so the page never tells whether an email already has an account.
 
+## Instant connection
+
+Beside the links, for two people side by side or on the phone (`app/connect.tsx`, `/connect`; `components/ConnectEntry.tsx` is the way in). The **sender** shares their data (`owner_id`); the **receiver** will see it (`member_id`).
+
+1. The receiver taps "Me rendre disponible": findable for 5 minutes, or until the first request, or until they stop.
+2. The sender picks the role and the scopes, then finds them: the QR code on their screen (`/connect?with=<token>`), their @tag, or "Autour de moi".
+3. The receiver sees who asks and what they would share. Accepting shows a 6-digit code, which the sender types. Only then is the share inserted, with the same triggers as an invitation (`shares_before_insert`, `shares_no_dev`).
+4. Refused, blocked, ignored, too late or cancelled: the sender reads "Ça n'a pas abouti", never why.
+
+| Table | What it holds |
+|---|---|
+| `connect_tags`, `connect_tags_freed` | the @tags, and those given up, held for 30 days for anyone but the person who had them |
+| `connect_available` | who is available now, the token of the QR code, a rounded position if asked for |
+| `connect_requests` | the request under way, its code (hashed), its tries; gone 10 minutes after it ends |
+| `connect_blocks` | who can't reach whom this way |
+| `connect_hits` | when an account searched, asked or changed its @tag, for the limits; never what for |
+
+No one reads or writes them: `20270103000000_connect.sql` gives functions that take the person from `auth.uid()` and the time from the server. Realtime follows the read rules of a table, and these have none, so the page asks `connect_state` every 2 seconds while something is under way.
+
+- One open request per sender and per receiver (unique indexes). 2 minutes to answer, then 2 minutes for the code: that sender only, once, 5 tries.
+- An unknown @tag, someone not available, someone who blocked the sender and a dev account go through the same query and give the same answer.
+- Limits per account: 20 searches in 10 minutes, 10 requests an hour, 10 tries at choosing a @tag an hour, 4 choices in 30 days.
+- The sender needs consent to online storage, checked when asking and again with the code; the receiver doesn't.
+- Someone already in the circle: it is said, and their share isn't touched.
+- Nearby means within about 300 m, both positions being rounded to 0.001 degree. Whoever searches can make a position up: they would learn the display names of those who let themselves be found there in those minutes, nothing else.
+- `public.connect_open_to(sender, receiver)` is the one place that says whether someone may be found at all.
+
 ## Notifications
 
 Every 5 minutes the `push` function, besides each account's own notifications (unchanged):
@@ -110,6 +137,8 @@ Sharing one's space needs one's own agreement to online storage: without it, cre
 2. `scripts/build-functions.sh`, then deploy `supabase/functions/circle` with JWT verification **off** (it checks the caller itself, and the sign-up from an invite has no account yet).
 3. Redeploy `supabase/functions/push`, also with JWT verification off.
 4. Who saw what: apply `supabase/migrations/20261231000000_share_views.sql`, then run `supabase/tests/share_views.sql`: it must end with `ALL_OK 29 checks`. The web app may be published before or after.
+
+Instant connection: apply `20270103000000_connect.sql` (`supabase/tests/connect.sql` must end with `ALL_OK 139 checks`), before or after the web app, which hides the entry until then. No function to deploy. "Autour de moi" also needs `geolocation=(self)` in the server's `Permissions-Policy` (`deploy/nginx-remeed.conf`, `deploy/nginx-dev.conf`); until then the browser refuses and the QR code and the @tag remain.
 
 Names and relations: apply `supabase/migrations/20270104000000_circle_relations.sql`, then run `supabase/tests/circle_relations.sql`: it must end with `ALL_OK 35 checks`. No function to deploy. The web app may be published before or after: without the migration, relations are hidden and invitations go out without them. A later migration that redefines `export_stored()` must keep `circle_relations` in it.
 

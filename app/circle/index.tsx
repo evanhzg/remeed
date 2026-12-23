@@ -2,6 +2,7 @@ import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { CircleStatus, Mark } from '@/components/CircleBits';
+import { ConnectEntry } from '@/components/ConnectEntry';
 import { ConsentFirst } from '@/components/Consent';
 import { useColors } from '@/components/CircleColors';
 import { Prop3D } from '@/components/Prop3D';
@@ -71,7 +72,7 @@ function Home({ me }: { me: string }) {
             </View>
           )}
           <Button icon="person-add-outline" label={started ? tpe.resume(draft.nickname.trim()) : tpe.add} onPress={add} />
-          {/* CONNECT ENTRY (worker A): "Côte à côte ?" goes here: <ConnectEntry /> from components/ConnectEntry.tsx. */}
+          <ConnectEntry />
           <Pending me={me} invites={data.invites} myName={data.myName} stale={status === 'stale'} reload={reload} />
           <Card style={{ gap: space.sm }}>
             <Muted>{data.myName ? tpe.youAre(data.myName) : tpe.noName}</Muted>

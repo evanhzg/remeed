@@ -40,6 +40,9 @@ La dérogation des organismes de moins de 250 salariés ne couvre pas les donné
 | Widget | Jeton haché, date de dernier usage | Consentement explicite (il lit les données en ligne) | Supabase | Jusqu'à la révocation ou au retrait |
 | Preuve du consentement | Compte, version, réponse, date | Obligation de pouvoir le démontrer (art. 7.1) | Supabase | Vie du compte |
 | Paiement de remeed design (vente fermée à ce jour) | Date, montant, numéro de paiement | Contrat, puis obligation comptable | Stripe | Sans lien avec le compte après sa suppression |
+| Connexion directe : @tag, blocages | @tag choisi ; personnes bloquées, avec le nom affiché ce jour-là | Contrat pour le @tag ; intérêt légitime (sécurité) pour les blocages (à faire relire) | Supabase. Un blocage n'est dit à personne d'autre que son auteur | Jusqu'au retrait ou à la suppression du compte. Un @tag abandonné est réservé 30 jours, sans lien avec le compte si celui-ci est supprimé |
+| Connexion directe : disponibilité et position | Jeton du QR code, heure de fin ; position arrondie à 0,001 degré (environ 100 m) sur l'appareil, seulement si la personne touche « Me laisser trouver autour de moi » | Contrat : demandé d'un geste, avec l'autorisation du navigateur. La position n'est pas une donnée de santé | Supabase. Jamais rendue, pas même une distance ; ni dans l'export, ni dans les journaux que remeed écrit | 5 minutes au plus, moins si une demande arrive ou si la personne arrête ; effacée dans la minute qui suit. La position de qui cherche n'est pas enregistrée |
+| Connexion directe : demandes et limites | Qui propose quoi à qui, code haché ; heure des recherches et des demandes, sans ce qui a été cherché | Consentement explicite de la personne qui partage ; intérêt légitime (sécurité) pour les limites | Supabase ; les deux personnes | Demande : environ 10 minutes après sa fin, ou tout de suite si l'accord est retiré. Limites : 1 jour ; changements de @tag : 30 jours |
 | Essais d'invitation | Empreinte salée de l'adresse IP | Intérêt légitime (sécurité) | Supabase | 1 jour |
 
 Une personne qui aide seulement quelqu'un d'autre a un compte et peut recevoir des notifications sans consentir à rien pour elle-même : ce qu'elle voit est enregistré avec l'accord de la personne aidée. La date de sa dernière visite est montrée à cette personne.
@@ -68,7 +71,7 @@ Une personne qui aide seulement quelqu'un d'autre a un compte et peut recevoir d
 | Droit | Où |
 |---|---|
 | Information (art. 13) | Écran de consentement ; Réglages → Mes données → Informations légales → Vos données |
-| Accès et portabilité (art. 15 et 20) | Réglages → Mes données : « Exporter » (ce que contient l'appareil) et « Tout ce qui est en ligne » (données, messages, photos, partages, mots sur les proches, dernières visites, consentements ; ni mot de passe ni clé) |
+| Accès et portabilité (art. 15 et 20) | Réglages → Mes données : « Exporter » (ce que contient l'appareil) et « Tout ce qui est en ligne » (données, messages, photos, partages, mots sur les proches, dernières visites, @tag et personnes bloquées, consentements ; ni mot de passe ni clé) |
 | Rectification (art. 16) | Chaque écran |
 | Effacement (art. 17) | Réglages → Compte → « Ne plus stocker en ligne » ou « Supprimer mon compte » |
 | Retrait du consentement (art. 7.3) | Réglages → Compte → « Ne plus stocker en ligne » |
@@ -100,6 +103,7 @@ Perte, accès ou diffusion non voulus, même par erreur.
 | Compte volé | Idem, pour une personne | Clés d'accès ; mots de passe de 10 caractères ; « Déconnecter tous les appareils » | Pas de réinitialisation par e-mail ni de contrôle des mots de passe divulgués |
 | Téléphone prêté ou perdu | Lecture par un proche | Effacement à la déconnexion ; titres de notifications discrets pour le suivi du quotidien | Pas de verrou propre à l'app ; données de l'appareil non chiffrées par l'app |
 | Partage trop large dans le cercle | Un proche en sait plus que voulu | Choix par catégorie, rien de coché au-delà, retrait immédiat | |
+| Connexion directe détournée | Être trouvé par un inconnu, ou partager avec la mauvaise personne | Trouvable 5 minutes, sur demande ; même réponse pour un @tag inconnu, une personne indisponible ou un blocage ; code dit de vive voix, 5 essais ; limites par compte ; position arrondie, jamais montrée | Une position peut être inventée par qui cherche : il verrait le nom affiché des personnes qui se laissent trouver à cet endroit pendant ces minutes |
 | Donnée fausse ou perdue | Dose oubliée ou doublée | Copie sur l'appareil ; tout est relu avant un effacement en ligne ; l'app ne donne jamais de dose | Une personne qui garde tout sur l'appareil n'a que ses exports |
 | Rappel qui ne sonne pas | Soin manqué | Dit sur l'écran de consentement et là où un rappel se règle | |
 
