@@ -86,7 +86,7 @@ function migrate() {
     console.log('migrated', f);
   }
   sql(mark);
-  // The small server kills its functions when several start together (320 MB in all), and reminders then ring
+  // The small server kills its functions when several start together (512 MB in all), and reminders then ring
   // late or not at all: the sensors go after the reminders, and only when someone has one connected.
   sql(`select cron.alter_job(j.jobid, command := format('select pg_sleep(%s) where exists (select 1 from public.%I);', w.wait, w.links)
       || regexp_replace(regexp_replace(j.command, '^select pg_sleep[^;]*;', ''), '\\s*(where exists \\(select 1 from public\\.\\w+\\))?\\s*;?\\s*$', '')
