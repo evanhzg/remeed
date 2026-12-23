@@ -11,7 +11,7 @@ Rien de ce que la personne note ne quitte son appareil avant un accord explicite
 | Situation | Ce qui est en ligne |
 |---|---|
 | Sans compte | Rien |
-| Connecté·e, sans accord (refus, ou pas de réponse) | Le compte (e-mail, nom, couleur), l'adresse des appareils si les notifications sont activées, un éventuel paiement |
+| Connecté·e, sans accord (refus, ou pas de réponse) | Le compte (e-mail, nom, couleur), l'adresse des appareils si les notifications sont activées, les mots écrits sur les proches d'un cercle, un éventuel paiement |
 | Connecté·e, avec accord | En plus, ce que la personne note (voir le registre) |
 | Accord retiré | Comme sans accord : tout le reste est effacé, après une copie sur l'appareil |
 
@@ -34,6 +34,7 @@ La dérogation des organismes de moins de 250 salariés ne couvre pas les donné
 | Données notées, en ligne | Santé : mesures, ressentis, glycémies, insuline, repas, questionnaires, plan de soutien, rappels et prises, ordonnances, rendez-vous, carte d'urgence, frais. Quotidien : stock, listes, objectifs, réglages | Consentement explicite (art. 6.1.a et 9.2.a) | Supabase ; les membres du cercle pour ce qui est coché | Jusqu'au retrait ou à la suppression du compte |
 | Capteur ou pompe | Lectures ; accès au compte du fabricant, chiffré | Consentement explicite | Supabase ; Dexcom, Abbott ou Medtronic | Accès : jusqu'à la déconnexion. Lectures : comme ci-dessus |
 | Cercle et discussions | Partages, invitations (code haché), messages, photos | Consentement explicite de la personne à qui appartient l'espace | Supabase ; les membres concernés | Comme ci-dessus ; invitations effacées 30 jours après usage ou expiration |
+| Mots sur les proches | Qui est la personne pour moi (relation ou mot libre), le nom sous lequel je la retiens ; vus de leur auteur seul | Contrat : la personne les écrit d'un geste (art. 6.1.b). Ce n'est pas une donnée de santé ; à faire relire | Supabase | Tant qu'un partage lie les deux personnes (sur une invitation : comme elle) |
 | Dernière visite d'un espace partagé | Qui, quelle rubrique, date et heure de la dernière ouverture ; pas d'historique | Intérêt légitime de la personne qui partage, dit sur la page à qui ouvre (à faire relire) | Supabase ; les deux personnes concernées | Fin du partage ou de la rubrique |
 | Notifications | Adresse technique de l'appareil, fuseau, langue ; journal des envois | Contrat : la personne les demande d'un geste. Ce n'est pas une donnée de santé | Supabase ; Apple, Google ou Mozilla, qui acheminent le message (chiffré jusqu'à l'appareil) | Jusqu'à la désactivation ou la suppression du compte ; journal : 400 jours |
 | Widget | Jeton haché, date de dernier usage | Consentement explicite (il lit les données en ligne) | Supabase | Jusqu'à la révocation ou au retrait |
@@ -57,7 +58,7 @@ Une personne qui aide seulement quelqu'un d'autre a un compte et peut recevoir d
 
 ## Durées et effacement
 
-- « Ne plus stocker en ligne » (`consent_withdraw`) efface dans une seule opération : données notées, lectures et accès aux capteurs, widgets, invitations, partages accordés, discussions de l'espace avec leurs photos, messages écrits chez d'autres. Restent : le compte, la place dans le cercle d'autres personnes, un paiement, la preuve. L'adresse des appareils ne reste que si la personne est dans le cercle de quelqu'un.
+- « Ne plus stocker en ligne » (`consent_withdraw`) efface dans une seule opération : données notées, lectures et accès aux capteurs, widgets, invitations, partages accordés, discussions de l'espace avec leurs photos, messages écrits chez d'autres. Restent : le compte, la place dans le cercle d'autres personnes et les mots écrits sur elles, un paiement, la preuve. L'adresse des appareils ne reste que si la personne est dans le cercle de quelqu'un.
 - « Supprimer mon compte » efface en plus le compte, la preuve et les traces du compte dans le journal des notifications d'autres personnes.
 - **Sauvegardes de l'hébergeur : à vérifier.** Une donnée effacée peut y rester un temps. La durée doit être connue et écrite dans « Vos données ».
 - Les lectures de capteur n'ont pas de durée propre. À décider.
@@ -67,7 +68,7 @@ Une personne qui aide seulement quelqu'un d'autre a un compte et peut recevoir d
 | Droit | Où |
 |---|---|
 | Information (art. 13) | Écran de consentement ; Réglages → Mes données → Informations légales → Vos données |
-| Accès et portabilité (art. 15 et 20) | Réglages → Mes données : « Exporter » (ce que contient l'appareil) et « Tout ce qui est en ligne » (données, messages, photos, partages, dernières visites, consentements ; ni mot de passe ni clé) |
+| Accès et portabilité (art. 15 et 20) | Réglages → Mes données : « Exporter » (ce que contient l'appareil) et « Tout ce qui est en ligne » (données, messages, photos, partages, mots sur les proches, dernières visites, consentements ; ni mot de passe ni clé) |
 | Rectification (art. 16) | Chaque écran |
 | Effacement (art. 17) | Réglages → Compte → « Ne plus stocker en ligne » ou « Supprimer mon compte » |
 | Retrait du consentement (art. 7.3) | Réglages → Compte → « Ne plus stocker en ligne » |

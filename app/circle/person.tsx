@@ -137,7 +137,12 @@ function AtMine({ me, person, name, seen, act, frozen }: { me: string; person: C
           label={tpe.inviteBack(name)}
           onPress={() => {
             const w = person.words;
-            setDraft(newDraft({ nickname: w.nickname ?? person.profileName, relation: w.relation, label: w.label ?? '' }));
+            const nickname = w.nickname ?? person.profileName;
+            // An invitation half written for someone else is not thrown away unasked.
+            const { draft } = useCircleDevice.getState();
+            const other = draft && !draft.link ? draft.nickname.trim() : '';
+            if (other && other !== nickname && !window.confirm(tpe.replaceDraft(other))) return;
+            setDraft(newDraft({ nickname, relation: w.relation, label: w.label ?? '' }));
             router.push('/circle/invite' as Href);
           }}
         />
@@ -161,7 +166,6 @@ function AtMine({ me, person, name, seen, act, frozen }: { me: string; person: C
           <SaveBar
             inline
             label={tpe.save}
-            cancelLabel={tpe.keep}
             onCancel={() => setEditing(null)}
             disabled={frozen || !changed || !editing.scopes.length}
             onSave={() =>
@@ -291,7 +295,7 @@ function Leave({ me, person, name, act, frozen }: { me: string; person: CirclePe
       // Nothing left between us: back to the circle, where they no longer are.
       if (!other) {
         useCircleDevice.setState({ last: null });
-        router.replace('/circle' as Href);
+        router.dismissTo('/circle' as Href);
       }
     });
   };

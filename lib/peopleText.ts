@@ -3,8 +3,6 @@ import type { Scope } from './circle';
 import type { Choice, Relation } from './circlePresets';
 import { dateLocale, isFr } from './i18n';
 
-const list = (items: string[], and: string) => (items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} ${and} ${items[items.length - 1]}`);
-
 const en = {
   title: 'My circle',
   add: 'Add someone',
@@ -47,7 +45,8 @@ const en = {
   cancelConfirm: (name: string) => `Cancel ${name}'s invitation? The link already sent will stop working.`,
 
   scopes: { diabetes: 'diabetes', reminders: 'reminders and appointments', stock: 'stock', lists: 'lists', goals: 'shared goals' } as Record<Scope, string>,
-  list: (items: string[]) => list(items, 'and'),
+  /** Commas only: an item can hold an "and" itself ("reminders and appointments"). */
+  list: (items: string[]) => items.join(', '),
 
   /* One person */
   gone: 'This person is no longer in your circle.',
@@ -55,10 +54,10 @@ const en = {
   atMine: (name: string) => `At my place, ${name}…`,
   notShared: (name: string) => `${name} sees nothing of yours.`,
   inviteBack: (name: string) => `Let ${name} see my things`,
-  change: 'Change what they see',
+  replaceDraft: (other: string) => `The invitation started for ${other} is not finished. Erase it?`,
+  change: 'Change access',
   save: 'Save',
   saved: 'Saved.',
-  keep: 'Keep as it is',
   atTheirs: (name: string) => `At ${name}'s, I…`,
   notTheirs: (name: string) => `${name} has not shared anything with you.`,
   openSpace: (name: string) => `Open ${name}'s space`,
@@ -126,7 +125,7 @@ const en = {
   theyMay: (name: string) => `${name} may`,
   onlyLook: 'Only look. Nothing can be changed.',
   addIn: (what: string) => `add to and tick: ${what}`,
-  talk: 'and talk about what they see.',
+  talk: 'And talk about what is shared.',
   settingsNever: 'your settings',
   emergencyHow: (name: string) => `Then, in a reminder: “Remind me again”, then “Tell someone too” to have ${name} told.`,
 
@@ -180,17 +179,17 @@ const fr: typeof en = {
   cancelConfirm: (name) => `Annuler l’invitation de ${name} ? Le lien déjà envoyé ne marchera plus.`,
 
   scopes: { diabetes: 'diabète', reminders: 'rappels et rendez-vous', stock: 'stock', lists: 'listes', goals: 'objectifs partagés' },
-  list: (items) => list(items, 'et'),
+  list: (items) => items.join(', '),
 
   gone: 'Cette personne n’est plus dans votre cercle.',
   backToCircle: 'Retour à mon cercle',
   atMine: (name) => `Chez moi, ${name}…`,
   notShared: (name) => `${name} ne voit rien chez vous.`,
   inviteBack: (name) => `Partager avec ${name}`,
-  change: 'Changer ce que cette personne voit',
+  replaceDraft: (other) => `L’invitation commencée pour ${other} n’est pas finie. L’effacer ?`,
+  change: 'Changer les accès',
   save: 'Enregistrer',
   saved: 'Enregistré.',
-  keep: 'Ne rien changer',
   atTheirs: (name) => `Chez ${name}, je…`,
   notTheirs: (name) => `${name} ne partage rien avec vous.`,
   openSpace: (name) => `Ouvrir l’espace de ${name}`,
@@ -256,7 +255,7 @@ const fr: typeof en = {
   theyMay: (name) => `${name} pourra`,
   onlyLook: 'Seulement regarder. Rien ne peut être changé.',
   addIn: (what) => `ajouter et cocher : ${what}`,
-  talk: 'et discuter de ce qu’elle voit.',
+  talk: 'Et discuter de ce qui est partagé.',
   settingsNever: 'vos réglages',
   emergencyHow: (name) => `Ensuite, dans un rappel : « Me relancer », puis « Prévenir aussi » pour que ${name} soit prévenu·e.`,
 

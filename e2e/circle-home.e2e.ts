@@ -116,11 +116,11 @@ test('inviting in three steps, each showing what the other person will see', asy
   await expect(button(page, 'Continuer')).toBeDisabled();
   await radio(page, /^Santé/).tap();
   const preview = page.getByTestId('preview');
-  await expect(preview).toContainText('Léa verradiabète et rappels et rendez-vous');
+  await expect(preview).toContainText('Léa verradiabète, rappels et rendez-vous');
   await expect(preview).toContainText('Seulement regarder.');
-  await expect(preview).toContainText('Léa ne verra passtock, listes, objectifs partagés et vos réglages');
+  await expect(preview).toContainText('Léa ne verra passtock, listes, objectifs partagés, vos réglages');
   await radio(page, /^Aide au quotidien/).tap();
-  await expect(preview).toContainText('ajouter et cocher : rappels et rendez-vous, stock et listes');
+  await expect(preview).toContainText('ajouter et cocher : rappels et rendez-vous, stock, listes. Et discuter');
   await radio(page, /^Santé/).tap();
   await button(page, 'Continuer').tap();
 
@@ -164,7 +164,7 @@ test('an invitation left halfway is found again, then can be started over', asyn
   await button(page, 'Finir d’inviter Mamie').tap();
   await expect(page.getByTestId('step')).toContainText('Étape 2 sur 3');
   await expect(radio(page, /^Choisir moi-même/)).toBeChecked();
-  await expect(page.getByTestId('preview')).toContainText('Mamie verrarappels et rendez-vous et stock');
+  await expect(page.getByTestId('preview')).toContainText('Mamie verrarappels et rendez-vous, stock');
   await button(page, 'Retour').last().tap();
   await expect(field(page, 'Son nom, pour vous')).toHaveValue('Mamie');
   await expect(field(page, 'Votre mot')).toHaveValue('Marraine');
@@ -186,7 +186,7 @@ test('one card for someone on both sides, saying who sees what and what waits', 
   await expect(card).toHaveCount(1);
   await expect(card).toContainText('Sammy');
   await expect(card).toContainText('Partenaire · Sur remeed : Sam');
-  await expect(card).toContainText('Voit chez moi : rappels et rendez-vous, stock et listes (peut ajouter)');
+  await expect(card).toContainText('Voit chez moi : rappels et rendez-vous, stock, listes (peut ajouter)');
   await expect(card).toContainText('Je vois chez Sammy : rappels et rendez-vous (lecture seule)');
   await expect(card.getByTestId('person-seen')).toHaveText('Pas encore ouvert');
 
@@ -208,7 +208,7 @@ test('changing what someone sees: previewed, then saved; opening the page change
   await expect(page.getByTestId('at-theirs')).toContainText('Sam ne partage rien avec vous.');
   expect(s.writes).toEqual([]);
 
-  await button(page, 'Changer ce que cette personne voit').tap();
+  await button(page, 'Changer les accès').tap();
   await expect(radio(page, /^Choisir moi-même/)).toBeChecked();
   await radio(page, /^Aide au quotidien/).tap();
   await expect(mine.getByTestId('preview')).toContainText('Sam pourraajouter et cocher');
@@ -255,6 +255,24 @@ test('removing someone says the consequence first, and leaving keeps the other w
   await button(page, 'Quitter l’espace de Sam').tap();
   await expect(page).toHaveURL(/\/circle$/);
   await expect(page.getByTestId('circle-empty')).toBeVisible();
+});
+
+test('a half-written invitation is not replaced unasked', async ({ page }) => {
+  await server(page, { shares: [{ owner_id: SAM, member_id: ME }] });
+  await page.goto('circle/invite');
+  await field(page, 'Son nom, pour vous').fill('Mamie');
+  await page.goto(`circle/person?id=${SAM}`);
+  let asked = '';
+  page.once('dialog', (d) => {
+    asked = d.message();
+    void d.dismiss();
+  });
+  await button(page, 'Partager avec Sam').tap();
+  await expect.poll(() => asked).toContain('pour Mamie');
+  await expect(page).toHaveURL(/circle\/person/);
+  page.once('dialog', (d) => void d.accept());
+  await button(page, 'Partager avec Sam').tap();
+  await expect(field(page, 'Son nom, pour vous')).toHaveValue('Sam');
 });
 
 test('old addresses still lead somewhere: Réglages → Partage, and a notification link', async ({ page }) => {

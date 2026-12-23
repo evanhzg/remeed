@@ -120,7 +120,7 @@ export function Preview({ name, role, scopes, hasDiabetes }: { name: string; rol
         {p.sees.length ? words(p.sees) : tpe.nothing}
       </Line>
       <Line icon="create-outline" color={c.accentText} title={tpe.theyMay(name)}>
-        {p.changes.length ? `${tpe.addIn(words(p.changes))} ${tpe.talk}` : tpe.onlyLook}
+        {p.changes.length ? `${tpe.addIn(words(p.changes))}. ${tpe.talk}` : tpe.onlyLook}
       </Line>
       <Line icon="eye-off-outline" color={c.muted} title={tpe.theyWillNot(name)}>
         {tpe.list([...p.hides.map((s) => tpe.scopes[s]), tpe.settingsNever])}

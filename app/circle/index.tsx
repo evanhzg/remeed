@@ -118,12 +118,13 @@ function PersonCard({ me, person: p, color }: { me: string; person: CirclePerson
       ) : null}
       <View style={{ gap: space.xs }}>
         <Line title={tpe.seesMine} text={what(p.mine)} />
-        <Line title={tpe.seeTheirs(name)} text={what(p.theirs)} />
+        {/* Right under what they see: it is about their openings, not mine. */}
         {p.seenAt !== undefined ? (
           <Muted testID="person-seen" style={{ fontSize: 13 }}>
             {p.seenAt ? tseen.seen(p.seenAt) : tseen.never}
           </Muted>
         ) : null}
+        <Line title={tpe.seeTheirs(name)} text={what(p.theirs)} />
       </View>
       <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
         {p.theirs ? (
