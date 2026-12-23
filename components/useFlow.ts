@@ -10,6 +10,9 @@ import { type Edge, edgeLine, edgeOf, type Extent, pageShape, PAD, REACH, reachI
 /** Marks a card: its edge bends, and what it holds moves on its own. */
 export const flowCard = (Platform.OS === 'web' ? { dataSet: { flow: 'card' } } : null) as object | null;
 
+/** Marks the column of a page. */
+export const flowPage = (Platform.OS === 'web' ? { dataSet: { flow: 'page' } } : null) as object | null;
+
 type Unit = Extent & { el: HTMLElement; top: number; bottom: number; origin: number; at: number; v: number };
 type Box = { top: number; bottom: number; left: number };
 type Ref = RefObject<unknown>;

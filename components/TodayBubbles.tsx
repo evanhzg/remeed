@@ -143,7 +143,7 @@ function useLookBack(): Bubble | null {
 
 /**
  * What goes on for a while (a sick day, a trip, a visit…) and the pouches: half bubbles in a column
- * on the left edge, that stay while the page scrolls. Each opens over the page as a drop (components/Drop.tsx).
+ * on the left edge, that stay while the page scrolls. Each stretches over the page as it opens (components/Drop.tsx).
  */
 export function TodayBubbles() {
   const list = [useSick(), useCheckin(), useEvening(), usePouches(), useTrip(), useVisit(), useWeek(), useLookBack()].filter((b) => b !== null);
@@ -186,15 +186,15 @@ function Half({ b }: { b: Bubble }) {
     const end = setTimeout(() => setSaying(false), SAY_MS);
     return () => clearTimeout(end);
   }, [b.id]);
-  // It is the drop while that moves: not drawn twice.
-  const away = useDrop((s) => s.moving && s.drawn && s.at?.bubble === `bubble-${b.id}`);
+  // Stretched over the page (components/Drop.tsx): not drawn twice.
+  const away = useDrop((s) => s.at?.bubble === `bubble-${b.id}`);
   const wide = (saying || over) && !away;
   const fill = b.color ? c.goal[b.color] : c.surface;
   const ink = b.color ? c.surface : c.ink2;
   const open = () => {
     const box = (ref.current as unknown as HTMLElement | null)?.getBoundingClientRect?.();
     b.onOpen?.();
-    openDrop(b.href, { bubble: `bubble-${b.id}`, route: b.route, y: box ? box.top + box.height / 2 : 120, color: fill, icon: b.icon, ink });
+    openDrop(b.href, { bubble: `bubble-${b.id}`, route: b.route, y: box ? box.top + box.height / 2 : 120, color: fill, icon: b.icon, ink }, reduced);
   };
   const spring = (property: string) => (reduced ? null : ({ transitionProperty: property, transitionDuration: '380ms', transitionTimingFunction: 'cubic-bezier(0.34, 1.45, 0.64, 1)' } as object));
   return (

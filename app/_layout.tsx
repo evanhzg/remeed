@@ -68,7 +68,7 @@ export default function RootLayout() {
     document.body.style.backgroundColor = p.bg;
   }, [p.bg]);
   // The page that opens from a bubble of Today lets it show while it moves; still, it is a page like the others.
-  const moving = useDrop((s) => (s.moving ? s.at?.route : undefined));
+  const moving = useDrop((s) => (s.phase !== 'open' ? s.at?.route : undefined));
   if (!loaded) return null;
   const panel = (name: string, presentation?: 'modal') =>
     name === moving ? { presentation: 'transparentModal' as const, contentStyle: { backgroundColor: 'transparent' } } : { ...(presentation ? { presentation } : {}), contentStyle: { backgroundColor: p.bg } };

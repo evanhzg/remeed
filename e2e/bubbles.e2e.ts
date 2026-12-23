@@ -39,11 +39,13 @@ test('a bubble opens over the whole screen, holds Today still, and closes by ×,
     // The whole screen: no tab bar, and Today is no longer drawn behind, so nothing there can scroll.
     await expect(page.getByRole('tablist')).toHaveCount(0);
     await expect(page.getByTestId('glucose-panel')).toBeHidden();
+    await expect(page.getByTestId('stretched')).toHaveCount(0);
     await close();
     await expect(page).not.toHaveURL(/sick/);
     await expect(page.getByTestId('drop')).toHaveCount(0);
     await expect(page.getByRole('tablist')).toBeVisible();
-    // The bubble is back in its place.
+    // The bubble is back in its place, and nothing is left over the page.
+    await expect(page.getByTestId('stretched')).toHaveCount(0);
     await expect(bubble).toHaveCSS('opacity', '1');
     // Where it was left.
     await expect.poll(() => scrolled(page)).toBe(120);

@@ -21,7 +21,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Backdrop, type Tint } from '@/components/Backdrop';
 import { Prop3D } from '@/components/Prop3D';
-import { flowCard, useFlow } from '@/components/useFlow';
+import { flowCard, flowPage, useFlow } from '@/components/useFlow';
 import { useKeyboardInset } from '@/components/useKeyboardInset';
 import { PATHS } from '@/lib/iconPaths';
 import { footerLift } from '@/lib/keyboard';
@@ -203,7 +203,7 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint
   const column = { width: '100%', maxWidth: size.maxContent, alignSelf: 'center' } as const;
   const [page, edge, rim] = [useRef<ComponentRef<typeof View>>(null), useRef<ComponentRef<typeof View>>(null), useRef<ComponentRef<typeof View>>(null)];
   useFlow(!!aside && scroll, scroller, page, edge, rim);
-  const inner = <View ref={page} style={[column, { gap: space.lg }]}>{all.filter((x) => x !== header && x !== saveBar)}</View>;
+  const inner = <View ref={page} {...flowPage} style={[column, { gap: space.lg }]}>{all.filter((x) => x !== header && x !== saveBar)}</View>;
 
   useEffect(keepFieldInView, []);
   // A chat at its end stays there when the field below grows (icons, a photo, a bubble) or the keyboard opens:

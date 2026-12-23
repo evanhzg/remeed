@@ -4,6 +4,7 @@ import { CareToday, HardSpell } from '@/components/CareToday';
 import { CheckinToday } from '@/components/Checkin';
 import { CircleToday } from '@/components/CircleToday';
 import { EveningWrap } from '@/components/DayWrap';
+import { StretchedBubble } from '@/components/Drop';
 import { OutboxNotice } from '@/components/Outbox';
 import { GlucosePanel, RecheckCard } from '@/components/GlucosePanel';
 import { GoalsToday } from '@/components/GoalsToday';
@@ -52,20 +53,23 @@ export default function Today() {
   const date = long.charAt(0).toUpperCase() + long.slice(1);
 
   return (
-    <Screen tint={tint} aside={<TodayBubbles />}>
-      <TopBar eyebrow={date} title={t.today} />
-      {diabetes ? <RecheckCard /> : null}
-      {layout.hidden.includes('care') || sizeOf(layout, 'care') !== 'card' ? <HardSpell /> : null}
-      <OutboxNotice />
-      <CheckinToday />
-      <CircleToday />
-      <EveningWrap folded />
-      {groupsOf(layout, diabetes).map((r) => {
-        if ('tiles' in r) return <Tiles key={r.tiles.join()} blocks={r.tiles} />;
-        if ('lines' in r) return <Lines key={r.lines.join()} blocks={r.lines} full={full} />;
-        return full(r.block);
-      })}
-      <Button compact variant="ghost" icon="options-outline" label={ttoday.edit} onPress={() => router.push('/settings/today' as Href)} style={{ alignSelf: 'center' }} />
-    </Screen>
+    <>
+      <Screen tint={tint} aside={<TodayBubbles />}>
+        <TopBar eyebrow={date} title={t.today} />
+        {diabetes ? <RecheckCard /> : null}
+        {layout.hidden.includes('care') || sizeOf(layout, 'care') !== 'card' ? <HardSpell /> : null}
+        <OutboxNotice />
+        <CheckinToday />
+        <CircleToday />
+        <EveningWrap folded />
+        {groupsOf(layout, diabetes).map((r) => {
+          if ('tiles' in r) return <Tiles key={r.tiles.join()} blocks={r.tiles} />;
+          if ('lines' in r) return <Lines key={r.lines.join()} blocks={r.lines} full={full} />;
+          return full(r.block);
+        })}
+        <Button compact variant="ghost" icon="options-outline" label={ttoday.edit} onPress={() => router.push('/settings/today' as Href)} style={{ alignSelf: 'center' }} />
+      </Screen>
+      <StretchedBubble />
+    </>
   );
 }
