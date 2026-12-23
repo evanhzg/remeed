@@ -20,6 +20,7 @@ import { TodaySettings } from '@/components/TodaySettings';
 import { ThemePicker } from '@/components/ThemePicker';
 import { Body, Button, Card, Eyebrow, Muted, pressedState, Row, usePalette } from '@/components/ui';
 import { WidgetCard } from '@/components/WidgetCard';
+import { WrappedLink } from '@/components/WrappedCard';
 import { space } from '@/constants/theme';
 import { useWriting } from '@/lib/writingPrefs';
 import { eraseData, exportData, isIos, pickFile, restoreData } from '@/lib/backup';
@@ -219,6 +220,7 @@ function Data() {
           <Button variant="danger" icon="trash-outline" label={ts.erase} onPress={doErase} />
         </Card>
       )}
+      <WrappedLink />
       <Card style={{ gap: space.sm }} testID="privacy">
         <Eyebrow>{tsafe.privacyTitle}</Eyebrow>
         {tsafe.privacyLines.map((line) => (

@@ -34,8 +34,11 @@ export type Spend = { at: string; what: Color; cost: number; until: string };
 /** How many of each kind a closed day had, within the caps, in the order of KIND_ORDER. */
 export type Counts = [number, number, number, number];
 const KIND_ORDER: readonly Kind[] = ['r', 's', 'c', 'd'];
-/** The synced record settings/meeds. `kept`: key of each thing done → its local day. `folded`: the days up to `until`, closed for good. */
-export type Meeds = { spent: Spend[]; kept: Record<string, string>; folded?: { until: string; days: Record<string, Counts> } };
+/** The synced record settings/meeds. `kept`: key of each thing done → its local day. `folded`: the days up to `until`, closed for good;
+ * `done` says, month by month ('YYYY-MM'), on how many of them each reminder was done, for the look back (lib/wrapped.ts). */
+export type Meeds = { spent: Spend[]; kept: Record<string, string>; folded?: Folded };
+export type Folded = { until: string; /** 'YYYY-MM' → four digits per day of the month (Counts), from the 1st on. */ days: Record<string, string>; done?: Done };
+export type Done = Record<string, Record<string, number>>;
 /** Days whose keys are kept one by one: long enough for a device that was away to catch up. */
 export const KEEP_DAYS = 30;
 export const EMPTY_MEEDS: Meeds = { spent: [], kept: {} };
@@ -105,13 +108,43 @@ const countsOf = (kept: Meeds['kept']) => {
   return days;
 };
 
-/** Closes the days up to `until`. A day known twice (two devices) keeps the higher count of each kind, so doing it again changes nothing. */
+/** Closes the days up to `until`. */
 function closeUntil(m: Meeds, until: string): Meeds {
+  const was = m.folded?.until ?? '';
+  if (was > until) until = was;
   const old = Object.entries(m.kept).filter(([, day]) => day <= until);
-  if (!old.length && m.folded && m.folded.until >= until) return m;
-  const days = { ...m.folded?.days };
+  if (!old.length && was === until) return m;
+  const days = closedCounts(m.folded);
   for (const [day, n] of Object.entries(countsOf(Object.fromEntries(old)))) days[day] = higher(days[day], n);
-  return { ...m, kept: Object.fromEntries(Object.entries(m.kept).filter(([, day]) => day > until)), folded: { until: m.folded && m.folded.until > until ? m.folded.until : until, days } };
+  const done: Done = Object.fromEntries(Object.entries(m.folded?.done ?? {}).map(([month, by]) => [month, { ...by }]));
+  for (const [key, day] of old) {
+    // One key per reminder and day; a day closed before is in its month's number already.
+    if (!key.startsWith('r:') || day <= was) continue;
+    const by = (done[day.slice(0, 7)] ??= {});
+    const id = key.slice(2, key.lastIndexOf(':'));
+    by[id] = (by[id] ?? 0) + 1;
+  }
+  return { ...m, kept: Object.fromEntries(Object.entries(m.kept).filter(([, day]) => day > until)), folded: { until, days: pack(days), ...(Object.keys(done).length ? { done } : {}) } };
+}
+/** Both had closed the same days: the higher number of each, so that merging again changes nothing. */
+/** The closed days, one by one. */
+export function closedCounts(f: Folded | undefined): Record<string, Counts> {
+  const out: Record<string, Counts> = {};
+  for (const [month, digits] of Object.entries(f?.days ?? {})) {
+    for (let i = 0; i + 4 <= digits.length; i += 4) {
+      const n = [...digits.slice(i, i + 4)].map(Number) as Counts;
+      if (n.some((x) => x > 0)) out[`${month}-${String(i / 4 + 1).padStart(2, '0')}`] = n;
+    }
+  }
+  return out;
+}
+function pack(days: Record<string, Counts>): Folded['days'] {
+  const out: Folded['days'] = {};
+  for (const day of Object.keys(days).sort()) {
+    const month = day.slice(0, 7);
+    out[month] = (out[month] ?? '').padEnd((+day.slice(8) - 1) * 4, '0') + days[day].join('');
+  }
+  return out;
 }
 const higher = (a: Counts | undefined, b: Counts): Counts => (a ? (a.map((n, i) => Math.max(n, b[i])) as Counts) : b);
 
@@ -133,33 +166,46 @@ export function cleanMeeds(raw: unknown): Meeds {
   }
   const f = r.folded as Partial<NonNullable<Meeds['folded']>> | undefined;
   if (!f || !isDay(f.until) || !f.days || typeof f.days !== 'object') return { spent, kept };
-  const days: Record<string, Counts> = {};
-  for (const [day, n] of Object.entries(f.days)) {
-    if (isDay(day) && Array.isArray(n) && n.length === 4 && n.every((x) => Number.isInteger(x) && x >= 0)) days[day] = n.map((x, i) => Math.min(x, KINDS[KIND_ORDER[i]].cap)) as Counts;
+  const days: Folded['days'] = {};
+  for (const [month, digits] of Object.entries(f.days)) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || typeof digits !== 'string' || !/^(\d{4}){1,31}$/.test(digits)) continue;
+    days[month] = [...digits].map((x, i) => Math.min(+x, KINDS[KIND_ORDER[i % 4]].cap)).join('');
   }
-  return { spent, kept, folded: { until: f.until, days } };
+  const done: Done = {};
+  for (const [month, by] of Object.entries(f.done && typeof f.done === 'object' ? f.done : {})) {
+    if (!/^\d{4}-\d{2}$/.test(month) || !by || typeof by !== 'object') continue;
+    const good = Object.entries(by).filter(([, n]) => Number.isInteger(n) && n > 0 && n <= 31);
+    if (good.length) done[month] = Object.fromEntries(good);
+  }
+  return { spent, kept, folded: { until: f.until, days, ...(Object.keys(done).length ? { done } : {}) } };
 }
 
 /** Two devices' records put together: nothing earned or spent is lost, nothing counts twice. */
 export function merge(a: Meeds, b: Meeds): Meeds {
+  const until = [a.folded?.until ?? '', b.folded?.until ?? ''].sort()[1];
+  // The same days closed on both sides first: only then can their numbers be compared.
+  if (until) [a, b] = [closeUntil(a, until), closeUntil(b, until)];
   const spent = new Map([...a.spent, ...b.spent].map((s) => [`${s.at} ${s.what}`, s]));
   const kept = { ...a.kept };
   // The same step seen on two days counts once, on the first.
   for (const [k, day] of Object.entries(b.kept)) if (!kept[k] || day < kept[k]) kept[k] = day;
   const out: Meeds = { spent: [...spent.values()].sort((x, y) => x.at.localeCompare(y.at) || x.what.localeCompare(y.what)), kept };
-  if (!a.folded && !b.folded) return out;
-  const days = { ...a.folded?.days };
-  for (const [day, n] of Object.entries(b.folded?.days ?? {})) days[day] = higher(days[day], n);
-  const until = [a.folded?.until ?? '', b.folded?.until ?? ''].sort()[1];
-  // What one device still kept one by one and the other had closed.
-  return closeUntil({ ...out, folded: { until, days } }, until);
+  if (!until) return out;
+  const days = closedCounts(a.folded);
+  for (const [day, n] of Object.entries(closedCounts(b.folded))) days[day] = higher(days[day], n);
+  const done: Done = { ...a.folded?.done };
+  for (const [month, by] of Object.entries(b.folded?.done ?? {})) {
+    done[month] = { ...done[month] };
+    for (const [id, n] of Object.entries(by)) done[month][id] = Math.max(done[month][id] ?? 0, n);
+  }
+  return { ...out, folded: { until, days: pack(days), ...(Object.keys(done).length ? { done } : {}) } };
 }
 
 export type DayEarned = { day: string; total: number } & Record<Kind, number>;
 
 /** What each day brought (within the daily caps), newest first. */
 export function byDay(m: Meeds): DayEarned[] {
-  const days = { ...m.folded?.days };
+  const days = closedCounts(m.folded);
   for (const [day, n] of Object.entries(countsOf(m.kept))) days[day] = higher(days[day], n);
   return Object.entries(days)
     .map(([day, [r, s, c, d]]) => ({ day, r, s, c, d, total: r * KINDS.r.each + s * KINDS.s.each + c * KINDS.c.each + d * KINDS.d.each }))

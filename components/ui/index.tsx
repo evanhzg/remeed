@@ -19,14 +19,14 @@ import {
 } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Backdrop } from '@/components/Backdrop';
+import { Backdrop, type Tint } from '@/components/Backdrop';
 import { Prop3D } from '@/components/Prop3D';
 import { useKeyboardInset } from '@/components/useKeyboardInset';
 import { PATHS } from '@/lib/iconPaths';
 import { footerLift } from '@/lib/keyboard';
 import { useColorScheme } from '@/components/useColorScheme';
-import { DESKTOP_BREAKPOINT, font, PALETTES, radius, size, space, type Palette } from '@/constants/theme';
-import { useLook } from '@/lib/designStore';
+import { DESKTOP_BREAKPOINT, font, paletteOf, radius, size, space, type Palette } from '@/constants/theme';
+import { usePaint } from '@/lib/designStore';
 import type { Range } from '@/lib/diabetes';
 import { isDirty } from '@/lib/dirty';
 import { tnav, tsb } from '@/lib/i18n';
@@ -36,7 +36,7 @@ import type { SceneId } from '@/lib/scene3d';
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
 export function usePalette(): Palette {
-  return PALETTES[useLook().colors][useColorScheme()];
+  return paletteOf(usePaint(), useColorScheme());
 }
 
 export function useIsDesktop() {
@@ -163,13 +163,15 @@ const headerFade = (on: boolean) =>
  * above the content, which scrolls under it. The bar has a fixed height, so
  * nothing jumps.
  */
-export function Screen({ children, scroll = true, footer: dock, stickToEnd }: {
+export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint }: {
   children: ReactNode;
   scroll?: boolean;
   /** Pinned to the bottom like a SaveBar: a chat's message field, say. */
   footer?: ReactNode;
   /** Opens at the end and follows what is added there, unless scrolled up (a chat). */
   stickToEnd?: boolean;
+  /** Today's glow in the colour of the last reading (lib/rangeTint.ts). */
+  tint?: Tint | null;
 }) {
   const c = usePalette();
   const insets = useSafeAreaInsets();
@@ -205,7 +207,7 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd }: {
   }, [stickToEnd, footerH, keyboard]);
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <Backdrop />
+      <Backdrop tint={tint} />
       {scroll ? (
         <ScrollView
           ref={scroller}

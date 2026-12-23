@@ -103,7 +103,7 @@ describe('closing old days', () => {
   });
   it('stays far under the 64 KB of a record, for years', () => {
     expect(JSON.stringify(long(365)).length).toBeGreaterThan(64_000);
-    expect(JSON.stringify(fold(long(3 * 365), NOW)).length).toBeLessThan(50_000);
+    expect(JSON.stringify(fold(long(3 * 365), NOW)).length).toBeLessThan(45_000);
   });
   it('does not count again what the stores still remember of a closed day', () => {
     const old = step('s1', { doneAt: NOW - 60 * DAY });
@@ -126,6 +126,18 @@ describe('closing old days', () => {
   });
   it('drops what is not a count', () => {
     expect(cleanMeeds({ folded: { until: 'x', days: {} } }).folded).toBeUndefined();
-    expect(cleanMeeds({ folded: { until: '2026-10-01', days: { '2026-09-01': [9, 1, 0, 1], '2026-09-02': [1], z: [1, 1, 1, 1] } } }).folded!.days).toEqual({ '2026-09-01': [5, 1, 0, 1] });
+    expect(cleanMeeds({ folded: { until: '2026-10-01', days: { '2026-09': '91010000', '2026-08': '1', z: '1111' } } }).folded!.days).toEqual({ '2026-09': '51010000' });
+  });
+  it('remembers by month how often each reminder was done, the same whichever device closed first', () => {
+    const m = long(100);
+    const count = (x: typeof m, id: string) => Object.values(x.folded?.done ?? {}).reduce((n, by) => n + (by[id] ?? 0), 0) + Object.keys(x.kept).filter((k) => k.startsWith(`r:${id}:`)).length;
+    const late = fold(m, NOW);
+    const early = fold(m, NOW - 20 * DAY);
+    expect(count(late, 'reminder-with-an-id-3')).toBe(100);
+    for (const x of [fold(early, NOW), merge(early, late), merge(late, early), merge(merge(m, early), late), merge(merge(late, early), early)]) {
+      expect(count(x, 'reminder-with-an-id-3')).toBe(100);
+      expect(x).toEqual(late);
+    }
+    expect(cleanMeeds({ folded: { until: '2026-10-01', days: {}, done: { '2026-09': { a: 4, b: -1, c: 40 }, x: { a: 1 } } } }).folded!.done).toEqual({ '2026-09': { a: 4 } });
   });
 });

@@ -8,7 +8,7 @@ const en = {
   intro: 'One year helps pay the $99 Apple asks every year to publish an iPhone app. Everything about your health, exporting your data and the people already in your circle stay free.',
   gives: 'What it opens',
   features: [
-    { icon: 'color-palette-outline', title: 'Your own look', text: 'Colours, titles, corners and background.' },
+    { icon: 'color-palette-outline', title: 'Your own look', text: 'Colours, seasons, your own accent, titles, corners and background.' },
     { icon: 'grid-outline', title: 'Today, laid out your way', text: 'Put the blocks in any order, and turn some into small tiles.' },
     { icon: 'people-outline', title: 'A circle of several people', text: 'Without it, one person at a time.' },
   ],
@@ -70,7 +70,7 @@ const fr: typeof en = {
   intro: "Une année aide à payer les 99 $ qu'Apple demande chaque année pour publier une app iPhone. Tout ce qui touche à votre santé, l'export de vos données et les personnes déjà dans votre cercle restent gratuits.",
   gives: "Ce que ça ouvre",
   features: [
-    { icon: 'color-palette-outline', title: 'Votre propre allure', text: 'Couleurs, titres, angles et fond.' },
+    { icon: 'color-palette-outline', title: 'Votre propre allure', text: 'Couleurs, saisons, accent à vous, titres, angles et fond.' },
     { icon: 'grid-outline', title: "Aujourd'hui, à votre façon", text: "Les blocs dans l'ordre que vous voulez, et certains en petites tuiles." },
     { icon: 'people-outline', title: 'Un cercle à plusieurs', text: 'Sans lui, une personne à la fois.' },
   ],
