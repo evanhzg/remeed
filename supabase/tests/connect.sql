@@ -461,7 +461,14 @@ begin
   j := public.export_stored();
   if j->'connect'->'tag'->>'tag' <> tag_r or j->'profile'->>'name' <> 'Receiver' or jsonb_array_length(j->'connect'->'requests') = 0 then raise exception 'FAIL export %', j->'connect'; end if;
   if j::text ~ '"(lat|lon|token|code_hash)"' or j::text ~ o2::text then raise exception 'FAIL too much in the export'; end if;
+  begin
+    perform public.export_stored_before_connect();
+    raise exception 'FAIL the inner export is open';
+  exception when insufficient_privilege then null; end;
   perform set_config('role', 'postgres', true);
+  -- All that was in the copy before is still in it, whatever wraps it since.
+  if not j @> public.export_stored_before_connect() or not (j ?& array['account', 'profile', 'consents', 'shares', 'invites', 'messages', 'message_marks', 'thread_follows',
+    'push_subscriptions', 'notifications_sent', 'widgets', 'sensor_link', 'carelink_link', 'plan', 'payments']) then raise exception 'FAIL the export lost keys'; end if;
   select string_agg(s::text, '|') || (select string_agg(i::text, '|') from public.invites i where owner_id = o) || (select string_agg(m::text, '|') from public.messages m where owner_id = o)
     into t from public.shares s where owner_id = o and member_id = k;
   if t is distinct from before then raise exception 'FAIL someone already there lost something'; end if;
@@ -471,7 +478,7 @@ begin
   end if;
   -- Its tag is held without it.
   if not exists (select 1 from public.connect_tags_freed where tag = tag_r and user_id is null) then raise exception 'FAIL the tag of a deleted account is free'; end if;
-  ok := ok + 5;
+  ok := ok + 7;
 
   raise exception 'ALL_OK % checks', ok;
 end;

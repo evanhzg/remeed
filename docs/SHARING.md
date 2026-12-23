@@ -138,7 +138,7 @@ Sharing one's space needs one's own agreement to online storage: without it, cre
 3. Redeploy `supabase/functions/push`, also with JWT verification off.
 4. Who saw what: apply `supabase/migrations/20261231000000_share_views.sql`, then run `supabase/tests/share_views.sql`: it must end with `ALL_OK 29 checks`. The web app may be published before or after.
 
-Instant connection: apply `20270103000000_connect.sql` (`supabase/tests/connect.sql` must end with `ALL_OK 137 checks`), before or after the web app, which hides the entry until then. No function to deploy. "Autour de moi" also needs `geolocation=(self)` in the server's `Permissions-Policy` (`deploy/nginx-remeed.conf`, `deploy/nginx-dev.conf`); until then the browser refuses and the QR code and the @tag remain.
+Instant connection: apply `20270103000000_connect.sql` (`supabase/tests/connect.sql` must end with `ALL_OK 139 checks`), before or after the web app, which hides the entry until then. No function to deploy. "Autour de moi" also needs `geolocation=(self)` in the server's `Permissions-Policy` (`deploy/nginx-remeed.conf`, `deploy/nginx-dev.conf`); until then the browser refuses and the QR code and the @tag remain.
 
 Names and relations: apply `supabase/migrations/20270104000000_circle_relations.sql`, then run `supabase/tests/circle_relations.sql`: it must end with `ALL_OK 35 checks`. No function to deploy. The web app may be published before or after: without the migration, relations are hidden and invitations go out without them. A later migration that redefines `export_stored()` must keep `circle_relations` in it.
 

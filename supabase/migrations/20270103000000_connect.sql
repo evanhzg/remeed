@@ -529,36 +529,24 @@ revoke all on function public.connect_after_no() from public, anon, authenticate
 create trigger connect_after_no after insert on public.consents
 for each row when (not new.given) execute function public.connect_after_no();
 
--- As in 20261230000000_consent.sql, plus 'connect'. No position: it is gone within minutes, and
--- 'available' only says until when.
-create or replace function public.export_stored() returns jsonb
+-- export_stored, as it was, plus 'connect'. Wrapped rather than rewritten, so that what another
+-- migration added or adds to it is kept. No position: it is gone within minutes, and
+-- 'available_until' only says until when.
+alter function public.export_stored() rename to export_stored_before_connect;
+revoke all on function public.export_stored_before_connect() from public, anon, authenticated;
+create function public.export_stored() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object(
-    'account', (select jsonb_build_object('email', u.email, 'created_at', u.created_at) from auth.users u where u.id = me.id),
-    'profile', (select to_jsonb(p) - 'user_id' from public.profiles p where p.user_id = me.id),
-    'consents', (select coalesce(jsonb_agg(to_jsonb(c) - 'user_id' - 'id' order by c.id), '[]') from public.consents c where c.user_id = me.id),
-    'shares', (select coalesce(jsonb_agg(to_jsonb(s) order by s.created_at), '[]') from public.shares s where me.id in (s.owner_id, s.member_id)),
-    'invites', (select coalesce(jsonb_agg(to_jsonb(i) - 'code_hash' order by i.created_at), '[]') from public.invites i where i.owner_id = me.id),
-    'messages', (select coalesce(jsonb_agg(to_jsonb(m) order by m.created_at), '[]') from public.messages m where me.id in (m.owner_id, m.author_id)),
-    'message_marks', (select coalesce(jsonb_agg(to_jsonb(k) order by k.created_at), '[]') from public.message_marks k where me.id in (k.owner_id, k.by_id)),
-    'thread_follows', (select coalesce(jsonb_agg(to_jsonb(f) order by f.created_at), '[]') from public.thread_follows f where f.user_id = me.id),
-    'push_subscriptions', (select coalesce(jsonb_agg(to_jsonb(s) - 'p256dh' - 'auth' order by s.created_at), '[]') from public.push_subscriptions s where s.user_id = me.id),
-    'notifications_sent', (select coalesce(jsonb_agg(to_jsonb(l) - 'user_id' order by l.sent_at), '[]') from public.push_log l where l.user_id = me.id),
-    'widgets', (select coalesce(jsonb_agg(to_jsonb(w) - 'hash' order by w.created_at), '[]') from public.widget_tokens w where w.user_id = me.id),
-    'sensor_link', (select to_jsonb(s) - 'secret' - 'link_id' from public.sensor_links s where s.user_id = me.id),
-    'carelink_link', (select jsonb_build_object('status', c.status, 'username', c.username, 'role', c.role, 'tz', c.tz, 'last_fetch_at', c.last_fetch_at, 'last_reading_at', c.last_reading_at) from public.carelink_links c where c.user_id = me.id),
-    'plan', (select to_jsonb(p) - 'user_id' from public.plans p where p.user_id = me.id),
-    'payments', (select coalesce(jsonb_agg(jsonb_build_object('amount', p.amount, 'currency', p.currency, 'created_at', p.created_at, 'refunded_at', p.refunded_at) order by p.created_at), '[]') from public.payments p where p.user_id = me.id),
-    'connect', jsonb_build_object(
-      'tag', (select to_jsonb(t) - 'user_id' from public.connect_tags t where t.user_id = me.id),
-      'tags_given_up', (select coalesce(jsonb_agg(to_jsonb(f) - 'user_id' order by f.freed_at), '[]') from public.connect_tags_freed f where f.user_id = me.id),
-      'available_until', (select a.expires_at from public.connect_available a where a.user_id = me.id),
-      'requests', (select coalesce(jsonb_agg(jsonb_build_object('mine', r.owner_id = me.id, 'role', r.role, 'scopes', r.scopes, 'state', r.state, 'created_at', r.created_at) order by r.created_at), '[]') from public.connect_requests r where me.id in (r.owner_id, r.member_id)),
-      'blocked', (select coalesce(jsonb_agg(jsonb_build_object('name', b.name, 'created_at', b.created_at) order by b.created_at), '[]') from public.connect_blocks b where b.blocker_id = me.id),
-      'calls', (select coalesce(jsonb_agg(jsonb_build_object('kind', h.kind, 'at', h.at) order by h.at), '[]') from public.connect_hits h where h.user_id = me.id)))
-  from (select auth.uid() as id) me
-  where me.id is not null;
+  select public.export_stored_before_connect() || jsonb_build_object('connect', jsonb_build_object(
+    'tag', (select to_jsonb(t) - 'user_id' from public.connect_tags t where t.user_id = me.id),
+    'tags_given_up', (select coalesce(jsonb_agg(to_jsonb(f) - 'user_id' order by f.freed_at), '[]') from public.connect_tags_freed f where f.user_id = me.id),
+    'available_until', (select a.expires_at from public.connect_available a where a.user_id = me.id),
+    'requests', (select coalesce(jsonb_agg(jsonb_build_object('mine', r.owner_id = me.id, 'role', r.role, 'scopes', r.scopes, 'state', r.state, 'created_at', r.created_at) order by r.created_at), '[]') from public.connect_requests r where me.id in (r.owner_id, r.member_id)),
+    'blocked', (select coalesce(jsonb_agg(jsonb_build_object('name', b.name, 'created_at', b.created_at) order by b.created_at), '[]') from public.connect_blocks b where b.blocker_id = me.id),
+    'calls', (select coalesce(jsonb_agg(jsonb_build_object('kind', h.kind, 'at', h.at) order by h.at), '[]') from public.connect_hits h where h.user_id = me.id)))
+  from (select auth.uid() as id) me;
 $$;
+revoke all on function public.export_stored() from public, anon;
+grant execute on function public.export_stored() to authenticated;
 
 /* ---------- Every minute ---------- */
 
