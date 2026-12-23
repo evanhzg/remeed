@@ -8,7 +8,7 @@ import { cleanDayPush } from './dayPush';
 import { cleanDays, mergeDays } from './days';
 import { useDays } from './daysStore';
 import { refreshDesign, saveExtra, saveLook, useDesignStore } from './designStore';
-import { cleanExtra, cleanLook } from './look';
+import { cleanExtra, cleanLook, DESIGN_KEY, parseSaved } from './look';
 import { cleanLayout } from './todayLayout';
 import { useTodayStore } from './todayStore';
 import { useAlertsStore } from './alertsStore';
@@ -38,7 +38,7 @@ import { useMeals } from './mealsStore';
 import type { Pack } from './packs';
 import { useReminders } from './remindersStore';
 import { useNavPrefs } from './navPrefsStore';
-import { usePrefs } from './prefs';
+import { THEME_KEY, usePrefs, validTheme } from './prefs';
 import { useStore } from './store';
 import { useWriting } from './writingPrefs';
 import type { CarelinkStatus } from './carelinkParse';
@@ -48,6 +48,7 @@ import { heldByOther, personalKeys } from './localData';
 import { closeOutbox, unsentMessages } from './outboxStore';
 import { disablePush, dropPushIfGone } from './push';
 import { SUPABASE_URL, supabase } from './supabase';
+import { followDisk, oneTab } from './tabs';
 import { forgetTutors } from './tutorStore';
 import { applyToList, type Base, type Change, type ItemPush, missingHere, type Known, keyOf, type LocalMap, planItems, planPull, planPush, type Row, settleItems, type Store } from './syncCore';
 
@@ -286,6 +287,26 @@ const hydrated = () => SAVED.every((s) => s.persist.hasHydrated());
 /** Set once this device's data is being removed: the stores still hold it in memory, and must not send it anywhere before the reload. */
 let closed = false;
 
+/** On the web: what other tabs of the app save, read again here (lib/tabs.ts). */
+const tabs =
+  typeof window !== 'undefined' && typeof window.localStorage !== 'undefined'
+    ? followDisk(
+        SAVED as unknown as Parameters<typeof followDisk>[0],
+        [
+          { key: DESIGN_KEY, subscribe: useDesignStore.subscribe, read: (raw) => useDesignStore.setState(parseSaved(raw)) },
+          { key: THEME_KEY, subscribe: usePrefs.subscribe, read: (raw) => usePrefs.getState().setTheme(validTheme(raw)) },
+        ],
+        window.localStorage,
+        () => {
+          // Erased from another tab: what this one still holds must not come back.
+          if (closed) return;
+          closed = true;
+          clearTimeout(timer);
+          location.reload();
+        },
+      )
+    : null;
+
 /** Set while everything is being copied here and erased online: nothing may be sent meanwhile. */
 let erasing = false;
 
@@ -309,6 +330,8 @@ async function run() {
   }
   await recallConsent(session.user.id);
   if (!hydrated()) return;
+  await tabs?.catchUp();
+  if (closed) return;
   if (heldByOther(await AsyncStorage.getItem(META_KEY), session.user.id)) {
     useSync.setState({ status: 'other', email: session.user.email, error: undefined });
     return;
@@ -461,7 +484,7 @@ export function syncNow(): Promise<void> {
     again = true;
     return running;
   }
-  running = run()
+  running = oneTab('remeed-sync', run)
     .catch((e: unknown) => {
       useSync.setState({ status: 'error', error: e instanceof Error ? e.message : String(e) });
     })
@@ -478,7 +501,7 @@ export function syncNow(): Promise<void> {
 let timer: ReturnType<typeof setTimeout> | undefined;
 /** After a local change: wait for the edits to settle, then sync. */
 export function syncSoon(delay = 4000) {
-  if (applying) return;
+  if (applying || tabs?.reading()) return;
   clearTimeout(timer);
   timer = setTimeout(() => void syncNow(), delay);
 }
@@ -490,20 +513,31 @@ export function startSync(): () => void {
   offs.push(usePrefs.subscribe((now, before) => now.theme !== before.theme && syncSoon()));
   offs.push(...[useNavPrefs, useWriting].map((s) => s.subscribe(() => syncSoon())));
   const onFocus = () => {
-    if (typeof document === 'undefined' || document.visibilityState === 'visible') void syncNow();
+    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+    // Signed out too: another tab may have saved while this one slept.
+    if (!closed) void tabs?.catchUp();
+    void syncNow();
   };
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onFocus);
   // "Fait" or "Plus tard" answered from a notification (public/sw.js): the server has it, fetch it now.
   const sw = typeof navigator !== 'undefined' && 'serviceWorker' in navigator ? navigator.serviceWorker : null;
   const onMessage = (e: MessageEvent) => (e.data as { type?: string } | null)?.type === 'remeed-sync' && void syncNow();
   sw?.addEventListener('message', onMessage);
+  // Another tab saved something. Read together: one change often touches several stores.
+  let told: ReturnType<typeof setTimeout> | undefined;
+  const onOther = (e: StorageEvent) => {
+    if (closed || !tabs || (e.key !== null && !e.key.startsWith('remeed-'))) return;
+    clearTimeout(told);
+    told = setTimeout(() => !closed && void tabs.catchUp(), 50);
+  };
+  if (tabs) window.addEventListener('storage', onOther);
   const every = setInterval(() => void syncNow(), 5 * 60_000);
   const { data: auth } = supabase.auth.onAuthStateChange((event) => {
     if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') void syncNow();
     if (event === 'SIGNED_OUT') useSync.setState({ status: 'off', email: undefined });
   });
   // Stores load asynchronously: sync once they are all ready.
-  const hyd = [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useLearnStore, useRx, useVisits, useEmergency, useModes, useCosts, useDays, useNavPrefs, useWriting, useMeeds].map((s) => s.persist.onFinishHydration(() => hydrated() && void syncNow()));
+  const hyd = [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useLearnStore, useRx, useVisits, useEmergency, useModes, useCosts, useDays, useNavPrefs, useWriting, useMeeds].map((s) => s.persist.onFinishHydration(() => !tabs?.reading() && hydrated() && void syncNow()));
   AsyncStorage.getItem(META_KEY).then((m) => {
     const lastSync = m ? (JSON.parse(m) as Meta).lastSync : undefined;
     if (lastSync && !useSync.getState().lastSync) useSync.setState({ lastSync });
@@ -513,6 +547,8 @@ export function startSync(): () => void {
     hyd.forEach((f) => f());
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onFocus);
     sw?.removeEventListener('message', onMessage);
+    if (tabs) window.removeEventListener('storage', onOther);
+    clearTimeout(told);
     clearInterval(every);
     clearTimeout(timer);
     auth.subscription.unsubscribe();

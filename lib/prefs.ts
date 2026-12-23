@@ -4,14 +4,14 @@ import { create } from 'zustand';
 
 export type ThemePref = 'auto' | 'light' | 'dark';
 
-const THEME_KEY = 'remeed-theme';
+export const THEME_KEY = 'remeed-theme';
 export const LANG_KEY = 'remeed-lang';
 
 /** Light until another one is chosen (welcome screens, Réglages). */
-const valid = (v: string | null | undefined): ThemePref => (v === 'dark' || v === 'auto' ? v : 'light');
+export const validTheme = (v: string | null | undefined): ThemePref => (v === 'dark' || v === 'auto' ? v : 'light');
 
 // Read synchronously on web so the first frame has the right colors.
-const initial = valid(Platform.OS === 'web' ? globalThis.localStorage?.getItem(THEME_KEY) : null);
+const initial = validTheme(Platform.OS === 'web' ? globalThis.localStorage?.getItem(THEME_KEY) : null);
 
 export const usePrefs = create<{ theme: ThemePref; setTheme: (t: ThemePref) => void }>((set) => ({
   theme: initial,
@@ -22,7 +22,7 @@ export const usePrefs = create<{ theme: ThemePref; setTheme: (t: ThemePref) => v
   },
 }));
 
-if (Platform.OS !== 'web') AsyncStorage.getItem(THEME_KEY).then((v) => usePrefs.setState({ theme: valid(v) }));
+if (Platform.OS !== 'web') AsyncStorage.getItem(THEME_KEY).then((v) => usePrefs.setState({ theme: validTheme(v) }));
 
 /** Page background and browser chrome, outside React's reach. public/index.html does the same at boot. */
 function applyToDocument(theme: ThemePref) {
