@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo } from 'react';
 import { View } from 'react-native';
-import { Body, Button, Row, usePalette } from '@/components/ui';
+import { Body, Button, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { t } from '@/lib/i18n';
@@ -43,15 +43,11 @@ export function LearnOffer({ r }: { r: Reminder }) {
   };
 
   return (
-    <View testID="learn-offer" style={{ gap: space.sm, padding: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: c.lineDefault }}>
-      <Row style={{ gap: space.sm, alignItems: 'flex-start' }}>
-        <Ionicons aria-hidden name="sparkles-outline" size={18} color={c.accentText} style={{ marginTop: 2 }} />
-        <Body style={{ fontSize: 14, flex: 1 }}>{t.learn.offer(spoken(habit.time), take)}</Body>
-      </Row>
-      <Row style={{ gap: space.sm, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-        <Button compact variant="ghost" label={t.learn.no} onPress={() => useLearnStore.getState().decline(r.id, habit, from)} />
-        <Button compact variant="soft" icon="time-outline" label={t.learn.move} accessibilityLabel={t.learn.moveLabel(r.title, spoken(habit.time))} onPress={move} />
-      </Row>
+    <View testID="learn-offer" style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingLeft: space.md, borderRadius: radius.md, backgroundColor: c.bgMuted }}>
+      <Ionicons aria-hidden name="sparkles-outline" size={16} color={c.accentText} />
+      <Body style={{ fontSize: 13, lineHeight: 18, flex: 1, paddingVertical: space.xs }}>{t.learn.offer(spoken(habit.time), take)}</Body>
+      <Button compact variant="ghost" label={t.learn.move} accessibilityLabel={t.learn.moveLabel(r.title, spoken(habit.time))} onPress={move} />
+      <Button compact variant="ghost" icon="close" accessibilityLabel={t.learn.no} onPress={() => useLearnStore.getState().decline(r.id, habit, from)} />
     </View>
   );
 }

@@ -10,6 +10,7 @@ import type { Level } from '@/lib/predict';
 import { clock } from '@/components/diabetes';
 import { completeReminder, uncompleteReminder } from '@/lib/consumeActions';
 import { basalWords, dateLocale, num, t, tappt, tcs, tl, tName } from '@/lib/i18n';
+import { tfl } from '@/lib/flowText';
 import { tin } from '@/lib/insistText';
 import { CHECK_IN, consumes, cycleDays, hasAt, isRoutine, type Reminder, type Resolved, isOnce, typeTime } from '@/lib/reminders';
 import { typeOf } from '@/lib/itemTypes';
@@ -18,7 +19,7 @@ import { useLists } from '@/lib/listsStore';
 import type { Item } from '@/lib/predict';
 import { useToast } from '@/lib/toast';
 import { exportIcs } from '@/lib/remindersExport';
-import { useReminders } from '@/lib/remindersStore';
+import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
 
 const ICONS: Record<Reminder['kind'], IconName> = {
@@ -136,24 +137,30 @@ export function openUrl(url: string) {
   else Linking.openURL(url).catch(() => undefined);
 }
 
+/**
+ * One reminder on one line: what, when, and the one thing to do now. The rest (turning it off, the calendar,
+ * the repeat) is in its page, a tap away. `compact`: on Today, without how it repeats.
+ */
 export function ReminderRow({ r, compact }: { r: Resolved; compact?: boolean }) {
   const c = usePalette();
   const update = useReminders((s) => s.update);
-  const canDo = r.state !== 'done' && r.state !== 'unscheduled';
+  const canDo = r.enabled && r.state !== 'done' && r.state !== 'unscheduled';
+  // What is due waits for its answer, loud; what comes later can be done early, quietly.
+  const now = r.state === 'overdue' || r.state === 'today';
   const planNext = hasAt(r) && r.state === 'overdue' && !!r.next;
   const undo = canUndo(r);
   const where = hasAt(r) ? [r.practitioner, r.place].filter(Boolean).join(' · ') : '';
   return (
-    <Card testID="reminder-row" style={{ paddingVertical: space.md, gap: space.sm }}>
-      <Row>
+    <Card testID="reminder-row" style={{ paddingVertical: space.sm, gap: space.xs }}>
+      <Row style={{ gap: space.sm }}>
         <Pressable
           accessibilityRole="button"
           onPress={() => (r.kind === 'change' && r.itemId ? router.push(`/item/${r.itemId}`) : openEditor(r.id))}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, flex: 1, minHeight: size.tap }}>
-          <View style={{ width: 40, height: 40, borderRadius: radius.pill, backgroundColor: r.state === 'done' ? c.warmSoft : c.bgMuted, alignItems: 'center', justifyContent: 'center' }}>
-            {r.state === 'done' ? <Ionicons aria-hidden name="checkmark" size={20} color={c.warm} /> : <ItemIcon name={reminderIcon(r)} size={20} />}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, flex: 1, minHeight: size.tap + 4 }}>
+          <View style={{ width: 36, height: 36, borderRadius: radius.pill, backgroundColor: r.state === 'done' ? c.warmSoft : c.bgMuted, alignItems: 'center', justifyContent: 'center' }}>
+            {r.state === 'done' ? <Ionicons aria-hidden name="checkmark" size={18} color={c.warm} /> : <ItemIcon name={reminderIcon(r)} size={18} />}
           </View>
-          <View style={{ flex: 1, gap: 4 }}>
+          <View style={{ flex: 1, gap: 2 }}>
             <Body style={{ fontSize: 16 }} numberOfLines={2}>
               {reminderTitle(r)}
             </Body>
@@ -164,55 +171,65 @@ export function ReminderRow({ r, compact }: { r: Resolved; compact?: boolean }) 
             ) : null}
             <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
               <Pill text={reminderLabel(r)} level={stateLevel(r)} />
-              {!compact && <Mono style={{ color: c.muted, fontSize: 12 }}>{reminderRepeat(r)}</Mono>}
+              {/* "08:15" says it all for something of every day at that time. */}
+              {!compact && !(isRoutine(r) && cycleDays(r) <= 1 && now) && reminderRepeat(r) ? <Mono style={{ color: c.muted, fontSize: 12 }}>{reminderRepeat(r)}</Mono> : null}
             </Row>
           </View>
         </Pressable>
-        {compact && canLater(r) ? (
+        {canLater(r) ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={tin.laterButton}
             onPress={() => openDue(r.id)}
-            style={{ width: size.tap, minHeight: size.tap, marginHorizontal: -space.sm, alignItems: 'center', justifyContent: 'center' }}>
+            style={{ width: size.tap, minHeight: size.tap, marginHorizontal: -space.xs, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons aria-hidden name="time-outline" size={20} color={c.ink} />
           </Pressable>
         ) : null}
-        {compact ? (
-          canDo ? (
+        {!r.enabled ? (
+          <Button compact variant="soft" label={t.enable} accessibilityLabel={`${t.enable} · ${reminderTitle(r)}`} onPress={() => update(r.id, { enabled: true })} />
+        ) : canDo ? (
+          now ? (
             <Button compact variant="warm" icon="checkmark" label={planNext ? tappt.planNext : t.markDone} onPress={() => markDone(r)} />
           ) : (
-            undo && <Button compact variant="ghost" icon="arrow-undo" label={tcs.notYet} onPress={() => uncompleteReminder(r)} />
+            <Button compact variant="ghost" icon="checkmark" accessibilityLabel={t.markDone} onPress={() => markDone(r)} />
           )
-        ) : (
-          // The switch itself is small on the web: the whole 52×44 area toggles it.
-          <Pressable
-            accessibilityRole="switch"
-            accessibilityLabel={r.title || tName(r.title)}
-            accessibilityState={{ checked: r.enabled }}
-            onPress={() => update(r.id, { enabled: !r.enabled })}
-            style={{ minWidth: 52, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-            <View pointerEvents="none">
-              <Switch value={r.enabled} trackColor={{ true: c.accent, false: c.lineDefault }} thumbColor={c.onAccent} {...({ activeThumbColor: c.onAccent } as object)} />
-            </View>
-          </Pressable>
-        )}
+        ) : undo ? (
+          <Button compact variant="ghost" icon="arrow-undo" label={tcs.notYet} onPress={() => uncompleteReminder(r)} />
+        ) : r.state === 'unscheduled' ? (
+          <Button compact variant="soft" icon="calendar-outline" label={t.doneOn} onPress={() => openEditor(r.id)} />
+        ) : null}
       </Row>
       <LearnOffer r={r} />
-      {!compact && (
-        <Row style={{ gap: space.sm, justifyContent: 'flex-end' }}>
-          {planNext && <Mono style={{ color: c.muted, fontSize: 12, flex: 1 }}>{tappt.proposed(new Date(r.next!).toLocaleDateString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + clock(new Date(r.next!).toISOString()))}</Mono>}
-          {r.state === 'unscheduled' ? (
-            <Button compact variant="soft" icon="calendar-outline" label={t.doneOn} onPress={() => openEditor(r.id)} />
-          ) : (
-            <>
-              <Button compact variant="ghost" icon="calendar-outline" accessibilityLabel={t.addToCalendar} onPress={() => runExport([r], `remeed-${r.id}.ics`)} />
-              {canLater(r) && <Button compact variant="ghost" icon="time-outline" label={tin.laterButton} onPress={() => openDue(r.id)} />}
-              {canDo && <Button compact variant="warm" icon="checkmark" label={planNext ? tappt.planNext : t.markDone} onPress={() => markDone(r)} />}
-              {undo && <Button compact variant="ghost" icon="arrow-undo" label={tcs.notYet} onPress={() => uncompleteReminder(r)} />}
-            </>
-          )}
-        </Row>
-      )}
+      {planNext && !compact ? (
+        <Mono style={{ color: c.muted, fontSize: 12 }}>{tappt.proposed(new Date(r.next!).toLocaleDateString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + clock(new Date(r.next!).toISOString()))}</Mono>
+      ) : null}
+    </Card>
+  );
+}
+
+/** At the foot of a reminder's page: on or off, and a copy for the phone's calendar. */
+export function ReminderMore({ id }: { id: string }) {
+  const c = usePalette();
+  const r = useReminders((s) => s.reminders.find((x) => x.id === id));
+  const list = useResolvedReminders();
+  if (!r) return null;
+  const mine = list.filter((x) => x.id === id);
+  return (
+    <Card style={{ gap: space.xs, paddingVertical: space.sm }}>
+      {/* The switch itself is small on the web: the whole line toggles it. */}
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityLabel={tfl.active}
+        accessibilityState={{ checked: r.enabled }}
+        aria-checked={r.enabled}
+        onPress={() => useReminders.getState().update(id, { enabled: !r.enabled })}
+        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: size.tap }}>
+        <Body>{tfl.active}</Body>
+        <View pointerEvents="none">
+          <Switch value={r.enabled} trackColor={{ true: c.accent, false: c.lineDefault }} thumbColor={c.onAccent} {...({ activeThumbColor: c.onAccent } as object)} />
+        </View>
+      </Pressable>
+      {mine.length ? <Button compact variant="ghost" icon="calendar-outline" label={t.addToCalendar} onPress={() => runExport(mine, `remeed-${id}.ics`)} style={{ alignSelf: 'flex-start' }} /> : null}
     </Card>
   );
 }

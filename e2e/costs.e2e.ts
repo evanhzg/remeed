@@ -13,7 +13,7 @@ test('costs and refunds: add, mark what came in, totals of the year, edit, delet
     const day = d.getFullYear() === y ? `${y}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : `${y}-01-01`;
     localStorage.setItem('remeed-costs', JSON.stringify({ state: { costs: [{ id: 'old', day, what: 'Ophtalmologue', kind: 'visit', paid: 6000, secu: 3000, secuOk: true, mut: 2000 }] }, version: 0 }));
   }, year);
-  await page.goto('follow');
+  await page.goto('follow?view=tools');
   await page.getByRole('button', { name: 'Frais et remboursements' }).tap();
   await expect(page).toHaveURL(/\/costs$/);
 

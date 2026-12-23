@@ -63,6 +63,7 @@ test('choosing conditions shapes the app: no diabetes, nothing about glucose', a
   await expect(page.getByTestId('reminder-row').filter({ hasText: 'Faire le point' })).toContainText("Fait aujourd'hui");
   await tab(page, 'Suivi').tap();
   await expect(page.getByTestId('chart-headache')).toContainText('6 / 10');
+  await button(page, 'Journal').tap();
   await expect(page.getByTestId('check-row')).toContainText('Orage');
 });
 

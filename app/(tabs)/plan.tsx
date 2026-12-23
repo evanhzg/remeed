@@ -1,14 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { CalendarPanel } from '@/components/CalendarPanel';
+import { Fold, PageTabs } from '@/components/Flow';
 import { GoalsPanel } from '@/components/GoalsPanel';
 import { ListsPanel } from '@/components/ListsPanel';
 import { openEditor, reminderRepeat, ReminderRow, runExport } from '@/components/Reminders';
 import { Platform } from 'react-native';
 import { isIos } from '@/lib/backup';
 import { Body, Button, Card, Empty, Eyebrow, Mono, Muted, Row, Screen, TopBar, usePalette } from '@/components/ui';
-import { radius, space } from '@/constants/theme';
+import { space } from '@/constants/theme';
 import { tcal } from '@/lib/calendarText';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { isFr, t, tappt, tg, tl, tName, tnav } from '@/lib/i18n';
@@ -21,6 +22,9 @@ import { usePump } from '@/lib/usePump';
 const PLAN_TABS = ['reminders', 'calendar', 'lists', 'goals'] as const;
 type PlanTab = (typeof PLAN_TABS)[number];
 
+/** How many lines of each part show before "see the others". The late ones and today's are never cut. */
+const FIRST: Record<string, number> = { next: 4, past: 1, off: 1 };
+
 type Suggestion = { key: string; title: string; hint: string; add: () => void };
 
 export default function Plan() {
@@ -32,21 +36,7 @@ export default function Plan() {
     <Screen>
       <TopBar title={tnav.plan} />
 
-      <View style={{ flexDirection: 'row', padding: 4, borderRadius: radius.pill, backgroundColor: c.bgMuted }}>
-        {PLAN_TABS.map((key) => {
-          const on = key === current;
-          return (
-            <Pressable
-              key={key}
-              accessibilityRole="button"
-              aria-pressed={on}
-              onPress={() => router.setParams({ tab: key, add: undefined })}
-              style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: on ? c.bg : 'transparent' }}>
-              <Body numberOfLines={1} style={{ color: on ? c.ink : c.muted }}>{labels[key]}</Body>
-            </Pressable>
-          );
-        })}
-      </View>
+      <PageTabs tabs={PLAN_TABS.map((key) => ({ key, label: labels[key] }))} value={current} onChange={(tab) => router.setParams({ tab, add: undefined })} />
 
       {current === 'calendar' ? <CalendarPanel /> : current === 'lists' ? <ListsPanel /> : current === 'goals' ? <GoalsPanel key={add ?? ''} adding={add === '1'} /> : <RemindersPanel />}
     </Screen>
@@ -116,20 +106,19 @@ function RemindersPanel() {
       {groups.map((g, n) => (
         <View key={g.key} style={{ gap: space.sm }}>
           <Eyebrow n={String(n + 1).padStart(2, '0')}>{g.label}</Eyebrow>
-          {g.list.map((r) => (
-            <ReminderRow key={r.id} r={r} />
-          ))}
+          {/* What waits is all there; what comes later, is over or is off shows its first lines. */}
+          <Fold items={g.list} first={FIRST[g.key] ?? g.list.length}>{(r) => <ReminderRow key={r.id} r={r} />}</Fold>
         </View>
       ))}
 
       {reminders.length > 0 && (
         <View style={{ gap: space.sm }}>
           <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-            <Button variant="outline" icon="calendar-outline" label={t.exportIcs} onPress={() => runExport(list)} disabled={list.length === 0} />
             <Button variant="soft" icon="add" label={t.addReminder} onPress={() => openEditor()} />
             <Button variant="soft" icon="medkit-outline" label={tappt.add} onPress={() => openEditor(undefined, 'appointment')} />
           </Row>
-          <Muted>{t.calendarHint}</Muted>
+          <Button compact variant="ghost" icon="calendar-outline" label={t.exportIcs} onPress={() => runExport(list)} disabled={list.length === 0} style={{ alignSelf: 'flex-start' }} />
+          <Muted style={{ fontSize: 13 }}>{t.calendarHint}</Muted>
           {Platform.OS === 'web' && isIos() && <Muted style={{ fontSize: 13 }}>{t.icsIosHint}</Muted>}
         </View>
       )}
@@ -138,7 +127,8 @@ function RemindersPanel() {
         <View style={{ gap: space.sm }}>
           <Eyebrow>{t.suggestions}</Eyebrow>
           <Card style={{ paddingVertical: space.sm, gap: 0 }}>
-            {suggestions.map((sg, i) => (
+            <Fold items={suggestions} first={2}>
+              {(sg, i) => (
               <Row key={sg.key} style={{ paddingVertical: space.sm, borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Body>{sg.title}</Body>
@@ -147,7 +137,8 @@ function RemindersPanel() {
                 <Button compact variant="ghost" icon="close" accessibilityLabel={t.hide} onPress={() => useReminders.getState().dismiss(sg.key)} />
                 <Button compact variant="soft" icon="add" label={t.enable} onPress={sg.add} />
               </Row>
-            ))}
+              )}
+            </Fold>
           </Card>
           {reminders.length === 0 && <Button variant="ghost" icon="add" label={t.addReminder} onPress={() => openEditor()} />}
           {reminders.length === 0 && <Button variant="ghost" icon="medkit-outline" label={tappt.add} onPress={() => openEditor(undefined, 'appointment')} />}

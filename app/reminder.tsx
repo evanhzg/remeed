@@ -2,7 +2,7 @@ import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { DiscussionButton } from '@/components/CircleDiscussion';
 import { Chip } from '@/components/diabetes';
-import { DateField, openUrl, reminderIcon, TimeField } from '@/components/Reminders';
+import { DateField, openUrl, reminderIcon, ReminderMore, TimeField } from '@/components/Reminders';
 import { View } from 'react-native';
 import { InsistFields } from '@/components/InsistFields';
 import { PushPrompt } from '@/components/PushPrompt';
@@ -128,6 +128,7 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
       </Row>
       <Muted style={{ fontSize: 13 }}>{t.notAdvice}</Muted>
 
+      {r ? <ReminderMore id={r.id} /> : null}
       {r && (
         <Button
           variant="danger"
@@ -292,6 +293,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
 
       {kind === 'appointment' && <Muted style={{ fontSize: 13 }}>{t.notAdvice}</Muted>}
 
+      {r ? <ReminderMore id={r.id} /> : null}
       {r && (
         <Button
           variant="danger"

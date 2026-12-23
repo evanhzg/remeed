@@ -22,14 +22,14 @@ test('set a box size and add two boxes', async ({ page }) => {
   await setBox(page, '30');
   await page.goto('stock');
   const c = card(page, 'Doliprane');
-  // On the card: one box per tap.
-  const one = c.getByRole('button', { name: '+1 boîte (30)' });
+  await expect(c.getByText('4', { exact: true })).toBeVisible();
+
+  // On the item: one box per tap, or several at once.
+  await c.getByRole('link').tap();
+  const one = button(page, '+1 boîte (30)');
   expect((await one.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await one.tap();
-  await expect(c.getByText('34', { exact: true })).toBeVisible();
-
-  // On the item: several at once.
-  await c.getByRole('link').tap();
+  await expect(page.getByText('+30 · 1 boîte')).toBeVisible();
   await button(page, 'Plus de boîtes').tap();
   await button(page, '+2 boîtes (60)').tap();
   await expect(page.getByText('+60 · 2 boîtes')).toBeVisible();
@@ -57,6 +57,7 @@ test('create a pack, add it from quick add, then undo', async ({ page }) => {
   // It survives a reload, and quick add leads to it.
   await page.reload();
   await button(page, 'Ajout rapide').tap();
+  await page.getByTestId('quick-add').getByRole('button', { name: "Plus d'ajouts" }).tap();
   await page.getByTestId('quick-add').getByRole('button', { name: 'Pack', exact: true }).tap();
   await sheet.getByRole('button', { name: 'Ajouter le pack', exact: true }).tap();
   await expect(sheet).toContainText('+15');

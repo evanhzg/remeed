@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { CheckinLink } from '@/components/Checkin';
 import { CircleStatus, Mark } from '@/components/CircleBits';
-import { ConnectEntry } from '@/components/ConnectEntry';
 import { ConsentFirst } from '@/components/Consent';
 import { useColors } from '@/components/CircleColors';
 import { Prop3D } from '@/components/Prop3D';
@@ -58,7 +57,6 @@ function Home({ me }: { me: string }) {
   return (
     <>
       <CircleStatus status={status} at={data?.at} onRetry={() => void reload()} />
-      <TutorsEntry />
       {data && (
         <>
           {people.length === 0 ? (
@@ -74,10 +72,10 @@ function Home({ me }: { me: string }) {
               ))}
             </View>
           )}
-          <CheckinLink />
           <Button icon="person-add-outline" label={started ? tpe.resume(draft.nickname.trim()) : tpe.add} onPress={add} />
-          <ConnectEntry />
+          <CheckinLink />
           <Pending me={me} invites={data.invites} myName={data.myName} stale={status === 'stale'} reload={reload} />
+          <TutorsEntry />
           <Card style={{ gap: space.sm }}>
             <Muted>{data.myName ? tpe.youAre(data.myName) : tpe.noName}</Muted>
             <Button compact variant="ghost" icon="create-outline" label={tpe.changeName} onPress={() => router.push('/settings/circle' as Href)} style={{ alignSelf: 'flex-start' }} />

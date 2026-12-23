@@ -216,6 +216,24 @@ export type Stats = {
 
 export const gmi = (meanMgdl: number) => 3.31 + 0.02392 * meanMgdl;
 
+export type DayRange = { day: string; count: number; below: number; inRange: number; above: number };
+
+/** How many readings were under, in and over the target, for each of the last `days` calendar days, oldest first. */
+export function dayRanges(entries: Entry[], days: number, s: Settings, now = new Date()): DayRange[] {
+  const out = Array.from({ length: days }, (_, i): DayRange => ({ day: dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1 - i), 12)), count: 0, below: 0, inRange: 0, above: 0 }));
+  const byDay = new Map(out.map((d) => [d.day, d]));
+  for (const e of entries) {
+    const d = e.kind === 'glucose' && byDay.get(dayKey(e.at));
+    if (!d) continue;
+    const r = classify(e.value, s);
+    d.count++;
+    if (r === 'in') d.inRange++;
+    else if (r === 'high' || r === 'veryHigh') d.above++;
+    else d.below++;
+  }
+  return out;
+}
+
 /** Glucose statistics over the last `days` calendar days, today included. */
 export function stats(entries: Entry[], days: number, s: Settings, now = new Date()): Stats {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1)).getTime();

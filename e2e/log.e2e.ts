@@ -42,6 +42,7 @@ test('glucose, rapid with carbs and basal show on Today and Suivi, then edit and
   await expect(page.getByText('Rapide 5 U · Lente 18 U · 45 g')).toBeVisible();
 
   await tab(page, 'Suivi').tap();
+  await button(page, 'Journal').tap();
   const rows = (value: string) => page.getByRole('button', { name: new RegExp(`\\d\\d:\\d\\d.*${value}$`) });
   for (const value of ['142 mg/dL', '45 g', '5 U', '18 U']) await expect(rows(` ?${value}`).first()).toBeVisible();
 

@@ -22,7 +22,7 @@ test('pump entries are marked, and what the pump did on its own is summed in one
   await expect(page.getByText('4,5 U', { exact: true })).toBeVisible();
   await expect(page.getByText('Rapide 7,9 U · Basale 12,1 U · 45 g')).toBeVisible();
 
-  await page.goto('follow');
+  await page.goto('follow?view=journal');
   await expect(page.getByText('SmartGuard : 3,4 U auto · basale 12,1 U')).toBeVisible();
   await expect(page.getByRole('button', { name: /13:40.*Pompe.*4,5 U$/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /3,4 U$/ })).toHaveCount(0);

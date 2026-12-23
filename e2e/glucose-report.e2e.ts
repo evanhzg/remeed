@@ -31,7 +31,7 @@ test('the report shows figures, ranges and the curve, and gives a PDF', async ({
       w.shared = Array.from(new Uint8Array(await f.arrayBuffer()), (c) => String.fromCharCode(c)).join('');
     };
   });
-  await page.goto('follow');
+  await page.goto('follow?view=tools');
   await button(page, 'Bilan glycémique (PDF)').tap();
   await expect(page).toHaveURL(/glucose-report$/);
   await expect(page.getByTestId('agp-figures')).toContainText('Glycémie moyenne');

@@ -23,6 +23,11 @@ describe('QUICK_ADD', () => {
     expect(new Set(QUICK_ADD.map((a) => a.key)).size).toBe(QUICK_ADD.length);
     expect(QUICK_ADD.slice(0, 4).every((a) => a.group === 'health')).toBe(true);
   });
+  it('shows at most seven at once, everything of health among them', () => {
+    const first = QUICK_ADD.filter((a) => !a.rare);
+    expect(first.length).toBeLessThanOrEqual(7);
+    expect(QUICK_ADD.filter((a) => a.rare && a.group === 'health')).toEqual([]);
+  });
   it('offers only what the person follows', () => {
     const health = (has: Parameters<typeof quickAdds>[0]) => quickAdds(has).filter((a) => a.group === 'health').map((a) => a.key);
     expect(health({ diabetes: true, checks: false })).toEqual(['glucose', 'insulin', 'meal']);
