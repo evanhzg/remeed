@@ -2,6 +2,7 @@
 import { isFr } from './i18n';
 
 const en = {
+  checks: 'Check-ins',
   journal: 'Journal',
   tools: 'Tools',
   understand: 'Understand',
@@ -30,10 +31,13 @@ const en = {
   moreLabel: 'More to add',
   lessLabel: 'Fewer choices',
   active: 'Reminder on',
+  inStock: 'Stock',
+  details: 'Details',
 };
 type Words = typeof en;
 
 const fr: Words = {
+  checks: 'Mes points',
   journal: 'Journal',
   tools: 'Outils',
   understand: 'Comprendre',
@@ -62,6 +66,8 @@ const fr: Words = {
   moreLabel: "Plus d'ajouts",
   lessLabel: 'Moins de choix',
   active: 'Rappel actif',
+  inStock: 'Stock',
+  details: 'Détails',
 };
 
 export const tfl = isFr ? fr : en;

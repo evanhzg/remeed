@@ -19,7 +19,7 @@ export default function Follow() {
   const checks = useCare((s) => !!s.care?.measures.length || s.tracks.length > 0);
   const tabs: { key: View; label: string }[] = [
     ...(diabetes ? [{ key: 'glucose' as const, label: tca.glucose }] : []),
-    ...(!diabetes || checks ? [{ key: 'care' as const, label: tca.mine }] : []),
+    ...(!diabetes || checks ? [{ key: 'care' as const, label: tfl.checks }] : []),
     { key: 'journal', label: tfl.journal },
     { key: 'tools', label: tfl.tools },
   ];

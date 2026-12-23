@@ -15,6 +15,17 @@ import { useToast } from '@/lib/toast';
 /** "9:20", as said: no leading zero. */
 const spoken = (time: string) => time.replace(/^0(\d)/, '$1');
 
+/** The first of these reminders with an offer to make: one question at a time on a page, the next once it is answered. */
+export function useFirstOffer(list: Reminder[]): string | undefined {
+  const moves = useStore((s) => s.moves);
+  const entries = useDiabetes((s) => s.entries);
+  const declined = useLearnStore((s) => s.prefs?.declined);
+  return useMemo(
+    () => list.find((r) => r.time && offerFor(r, completions(r, { moves, entries: r.kind === 'basal' ? entries : undefined }), Date.now(), declined?.[r.id]))?.id,
+    [list, moves, entries, declined],
+  );
+}
+
 /**
  * "Vous le prenez souvent vers 9:20. Déplacer le rappel ?" on a daily reminder done steadily at
  * another time (lib/reminderLearn.ts). Moving changes only its clock time; "Non merci" is kept

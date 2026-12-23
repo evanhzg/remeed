@@ -13,6 +13,7 @@ async function addItem(page: Page, name: string, qty: string) {
 }
 
 async function setBox(page: Page, size: string) {
+  await button(page, 'Détails').tap();
   await field(page, 'Unités par boîte').fill(size);
   await button(page, 'Enregistrer').tap();
 }

@@ -23,6 +23,7 @@ test('a new item can be saved once it is valid; an edit saves only after a chang
 
 test('the item screen: Save greyed until something changes, then back to grey after saving', async ({ page }) => {
   await newItem(page);
+  await button(page, 'Détails').tap();
   await expect(save(page)).toBeVisible();
   await expect(save(page)).toBeDisabled();
 
@@ -40,6 +41,7 @@ test('the item screen: Save greyed until something changes, then back to grey af
 
 test('the Save bar stays on screen at 390 px and clear of the tab bar', async ({ page }) => {
   await newItem(page);
+  await button(page, 'Détails').tap();
   const bar = await page.getByTestId('save-footer').boundingBox();
   const tabs = await page.getByRole('tablist').last().boundingBox();
   expect(bar).not.toBeNull();
@@ -56,6 +58,7 @@ test('leaving with changes asks first, once; a clean form just closes', async ({
   await expect(page).toHaveURL(/stock/);
 
   await page.getByTestId('item-card').first().tap();
+  await button(page, 'Détails').tap();
   await field(page, 'Alerte sous').fill('9');
   await button(page, 'Retour').tap();
   await expect(page.getByTestId('discard-dialog')).toBeVisible();
@@ -70,6 +73,7 @@ test('leaving with changes asks first, once; a clean form just closes', async ({
   await button(page, 'Abandonner').tap();
   await expect(page).toHaveURL(/stock/);
   await page.getByTestId('item-card').first().tap();
+  await button(page, 'Détails').tap();
   await expect(field(page, 'Alerte sous')).toHaveValue('1');
 });
 

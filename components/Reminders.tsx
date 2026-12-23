@@ -139,9 +139,9 @@ export function openUrl(url: string) {
 
 /**
  * One reminder on one line: what, when, and the one thing to do now. The rest (turning it off, the calendar,
- * the repeat) is in its page, a tap away. `compact`: on Today, without how it repeats.
+ * the repeat) is in its page, a tap away. `compact`: on Today, without how it repeats. `offer`: may ask to move to the hour it is really done.
  */
-export function ReminderRow({ r, compact }: { r: Resolved; compact?: boolean }) {
+export function ReminderRow({ r, compact, offer = true }: { r: Resolved; compact?: boolean; offer?: boolean }) {
   const c = usePalette();
   const update = useReminders((s) => s.update);
   const canDo = r.enabled && r.state !== 'done' && r.state !== 'unscheduled';
@@ -199,7 +199,7 @@ export function ReminderRow({ r, compact }: { r: Resolved; compact?: boolean }) 
           <Button compact variant="soft" icon="calendar-outline" label={t.doneOn} onPress={() => openEditor(r.id)} />
         ) : null}
       </Row>
-      <LearnOffer r={r} />
+      {offer ? <LearnOffer r={r} /> : null}
       {planNext && !compact ? (
         <Mono style={{ color: c.muted, fontSize: 12 }}>{tappt.proposed(new Date(r.next!).toLocaleDateString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + clock(new Date(r.next!).toISOString()))}</Mono>
       ) : null}

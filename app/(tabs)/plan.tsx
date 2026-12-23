@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { CalendarPanel } from '@/components/CalendarPanel';
 import { Fold, PageTabs } from '@/components/Flow';
 import { GoalsPanel } from '@/components/GoalsPanel';
+import { useFirstOffer } from '@/components/LearnOffer';
 import { ListsPanel } from '@/components/ListsPanel';
 import { openEditor, reminderRepeat, ReminderRow, runExport } from '@/components/Reminders';
 import { Platform } from 'react-native';
@@ -55,6 +56,7 @@ function RemindersPanel() {
   const care = useCare((s) => s.care);
   const diabetes = useHasDiabetes();
 
+  const asks = useFirstOffer(list);
   const off = useMemo(
     () => reminders.filter((r) => !r.enabled).map((r) => resolve(r, { items, entries, pump })),
     [reminders, items, entries, pump],
@@ -107,7 +109,7 @@ function RemindersPanel() {
         <View key={g.key} style={{ gap: space.sm }}>
           <Eyebrow n={String(n + 1).padStart(2, '0')}>{g.label}</Eyebrow>
           {/* What waits is all there; what comes later, is over or is off shows its first lines. */}
-          <Fold items={g.list} first={FIRST[g.key] ?? g.list.length}>{(r) => <ReminderRow key={r.id} r={r} />}</Fold>
+          <Fold items={g.list} first={FIRST[g.key] ?? g.list.length}>{(r) => <ReminderRow key={r.id} r={r} offer={r.id === asks} />}</Fold>
         </View>
       ))}
 

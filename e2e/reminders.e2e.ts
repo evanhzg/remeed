@@ -22,7 +22,7 @@ test('a daily reminder and a timed appointment are grouped and can be done', asy
   // Groups are numbered in order: late (09:00 has passed), then coming up.
   await expect(page.getByText(/01\s+En retard/)).toBeVisible();
   await expect(page.getByText(/02\s+À venir/)).toBeVisible();
-  await expect(row(page, 'Boire de l’eau')).toContainText('tous les jours à 09:00');
+  await expect(row(page, 'Boire de l’eau')).toContainText('09:00');
   await expect(row(page, 'Psychiatre')).toContainText('Demain 14:30');
 
   // Tomorrow's appointment is announced on Today.

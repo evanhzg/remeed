@@ -7,7 +7,7 @@ import { ConsentFirst } from '@/components/Consent';
 import { useColors } from '@/components/CircleColors';
 import { Prop3D } from '@/components/Prop3D';
 import { TutorsEntry } from '@/components/Tutors';
-import { Body, Button, Card, Eyebrow, H2, Icon, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
+import { Body, Button, Card, Eyebrow, H2, Icon, IconButton, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
 import { font, radius, space } from '@/constants/theme';
 import { inviteLink, threadPath } from '@/lib/circle';
 import { createInvite, useMe } from '@/lib/circleApi';
@@ -96,13 +96,14 @@ function PersonCard({ me, person: p, color }: { me: string; person: CirclePerson
   const under = [relation, p.words.nickname && p.profileName && p.words.nickname !== p.profileName ? tpe.theirName(p.profileName) : null].filter(Boolean).join(' · ');
   const unread = unreadCount(p);
   return (
-    <Card testID="circle-person" style={{ gap: space.md, flexGrow: 1, flexBasis: 300 }}>
+    <Card testID="circle-person" style={{ gap: space.sm, flexGrow: 1, flexBasis: 300 }}>
       <Row style={{ gap: space.md }}>
         <Mark name={name} color={color} />
         <View style={{ flex: 1 }}>
           <H2 accessibilityRole="header">{name}</H2>
           {under ? <Muted>{under}</Muted> : null}
         </View>
+        <IconButton icon="options-outline" label={tpe.detailsOf(name)} tone="ghost" onPress={() => router.push(`/circle/person?id=${p.id}` as Href)} />
       </Row>
       {p.isNew ? (
         <Row testID="person-new" style={{ gap: space.sm, alignSelf: 'flex-start', paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: radius.md, backgroundColor: c.accentSoft }}>
@@ -129,29 +130,27 @@ function PersonCard({ me, person: p, color }: { me: string; person: CirclePerson
         ) : null}
         <Line title={tpe.seeTheirs(name)} text={what(p.theirs)} />
       </View>
-      <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-        {p.theirs ? (
-          <Button
-            icon="arrow-forward"
-            label={tpe.open}
-            accessibilityLabel={tpe.openOf(name)}
-            onPress={() => {
-              markVisited(me, p.id);
-              router.push(`/circle/${p.id}` as Href);
-            }}
-            style={{ flexGrow: 1 }}
-          />
-        ) : null}
-        <Button variant="soft" icon="options-outline" label={tpe.details} accessibilityLabel={tpe.detailsOf(name)} onPress={() => router.push(`/circle/person?id=${p.id}` as Href)} style={{ flexGrow: 1 }} />
-      </Row>
+      {p.theirs ? (
+        <Button
+          compact
+          variant="soft"
+          icon="arrow-forward"
+          label={tpe.open}
+          accessibilityLabel={tpe.openOf(name)}
+          onPress={() => {
+            markVisited(me, p.id);
+            router.push(`/circle/${p.id}` as Href);
+          }}
+        />
+      ) : null}
     </Card>
   );
 }
 
 function Line({ title, text }: { title: string; text: string }) {
   return (
-    <Body style={{ fontSize: 15 }}>
-      <Body style={{ fontSize: 15, fontFamily: font.textSemi }}>{title} : </Body>
+    <Body style={{ fontSize: 14, lineHeight: 20 }}>
+      <Body style={{ fontSize: 14, fontFamily: font.textSemi }}>{title} : </Body>
       {text}
     </Body>
   );

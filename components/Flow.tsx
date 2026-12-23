@@ -40,6 +40,40 @@ export function Fold<T>({ items, first, children }: { items: T[]; first: number;
   );
 }
 
+/** A card closed on its title: what is rarely changed waits there, with what it is set to. */
+export function FoldCard({ title, hint, testID, children }: { title: string; hint?: string | null; testID?: string; children: ReactNode }) {
+  const c = usePalette();
+  const [open, setOpen] = useState(false);
+  return (
+    <Card testID={testID} style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        aria-expanded={open}
+        onPress={() => setOpen(!open)}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: size.tap + 12, paddingHorizontal: space.lg, paddingVertical: space.sm, backgroundColor: pressed ? c.bgMuted : 'transparent' })}>
+        <View style={{ flex: 1 }}>
+          <Body style={{ fontFamily: font.textMedium }}>{title}</Body>
+          {hint && !open ? <Muted style={{ fontSize: 13 }}>{hint}</Muted> : null}
+        </View>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={c.muted} />
+      </Pressable>
+      {open ? <View style={{ gap: space.md, paddingHorizontal: space.lg, paddingBottom: space.lg }}>{children}</View> : null}
+    </Card>
+  );
+}
+
+/**
+ * Which of a long list of choices to show: the ones already made when the page opened and any made since;
+ * all of them when nothing was chosen yet, or once asked for. Nothing moves under the finger.
+ */
+export function useChosenFirst<K extends string>(ids: readonly K[], chosen: readonly K[], showAll: boolean) {
+  const [first] = useState(() => [...chosen]);
+  const [all, setAll] = useState(showAll);
+  const shown = all ? ids : ids.filter((id) => first.includes(id) || chosen.includes(id));
+  return { shown, more: ids.length - shown.length, open: () => setAll(true) };
+}
+
 export type LinkRow = { key: string; icon: IconName; label: string; hint?: string; onPress: () => void };
 
 /** Rows that each open something, under one title. Nothing when there are none. */

@@ -1,15 +1,18 @@
 import { Pressable, View } from 'react-native';
-import { Body, Icon, type IconName, pressedState, usePalette } from '@/components/ui';
+import { useChosenFirst } from '@/components/Flow';
+import { Body, Button, Icon, type IconName, pressedState, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { CONDITION_IDS, type ConditionId, CONDITIONS } from '@/lib/care';
 import { tca } from '@/lib/careText';
+import { tfl } from '@/lib/flowText';
 
-/** What the person lives with: as many as they like, in a fixed order. */
-export function ConditionPicker({ value, onChange }: { value: ConditionId[]; onChange: (v: ConditionId[]) => void }) {
+/** What the person lives with: as many as they like, in a fixed order. `chosenFirst`: the others behind a button, once some are chosen. */
+export function ConditionPicker({ value, onChange, chosenFirst }: { value: ConditionId[]; onChange: (v: ConditionId[]) => void; chosenFirst?: boolean }) {
   const c = usePalette();
+  const { shown, more, open } = useChosenFirst(CONDITION_IDS, value, !chosenFirst || !value.length);
   return (
     <View testID="conditions" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-      {CONDITION_IDS.map((id) => {
+      {shown.map((id) => {
         const on = value.includes(id);
         return (
           <Pressable
@@ -34,6 +37,7 @@ export function ConditionPicker({ value, onChange }: { value: ConditionId[]; onC
           </Pressable>
         );
       })}
+      {more ? <Button compact variant="ghost" icon="chevron-down" label={tfl.others(more)} onPress={open} /> : null}
     </View>
   );
 }
