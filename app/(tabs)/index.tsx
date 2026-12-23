@@ -12,6 +12,7 @@ import { Tiles } from '@/components/TodayTiles';
 import { Button, Screen, TopBar } from '@/components/ui';
 import { ModesCard } from '@/components/ModesCard';
 import { TodayPushPrompt } from '@/components/PushPrompt';
+import { useRangeTint } from '@/components/useRangeTint';
 import { VisitCard } from '@/components/VisitCard';
 import { WorkoutToday } from '@/components/WorkoutToday';
 import { useHasDiabetes } from '@/lib/careStore';
@@ -39,13 +40,14 @@ export default function Today() {
     router.push(`/due?id=${encodeURIComponent(due)}` as Href);
   }, [due]);
   const diabetes = useHasDiabetes();
+  const tint = useRangeTint(diabetes);
   const layout = drawnLayout(useTodayLayout(), useDesign());
   const long = new Date().toLocaleDateString(isFr ? 'fr-FR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
   // "Mercredi 16 décembre": only the first letter is a capital in French.
   const date = long.charAt(0).toUpperCase() + long.slice(1);
 
   return (
-    <Screen>
+    <Screen tint={tint}>
       <TopBar eyebrow={date} title={t.today} />
       {diabetes ? <RecheckCard /> : null}
       {layout.hidden.includes('care') || layout.tiles?.includes('care') ? <HardSpell /> : null}

@@ -7,8 +7,8 @@ import { useCare } from './careStore';
 import { cleanDayPush } from './dayPush';
 import { cleanDays, mergeDays } from './days';
 import { useDays } from './daysStore';
-import { refreshDesign, saveLook, useDesignStore } from './designStore';
-import { cleanLook } from './look';
+import { refreshDesign, saveExtra, saveLook, useDesignStore } from './designStore';
+import { cleanExtra, cleanLook } from './look';
 import { cleanLayout } from './todayLayout';
 import { useTodayStore } from './todayStore';
 import { useAlertsStore } from './alertsStore';
@@ -60,7 +60,7 @@ const PAGE = 500;
 /** Re-read this much before the cursor, for rows committed slightly out of order. */
 const OVERLAP_MS = 2 * 60_000;
 /** Bumped when the app learns new stores: one full re-pull. */
-const META_V = 18;
+const META_V = 19;
 
 /** `w`: the last "no" to online storage this state takes into account (lib/consent.ts afterWithdrawal). */
 type Meta = { userId: string; cursor: string | null; known: Known; /** Stock items as last seen on the server, to merge changes made on both sides. */ base?: Base; lastSync?: string; v?: number; w?: string | null };
@@ -130,8 +130,9 @@ function readLocal(): LocalMap {
   if (costs) out[keyOf('settings', 'costs')] = { costs };
   const td = useTodayStore.getState().layout;
   if (td) out[keyOf('settings', 'today')] = td;
-  const look = useDesignStore.getState().look;
+  const { look, extra } = useDesignStore.getState();
   if (look) out[keyOf('settings', 'look')] = look;
+  if (extra) out[keyOf('settings', 'look-extra')] = extra;
   const { meeds } = useMeeds.getState();
   if (meeds.spent.length || Object.keys(meeds.kept).length) out[keyOf('settings', 'meeds')] = meeds;
   // A device that never synced it holds defaults: the account's choices win (syncCore planPull).
@@ -222,6 +223,8 @@ function applyChanges(changes: Change[]) {
     if (layout) useTodayStore.setState({ layout });
     const look = cleanLook(setting('look'));
     if (look) void saveLook(look);
+    const extra = cleanExtra(setting('look-extra'));
+    if (extra) void saveExtra(extra);
     const days = cleanDays(setting('days'));
     const dayPush = cleanDayPush(setting('day-push'));
     if (days || dayPush) {
@@ -242,7 +245,7 @@ function applyChanges(changes: Change[]) {
 async function loadMeta(userId: string): Promise<Meta> {
   try {
     const m = JSON.parse((await AsyncStorage.getItem(META_KEY)) ?? 'null') as Meta | null;
-    // v2 (lists), v3 (goals), v4 (packs), v5 (care), v6 (widget, today), v7 (look), v8 (alerts), v9 (prefs), v10 (days, day-push), v11 (meeds), v12 (learn), v13 (prescriptions), v14 (visits), v15 (emergency), v16 (modes), v17 (costs), v18 (the items' `base`): read everything once more, so a device
+    // v2 (lists), v3 (goals), v4 (packs), v5 (care), v6 (widget, today), v7 (look), v8 (alerts), v9 (prefs), v10 (days, day-push), v11 (meeds), v12 (learn), v13 (prescriptions), v14 (visits), v15 (emergency), v16 (modes), v17 (costs), v18 (the items' `base`), v19 (look-extra): read everything once more, so a device
     // updated from an older version gets the records it pulled but could not keep.
     if (m && m.userId === userId) {
       if (m.v === META_V) return m;
@@ -264,6 +267,7 @@ async function loadMeta(userId: string): Promise<Meta> {
       if ((m.v ?? 0) < 15) delete known[keyOf('settings', 'emergency')];
       if ((m.v ?? 0) < 16) delete known[keyOf('settings', 'modes')];
       if ((m.v ?? 0) < 17) delete known[keyOf('settings', 'costs')];
+      if ((m.v ?? 0) < 19) delete known[keyOf('settings', 'look-extra')];
       delete known[keyOf('settings', 'prefs')];
       return { ...m, known, cursor: null, v: META_V };
     }
@@ -480,7 +484,7 @@ export function syncSoon(delay = 4000) {
 /** Starts syncing on changes, focus and a timer. Returns a stop function. */
 export function startSync(): () => void {
   const offs = [useStore, useDiabetes, useReminders, useMeals, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useLearnStore, useRx, useVisits, useEmergency, useModes, useCosts, useDays, useMeeds].map((s) => s.subscribe(() => syncSoon()));
-  offs.push(useDesignStore.subscribe((now, before) => now.look !== before.look && syncSoon()));
+  offs.push(useDesignStore.subscribe((now, before) => (now.look !== before.look || now.extra !== before.extra) && syncSoon()));
   offs.push(usePrefs.subscribe((now, before) => now.theme !== before.theme && syncSoon()));
   offs.push(...[useNavPrefs, useWriting].map((s) => s.subscribe(() => syncSoon())));
   const onFocus = () => {
