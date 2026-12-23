@@ -5,6 +5,7 @@
 //   invite.accept {code}                    signed in → joins the owner's circle
 //   Answers { error: 'consent' } to invite.create when the owner has not agreed to online storage: there is nothing to share.
 //   Joining needs no consent: what a member sees is stored under the owner's.
+//   Answers { error: 'minor' } when one of the two is a minor and no tutor said yes (20270106000000_tutors.sql).
 //   Answers { error: 'full' } when the owner's circle has no room (20261224000000_design.sql).
 //   invite.signup {code, email, password, name}  anyone → creates the account (public sign-ups are off) and joins
 // Bad codes are limited per IP (5 an hour). A failed sign-up never says whether the email exists.
@@ -77,6 +78,7 @@ async function ownerName(id: string) {
 async function claim(code: string, userId: string) {
   const { data, error } = await db.rpc('claim_invite', { p_hash: await sha256(code), p_user: userId });
   if (error?.message === 'circle_full') return 'full';
+  if (error?.message === 'minor_needs_tutor') return 'minor';
   if (error) throw error;
   return data as { owner_id: string; role: string; scopes: string[] } | null;
 }
@@ -112,6 +114,7 @@ Deno.serve(async (req) => {
       if (!(await room(user.id))) return json({ error: 'full' }, 403);
       const code = newCode();
       const { data, error } = await db.from('invites').insert({ code_hash: await sha256(code), owner_id: user.id, role, scopes }).select('expires_at').single();
+      if (error?.message === 'minor_needs_tutor') return json({ error: 'minor' }, 403);
       if (error) throw error;
       return json({ code, expires_at: data.expires_at });
     }
@@ -133,7 +136,7 @@ Deno.serve(async (req) => {
       const user = await caller(req);
       if (!user) return json({ error: 'unauthorized' }, 401);
       const got = await claim(code, user.id);
-      if (got === 'full') return json({ error: 'full' }, 403);
+      if (got === 'full' || got === 'minor') return json({ error: got }, 403);
       if (!got) return bad(ip);
       return json({ ok: true, owner_id: got.owner_id, owner_name: await ownerName(got.owner_id), role: got.role, scopes: got.scopes });
     }
@@ -155,10 +158,10 @@ Deno.serve(async (req) => {
     // Same answer whatever went wrong, so it can't tell whether the email has an account.
     if (createError || !made.user) return json({ error: 'signup' }, 400);
     const got = await claim(code, made.user.id);
-    if (!got || got === 'full') {
+    if (!got || got === 'full' || got === 'minor') {
       // Someone used the code, or took the last place, in between: undo the account.
       await db.auth.admin.deleteUser(made.user.id);
-      return got ? json({ error: 'full' }, 403) : bad(ip);
+      return got ? json({ error: got }, 403) : bad(ip);
     }
     await db.from('profiles').upsert({ user_id: made.user.id, name: form.name.trim().slice(0, NAME_MAX) });
     return json({ ok: true, owner_id: got.owner_id, owner_name: await ownerName(got.owner_id), role: got.role, scopes: got.scopes });

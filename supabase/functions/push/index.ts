@@ -22,6 +22,7 @@ import { planRxPushes } from './_shared/rxPush.ts';
 import { cleanDays } from './_shared/days.ts';
 import { cleanAlerts, type Quiet, quietAt } from './_shared/quiet.ts';
 import { usesPump } from './_shared/pump.ts';
+import { openShares, tutorPush, type TutorNews } from './_shared/tutorPush.ts';
 import { forMembers, memberPushes, type Message, messagePushes, LATE_REMINDER_MS, NEW_MESSAGE_MS, parseThread, type Share, TIMER_PUSH_MS, type TimerPushInput, timerPushes } from './_shared/circle.ts';
 
 type Sub = { endpoint: string; user_id: string; p256dh: string; auth: string; tz: string; lang: 'fr' | 'en' };
@@ -123,6 +124,32 @@ async function sendOnce(userId: string, subs: Sub[], p: Push, own = false): Prom
   return sent;
 }
 
+/**
+ * Without the shares of tutors that are over (the child is 18, or it is closed): this function reads `shares`
+ * without the rules that say so. Before 20270106000000_tutors.sql there are none. Unreadable: throws, nobody is told.
+ */
+async function open<T extends { owner_id: string; member_id: string }>(shares: T[]): Promise<T[]> {
+  if (!shares.length) return shares;
+  const { data, error } = await db.rpc('ended_shares');
+  if (error && error.code !== 'PGRST202') throw error;
+  return openShares(shares, (data ?? []) as { owner_id: string; member_id: string }[]);
+}
+
+/** What happened around a Meedling (a new tutor, a phone opened…), to them and to each tutor, at once whatever the hour. */
+async function scanTutors(byUser: Map<string, Sub[]>) {
+  const { data, error } = await db.rpc('tutor_news_due');
+  if (error) {
+    if (error.code === 'PGRST202') return 0;
+    throw error;
+  }
+  let sent = 0;
+  for (const n of (data ?? []) as TutorNews[]) {
+    const subs = byUser.get(n.user_id);
+    if (subs) sent += await sendOnce(n.user_id, subs, tutorPush(n, subs[0].lang));
+  }
+  return sent;
+}
+
 async function names(ids: string[]): Promise<Record<string, string>> {
   if (!ids.length) return {};
   const { data, error } = await db.from('profiles').select('user_id,name').in('user_id', [...new Set(ids)]);
@@ -209,6 +236,11 @@ async function scan() {
   } catch (e) {
     console.error('timer pushes failed', e);
   }
+  try {
+    sent += await scanTutors(byUser);
+  } catch (e) {
+    console.error('tutor pushes failed', e);
+  }
   return sent;
 }
 
@@ -221,7 +253,7 @@ async function scanAlerts(byUser: Map<string, Sub[]>, dataOf: (id: string) => Pr
   if (!owners.length) return 0;
   const { data, error: e2 } = await db.from('shares').select('owner_id,member_id,role,scopes,notify').in('owner_id', owners);
   if (e2) throw e2;
-  const shares = (data as Share[]).filter((s) => byUser.has(s.member_id));
+  const shares = (await open(data as Share[])).filter((s) => byUser.has(s.member_id));
   if (!shares.length) return 0;
   const who = await names(shares.map((s) => s.owner_id));
   const { data: log, error: e3 } = await db.from('push_log').select('user_id,key').in('user_id', [...new Set(shares.map((s) => s.member_id))]).like('key', 'circle:%:undone:%').gte('sent_at', new Date(Date.now() - 86_400_000).toISOString());
@@ -292,7 +324,7 @@ async function scanTimers(byUser: Map<string, Sub[]>, quiet: Record<string, Quie
   // Members' subscriptions are not in `byUser` unless they have devices there: it holds every subscriber.
   const langs: Record<string, 'fr' | 'en'> = {};
   for (const [u, subs] of byUser) langs[u] = subs[0].lang;
-  const out = timerPushes({ now, steps, goals, follows: follows.data as TimerPushInput['follows'], shares: shares.data as TimerPushInput['shares'], langs, quiet });
+  const out = timerPushes({ now, steps, goals, follows: follows.data as TimerPushInput['follows'], shares: await open(shares.data as TimerPushInput['shares']), langs, quiet });
   let sent = 0;
   for (const { userId, push } of out) {
     const subs = byUser.get(userId);
@@ -305,7 +337,7 @@ async function scanTimers(byUser: Map<string, Sub[]>, quiet: Record<string, Quie
 async function scanCircle(byUser: Map<string, Sub[]>, dataOf: (id: string) => Promise<Loaded>, quiet: Record<string, Quiet>) {
   const { data, error } = await db.from('shares').select('owner_id,member_id,role,scopes,notify').neq('notify', '{}');
   if (error) throw error;
-  const wanted = (data as Share[]).filter((s) => byUser.has(s.member_id) && s.notify.some((n) => s.scopes.includes(n)));
+  const wanted = (await open(data as Share[])).filter((s) => byUser.has(s.member_id) && s.notify.some((n) => s.scopes.includes(n)));
   const may = await mayStoreAmong(db, wanted.map((s) => s.owner_id));
   const shares = wanted.filter((s) => may.has(s.owner_id));
   if (!shares.length) return 0;
@@ -404,7 +436,7 @@ async function deliver(all: Message[]) {
     now: Date.now(),
     messages,
     follows: follows.data as { user_id: string; owner_id: string; thread: string }[],
-    shares: shares.data as Share[],
+    shares: await open(shares.data as Share[]),
     names: await names(messages.map((m) => m.author_id)),
     titles,
     langs,
