@@ -4,11 +4,15 @@
     "slug": "remeed",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
-    "scheme": "remeed",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "fr.evanhz.remeed"
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "fr"
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -18,7 +22,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "fr.evanhz.remeed"
+      "allowBackup": false
     },
     "web": {
       "bundler": "metro",
@@ -37,12 +41,36 @@
         {
           "image": "./assets/images/splash-icon.png",
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff"
+          "backgroundColor": "#f6f4ef"
         }
-      ]
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "remeed utilise l’appareil photo pour lire le code d’une boîte de médicament ou d’une invitation. Aucune image n’est gardée.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      "./plugins/storageSize"
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "build": 234,
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "0c6f674a-71ab-4818-853e-017606ef21c1"
+      }
+    },
+    "owner": "evanhze",
+    "updates": {
+      "url": "https://u.expo.dev/0c6f674a-71ab-4818-853e-017606ef21c1"
     }
   }
 }

@@ -1,0 +1,33 @@
+# What stays off Expo's build machines. This file replaces .gitignore there: it repeats it, except for
+# .app-version.json, which must go (scripts/native.js), and leaves out what a build doesn't need.
+node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+/ios
+/android
+
+# Keys and secrets
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+*.keystore
+.env*
+
+# Agents' notes, tests and the web's own files
+.pane/
+.agent-farm/
+.claude/
+.vscode/
+.github/
+e2e/
+test-results/
+playwright-report/
+deploy/
+docs/
+supabase/
+public/
