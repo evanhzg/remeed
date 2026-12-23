@@ -12,16 +12,15 @@ const seed = (page: Page, at: string, visits: object[] | null = null) =>
     },
     [appt(at), visits] as const,
   );
-const card = (page: Page) => page.getByTestId('visit-card');
-const pin = (page: Page) => page.getByTestId('visit-pin');
+const bubble = (page: Page) => page.getByTestId('bubble-visit');
 
 test.beforeEach(({ page }) => page.clock.install({ time: new Date('2027-01-12T09:00:00Z') })); // 10:00 in Paris
 
 test('the day before: questions to ask, kept, and never written on the appointment', async ({ page }) => {
   await seed(page, '2027-01-13T09:30:00Z');
   await page.goto('./');
-  await expect(pin(page)).toContainText('Diabétologue · Demain 10:30');
-  await pin(page).tap();
+  await expect(bubble(page)).toContainText('Diabétologue · Demain 10:30');
+  await bubble(page).tap();
   await expect(page).toHaveURL(/visit\?id=r$/);
   await page.getByLabel('Ajouter une question').fill('Ma question à moi');
   await button(page, 'Ajouter').tap();
@@ -39,12 +38,12 @@ test('the day before: questions to ask, kept, and never written on the appointme
 test('afterwards: a note, then Today stops asking; the visit stays in the list', async ({ page }) => {
   await seed(page, '2027-01-11T09:30:00Z');
   await page.goto('./');
-  await expect(card(page)).toContainText('quelque chose à retenir ?');
-  await button(page, 'Noter').tap();
+  await expect(bubble(page)).toContainText('quelque chose à retenir ?');
+  await bubble(page).tap();
   await page.getByLabel('Après la visite').fill('Revenir dans trois mois');
   await page.goto('./');
   await expect(page.getByText("Aujourd'hui").first()).toBeVisible();
-  await expect(card(page)).toHaveCount(0);
+  await expect(bubble(page)).toHaveCount(0);
   await page.goto('visits');
   await page.getByTestId('visit-row').filter({ hasText: 'Revenir dans trois mois' }).tap();
   await expect(page.getByLabel('Après la visite')).toHaveValue('Revenir dans trois mois');
@@ -56,11 +55,13 @@ test('afterwards: a note, then Today stops asking; the visit stays in the list',
 test('nothing to note is an answer too', async ({ page }) => {
   await seed(page, '2027-01-11T09:30:00Z');
   await page.goto('./');
+  await bubble(page).tap();
   await button(page, 'Rien à noter').tap();
-  await expect(card(page)).toHaveCount(0);
+  await expect(page).not.toHaveURL(/visit/);
+  await expect(bubble(page)).toHaveCount(0);
   await page.reload();
   await expect(page.getByText("Aujourd'hui").first()).toBeVisible();
-  await expect(card(page)).toHaveCount(0);
+  await expect(bubble(page)).toHaveCount(0);
 });
 
 test('the next visit takes up what was not asked, and shows the last one', async ({ page }) => {

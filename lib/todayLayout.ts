@@ -52,13 +52,24 @@ const all = (size: BlockSize) => Object.fromEntries(TODAY_BLOCKS.map((b) => [b, 
 export const PRESET_SIZES: Record<Preset, Record<TodayBlock, BlockSize>> = {
   cards: all('card'),
   // What is answered every day stays open.
-  mix: { ...all('tile'), care: 'card', reminders: 'card' },
+  mix: { ...all('tile'), glucose: 'card', care: 'card', reminders: 'card' },
   mosaic: all('tile'),
   // The glucose keeps its curve.
   lines: { ...all('line'), glucose: 'tile' },
 };
 /** The ready-made layout these sizes are, or null for one's own mix. */
 export const presetOf = (l: TodayLayout): Preset | null => PRESETS.find((p) => TODAY_BLOCKS.every((b) => PRESET_SIZES[p][b] === sizeOf(l, b))) ?? null;
+
+/**
+ * The layout to start from: what was saved (`lines` from settings/look-extra), and with "remeed design",
+ * until a size is chosen, the mixed one. Choosing writes `lines`, even empty: full cards stay a choice.
+ */
+export function chosenLayout(saved: TodayLayout | null, lines: unknown, design: boolean): TodayLayout {
+  const layout = saved ?? DEFAULT_LAYOUT;
+  if (design && !Array.isArray(lines) && !layout.tiles) return setSizes(layout, PRESET_SIZES.mix);
+  const own = cleanLines(lines);
+  return own.length ? { ...layout, lines: own } : layout;
+}
 
 /** What settings/look-extra holds of the layout. */
 export const cleanLines = (raw: unknown): TodayBlock[] => (Array.isArray(raw) ? [...new Set(raw.filter(isBlock))] : []);

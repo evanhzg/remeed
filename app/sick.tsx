@@ -1,6 +1,7 @@
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { dropped } from '@/components/Drop';
 import { callNumber } from '@/components/CrisisLines';
 import { Chip, useNow } from '@/components/diabetes';
 import { Fold, FoldCard } from '@/components/Flow';
@@ -135,8 +136,10 @@ function stop() {
   useToast.getState().show({ text: tmo.stopped, action: tmo.undo, onUndo: () => void (undo() && setSickReminders(every)) });
 }
 
+export default dropped(Sick);
+
 /** Sick-day mode: more checks while ill, what was noted, and the person's own plan. Never a dose. */
-export default function Sick() {
+function Sick() {
   const sick = useModes((s) => s.modes?.sick);
   const [pick, setPick] = useState(3);
   const now = useNow(30_000).getTime();

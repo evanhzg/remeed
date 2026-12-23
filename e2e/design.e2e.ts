@@ -57,6 +57,7 @@ test('with the plan: the look is kept, titles and corners after a restart', asyn
 test('with the plan: Today in my order, with tiles', async ({ page }) => {
   await seed(page, { ...PLAN, plan: { active: true, until: inDays(3) } });
   await page.goto('settings/today');
+  await button(page, 'Cartes').tap();
   await button(page, 'Stock en tuile').tap();
   await button(page, 'Objectifs en tuile').tap();
   for (let i = 0; i < 6; i++) await button(page, 'Monter Stock').tap();
@@ -86,6 +87,11 @@ test('with the plan: ready-made layouts, more on one screen, and lines that open
     put('remeed-reminders', { reminders: [{ id: 'w', kind: 'custom', title: 'Boire un verre', time: '00:01', everyDays: 1, enabled: true }], dismissed: [] }, 1);
   });
   await page.goto('settings/today');
+  // Mixed until chosen otherwise: the glucose keeps its graph. Full cards are a choice, and stay one.
+  await expect(button(page, 'Mixte')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'Glycémie en carte')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Cartes').tap();
+  await page.reload();
   await expect(button(page, 'Cartes')).toHaveAttribute('aria-pressed', 'true');
   await button(page, 'Mosaïque').tap();
   await page.goto('./');
@@ -94,14 +100,6 @@ test('with the plan: ready-made layouts, more on one screen, and lines that open
   const bar = (await page.getByRole('tablist').boundingBox())!.y;
   const last = (await page.getByTestId('tile-stock').boundingBox())!;
   expect(last.y + last.height).toBeLessThan(bar);
-  // The end of the day waits behind its pin.
-  await expect(page.getByTestId('evening-wrap')).toHaveCount(0);
-  await page.getByTestId('evening-pin').tap();
-  await expect(page.getByTestId('evening-wrap')).toBeVisible();
-  await page.getByTestId('evening-wrap').getByRole('button', { name: 'Clôturer la journée' }).tap();
-  await expect(page.getByTestId('evening-pin')).toHaveCount(0);
-  await expect(page.getByTestId('evening-wrap')).toHaveCount(0);
-  await expect(page.getByTestId('day-closed')).toBeVisible();
 
   await page.goto('settings/today');
   await button(page, 'Lignes').tap();

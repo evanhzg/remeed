@@ -15,6 +15,7 @@ import { tnav } from '@/lib/i18n';
 import { useNavPrefs, useNavPrefsReady, ONBOARDING_VERSION } from '@/lib/navPrefsStore';
 import { useSignedIn } from '@/lib/account';
 import { useSync } from '@/lib/sync';
+import { useDrop } from '@/lib/dropStore';
 import { guestMay, isModalPath, isTabPath, sectionOf, type TabPath } from '@/lib/nav';
 
 /** The bar without an account. */
@@ -71,6 +72,9 @@ export function AppNav({ children }: { children: ReactNode }) {
     if (shut && prefsReady && navKey && seen >= ONBOARDING_VERSION) router.replace('/plan');
   }, [shut, prefsReady, navKey, seen]);
   const bare = path === '/welcome';
+  // A page opened from a bubble of Today covers the bar too; the same page opened from elsewhere doesn't.
+  const panel = useDrop((d) => d.at?.path === path);
+  const covered = panel || isModalPath(path);
   const [adding, setAdding] = useState(false);
   // Screens pin their Save bar above the tab bar.
   const [barHeight, setBarHeight] = useState(0);
@@ -158,11 +162,11 @@ export function AppNav({ children }: { children: ReactNode }) {
           <Mono style={{ fontSize: 11, color: c.muted, padding: space.md }}>{`remeed ${appVersion()}`}</Mono>
         </View>
       )}
-      <TabBarHeight.Provider value={!desk && !isModalPath(path) ? barHeight : 0}>
+      <TabBarHeight.Provider value={!desk && !covered ? barHeight : 0}>
         <View style={{ flex: 1 }}>{shut ? null : children}</View>
       </TabBarHeight.Provider>
-      {desk ? <QuickAddSheet open={adding} onClose={() => setAdding(false)} /> : <QuickAddFan open={adding && !isModalPath(path)} onClose={() => setAdding(false)} bottom={barHeight} />}
-      {!desk && !isModalPath(path) && (
+      {desk ? <QuickAddSheet open={adding} onClose={() => setAdding(false)} /> : <QuickAddFan open={adding && !covered} onClose={() => setAdding(false)} bottom={barHeight} />}
+      {!desk && !covered && (
       <View accessibilityRole="tablist" onLayout={(e) => setBarHeight(Math.round(e.nativeEvent.layout.height))} style={[st.bar, frost, { paddingBottom: barBottom, backgroundColor: c.bar, borderTopColor: c.line }]}>
         <SlidingPill target={pill} style={{ borderRadius: radius.pill, backgroundColor: c.accentSoft }} />
         {TABS.slice(0, split).map((tab) => (

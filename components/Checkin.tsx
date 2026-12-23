@@ -129,6 +129,9 @@ export function HelpCard({ h }: { h: Checkin }) {
   );
 }
 
+const standLine = (last: Checkin, stand: ReturnType<typeof standOf>) =>
+  stand === 'sent' ? tok.sent(last.asked_at) : stand === 'arrived' ? tok.arrived(last.arrived_at!) : stand === 'late' ? tok.late : stand === 'ok' ? tok.ok(last.answered_at!) : tok.helpAt(last.answered_at!);
+
 /** Asking someone, and where it stands. Nothing while the server doesn't know it. */
 export function AskOk({ me, id, name, label = name }: { me: string; id: string; name: string; /** Shown instead of the name, where that is already said. */ label?: string }) {
   const c = usePalette();
@@ -140,7 +143,7 @@ export function AskOk({ me, id, name, label = name }: { me: string; id: string; 
   if (!ready) return null;
   const last = latestAbout(list, me, id);
   const stand = last && standOf(last, now);
-  const line = !last || !stand ? null : stand === 'sent' ? tok.sent(last.asked_at) : stand === 'arrived' ? tok.arrived(last.arrived_at!) : stand === 'late' ? tok.late : stand === 'ok' ? tok.ok(last.answered_at!) : tok.helpAt(last.answered_at!);
+  const line = last && stand ? standLine(last, stand) : null;
   return (
     <View testID="ask-ok" style={{ gap: space.xs }}>
       <Row style={{ justifyContent: 'space-between' }}>
@@ -200,6 +203,20 @@ export function CheckinLink() {
   return <Button variant="soft" icon="heart-outline" label={tok.title} onPress={() => router.push(PAGE)} />;
 }
 
+/** Those I asked in the last two hours, and where it stands: Today's bubble (components/TodayBubbles.tsx). */
+export function useMyQuestions(): { name: string; stand: ReturnType<typeof standOf>; line: string }[] {
+  const me = useMe();
+  const s = useCheckins();
+  const now = useNow();
+  if (!me || !s.ready || s.me !== me.id) return [];
+  return s.people.flatMap((p) => {
+    const last = latestAbout(s.list, me.id, p.id);
+    if (last?.kind !== 'ask' || last.state === 'help' || now - Date.parse(last.asked_at) >= 2 * 3_600_000) return [];
+    const stand = standOf(last, now);
+    return [{ name: p.name || tok.someone, stand, line: standLine(last, stand) }];
+  });
+}
+
 /** Aujourd'hui: only what waits for the person. The prompt to turn notifications on keeps its place, said more strongly when nothing can ring at all. */
 export function CheckinToday() {
   const me = useMe();
@@ -211,22 +228,9 @@ export function CheckinToday() {
     ...helpToMe(s.list, me.id, now).map((h) => <HelpCard key={h.id} h={h} />),
     ...openToMe(s.list, me.id).map((q) => <Question key={q.id} q={q} />),
   ];
-  // My questions of the last two hours: their answer, or that there is none yet.
-  const mine = s.people.filter((p) => {
-    const last = latestAbout(s.list, me.id, p.id);
-    return last?.kind === 'ask' && last.state !== 'help' && now - Date.parse(last.asked_at) < 2 * 3_600_000;
-  });
   return (
     <>
       {parts}
-      {mine.length ? (
-        <Card testID="checkin-mine" style={{ gap: space.md }}>
-          <Body>{tok.title}</Body>
-          {mine.map((p) => (
-            <AskOk key={p.id} me={me.id} id={p.id} name={p.name || tok.someone} />
-          ))}
-        </Card>
-      ) : null}
       {s.silent.includes(me.id) ? <SilentMe /> : <TodayPushPrompt />}
     </>
   );

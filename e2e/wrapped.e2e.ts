@@ -46,7 +46,7 @@ test.describe('the monthly card', () => {
     await page.clock.install({ time: new Date('2026-12-03T09:00:00Z') });
     await seed(page);
     await page.goto('./');
-    const card = page.getByTestId('wrapped-card');
+    const card = page.getByTestId('bubble-wrapped');
     await expect(card).toContainText('Votre mois de novembre');
     await card.tap();
     await expect(page).toHaveURL(/\/wrapped\?month=2026-11$/);
@@ -54,7 +54,7 @@ test.describe('the monthly card', () => {
     // Full screen: no tab bar under the pages.
     await expect(page.getByRole('tablist')).toHaveCount(0);
     await button(page, 'Fermer').tap();
-
+    await expect(page).not.toHaveURL(/wrapped/);
     await expect(card).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole('heading', { name: "Aujourd'hui" })).toBeVisible();
@@ -66,14 +66,14 @@ test.describe('the monthly card', () => {
     await seed(page);
     await page.goto('./');
     await expect(page.getByRole('heading', { name: "Aujourd'hui" })).toBeVisible();
-    await expect(page.getByTestId('wrapped-card')).toHaveCount(0);
+    await expect(page.getByTestId('bubble-wrapped')).toHaveCount(0);
   });
 
   test('around the new year offers the beginnings, never called a year', async ({ page }) => {
     await page.clock.install({ time: new Date('2026-12-27T09:00:00Z') });
     await seed(page);
     await page.goto('./');
-    const card = page.getByTestId('wrapped-card');
+    const card = page.getByTestId('bubble-wrapped');
     await expect(card).toContainText('2026, depuis le 12 novembre');
     await expect(card).not.toContainText('Votre année');
     await card.tap();

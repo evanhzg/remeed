@@ -1,6 +1,7 @@
 import type { Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
+import { dropped } from '@/components/Drop';
 import { Chip } from '@/components/diabetes';
 import { DateField } from '@/components/Reminders';
 import { Body, Button, Card, Eyebrow, Field, goBack, Muted, PageHeader, Row, Screen } from '@/components/ui';
@@ -20,8 +21,10 @@ import { useToast } from '@/lib/toast';
 
 const close = () => goBack('/' as Href);
 
+export default dropped(Travel);
+
 /** The trip under way or next: its packing list from the stock, and the reminders in local time. */
-export default function Travel() {
+function Travel() {
   const today = dayOf(Date.now());
   const trip = useModes((s) => currentTrip(s.modes?.trips ?? [], today));
   const [editing, setEditing] = useState(!trip);

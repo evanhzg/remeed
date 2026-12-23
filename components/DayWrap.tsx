@@ -40,8 +40,8 @@ export function useEveningDue(): boolean {
   return wrapShown(now, evening) && dayHasSomething({ now, resolved, entries, checks }) && !isClosed(days, dayKey(new Date(now)));
 }
 
-/** Today in the evening: what was noted, then "Clôturer la journée". Once closed, one quiet line. `folded`: behind its pin (components/TodayPins.tsx). */
-export function EveningWrap({ folded }: { folded?: boolean }) {
+/** The evening: what was noted, then "Clôturer la journée". Once closed, one quiet line. `folded`: only that line, the rest is behind its bubble (components/TodayBubbles.tsx). */
+export function EveningWrap({ folded, onClosed }: { folded?: boolean; onClosed?: () => void }) {
   const c = usePalette();
   const now = useNow(60_000).getTime();
   const resolved = useResolvedReminders(now);
@@ -113,7 +113,11 @@ export function EveningWrap({ folded }: { folded?: boolean }) {
         <Muted style={{ fontSize: 13 }}>{tx.closedDays(closed.days, closed.of)}</Muted>
         {onTime.of ? <Muted style={{ fontSize: 13 }}>{tx.onTimeDays(onTime.days, onTime.of)}</Muted> : null}
       </View>
-      <Button icon="moon-outline" label={tx.close} onPress={() => close(day)} />
+      <Button icon="moon-outline" label={tx.close} onPress={() => {
+          close(day);
+          onClosed?.();
+        }}
+      />
     </Card>
   );
 }

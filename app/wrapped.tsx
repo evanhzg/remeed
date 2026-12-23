@@ -1,6 +1,7 @@
 import { type Href, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { dropped } from '@/components/Drop';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Backdrop } from '@/components/Backdrop';
 import { useReducedMotion } from '@/components/Gummy';
@@ -22,8 +23,10 @@ const SWIPE = 48;
 
 const close = () => goBack('/' as Href);
 
+export default dropped(Wrapped);
+
 /** The look back: `?month=2026-11` or `?year=2026` as pages, without either the list of them. */
-export default function Wrapped() {
+function Wrapped() {
   const params = useLocalSearchParams<{ month?: string; year?: string }>();
   const period = parsePeriod(params);
   const [now] = useState(() => Date.now());

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanLayout, DEFAULT_LAYOUT, drawnLayout, groupsOf, cleanLines, PRESET_SIZES, presetOf, PRESETS, setSizes, shownBlocks, sizeOf, TODAY_BLOCKS, toggleBlock } from './todayLayout';
+import { chosenLayout, cleanLayout, DEFAULT_LAYOUT, drawnLayout, groupsOf, cleanLines, PRESET_SIZES, presetOf, PRESETS, setSizes, shownBlocks, sizeOf, TODAY_BLOCKS, toggleBlock } from './todayLayout';
 
 describe('today layout', () => {
   it('shows every block by default, glucose only with diabetes', () => {
@@ -54,5 +54,16 @@ describe('today layout', () => {
     expect(groupsOf(drawnLayout(l, false), true)).toEqual(TODAY_BLOCKS.map((block) => ({ block })));
     expect(cleanLines(['stock', 'zzz', 'stock'])).toEqual(['stock']);
     expect(cleanLines('stock')).toEqual([]);
+  });
+  it('starts mixed with the plan, until a size is chosen', () => {
+    expect(presetOf(chosenLayout(null, undefined, true))).toBe('mix');
+    expect(chosenLayout(null, undefined, false)).toEqual(DEFAULT_LAYOUT);
+    // Blocks hidden before the plan stay hidden.
+    expect(chosenLayout({ ...DEFAULT_LAYOUT, hidden: ['goals'] }, undefined, true).hidden).toEqual(['goals']);
+    // Full cards, chosen.
+    expect(presetOf(chosenLayout(DEFAULT_LAYOUT, [], true))).toBe('cards');
+    // Tiles from before the lines existed.
+    expect(chosenLayout({ ...DEFAULT_LAYOUT, tiles: ['stock'] }, undefined, true).tiles).toEqual(['stock']);
+    expect(chosenLayout(DEFAULT_LAYOUT, ['stock'], true).lines).toEqual(['stock']);
   });
 });

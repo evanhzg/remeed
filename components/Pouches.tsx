@@ -76,7 +76,7 @@ function PouchCard({ pouch, rows }: { pouch: Pouch; rows: LineView[] }) {
   );
 }
 
-/** The pouches with something to put back, and how many lines each: Today's pin (components/TodayPins.tsx). */
+/** The pouches with something to put back, and how many lines each: Today's bubble (components/TodayBubbles.tsx). */
 export const pouchWaiting = (all: { pouches: Pouch[]; items: Item[] }) => all.pouches.map((p) => ({ p, n: linesOf(all.pouches, all.items, p.id).filter((r) => r.missing > 0).length })).filter((x) => x.n > 0);
 
 /** On an item's page: how many are in which pouch, and how many are at home. Nothing when it is in none. */

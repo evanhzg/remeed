@@ -77,6 +77,7 @@ export function TodaySettings() {
       <View style={{ gap: space.md }}>
         <Muted>{ttoday.intro}</Muted>
         <Card style={{ padding: 0, overflow: 'hidden' }}>{blocks.map(row)}</Card>
+        {diabetes ? <Button compact variant="ghost" icon="pulse-outline" label={tto.graph} onPress={() => router.push('/diabetes-settings' as Href)} style={{ alignSelf: 'flex-start' }} /> : null}
       </View>
       {design ? (
         <Card style={{ gap: space.sm }}>
