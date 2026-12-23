@@ -2,6 +2,7 @@
 //   npm run dev:db -- migrate       runs the migrations it doesn't have yet
 //   npm run dev:db -- functions     puts supabase/functions on it
 //   npm run dev:db -- copy EMAIL    replaces that account on dev with its current state on remeed.fr
+//   npm run dev:db -- give EMAIL N  gives that account N meeds on dev (below zero takes some back)
 //   npm run dev:db -- demo          makes (again) the made-up test account and its year of data, up to now
 // Reads ~/.config/remeed/dev.env (written once by deploy/setup-dev.sh's "db" step, see docs/DEPLOY.md) and
 // goes through the deploy user's SSH tunnel. "copy" also needs SUPABASE_ACCESS_TOKEN, to read production.
@@ -176,6 +177,15 @@ async function copy(email) {
   }
 }
 
+/** Meeds, on dev only (supabase/migrations/20270107000000_meeds.sql). */
+function give(email, n) {
+  if (!email?.includes('@') || !/^-?[1-9]\d{0,4}$/.test(n ?? '')) fail('Which account, and how many? npm run dev:db -- give EMAIL 100');
+  const who = `(select id from auth.users where lower(email) = lower(${lit(email.trim())}))`;
+  const [{ given }] = sql(`select public.meeds_give(${lit(email)}, ${n}) as given`, true);
+  const [{ has, plan }] = sql(`select public.meeds_balance(${who}) as has, public.has_design(${who}) as plan`, true);
+  console.log(`given: ${n} (${given} in all). The account now has ${has} on dev.${plan ? '' : ' It has no remeed design there, so they will not show.'}`);
+}
+
 const DEMO = {
   camille: { id: 'de300000-0000-4000-8000-000000000001', email: 'camille@demo.test', name: 'Camille (démo)' },
   sam: { id: 'de300000-0000-4000-8000-000000000002', email: 'sam@demo.test', name: 'Sam (démo)' },
@@ -232,9 +242,9 @@ async function demo() {
   console.log(`${camille.email} and ${sam.email} are ready; their password is in ${DEMO_FILE}`);
 }
 
-const [what, arg] = process.argv.slice(2);
-const job = { migrate, functions, copy: () => copy(arg), demo }[what];
-if (!job) fail('migrate, functions, copy EMAIL or demo');
+const [what, arg, more] = process.argv.slice(2);
+const job = { migrate, functions, copy: () => copy(arg), give: () => give(arg, more), demo }[what];
+if (!job) fail('migrate, functions, copy EMAIL, give EMAIL N or demo');
 try {
   if (what !== 'functions') await reach();
   await job();
