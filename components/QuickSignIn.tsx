@@ -21,6 +21,7 @@ import {
 } from '@/lib/auth';
 import { providerOf } from '@/lib/authCore';
 import { dateLocale, tauth } from '@/lib/i18n';
+import { ask } from '@/lib/device';
 
 const ICONS = { google: 'logo-google', facebook: 'logo-facebook' } as const;
 const LABELS: Record<ProviderId, string> = { google: tauth.google, facebook: tauth.facebook };
@@ -104,7 +105,7 @@ export function QuickSignIn() {
                 <Body>{k.name || tauth.passkeyLabel}</Body>
                 <Muted style={{ fontSize: 13 }}>{[tauth.added(day(k.created)), k.used ? tauth.used(day(k.used)) : ''].filter(Boolean).join(' · ')}</Muted>
               </View>
-              <Button compact variant="ghost" icon="trash-outline" label={tauth.remove} disabled={busy} onPress={() => window.confirm(tauth.removeConfirm) && void act(() => removePasskey(k.id))()} />
+              <Button compact variant="ghost" icon="trash-outline" label={tauth.remove} disabled={busy} onPress={async () => (await ask(tauth.removeConfirm)) && void act(() => removePasskey(k.id))()} />
             </Row>
           ))}
           {here ? (
@@ -127,7 +128,7 @@ export function QuickSignIn() {
               <Row key={i.identity_id} testID="identity" style={{ gap: space.sm, alignItems: 'center' }}>
                 <Body style={{ flex: 1 }}>{tauth.names[p]}</Body>
                 {ids.length > 1 ? (
-                  <Button compact variant="ghost" icon="unlink-outline" label={tauth.unlink} disabled={busy} onPress={() => window.confirm(tauth.unlinkConfirm(tauth.names[p])) && void act(() => unlink(i))()} />
+                  <Button compact variant="ghost" icon="unlink-outline" label={tauth.unlink} disabled={busy} onPress={async () => (await ask(tauth.unlinkConfirm(tauth.names[p]))) && void act(() => unlink(i))()} />
                 ) : null}
               </Row>
             );

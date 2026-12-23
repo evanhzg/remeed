@@ -1,7 +1,10 @@
 import type { UserIdentity } from '@supabase/supabase-js';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { openAuthSessionAsync } from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
-import { authOptions, NO_OPTIONS, type AuthOptions, type ProviderId, safeReturn } from './authCore';
+import { authOptions, nativeReturn, NO_OPTIONS, type AuthOptions, type ProviderId, returnParams, safeReturn } from './authCore';
+import { signingIn } from './signingIn';
 import { SUPABASE_KEY, SUPABASE_URL, supabase } from './supabase';
 
 export type { ProviderId } from './authCore';
@@ -26,23 +29,47 @@ export function loadAuthOptions() {
 /** Passkeys need a browser that has them (every current one) and a secure page. */
 export const passkeysHere = () => Platform.OS === 'web' && typeof window !== 'undefined' && !!window.PublicKeyCredential && window.isSecureContext;
 
-const origin = () => (Platform.OS === 'web' ? window.location.origin : 'https://remeed.fr');
+const returnTo = () => {
+  if (Platform.OS === 'web') return `${window.location.origin}/auth`;
+  const { scheme, extra } = Constants.expoConfig ?? {};
+  return nativeReturn({
+    scheme: (Array.isArray(scheme) ? scheme[0] : scheme) ?? 'remeed',
+    expoGo: Constants.executionEnvironment === ExecutionEnvironment.StoreClient,
+    projectId: (extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ?? '',
+  });
+};
+
+/** On a phone, the provider's page opens over the app, which finishes by itself once it closes. */
+async function inBrowser(url: string | null | undefined) {
+  if (Platform.OS === 'web' || !url) return;
+  signingIn.now = true;
+  try {
+    const r = await openAuthSessionAsync(url, returnTo());
+    // Closed before the end: not an error worth a word.
+    if (r.type !== 'success') throw Object.assign(new Error('closed'), { name: 'AbortError' });
+    await finishSignIn(returnParams(r.url));
+  } finally {
+    signingIn.now = false;
+  }
+}
 
 /**
  * Off to the provider's page, then back to /auth, which finishes and returns to `back`.
- * The whole page goes (no pop-up): an installed iPhone app has none.
+ * The whole page goes (no pop-up): an installed iPhone app has none. In the iPhone and Android app, a browser opens over it.
  */
 export async function signInWith(provider: ProviderId, back = '/') {
   if (Platform.OS === 'web') sessionStorage.setItem(BACK_KEY, safeReturn(back));
-  const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: `${origin()}/auth` } });
+  const { data, error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: returnTo(), skipBrowserRedirect: Platform.OS !== 'web' } });
   if (error) throw error;
+  await inBrowser(data.url);
 }
 
 /** Adds a provider's account to the one signed in, to sign in with either. */
 export async function linkWith(provider: ProviderId, back = '/settings/account') {
   if (Platform.OS === 'web') sessionStorage.setItem(BACK_KEY, safeReturn(back));
-  const { error } = await supabase.auth.linkIdentity({ provider, options: { redirectTo: `${origin()}/auth` } });
+  const { data, error } = await supabase.auth.linkIdentity({ provider, options: { redirectTo: returnTo(), skipBrowserRedirect: Platform.OS !== 'web' } });
   if (error) throw error;
+  await inBrowser(data.url);
 }
 
 export async function unlink(identity: UserIdentity) {

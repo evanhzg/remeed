@@ -25,6 +25,7 @@ import { tpe } from '@/lib/peopleText';
 import { useReminders } from '@/lib/remindersStore';
 import { useTutors } from '@/lib/tutorApi';
 import { tieWith } from '@/lib/tutors';
+import { ask } from '@/lib/device';
 
 const back = () => goBack('/circle' as Href);
 
@@ -145,13 +146,13 @@ function AtMine({ me, person, name, seen, act, frozen, held }: { /** My tutor's:
           variant="soft"
           icon="person-add-outline"
           label={tpe.inviteBack(name)}
-          onPress={() => {
+          onPress={async () => {
             const w = person.words;
             const nickname = w.nickname ?? person.profileName;
             // An invitation half written for someone else is not thrown away unasked.
             const { draft } = useCircleDevice.getState();
             const other = draft && !draft.link ? draft.nickname.trim() : '';
-            if (other && other !== nickname && !window.confirm(tpe.replaceDraft(other))) return;
+            if (other && other !== nickname && !(await ask(tpe.replaceDraft(other)))) return;
             setDraft(newDraft({ nickname, relation: w.relation, label: w.label ?? '' }));
             router.push('/circle/invite' as Href);
           }}
@@ -299,8 +300,8 @@ function WordsCard({ me, person, name, act, frozen }: { me: string; person: Circ
 }
 
 function Leave({ me, person, name, act, frozen }: { me: string; person: CirclePerson; name: string; act: Act; frozen: boolean }) {
-  const end = (owner: string, member: string, question: string, other: boolean) => {
-    if (!window.confirm(question)) return;
+  const end = async (owner: string, member: string, question: string, other: boolean) => {
+    if (!(await ask(question))) return;
     void act(async () => {
       await removeShare(owner, member);
       // Nothing left between us: back to the circle, where they no longer are.

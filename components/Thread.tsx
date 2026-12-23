@@ -507,7 +507,7 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
             on={!!remind || picking === 'new'}
             onPress={() => (remind ? setRemind(null) : setPicking(picking === 'new' ? null : 'new'))}
           />
-          <IconButton
+          {Platform.OS === 'web' ? <IconButton
             icon="image-outline"
             label={tcircle.addPhoto}
             disabled={busy}
@@ -523,7 +523,7 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
                 }
               });
             }}
-          />
+          /> : null}
           {remind ? (
             <Muted numberOfLines={1} style={{ flex: 1, fontSize: 13, color: c.accentText }}>
               {tcircle.remindAt(when(remind))}

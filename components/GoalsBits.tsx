@@ -158,7 +158,7 @@ export function Sheet({ open, title, onClose, children, testID }: { open: boolea
   const desk = useIsDesktop();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
-  const bottom = Platform.OS === 'web' ? (`max(env(safe-area-inset-bottom), ${space.lg}px)` as unknown as number) : Math.max(insets.bottom, space.lg);
+  const bottom = Platform.OS === 'web' ? (`max(env(safe-area-inset-bottom), ${space.lg}px)` as unknown as number) : Math.max(insets.bottom + space.sm, space.lg);
   return (
     <Modal visible={open} transparent animationType={desk ? 'fade' : 'slide'} onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, justifyContent: desk ? 'center' : 'flex-end', paddingBottom: keyboard }}>

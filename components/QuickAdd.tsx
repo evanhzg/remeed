@@ -49,7 +49,7 @@ export function QuickAddSheet({ open, onClose }: { open: boolean; onClose: () =>
   const actions = useActions();
   const health = actions.filter((a) => a.group === 'health');
   const organise = actions.filter((a) => a.group === 'organise');
-  const bottom = Platform.OS === 'web' ? (`max(env(safe-area-inset-bottom), ${space.lg}px)` as unknown as number) : Math.max(insets.bottom, space.lg);
+  const bottom = Platform.OS === 'web' ? (`max(env(safe-area-inset-bottom), ${space.lg}px)` as unknown as number) : Math.max(insets.bottom + space.sm, space.lg);
 
   return (
     <Modal visible={shown} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>

@@ -208,7 +208,7 @@ function Story({ input, period }: { input: Input; period: Period }) {
         </ScrollView>
       </View>
 
-      <View style={[column, { paddingHorizontal: space.lg, paddingBottom: web ? (`max(env(safe-area-inset-bottom), ${space.lg}px)` as unknown as number) : Math.max(insets.bottom, space.lg), gap: space.sm }]}>
+      <View style={[column, { paddingHorizontal: space.lg, paddingBottom: web ? (`max(env(safe-area-inset-bottom), ${space.lg}px)` as unknown as number) : Math.max(insets.bottom + space.sm, space.lg), gap: space.sm }]}>
         {failed ? <Muted style={{ textAlign: 'center', color: c.danger }}>{twr.shareFailed}</Muted> : null}
         {page?.id === 'end' && h && !measures ? (
           <Button

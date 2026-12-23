@@ -8,6 +8,7 @@ import { font, radius, space } from '@/constants/theme';
 import { answerFor, askDeletion, cancelDeletion, deleteMeedling, inviteTutor, leaveChild, type Made, phoneCode, useTutors } from '@/lib/tutorApi';
 import type { Child } from '@/lib/tutors';
 import { agreed, ttu } from '@/lib/tutorText';
+import { ask } from '@/lib/device';
 
 const back = () => goBack('/tutors' as Href);
 
@@ -97,7 +98,7 @@ function Phone({ child: x, name, frozen, show }: Props & { show: (s: Showing) =>
         <>
           <Muted>{x.opened ? ttu.phoneTold(name) : ttu.phoneNone}</Muted>
           <Button variant={x.opened ? 'soft' : 'primary'} icon="qr-code-outline" label={x.opened ? ttu.phoneMore : ttu.phoneFirst} disabled={busy || frozen} onPress={() => void make(false)} />
-          {x.opened ? <Button variant="ghost" icon="lock-closed-outline" label={ttu.phoneLost} disabled={busy || frozen} onPress={() => window.confirm(ttu.phoneLostConfirm(name)) && void make(true)} /> : null}
+          {x.opened ? <Button variant="ghost" icon="lock-closed-outline" label={ttu.phoneLost} disabled={busy || frozen} onPress={async () => (await ask(ttu.phoneLostConfirm(name))) && void make(true)} /> : null}
           <Problem code={problem} />
         </>
       )}
@@ -136,7 +137,7 @@ function Others({ child: x, me, name, frozen, reload, show, say }: Props & { sho
           label={ttu.leave}
           disabled={busy || frozen}
           onPress={async () => {
-            if (!window.confirm(ttu.leaveConfirm(name)) || !(await run(() => leaveChild(x.id)))) return;
+            if (!(await ask(ttu.leaveConfirm(name))) || !(await run(() => leaveChild(x.id)))) return;
             say(ttu.leftDone(name));
             await reload();
           }}
@@ -169,7 +170,7 @@ function Storage({ child: x, name, frozen, reload }: Props) {
         <>
           <Button compact variant="soft" icon="document-text-outline" label={ttu.storageRead} onPress={() => setReading(!reading)} style={{ alignSelf: 'flex-start' }} />
           {reading ? <StorageTerms child={name} /> : null}
-          <Button variant="ghost" icon="cloud-offline-outline" label={ttu.storageStop} disabled={busy || frozen} onPress={() => window.confirm(ttu.storageStopConfirm(name)) && void answer(false)} />
+          <Button variant="ghost" icon="cloud-offline-outline" label={ttu.storageStop} disabled={busy || frozen} onPress={async () => (await ask(ttu.storageStopConfirm(name))) && void answer(false)} />
         </>
       ) : null}
       {child && !s?.given ? (

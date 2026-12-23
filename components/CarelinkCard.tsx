@@ -6,6 +6,7 @@ import { carelinkDisconnect, carelinkFinish, carelinkLoginUrl } from '@/lib/care
 import { warmup } from '@/lib/cgm';
 import { useCgm } from '@/lib/cgmStore';
 import { t, tcl } from '@/lib/i18n';
+import { ask } from '@/lib/device';
 
 const minutesSince = (iso: string | undefined, now: number) => (iso ? Math.max(0, Math.floor((now - Date.parse(iso)) / 60_000)) : undefined);
 
@@ -92,7 +93,7 @@ export function CarelinkBody() {
             label={tcl.disconnect}
             disabled={busy}
             onPress={run(async () => {
-              if (window.confirm(tcl.disconnectConfirm)) await carelinkDisconnect();
+              if (await ask(tcl.disconnectConfirm)) await carelinkDisconnect();
             })}
           />
         </Row>

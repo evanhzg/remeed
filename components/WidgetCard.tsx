@@ -9,6 +9,7 @@ import { ConsentFirst } from '@/components/Consent';
 import { tco } from '@/lib/consentText';
 import { useOnline } from '@/lib/sync';
 import { listWidgets, newWidget, registerWidget, revokeWidgets, type WidgetInfo } from '@/lib/widget';
+import { ask, copyText } from '@/lib/device';
 
 /** Scripts made before this don't follow the choices below: they need one last copy. */
 const FOLLOWS_SINCE = '2026-12-17T17:20';
@@ -45,10 +46,7 @@ function WidgetScript() {
     const w = newWidget();
     setScript(w.script);
     // Copy inside the tap (iOS refuses the clipboard after an await), save right after.
-    navigator.clipboard?.writeText(w.script).then(
-      () => setCopied(true),
-      () => setCopied(false),
-    ) ?? setCopied(false);
+    void copyText(w.script).then(setCopied);
     setBusy(true);
     registerWidget(w.token)
       .then(refresh, () => {
@@ -60,7 +58,7 @@ function WidgetScript() {
   };
 
   const revoke = async () => {
-    if (!window.confirm(twidget.revokeConfirm)) return;
+    if (!(await ask(twidget.revokeConfirm))) return;
     setBusy(true);
     try {
       await revokeWidgets();

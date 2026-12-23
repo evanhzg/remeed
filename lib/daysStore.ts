@@ -8,6 +8,7 @@ import { useDiabetes } from './diabetesStore';
 import { resolveAll } from './reminders';
 import { useReminders } from './remindersStore';
 import { useStore } from './store';
+import { onReturn } from './lifecycle';
 
 type State = {
   /** Closed days and dose counts, synced as settings/days. Null until there is something. */
@@ -64,14 +65,11 @@ export function startDayTally(): () => void {
   offs.push(...[useDays, useReminders, useStore, useDiabetes].map((s) => s.persist.onFinishHydration(tally)));
   // A new day starts without anything changing.
   const every = setInterval(tally, 5 * 60_000);
-  const onFocus = () => {
-    if (document.visibilityState === 'visible') tally();
-  };
-  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onFocus);
+  const back = onReturn(tally);
   tally();
   return () => {
     offs.forEach((f) => f());
     clearInterval(every);
-    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onFocus);
+    back();
   };
 }

@@ -13,6 +13,7 @@ import { accentHue, COLORS, CORNERS, DEFAULT_LOOK, type Extra, GROUNDS, isUnlock
 import { tlooks } from '@/lib/looksText';
 import { pieceOf } from '@/lib/pieces';
 import { tpi } from '@/lib/piecesText';
+import { restart as restartApp } from '@/lib/device';
 
 /** Picks the look. With the plan, or colours opened with meeds, each choice is kept; otherwise the colours are tried on the whole app until the page is left. */
 export function LookEditor() {
@@ -113,7 +114,7 @@ export function LookEditor() {
       ) : null}
       {restart ? (
         <View style={{ gap: space.xs }}>
-          <Button icon="refresh-outline" label={tde.apply} onPress={() => void saveLook(look).then(() => window.location.reload())} />
+          <Button icon="refresh-outline" label={tde.apply} onPress={() => void saveLook(look).then(() => restartApp())} />
           <Muted style={{ fontSize: 13 }}>{tde.applyHint}</Muted>
         </View>
       ) : null}

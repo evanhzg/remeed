@@ -54,6 +54,7 @@ import { SUPABASE_URL, supabase } from './supabase';
 import { followDisk, oneTab } from './tabs';
 import { forgetTutors } from './tutorStore';
 import { applyToList, type Base, type Change, type ItemPush, missingHere, type Known, keyOf, type LocalMap, planItems, planPull, planPush, type Row, settleItems, type Store } from './syncCore';
+import { onReturn } from './lifecycle';
 
 // Two-way sync of the local stores with public.records. Runs after a change,
 // when the app comes back to the front, and every few minutes; offline it
@@ -528,12 +529,11 @@ export function startSync(): () => void {
   offs.push(usePrefs.subscribe((now, before) => now.theme !== before.theme && syncSoon()));
   offs.push(...[useNavPrefs, useWriting].map((s) => s.subscribe(() => syncSoon())));
   const onFocus = () => {
-    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
     // Signed out too: another tab may have saved while this one slept.
     if (!closed) void tabs?.catchUp();
     void syncNow();
   };
-  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onFocus);
+  const back = onReturn(onFocus);
   // "Fait" or "Plus tard" answered from a notification (public/sw.js): the server has it, fetch it now.
   const sw = typeof navigator !== 'undefined' && 'serviceWorker' in navigator ? navigator.serviceWorker : null;
   const onMessage = (e: MessageEvent) => (e.data as { type?: string } | null)?.type === 'remeed-sync' && void syncNow();
@@ -560,7 +560,7 @@ export function startSync(): () => void {
   return () => {
     offs.forEach((f) => f());
     hyd.forEach((f) => f());
-    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onFocus);
+    back();
     sw?.removeEventListener('message', onMessage);
     if (tabs) window.removeEventListener('storage', onOther);
     clearTimeout(told);

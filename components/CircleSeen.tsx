@@ -9,8 +9,7 @@ import type { Scope } from '@/lib/circle';
 import { markSeen, seenIsNoted } from '@/lib/circleApi';
 import { tcircle } from '@/lib/i18n';
 import { lastSeen, type SeenRow, tseen } from '@/lib/seenText';
-
-const hidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+import { inFront, onLeaveApp } from '@/lib/lifecycle';
 
 /**
  * Notes that `shown`, the sections of `owner`'s space on screen, were opened:
@@ -28,15 +27,10 @@ export function useNoteSeen(owner: string, me: string, shown: Scope[], loaded: u
     if (!kept && loaded) void seenIsNoted(owner, me).then((ok) => ok && setKept(true));
   }, [owner, me, loaded, kept]);
 
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const left = () => hidden() && noted.current.clear();
-    document.addEventListener('visibilitychange', left);
-    return () => document.removeEventListener('visibilitychange', left);
-  }, []);
+  useEffect(() => onLeaveApp(() => noted.current.clear()), []);
 
   useEffect(() => {
-    if (!kept || !focused || !loaded || hidden()) return;
+    if (!kept || !focused || !loaded || !inFront()) return;
     const fresh = (list ? (list.split(',') as Scope[]) : []).filter((s) => !noted.current.has(s));
     if (!fresh.length) return;
     fresh.forEach((s) => noted.current.add(s));

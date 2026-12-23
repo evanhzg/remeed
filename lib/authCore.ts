@@ -29,3 +29,19 @@ export function providerOf(identity: { provider?: string }): ProviderId | 'email
   if (p === 'email') return 'email';
   return (PROVIDERS as readonly string[]).includes(p) ? (p as ProviderId) : 'other';
 }
+
+/**
+ * Where the provider's page comes back to in the iPhone and Android app: the app's own scheme. Expo Go
+ * has no scheme of ours, so there it is remeed's own Expo project and nothing wider: the session's
+ * browser hands the address back by itself, whatever opened the app.
+ */
+export const nativeReturn = ({ scheme, expoGo, projectId }: { scheme: string; expoGo: boolean; projectId: string }) => (expoGo ? `exp://u.expo.dev/${projectId}/--/auth` : `${scheme}://auth`);
+
+/** The code, or why there is none, in the address the browser came back with. */
+export function returnParams(url: string): { code?: string; error?: string; error_description?: string } {
+  const [, query = '', hash = ''] = /^[^?#]*(?:\?([^#]*))?(?:#(.*))?$/.exec(url) ?? [];
+  const out: Record<string, string> = {};
+  for (const part of [hash, query])
+    for (const [k, v] of new URLSearchParams(part)) if (k === 'code' || k === 'error' || k === 'error_description') out[k] = v;
+  return out;
+}

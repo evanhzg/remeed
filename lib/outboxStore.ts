@@ -7,6 +7,7 @@ import { type Answer, cleanOutbox, drop, nextUp, type Outgoing, pending, retry, 
 import { dropPhotos, eraseOutboxPhotos, keepPhoto, keptPhoto } from './outboxPhotos';
 import type { Photo } from './photo';
 import { supabase } from './supabase';
+import { onOnline, onReturn } from './lifecycle';
 
 // Messages written here that the server doesn't have yet: kept on the device, sent in order as soon
 // as it answers. Each belongs to the account that wrote it; another one signed in here never sends it.
@@ -144,9 +145,9 @@ export function startOutbox() {
     set(wake);
     void flushOutbox();
   };
-  window.addEventListener('online', now);
-  window.addEventListener('storage', (e) => !closed && e.key === OUTBOX_KEY && fromOtherTab(e.newValue));
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && now());
+  onOnline(now);
+  if (typeof localStorage !== 'undefined') window.addEventListener('storage', (e) => !closed && e.key === OUTBOX_KEY && fromOtherTab(e.newValue));
+  onReturn(now);
   // Outside its callback: supabase-js holds its lock while it runs.
   supabase.auth.onAuthStateChange((e) => void ((e === 'SIGNED_IN' || e === 'INITIAL_SESSION' || e === 'TOKEN_REFRESHED') && setTimeout(now, 0)));
   useOutbox.persist.onFinishHydration(now);

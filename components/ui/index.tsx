@@ -456,7 +456,7 @@ function SaveFooter({ children, onHeight }: { children: ReactNode; onHeight?: (h
       ? space.sm + FAB_RISE
       : Platform.OS === 'web'
         ? (`max(env(safe-area-inset-bottom), ${space.md}px)` as unknown as number)
-        : Math.max(insets.bottom, space.md);
+        : Math.max(insets.bottom + space.sm, space.md);
   return (
     <View
       testID="save-footer"

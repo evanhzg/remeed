@@ -168,7 +168,7 @@ export default function Welcome() {
   const play: Partial<Record<Step, ReactNode>> = {
     hello: (
       <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
-        <Muted>{ttr.touch}</Muted>
+        {Platform.OS === 'web' ? <Muted>{ttr.touch}</Muted> : null}
         {!signedIn && firstStart ? <Button compact variant="ghost" icon="people-outline" label={tcw.invited} onPress={() => setAt(STEPS.indexOf('account'))} /> : null}
       </View>
     ),
@@ -252,7 +252,7 @@ export default function Welcome() {
           alignSelf: 'center',
           paddingHorizontal: space.lg,
           paddingTop: insets.top + space.sm,
-          paddingBottom: web ? (`max(env(safe-area-inset-bottom), ${space.lg}px)` as unknown as number) : Math.max(insets.bottom, space.lg),
+          paddingBottom: web ? (`max(env(safe-area-inset-bottom), ${space.lg}px)` as unknown as number) : Math.max(insets.bottom + space.sm, space.lg),
         }}>
         <Row style={{ justifyContent: 'space-between', minHeight: 48, zIndex: 1 }}>
           <View accessible accessibilityLabel={tsu.stepOf(at + 1, STEPS.length)} style={{ flexDirection: 'row', gap: 6, flex: 1, maxWidth: 220 }}>

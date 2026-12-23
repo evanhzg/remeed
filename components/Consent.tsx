@@ -1,6 +1,6 @@
 import { type Href, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Body, Button, Card, Eyebrow, Muted, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
 import { saveFile } from '@/lib/backup';
@@ -9,6 +9,7 @@ import { circlesIBelong } from '@/lib/circleApi';
 import { mayInterrupt } from '@/lib/consent';
 import { useAnswer, useConsent } from '@/lib/consentStore';
 import { tco } from '@/lib/consentText';
+import { tna } from '@/lib/nativeText';
 import { onlineCopy } from '@/lib/onlineCopy';
 import { type EraseResult, keepHere, useOnline } from '@/lib/sync';
 import { useTutors } from '@/lib/tutorApi';
@@ -94,7 +95,7 @@ export function StopStoring({ open, onDone, onCancel }: { open?: boolean; onDone
       {tco.stopLines.map((l) => (
         <Muted key={l}>{l}</Muted>
       ))}
-      <OnlineCopy disabled={busy} />
+      {Platform.OS === 'web' ? <OnlineCopy disabled={busy} /> : <Muted style={{ fontSize: 13 }}>{tna.files}</Muted>}
       <Button variant="danger" label={tco.stopConfirm} disabled={busy} onPress={() => void run().then((ok) => ok && onDone?.())} />
       <Button
         variant="ghost"

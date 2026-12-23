@@ -23,10 +23,12 @@ import { WidgetCard } from '@/components/WidgetCard';
 import { WrappedLink } from '@/components/WrappedLink';
 import { space } from '@/constants/theme';
 import { useWriting } from '@/lib/writingPrefs';
+import { ask, restart } from '@/lib/device';
 import { eraseData, exportData, isIos, pickFile, restoreData } from '@/lib/backup';
 import { LAST_EXPORT_KEY, needsBackup, parseBackup } from '@/lib/backup-format';
 import { tde } from '@/lib/designText';
 import { isFr, tmenu, tpc, ts, tsafe, tsu, ttr, tw } from '@/lib/i18n';
+import { tna } from '@/lib/nativeText';
 import { useMyColor } from '@/lib/myColor';
 import { hiddenTabs } from '@/lib/navPrefs';
 import { useNavPrefs } from '@/lib/navPrefsStore';
@@ -43,9 +45,6 @@ export const day = (iso: string) =>
 type InstallPrompt = Event & { prompt: () => Promise<unknown> };
 type InstallWindow = Window & { __remeedInstall?: InstallPrompt };
 
-/** Full reload so every store is read again from storage. */
-const restart = () => window.location.reload();
-
 /** What each page of Réglages holds. */
 export const SECTION: Record<Section, () => ReactNode> = {
   account: () => (
@@ -55,20 +54,23 @@ export const SECTION: Record<Section, () => ReactNode> = {
     </>
   ),
   care: () => <CareSettings />,
-  sensor: () => <SensorCard />,
+  sensor: () => (web ? <SensorCard /> : <Elsewhere text={tna.onWeb} />),
   look: () => <Look />,
-  shortcuts: () => <Shortcuts />,
+  shortcuts: () => (web ? <Shortcuts /> : <Elsewhere text={tna.onWeb} />),
   today: () => <TodaySettings />,
   nav: () => <Navigation />,
-  push: () => (
-    <>
-      <PushCard />
-      <QuietHours />
-      <DayPushCard />
-    </>
-  ),
-  widget: () => <WidgetCard />,
-  install: () => <Install />,
+  push: () =>
+    web ? (
+      <>
+        <PushCard />
+        <QuietHours />
+        <DayPushCard />
+      </>
+    ) : (
+      <Elsewhere text={tna.noRing} />
+    ),
+  widget: () => (web ? <WidgetCard /> : <Elsewhere text={tna.onWeb} />),
+  install: () => (web ? <Install /> : <Elsewhere text={tna.onWeb} />),
   circle: () => (
     <>
       <TutorsEntry />
@@ -78,6 +80,15 @@ export const SECTION: Record<Section, () => ReactNode> = {
   ),
   data: () => <Data />,
 };
+
+/** In the iPhone and Android app: what the web app does and this one doesn't. */
+function Elsewhere({ text }: { text: string }) {
+  return (
+    <Card testID="elsewhere">
+      <Body>{text}</Body>
+    </Card>
+  );
+}
 
 function Look() {
   const capitalize = useWriting((s) => s.capitalize);
@@ -178,13 +189,13 @@ function Data() {
   const doImport = run(async () => {
     const backup = parseBackup(await pickFile());
     if (!backup) return setError(ts.badFile);
-    if (!window.confirm(ts.confirmImport(day(backup.exportedAt)))) return;
+    if (!(await ask(ts.confirmImport(day(backup.exportedAt))))) return;
     await restoreData(backup);
     restart();
   });
 
   const doErase = run(async () => {
-    if (!window.confirm(ts.confirmErase)) return;
+    if (!(await ask(ts.confirmErase))) return;
     // Signed in, the next sync would bring everything back.
     await signOut();
     await clearPersonalData();
@@ -196,13 +207,13 @@ function Data() {
     <>
       <Card style={{ gap: space.md }}>
         <Eyebrow>{ts.backup}</Eyebrow>
-        {lastExport !== undefined && (
+        {web && lastExport !== undefined && (
           <>
             <Body>{lastExport ? ts.lastExport(day(lastExport)) : ts.neverExported}</Body>
             {!online && needsBackup(lastExport, Date.now()) && <Muted style={{ color: c.warn }}>{ts.nudge}</Muted>}
           </>
         )}
-        <Button icon="download-outline" label={ts.exportData} onPress={doExport} />
+        {web ? <Button icon="download-outline" label={ts.exportData} onPress={doExport} /> : <Muted>{tna.files}</Muted>}
         {web && <Button variant="soft" icon="push-outline" label={ts.importData} onPress={doImport} />}
         {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
       </Card>
@@ -212,13 +223,11 @@ function Data() {
           <OnlineCopy />
         </Card>
       )}
-      {web && (
-        <Card style={{ gap: space.md }}>
-          <Eyebrow>{tmenu.eraseTitle}</Eyebrow>
-          <Muted>{tmenu.eraseHint}</Muted>
-          <Button variant="danger" icon="trash-outline" label={ts.erase} onPress={doErase} />
-        </Card>
-      )}
+      <Card style={{ gap: space.md }}>
+        <Eyebrow>{tmenu.eraseTitle}</Eyebrow>
+        <Muted>{tmenu.eraseHint}</Muted>
+        <Button variant="danger" icon="trash-outline" label={ts.erase} onPress={doErase} />
+      </Card>
       <WrappedLink />
       <Card style={{ gap: space.sm }} testID="privacy">
         <Eyebrow>{tsafe.privacyTitle}</Eyebrow>
