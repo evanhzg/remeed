@@ -14,14 +14,21 @@ const session = (): Storage | null => {
     return null;
   }
 };
-export const recall = (key: string): string | null => session()?.getItem(`connect-${key}`) ?? memory[key] ?? null;
-export function remember(key: string, value: string) {
+const recall = (key: string): string | null => session()?.getItem(`connect-${key}`) ?? memory[key] ?? null;
+function remember(key: string, value: string) {
   memory[key] = value;
   try {
     session()?.setItem(`connect-${key}`, value);
   } catch {
     // Private mode: this page's memory is enough until a reload.
   }
+}
+
+/** The code of this request, shown once by the server and kept here for a reload. */
+export const keepCode = (id: string, code: string) => remember('code', `${id}:${code}`);
+export function codeOf(id: string): string {
+  const [of, code = ''] = (recall('code') ?? '').split(':');
+  return of === id ? code : '';
 }
 
 export type Connect = {

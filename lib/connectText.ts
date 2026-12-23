@@ -3,9 +3,9 @@ import { isFr } from './i18n';
 
 const en = {
   title: 'Instant connection',
-  entry: 'You are together? Connect now',
+  entry: 'Instant connection',
   resume: 'Go on with the connection',
-  entryHint: 'Side by side or on the phone, in a minute and without a link.',
+  entryHint: 'You are together, or on the phone? In a minute, without a link.',
   signInFirst: 'Sign in first: both of you need an account. If you scanned a code, scan it again afterwards.',
   notYet: 'Not available for the moment. Invite with a link instead.',
   toCircle: 'Go to Sharing',
@@ -20,7 +20,7 @@ const en = {
   sendHint: 'You choose what the other person sees, then you find them.',
   receive: 'Someone shares with me',
   receiveHint: 'You make yourself available, they find you.',
-  change: 'Change',
+  change: 'Go back to the choice',
 
   // Receiver
   ready: 'Make myself available',
@@ -53,7 +53,7 @@ const en = {
   what: 'What you share',
   whatHint: 'You can change it or stop at any time.',
   find: 'Find the person',
-  findHint: 'They open remeed, then Circles, and tap "Make myself available".',
+  findHint: 'In remeed, they open Circles, then "Instant connection", and tap "Make myself available".',
   scan: 'Scan their QR code',
   scanAim: 'Point at the code on their screen.',
   scanOther: 'This is not a remeed connection code.',
@@ -127,9 +127,9 @@ const en = {
 
 const fr: typeof en = {
   title: 'Connexion directe',
-  entry: 'Vous êtes ensemble ? Connexion directe',
+  entry: 'Connexion directe',
   resume: 'Reprendre la connexion',
-  entryHint: 'Côte à côte ou au téléphone, en une minute et sans lien.',
+  entryHint: 'Vous êtes ensemble, ou au téléphone ? En une minute, sans lien.',
   signInFirst: "Connectez-vous d'abord : il faut un compte à chacun. Si vous avez scanné un code, scannez-le de nouveau ensuite.",
   notYet: "Pas disponible pour l'instant. Invitez plutôt avec un lien.",
   toCircle: 'Aller au partage',
@@ -144,7 +144,7 @@ const fr: typeof en = {
   sendHint: "Vous choisissez ce que l'autre personne voit, puis vous la trouvez.",
   receive: 'On partage avec moi',
   receiveHint: 'Vous vous rendez disponible, on vous trouve.',
-  change: 'Changer',
+  change: 'Revenir au choix',
 
   ready: 'Me rendre disponible',
   readyHint: "Pendant 5 minutes, une personne à côté de vous ou au téléphone peut demander à partager son espace avec vous. Le reste du temps, personne ne peut vous trouver.",
@@ -175,7 +175,7 @@ const fr: typeof en = {
   what: 'Ce que vous partagez',
   whatHint: 'Vous pourrez le changer ou arrêter à tout moment.',
   find: 'Trouver la personne',
-  findHint: 'Elle ouvre remeed, puis Cercles, et touche « Me rendre disponible ».',
+  findHint: 'Dans remeed, elle ouvre Cercles, puis « Connexion directe », et touche « Me rendre disponible ».',
   scan: 'Scanner son code QR',
   scanAim: 'Visez le code affiché sur son écran.',
   scanOther: "Ce n'est pas un code de connexion remeed.",

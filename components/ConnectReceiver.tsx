@@ -9,7 +9,7 @@ import { type Available, connectLink, type ConnectRequest } from '@/lib/connect'
 import { acceptRequest, blockSender, endRequest, startAvailable, stopAvailable } from '@/lib/connectApi';
 import { tcn } from '@/lib/connectText';
 import { qrMatrix } from '@/lib/qr';
-import { askPlace, canPlace, type Connect, recall, remember } from '@/lib/useConnect';
+import { askPlace, canPlace, codeOf, type Connect, keepCode } from '@/lib/useConnect';
 
 /** "On partage avec moi": available, then someone asks, then the code to read out. */
 export function ConnectReceiver({ connect, me, request, available }: { connect: Connect; me: string; request?: ConnectRequest; available?: Available }) {
@@ -86,17 +86,14 @@ function Waiting({ connect, available }: { connect: Connect; available: Availabl
 function Answer({ connect, request }: { connect: Connect; request: ConnectRequest }) {
   const { run, busy, error, at } = connect;
   const name = request.name || tcn.someone;
-  // The code comes once; it is kept for a reload of this page, and nowhere else.
-  const [code, setCode] = useState(() => {
-    const [id, kept] = (recall('code') ?? '').split(':');
-    return id === request.id ? kept : '';
-  });
-  const accept = async () => {
-    const r = await run(() => acceptRequest(request.id));
-    if (!r?.code) return;
-    remember('code', `${request.id}:${r.code}`);
-    setCode(r.code);
-  };
+  const code = codeOf(request.id);
+  // Kept before the page is drawn again, so that it is there, and said, with the new step.
+  const accept = () =>
+    run(async () => {
+      const r = await acceptRequest(request.id);
+      if (r.code) keepCode(request.id, r.code);
+      return r;
+    });
   if (request.state === 'accepted')
     return (
       <Card style={{ gap: space.md }}>

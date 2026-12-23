@@ -9,7 +9,7 @@ import { space } from '@/constants/theme';
 import { myName, useMe } from '@/lib/circleApi';
 import { isToken, type Side, type Step, stepOf } from '@/lib/connect';
 import { tcn } from '@/lib/connectText';
-import { useConnect } from '@/lib/useConnect';
+import { codeOf, useConnect } from '@/lib/useConnect';
 
 /** Two people side by side or on the phone: one makes themselves available, the other finds them and shares (docs/SHARING.md). */
 export default function ConnectPage() {
@@ -36,7 +36,7 @@ function spoken(step: Step): string {
   const name = request.name || tcn.someone;
   if (request.state === 'done') return tcn.done;
   if (request.state === 'ended') return `${tcn.over}. ${side === 'sender' ? tcn.overSender : tcn.overReceiver}`;
-  if (side === 'receiver') return request.state === 'asked' ? tcn.asks(name) : tcn.code(name);
+  if (side === 'receiver') return request.state === 'asked' ? tcn.asks(name) : [tcn.code(name), [...codeOf(request.id)].join(' ')].filter(Boolean).join(' : ');
   return request.state === 'asked' ? tcn.asked(name) : `${tcn.accepted(name)}. ${tcn.typeCode}`;
 }
 

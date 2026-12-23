@@ -112,6 +112,22 @@ function Search({ connect, token }: { connect: Connect; token?: string }) {
         <Muted style={{ fontSize: 13 }}>{tcn.whatHint}</Muted>
       </Card>
 
+      {people?.length ? (
+        // Above the ways to search: at hand, and never under the tab bar.
+        <Card testID="connect-found" style={{ gap: space.md }}>
+          <Eyebrow>{tcn.found}</Eyebrow>
+          {people.map((p) =>
+            p.already ? (
+              <Body key={p.token} role="status">
+                {tcn.already(p.name)}
+              </Body>
+            ) : (
+              <Button key={p.token} icon="person-add-outline" label={tcn.ask(p.name)} disabled={busy || !scopes.length} onPress={() => void ask(p)} />
+            ),
+          )}
+        </Card>
+      ) : null}
+
       <Card testID="connect-find" style={{ gap: space.md }}>
         <Eyebrow>{tcn.find}</Eyebrow>
         <Muted>{tcn.findHint}</Muted>
@@ -132,20 +148,6 @@ function Search({ connect, token }: { connect: Connect; token?: string }) {
           <Body role="status" testID="connect-nobody">
             {tcn.nobody}
           </Body>
-        ) : null}
-        {people?.length ? (
-          <>
-            <Eyebrow>{tcn.found}</Eyebrow>
-            {people.map((p) =>
-              p.already ? (
-                <Body key={p.token} role="status">
-                  {tcn.already(p.name)}
-                </Body>
-              ) : (
-                <Button key={p.token} icon="person-add-outline" label={tcn.ask(p.name)} disabled={busy || !scopes.length} onPress={() => void ask(p)} />
-              ),
-            )}
-          </>
         ) : null}
         {error === 'full' ? <DesignLink text={tde.circleFull} /> : error === 'consent' ? <ConsentFirst text={tco.needShare} /> : error ? <Problem text={tcn.errors[error]} /> : null}
       </Card>
