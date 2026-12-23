@@ -54,7 +54,7 @@ describe('the copy kept here before anything is erased', () => {
 
 describe('where the question shows', () => {
   it('never over an invitation, a ring or the space of someone else', () => {
-    for (const p of ['/join', '/welcome', '/auth', '/due', '/circle/x', '/thread/reminder:1', '/legal', '/consent', '/emergency']) expect(mayInterrupt(p)).toBe(false);
+    for (const p of ['/join', '/connect', '/welcome', '/auth', '/due', '/circle/x', '/thread/reminder:1', '/legal', '/consent', '/emergency']) expect(mayInterrupt(p)).toBe(false);
     for (const p of ['/', '/stock', '/settings/account', '/plan']) expect(mayInterrupt(p)).toBe(true);
   });
 });
@@ -84,6 +84,18 @@ describe('nothing goes around it', () => {
       'circleApi.ts thread_follows.insert', // in one's own space: requireConsent
       'circleRelationsApi.ts circle_relations.upsert', // my own words for someone already linked to me (a relation, a name): no health data, no consent needed, gone with the link
       'circleRelationsApi.ts invites.update', // the same words on an invitation, which itself needed consent
+      'connectApi.ts connect_accept()', // the receiver's yes: about joining, not their health
+      'connectApi.ts connect_ask()', // sharing one's space: requireConsent, and the database checks
+      'connectApi.ts connect_block()', // who may not reach me this way
+      'connectApi.ts connect_blocked()', // reads
+      'connectApi.ts connect_confirm()', // creates the share: requireConsent, and the database checks
+      'connectApi.ts connect_end()',
+      'connectApi.ts connect_find()', // a position, rounded, used for the search and not kept
+      'connectApi.ts connect_set_tag()', // the account: like the name
+      'connectApi.ts connect_start()', // available for 5 minutes, with a rounded position if asked for at the tap
+      'connectApi.ts connect_state()', // reads
+      'connectApi.ts connect_stop()',
+      'connectApi.ts connect_unblock()',
       'consentStore.ts consent_give()',
       'consentStore.ts consent_state()',
       'consentStore.ts consent_withdraw()',
