@@ -35,6 +35,7 @@ La dérogation des organismes de moins de 250 salariés ne couvre pas les donné
 | Capteur ou pompe | Lectures ; accès au compte du fabricant, chiffré | Consentement explicite | Supabase ; Dexcom, Abbott ou Medtronic | Accès : jusqu'à la déconnexion. Lectures : comme ci-dessus |
 | Cercle et discussions | Partages, invitations (code haché), messages, photos | Consentement explicite de la personne à qui appartient l'espace | Supabase ; les membres concernés | Comme ci-dessus ; invitations effacées 30 jours après usage ou expiration |
 | Mots sur les proches | Qui est la personne pour moi (relation ou mot libre), le nom sous lequel je la retiens ; vus de leur auteur seul | Contrat : la personne les écrit d'un geste (art. 6.1.b). Ce n'est pas une donnée de santé ; à faire relire | Supabase | Tant qu'un partage lie les deux personnes (sur une invitation : comme elle) |
+| Comptes de mineurs et leurs Meed Tutors (**fermé au public**, voir `docs/TUTORS.md`) | Date de naissance ; qui est responsable de qui, depuis quand ; déclarations et accords (qui, quand, version du texte) ; historique des actions des tuteurs ; codes hachés | À établir par un juriste avant toute ouverture. Moins de 15 ans : l'accord au stockage est donné par un tuteur et enregistré à son nom | Supabase ; l'enfant et ses tuteurs | Vie du compte de l'enfant ; historique : 400 jours ; codes : 1 jour après expiration ; essais ratés : 1 jour |
 | Dernière visite d'un espace partagé | Qui, quelle rubrique, date et heure de la dernière ouverture ; pas d'historique | Intérêt légitime de la personne qui partage, dit sur la page à qui ouvre (à faire relire) | Supabase ; les deux personnes concernées | Fin du partage ou de la rubrique |
 | Notifications | Adresse technique de l'appareil, fuseau, langue ; journal des envois | Contrat : la personne les demande d'un geste. Ce n'est pas une donnée de santé | Supabase ; Apple, Google ou Mozilla, qui acheminent le message (chiffré jusqu'à l'appareil) | Jusqu'à la désactivation ou la suppression du compte ; journal : 400 jours |
 | Widget | Jeton haché, date de dernier usage | Consentement explicite (il lit les données en ligne) | Supabase | Jusqu'à la révocation ou au retrait |
@@ -112,7 +113,7 @@ Perte, accès ou diffusion non voulus, même par erreur.
 3. Signer et archiver les accords de sous-traitance ; vérifier les transferts hors de l'UE et la durée des sauvegardes.
 4. Faire relire par un juriste : bases légales, texte du consentement, « Vos données ».
 5. Finir et signer l'analyse d'impact ; décider s'il faut un délégué à la protection des données.
-6. **Moins de 15 ans** : la loi française demande l'accord conjoint de l'enfant et d'un parent. L'écran le dit ; rien ne le vérifie.
+6. **Moins de 15 ans** : la loi française demande l'accord conjoint de l'enfant et d'un parent. L'écran le dit ; rien ne le vérifie. Des comptes de mineurs avec leurs tuteurs sont écrits mais fermés : `docs/TUTORS.md` liste ce qu'un juriste et l'analyse d'impact doivent trancher avant.
 7. Ouvrir le registre des violations et prévoir un moyen de prévenir tout le monde.
 8. Décider d'une durée pour les lectures de capteur et les comptes inactifs.
 9. Appliquer la deuxième migration (`20261230010000_consent_required.sql`) une fois que chacun a pu répondre.

@@ -37,5 +37,6 @@ Review of 17 December 2026: database rules, server functions, stored secrets, th
 - **No end-to-end encryption:** whoever runs the Supabase project can technically read the data.
 - **Forgotten password:** no reset by e-mail, since no mail server is set up.
 - **Leaked-password check** needs a paid Supabase plan.
+- **Children's accounts** (Meed Tutors) are written and closed by a gate in the database, `public.tutors_open()`. Known limits and what must be settled first: `docs/TUTORS.md`.
 - **npm audit:** 6 moderate reports, in build tools and in an SVG feature the app does not use.
 - **Opening remeed to the public** most likely needs certified health-data hosting (HDS) in France, which Supabase does not claim, and a data-protection review. Consent does not replace it. See `docs/RGPD.md` and `docs/REMEED-DESIGN.md`.

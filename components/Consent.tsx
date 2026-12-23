@@ -11,6 +11,8 @@ import { useAnswer, useConsent } from '@/lib/consentStore';
 import { tco } from '@/lib/consentText';
 import { onlineCopy } from '@/lib/onlineCopy';
 import { type EraseResult, keepHere, useOnline } from '@/lib/sync';
+import { useTutors } from '@/lib/tutorApi';
+import { ttu } from '@/lib/tutorText';
 
 const openConsent = () => router.push('/consent' as Href);
 
@@ -29,16 +31,31 @@ export function StorageCard() {
   const online = useOnline();
   const answer = useAnswer();
   const at = useConsent((s) => s.state?.at);
+  const child = useTutorAnswers();
   if (online === 'off' || !answer) return null;
   return (
     <Card testID="storage-card" style={{ gap: space.md }}>
       <Eyebrow>{tco.card}</Eyebrow>
       <Body>{tco[answer]}</Body>
-      {answer === 'yes' && at ? <Muted>{tco.given(at)}</Muted> : null}
+      {answer === 'yes' && at && !child ? <Muted>{tco.given(at)}</Muted> : null}
       {answer === 'no' ? <Muted>{tco.onlyHere}</Muted> : null}
-      <Button variant="soft" icon="document-text-outline" label={answer === 'yes' ? tco.read : tco.open} onPress={openConsent} style={{ alignSelf: 'flex-start' }} />
-      {answer === 'yes' ? <StopStoring /> : null}
+      {child ? null : <Button variant="soft" icon="document-text-outline" label={answer === 'yes' ? tco.read : tco.open} onPress={openConsent} style={{ alignSelf: 'flex-start' }} />}
+      {child ? <TutorAnswers /> : answer === 'yes' ? <StopStoring /> : null}
     </Card>
+  );
+}
+
+/** Under 15, the answer is a Meed Tutor's (docs/TUTORS.md). The database holds it; this only says so. */
+export function useTutorAnswers(): boolean {
+  const { state } = useTutors();
+  return !!state?.open && state.me?.band === 'child';
+}
+export function TutorAnswers() {
+  return (
+    <View testID="tutor-answers" style={{ gap: space.sm }}>
+      <Muted>{ttu.tutorAnswers}</Muted>
+      <Button compact variant="soft" icon="shield-checkmark-outline" label={ttu.seeTutors} onPress={() => router.push('/tutors' as Href)} style={{ alignSelf: 'flex-start' }} />
+    </View>
   );
 }
 

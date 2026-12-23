@@ -16,6 +16,7 @@ import { SensorCard } from '@/components/SensorCard';
 import { Shortcuts } from '@/components/Shortcuts';
 import { OnlineCopy, StorageCard } from '@/components/Consent';
 import { SyncCard } from '@/components/SyncCard';
+import { TutorsEntry } from '@/components/Tutors';
 import { TodaySettings } from '@/components/TodaySettings';
 import { ThemePicker } from '@/components/ThemePicker';
 import { Body, Button, Card, Eyebrow, Muted, pressedState, Row, usePalette } from '@/components/ui';
@@ -72,6 +73,7 @@ export const SECTION: Record<Section, () => ReactNode> = {
   install: () => <Install />,
   circle: () => (
     <>
+      <TutorsEntry />
       <CircleCard />
       <MyColorCard />
     </>

@@ -6,6 +6,7 @@ import { AccessPicker, type Access, CircleStatus, Mark, Preview, RelationPicker 
 import { useColors } from '@/components/CircleColors';
 import { SeenLine } from '@/components/CircleSeen';
 import { PushPrompt } from '@/components/PushPrompt';
+import { TutorTie } from '@/components/Tutors';
 import { Body, Button, Card, Eyebrow, Field, goBack, H2, Muted, PageHeader, SaveBar, Screen, useDirty, usePalette } from '@/components/ui';
 import { font, space } from '@/constants/theme';
 import { allowedNotify, threadPath } from '@/lib/circle';
@@ -20,6 +21,8 @@ import { tcw } from '@/lib/circleWelcomeText';
 import { tcircle } from '@/lib/i18n';
 import { tpe } from '@/lib/peopleText';
 import { useReminders } from '@/lib/remindersStore';
+import { useTutors } from '@/lib/tutorApi';
+import { tieWith } from '@/lib/tutors';
 
 const back = () => goBack('/circle' as Href);
 
@@ -52,6 +55,8 @@ function Loaded({ me, id }: { me: string; id: string }) {
   const { data, people, status, reload } = useCircle(me);
   const color = useColors(me, people);
   const person = people.find((p) => p.id === id);
+  const { state: tutors } = useTutors();
+  const tie = tieWith(tutors, id);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const here = !!person;
@@ -91,11 +96,13 @@ function Loaded({ me, id }: { me: string; id: string }) {
       {person && (
         <>
           <Who person={person} name={name} color={color(id)} />
-          <AtMine me={me} person={person} name={name} seen={data!.seen} act={act} frozen={frozen} />
+          {tie ? <TutorTie tie={tie} id={id} /> : null}
+          <AtMine me={me} person={person} name={name} seen={data!.seen} act={act} frozen={frozen} held={tie === 'tutor'} />
           <AtTheirs person={person} name={name} />
           {person.theirs ? <Notifications me={me} share={person.theirs} name={name} act={act} frozen={frozen} /> : null}
           {data!.words !== null ? <WordsCard me={me} person={person} name={name} act={act} frozen={frozen} /> : null}
-          <Leave me={me} person={person} name={name} act={act} frozen={frozen} />
+          {/* A tutor's share is ended elsewhere, by its own rules (docs/TUTORS.md). */}
+          {tie ? null : <Leave me={me} person={person} name={name} act={act} frozen={frozen} />}
         </>
       )}
     </Screen>
@@ -120,7 +127,7 @@ function Who({ person: p, name, color }: { person: CirclePerson; name: string; c
 }
 
 /** What they see at my place: said in plain words, changed only when saved. */
-function AtMine({ me, person, name, seen, act, frozen }: { me: string; person: CirclePerson; name: string; seen: Parameters<typeof SeenLine>[0]['rows'] | null; act: Act; frozen: boolean }) {
+function AtMine({ me, person, name, seen, act, frozen, held }: { /** My tutor's: not mine to change. */ held: boolean; me: string; person: CirclePerson; name: string; seen: Parameters<typeof SeenLine>[0]['rows'] | null; act: Act; frozen: boolean }) {
   const hasDiabetes = useHasDiabetes();
   const [editing, setEditing] = useState<Access | null>(null);
   const [saved, setSaved] = useState(false);
@@ -181,16 +188,18 @@ function AtMine({ me, person, name, seen, act, frozen }: { me: string; person: C
         <>
           <Preview name={name} role={share.role} scopes={share.scopes} hasDiabetes={hasDiabetes || share.scopes.includes('diabetes')} />
           {saved ? <Muted role="status">{tpe.saved}</Muted> : null}
-          <Button
-            variant="soft"
-            icon="options-outline"
-            label={tpe.change}
-            disabled={frozen}
-            onPress={() => {
-              setSaved(false);
-              setEditing({ choice, role: share.role, scopes: share.scopes });
-            }}
-          />
+          {held ? null : (
+            <Button
+              variant="soft"
+              icon="options-outline"
+              label={tpe.change}
+              disabled={frozen}
+              onPress={() => {
+                setSaved(false);
+                setEditing({ choice, role: share.role, scopes: share.scopes });
+              }}
+            />
+          )}
           {seen ? <SeenLine rows={seen} member={person.id} name={name} scopes={share.scopes} /> : null}
           <Telling share={share} name={name} />
         </>
