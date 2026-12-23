@@ -280,7 +280,6 @@ const en = {
     use: 'Use',
     inUse: 'In use',
     useName: (name: string): string => `Use ${name}`,
-    withPlan: 'All looks are already yours with remeed design. Your meeds stay here.',
     adjust: 'Titles, corners and background',
   },
 };
@@ -564,7 +563,6 @@ const fr: typeof en = {
     use: 'Utiliser',
     inUse: 'En cours',
     useName: (name) => `Utiliser ${name}`,
-    withPlan: 'Avec remeed design, toutes les allures sont déjà à vous. Vos meeds restent ici.',
     adjust: 'Titres, angles et fond',
   },
 };

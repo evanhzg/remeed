@@ -10,6 +10,7 @@
 | Seasons | | four seasonal looks, each with its own ground, or "Au fil des saisons" (`lib/look.ts`) |
 | Accent | the usual one | one hue of one's own, over any colour set or season (`lib/accent.ts`) |
 | Tint of Today | | the glow takes the colour of a glucose reading under 15 minutes old, off by default: decoration only, the figures and alerts stay free (`lib/rangeTint.ts`) |
+| Meeds | one colour set for 30 days | motifs, halos and shapes, opened for good (`lib/pieces.ts`) |
 | Today | hide blocks | any order, blocks as tiles (`lib/todayLayout.ts`) |
 | Circle | one person | several |
 
@@ -20,6 +21,8 @@ Seasons, accent and tint can be tried without the plan, and are kept and drawn o
 ## The other way in: meeds
 
 Meeds are earned by looking after oneself (a reminder done, a goal step, a check-in, a closed day: `lib/meeds.ts`) and never taken back. 60 of them open one colour set for 30 days: while it is open and chosen, the whole look is drawn as with the plan, then the choice is kept but not drawn. Only the looks: never the tiles, the circle, or anything about health. Like the looks, it is checked in the app only.
+
+**With the plan**, the colour sets are open already, so meeds open pieces of decoration instead, kept for good: a shape for the meeds (30), a background motif (60), a halo (90). Each can be tried on the whole app before it is opened. Halos only use hues that mean nothing, and the glucose tint always takes their place. When the plan ends, the pieces are kept but not drawn. The pieces opened are in `settings/meeds-pieces`, the ones in use in `settings/look-extra`. Meeds are never sold, and the plan doesn't earn more of them.
 
 ## How it works
 

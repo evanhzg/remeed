@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test';
 import { button, expect, test } from './fixtures';
 
 /** `n` closed goal days already counted: 3 meeds each, made up. */
-const seed = (page: Page, n: number) =>
-  page.addInitScript((days) => {
+const seed = (page: Page, n: number, plan = false) =>
+  page.addInitScript(([days, plan]) => {
     if (localStorage.getItem('meeds-seeded')) return;
     localStorage.setItem('meeds-seeded', '1');
     const kept: Record<string, string> = {};
@@ -12,7 +12,8 @@ const seed = (page: Page, n: number) =>
       kept[`d:${day}`] = day;
     }
     localStorage.setItem('remeed-meeds', JSON.stringify({ state: { meeds: { spent: [], kept } }, version: 0 }));
-  }, n);
+    if (plan) localStorage.setItem('remeed-design', JSON.stringify({ look: null, plan: { active: true, until: null }, selling: false }));
+  }, [n, plan] as const);
 const accent = (page: Page) => button(page, 'Ajout rapide').evaluate((el) => [el, ...el.querySelectorAll('*')].map((x) => getComputedStyle(x).backgroundColor).filter((c) => c !== 'rgba(0, 0, 0, 0)').join(' '));
 
 test('the counter leads to the page, which says how to earn', async ({ page }) => {
@@ -64,4 +65,70 @@ test('meeds open a look for 30 days; when it ends the choice is kept, not drawn'
   await expect(page.getByTestId('meeds-balance')).toContainText('3 meeds');
   await expect.poll(() => accent(page)).toBe(usual);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('remeed-design')!).look.colors)).toBe('lagon');
+});
+
+test('with remeed design: a piece is tried, opened for good, worn and put away', async ({ page }) => {
+  await seed(page, 21, true);
+  await page.goto('meeds');
+  await expect(page.getByTestId('meeds-balance')).toContainText('63 meeds');
+  await expect(page.getByTestId('meeds-looks')).toHaveCount(0);
+
+  // Tried on the whole app, kept nowhere.
+  await button(page, 'Constellation, 60 meeds').tap();
+  await expect(page.locator('[data-ground="constellation"]').last()).toBeAttached();
+  await page.reload();
+  await expect(page.getByTestId('meeds-collection')).toContainText('0 sur 11');
+  await expect(page.locator('[data-ground="constellation"]')).toHaveCount(0);
+
+  // Too dear: tried all the same.
+  await button(page, 'Aurore, 90 meeds').tap();
+  await expect(page.locator('[data-halo="aurore"]').last()).toBeAttached();
+  await expect(button(page, 'Ouvrir Aurore pour 90 meeds')).toBeDisabled();
+  await expect(page.getByTestId('pieces-halo')).toContainText('Encore 27 meeds.');
+
+  await button(page, 'Écailles, 60 meeds').tap();
+  await button(page, 'Ouvrir Écailles pour 60 meeds').tap();
+  await expect(page.getByTestId('meeds-balance')).toContainText('3 meeds');
+  await expect(button(page, 'Écailles, À vous')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('meeds-collection')).toContainText('1 sur 11');
+
+  // Kept on every page; the halo that was only tried is gone.
+  await page.goto('./');
+  await expect(page.locator('[data-ground="ecailles"]').first()).toBeAttached();
+  await expect(page.locator('[data-halo]')).toHaveCount(0);
+
+  await page.goto('design');
+  await expect(page.getByTestId('look-editor')).toContainText('Motif en place : Écailles');
+  await button(page, 'Points').tap();
+  await expect(page.locator('[data-ground="ecailles"]')).toHaveCount(0);
+  await page.goto('meeds');
+  await button(page, 'Écailles, À vous').tap();
+  await expect(page.locator('[data-ground="ecailles"]').last()).toBeAttached();
+  await expect(page.getByTestId('meeds-balance')).toContainText('3 meeds');
+});
+
+test('trying a piece ends when another page is opened', async ({ page }) => {
+  await seed(page, 21, true);
+  await page.goto('meeds');
+  await button(page, 'Confettis, 60 meeds').tap();
+  await expect(page.locator('[data-ground="confettis"]').last()).toBeAttached();
+  await button(page, 'Titres, angles et fond').tap();
+  await expect(page.getByTestId('look-editor')).toBeVisible();
+  await expect(page.locator('[data-ground="confettis"]')).toHaveCount(0);
+});
+
+test('when remeed design ends, the pieces are kept but not drawn', async ({ page }) => {
+  await seed(page, 21);
+  await page.addInitScript(() => {
+    const at = '2026-12-01T00:00:00.000Z';
+    const m = JSON.parse(localStorage.getItem('remeed-meeds')!);
+    m.state.pieces = [{ id: 'carnet', at, cost: 60 }];
+    localStorage.setItem('remeed-meeds', JSON.stringify(m));
+    localStorage.setItem('remeed-design', JSON.stringify({ look: null, extra: { motif: 'carnet' }, plan: { active: false, until: null }, selling: false }));
+  });
+  await page.goto('meeds');
+  await expect(page.getByTestId('meeds-balance')).toContainText('3 meeds');
+  await expect(page.getByTestId('design-link')).toContainText('La pièce que vous avez ouverte est gardée');
+  await expect(page.locator('[data-ground="points"]').last()).toBeAttached();
+  await expect(page.locator('[data-ground="carnet"]')).toHaveCount(0);
 });

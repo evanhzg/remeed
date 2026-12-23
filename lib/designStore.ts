@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
-import { DESIGN_KEY, type Extra, type Look, lookOf, paintOf, parseSaved, planActive, type Saved, type Unlock } from './look';
+import { DESIGN_KEY, type Extra, type Look, lookOf, paintOf, parseSaved, planActive, type Saved, type Unlock, wornOf } from './look';
+import type { PieceKind } from './pieces';
 import { supabase } from './supabase';
 
 // "remeed design" on this device: the chosen look, and the plan as last heard
@@ -44,6 +45,9 @@ export const useDesign = (): boolean => useDesignStore((s) => planActive(s.plan,
 export const useLook = (): Look => useDesignStore((s) => s.preview?.look ?? lookOf(s, Date.now()));
 /** The colours to draw now (lib/look.ts `paintOf`). */
 export const usePaint = (): string => useDesignStore((s) => paintOf(s, Date.now(), s.preview));
+
+/** The piece opened with meeds to draw now, of one kind (lib/pieces.ts). */
+export const useWorn = <K extends PieceKind>(kind: K) => useDesignStore((s) => wornOf(kind, s, Date.now(), s.preview));
 
 const EVERY_MS = 15 * 60_000;
 let asked = 0;
