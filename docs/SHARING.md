@@ -13,6 +13,9 @@ The data is health data (GDPR art. 9). Every rule below is enforced by the datab
 | `share_views` | `owner_id`, `member_id`, `scope`, `seen_at`: the last time a member opened each shared part | The owner and that member read it. Nobody writes it directly: the member's app calls `mark_seen(owner, scopes)`. Rows go with the share, or with the scope. |
 | `invites` | SHA-256 of the code, `owner_id`, `role`, `scopes`, `expires_at` (7 days), `used_by`, `used_at`, and the inviter's `relation`, `label`, `nickname` | The owner creates, lists and deletes their own, and may change only the last three while it waits. The code itself is never stored. |
 | `circle_relations` | `user_id`, `other_id`, `relation`, `label` (one's own word, 30 characters), `nickname`: what someone is to me | Its author only reads and writes it, about someone who shares at least one link with them. Gone when the last link between the two goes. Tested in `supabase/tests/circle_relations.sql`. |
+| `checkins` | "Tout va bien ?": `person_id` (whose wellbeing), `other_id`, `kind` (`ask`, `tell`), `state` (`ok`, `help` or none yet), `note` (≤ 200), when asked, arrived, answered | Only the two of them read it, for 7 days, then it is deleted. Nobody writes it directly: `checkin_ask`, `checkin_answer`, `checkin_tell`, `checkin_arrived`. Goes with the last share between the two. |
+| `checkin_mutes`, `checkin_helpers` | whose questions don't notify me; who else hears that I need help (among my members) | Each person reads, adds and removes their own. |
+| `push_silence` | `user_id`, `since`: no device of theirs can be notified | Nobody reads it: `circle_silent()` answers with account ids only. |
 | `invite_attempts` | salted hash of the caller's IP, time | Only the `circle` function. Used to refuse a caller after 5 bad codes in an hour. |
 | `messages` | `owner_id`, `thread` (`reminder:<id>`, `item:<id>`, `list:<id>`), `author_id`, `body` (≤ 2000), `remind_at` | Read and written by the owner and by members whose scopes cover the thread. Only the author can set or clear `remind_at` and delete the message. The text can't be edited. |
 | `thread_follows` | `user_id`, `owner_id`, `thread` | Each person manages their own, only for threads they can see. |
@@ -65,6 +68,18 @@ The host's phone works offline, so it sends its items with the version each one 
 - **Relations** open nothing. Each side writes its own word and sees only its own.
 - What was last loaded is kept on the device for when there is no connection, and said as such.
 
+## "Tout va bien ?"
+
+- Anyone linked by a share, either way, asks the other in one tap: from their page, their space or `/allwell`. One open question per pair (asked again after an hour without an answer), 6 an hour at most. A question says nothing about anyone's health, so it needs no consent.
+- Two answers, from the notification or the app: "Oui, tout va bien", "J'ai besoin d'aide", with an optional sentence. An answer rests on the consent of the person who gives it: without it, the app offers to agree or to call. "OK" can still become "help"; help is never taken back, one says "Ça va mieux" instead.
+- The asker sees "Envoyée", "Arrivée sur son téléphone" only when that phone or the open app said so, the answer and its time, and after 15 minutes "Pas encore de réponse" with a way to call. Phone numbers are typed on the device and stay there, or come from the emergency card and the support plan (same name only).
+- A call for help goes to the asker and to the people chosen beforehand, at any hour, even muted, and stays on screen. 15 and 112 are always beside it: remeed never replaces the emergency services.
+- Quiet hours hold questions and good news; the answer to one's own question comes at any hour within the hour after asking.
+
+**A phone gone silent.** When no device of someone can receive notifications (none left, or refused by the push service), they are told at once in their own app, if someone would be. After 2 hours, members with the `reminders` scope and people told of their unanswered reminders see it in that person's space. Never which device, nor why.
+
+**Messages that wait** (`lib/outbox.ts`). A message is shown at once and kept on the device until the server has it: resent when the network is back, at opening, and with growing delays, in order, under an id the device made, so it is posted once. A real refusal shows "Pas envoyé", why, "Réessayer" and "Supprimer". It belongs to the account that wrote it; another one on the same device never sends it, and signing out erases it after a warning.
+
 ## Invitations
 
 1. **Mon cercle** → **Ajouter quelqu'un**, three steps: who (a name to remember them by and a relation, both private), what they see, then a link `https://remeed.fr/join?code=…` (valid once, for 7 days) to share, copy or show as a QR code. Each step shows what the other person will read. The draft stays on the device until it is finished. A pending invitation can be sent again (from the device that made it; elsewhere a new link replaces it) or cancelled.
@@ -114,3 +129,5 @@ Sharing one's space needs one's own agreement to online storage: without it, cre
 Names and relations: apply `supabase/migrations/20270104000000_circle_relations.sql`, then run `supabase/tests/circle_relations.sql`: it must end with `ALL_OK 35 checks`. No function to deploy. The web app may be published before or after: without the migration, relations are hidden and invitations go out without them. A later migration that redefines `export_stored()` must keep `circle_relations` in it.
 
 The household stock, later: `20270101000000_household_stock.sql` first (`supabase/tests/household_stock.sql` must end with `ALL_OK`), then the web app, then `push` and `reminder-action` (after `scripts/build-functions.sh`; both without JWT verification).
+
+Messages that wait, "Tout va bien ?" and silent phones: apply `supabase/migrations/20270105000000_circle_reliable.sql`, then run `supabase/tests/circle_reliable.sql`: it must end with `ALL_OK 89 checks`. Then `scripts/build-functions.sh`, and deploy `push` and `reminder-action`, both without JWT verification. The web app may be published before or after: without the migration, messages still wait and leave, and the rest is hidden.

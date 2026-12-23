@@ -5,6 +5,9 @@ export const LAST_EXPORT_KEY = 'remeed-last-export';
 /** lib/circleDeviceStore.ts: never in the backup file. */
 export const CIRCLE_DEVICE_KEY = 'remeed-circle-device';
 
+/** lib/outboxStore.ts: messages about to leave, not for the backup file either. */
+export const OUTBOX_KEY = 'remeed-outbox';
+
 export type Backup = { app: 'remeed'; version: 1; exportedAt: string; keys: Record<string, string> };
 
 export function makeBackup(entries: readonly (readonly [string, string | null])[], now: Date): Backup {

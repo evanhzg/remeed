@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { OUTBOX_KEY } from './backup-format';
 import { post } from './circleApi';
 import { type Answer, cleanOutbox, drop, nextUp, type Outgoing, pending, retry, settle, verdict, wake, wakeAt } from './outbox';
 import { dropPhotos, eraseOutboxPhotos, keepPhoto, keptPhoto } from './outboxPhotos';
@@ -13,7 +14,7 @@ import { supabase } from './supabase';
 type State = { list: Outgoing[] };
 export const useOutbox = create<State>()(
   persist(() => ({ list: [] }) as State, {
-    name: 'remeed-outbox',
+    name: OUTBOX_KEY,
     storage: createJSONStorage(() => AsyncStorage),
     partialize: (s) => ({ list: s.list.filter((m) => m.state !== 'sent') }),
     // What was written before the storage was read stays, after it.

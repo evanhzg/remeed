@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import type { Checkin } from './checkin';
 import { circlesIBelong, myCircle } from './circleApi';
+import { myWords } from './circleRelationsApi';
 import { requireConsent } from './consentStore';
 import { supabase } from './supabase';
 
@@ -37,16 +38,18 @@ export async function loadCheckins(me: string) {
   // A database that doesn't know it yet.
   if (first.error?.code === 'PGRST205' || first.error?.code === '42P01') return;
   const list = check(first) as Checkin[];
-  const [shares, belong, mutes, helpers, silent] = await Promise.all([
+  const [shares, belong, mutes, helpers, silent, words] = await Promise.all([
     myCircle(me),
     circlesIBelong(me),
     supabase.from('checkin_mutes').select('other_id'),
     supabase.from('checkin_helpers').select('member_id'),
     supabase.rpc('circle_silent'),
+    // The name I gave them, where I gave one.
+    myWords(me).catch(() => null),
   ]);
   const people = new Map<string, Linked>();
-  for (const p of belong) people.set(p.owner_id, { id: p.owner_id, name: p.name, mine: false });
-  for (const p of shares) people.set(p.member_id, { id: p.member_id, name: p.name, mine: true });
+  for (const p of belong) people.set(p.owner_id, { id: p.owner_id, name: words?.[p.owner_id]?.nickname || p.name, mine: false });
+  for (const p of shares) people.set(p.member_id, { id: p.member_id, name: words?.[p.member_id]?.nickname || p.name, mine: true });
   // Another account signed in meanwhile.
   if (useCheckins.getState().me !== me) return;
   useCheckins.setState({
