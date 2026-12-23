@@ -16,6 +16,7 @@ test('a routine from a model: edit, repeat, plan a day, reorder', async ({ page 
   await expect(page.getByRole('heading', { name: 'Haut du corps' })).toBeVisible();
   await expect(blocks(page)).toHaveCount(3);
   await expect(exercises(page)).toHaveCount(10);
+  await expect(page.getByTestId('page-summary')).toContainText('10 exercices');
   await expect(blocks(page).nth(1)).toContainText('2.1');
   await expect(exercises(page).nth(3)).toContainText('3 × 10 · 8 kg · repos 1:30');
 

@@ -18,7 +18,8 @@ import type { Goal, Step } from '@/lib/goals';
 import { basalWords, dateLocale, num, t, tcircle, th, tk, tName, tpk, ts, two } from '@/lib/i18n';
 import { usesPump } from '@/lib/pump';
 import { tseen } from '@/lib/seenText';
-import { type List, type ListItem, nextOrder, parseEntry, PUT_BACK, qtyLabel, sortLists, splitEntries, swapOf, takenPatch } from '@/lib/lists';
+import { euros } from '@/lib/costsText';
+import { linePrice, type List, type ListItem, nextOrder, parseEntry, pastPrice, PUT_BACK, qtyLabel, sortLists, splitEntries, swapOf, takenPatch } from '@/lib/lists';
 import { numberOf } from '@/lib/outline';
 import { boxWord } from '@/lib/packs';
 import { type Item, status } from '@/lib/predict';
@@ -339,7 +340,8 @@ function Lists({ name, owner, me, share, lists, entries, write }: { name: string
             </Row>
             {[...open, ...home, ...done].map((e) => {
               const qty = qtyLabel(e, num);
-              const text = qty ? `${e.text} · ${qty}` : e.text;
+              const price = linePrice(e);
+              const text = [e.text, qty, price === undefined ? '' : euros(price)].filter(Boolean).join(' · ');
               const atHome = !!e.home && !e.done;
               const swap = swapOf(e);
               return (
@@ -389,7 +391,9 @@ function Lists({ name, owner, me, share, lists, entries, write }: { name: string
                   onPress={() => {
                     const now = Date.now();
                     const id = uid();
-                    const entry: ListItem = { id, listId: l.id, ...parseEntry(typed), done: false, addedBy: me, createdAt: now, updatedAt: now, order: nextOrder([...open, ...home]) };
+                    const parsed = parseEntry(typed);
+                    const price = parsed.price ?? pastPrice(entries, l.id, parsed);
+                    const entry: ListItem = { id, listId: l.id, ...parsed, ...(price !== undefined ? { price } : {}), done: false, addedBy: me, createdAt: now, updatedAt: now, order: nextOrder([...open, ...home]) };
                     void write('listItem', id, entry as unknown as Record<string, unknown>);
                     setText({ ...text, [l.id]: '' });
                   }}

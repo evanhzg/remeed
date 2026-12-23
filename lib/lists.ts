@@ -36,6 +36,8 @@ export type ListItem = {
   text: string;
   qty?: number;
   unit?: string;
+  /** Euro cents: of one, or of the whole line when it has a unit ("500 g"). */
+  price?: number;
   note?: string;
   /** Its own drawn icon (lib/icons); none = the one its name gives. */
   icon?: string;
@@ -67,7 +69,7 @@ export type ListItem = {
   order?: number;
 };
 
-export type Parsed = { text: string; qty?: number; unit?: string };
+export type Parsed = { text: string; qty?: number; unit?: string; price?: number };
 
 /* ---------- Entry field ---------- */
 
@@ -88,6 +90,15 @@ export function capitalizeFirst(text: string): string {
 
 export function parseEntry(input: string): Parsed {
   const s = input.trim().replace(/\s+/g, ' ');
+  // A price is read only at the end and with its €: "lait 1,20€", "café 3€50". A plain number never is one.
+  const m = PRICE.exec(s);
+  if (!m) return parseAmount(s);
+  return { ...parseAmount(m[1]), price: Math.round(Number(m[4] ? m[4].replace(',', '.') : `${m[2]}.${m[3]}`) * 100) };
+}
+
+const PRICE = /^(.*\S) (?:(\d{1,5}) ?€ ?(\d{2})|(\d{1,5}(?:[.,]\d{1,2})?) ?€)$/;
+
+function parseAmount(s: string): Parsed {
   const done = (text: string, qty: string, unit?: string): Parsed => {
     const n = toNum(qty);
     const clean = (unit ? text.replace(/^(de |d['’] ?|of )/i, '') : text).trim();
@@ -113,6 +124,56 @@ export function parseEntry(input: string): Parsed {
 export function qtyLabel(e: Pick<ListItem, 'qty' | 'unit'>, fmt: (n: number) => string = String): string {
   if (e.qty === undefined) return e.unit ?? '';
   return e.unit ? `${fmt(e.qty)} ${e.unit}` : `× ${fmt(e.qty)}`;
+}
+
+/* ---------- Prices ---------- */
+
+/** What the line costs: the price of one times how many, unless the quantity is a weight or a volume. */
+export function linePrice(e: Pick<ListItem, 'price' | 'qty' | 'unit'>): number | undefined {
+  if (e.price === undefined) return undefined;
+  return e.qty !== undefined && !e.unit ? Math.round(e.price * e.qty) : e.price;
+}
+
+export type ListTotals = { left: number; taken: number; priced: number; unpriced: number };
+
+/** A list's sums, in cents: still to get and already ticked. What is at home costs nothing. */
+export function listTotals(entries: ListItem[]): ListTotals {
+  const t: ListTotals = { left: 0, taken: 0, priced: 0, unpriced: 0 };
+  for (const e of entries) {
+    if (e.session || (e.home && !e.done)) continue;
+    const price = linePrice(e);
+    if (price === undefined) {
+      t.unpriced++;
+      continue;
+    }
+    t.priced++;
+    t[e.done ? 'taken' : 'left'] += price;
+  }
+  return t;
+}
+
+/** The price this list last gave the same thing, preferably counted the same way. */
+export function pastPrice(all: ListItem[], listId: string, like: Pick<ListItem, 'text' | 'unit'>): number | undefined {
+  const name = normalize(like.text);
+  const same = all
+    .filter((e) => e.listId === listId && e.price !== undefined && normalize(e.text) === name)
+    .sort((a, b) => Number(b.unit === like.unit) - Number(a.unit === like.unit) || b.updatedAt - a.updatedAt);
+  return same[0]?.price;
+}
+
+/** A price of one and the price of "500 g" are not the same thing. */
+export const priceKey = (e: Pick<ListItem, 'text' | 'unit'>) => `${normalize(e.text)}|${e.unit ?? ''}`;
+
+const PRICES_MAX = 300;
+/** The prices of entries about to be cleared, added to those kept before; the oldest go first. */
+export function keepPrices(kept: Record<string, number> | undefined, gone: ListItem[]): Record<string, number> {
+  const out = { ...kept };
+  for (const e of [...gone].sort((a, b) => a.updatedAt - b.updatedAt)) {
+    if (e.price === undefined) continue;
+    delete out[priceKey(e)];
+    out[priceKey(e)] = e.price;
+  }
+  return Object.fromEntries(Object.entries(out).slice(-PRICES_MAX));
 }
 
 /* ---------- Aisles ---------- */

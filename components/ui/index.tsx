@@ -751,20 +751,23 @@ export function TopBar({ title, eyebrow, actions }: { title: string; eyebrow?: s
 
 /**
  * Header of a modal or pushed screen: back (‹) for pushed screens, close (×)
- * for modals, the title, and an optional action on the right. `scrollTitle` is
+ * for modals, the title, and an optional action on the right. A name someone
+ * wrote (a goal, a list) can take two lines, after its `mark`. `scrollTitle` is
  * for screens whose content already starts with the title: it shows in the bar
  * only once that has scrolled away.
  */
-export function PageHeader({ title, scrollTitle, onClose, back, right }: { title?: string; scrollTitle?: ReactNode; onClose: () => void; back?: boolean; right?: ReactNode }) {
+export function PageHeader({ title, mark, scrollTitle, onClose, back, right }: { title?: string; mark?: ReactNode; scrollTitle?: ReactNode; onClose: () => void; back?: boolean; right?: ReactNode }) {
   const c = usePalette();
   const scrolled = useContext(Scrolled);
   const text = title ?? (scrolled ? scrollTitle : undefined);
+  const long = (title?.length ?? 0) > 22;
   return (
     <Row>
       <IconButton icon={back ? 'chevron-back' : 'close'} label={back ? tnav.back : tnav.close} onPress={onClose} />
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+        {mark}
         {text ? (
-          <Text accessibilityRole={title ? 'header' : undefined} aria-hidden={title ? undefined : true} numberOfLines={1} style={[s.h2, { color: c.ink, fontSize: 20 }]}>
+          <Text accessibilityRole={title ? 'header' : undefined} aria-hidden={title ? undefined : true} numberOfLines={title ? 2 : 1} style={[s.h2, { flex: 1, color: c.ink, fontSize: long ? 18 : 20, lineHeight: long ? 22 : 26 }]}>
             {text}
           </Text>
         ) : null}

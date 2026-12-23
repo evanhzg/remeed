@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addMonths, calendar, type CalEvent, monthGrid, weekOf } from './calendar';
+import { addMonths, ahead, calendar, type CalEvent, monthGrid, standsOut, weekOf } from './calendar';
 import type { Goal, Step } from './goals';
 import type { Item } from './predict';
 import type { Reminder } from './reminders';
@@ -91,5 +91,38 @@ describe('what falls on each day', () => {
   it('whole days first, then by time', () => {
     const list = [r({ title: 'Soir', time: '21:00' }), r({ title: 'Matin', time: '08:00' }), r({ title: 'Courrier', nextDue: '2027-01-13' })];
     expect(brief(calendar({ now, reminders: list }, '2027-01-13', '2027-01-13'))['2027-01-13']).toEqual(['reminder:Courrier', 'reminder:Matin ·', 'reminder:Soir ·']);
+  });
+});
+
+describe('late routines and the coming days', () => {
+  it('a routine whose hour passed today is late, and stands out though daily', () => {
+    const out = calendar({ now, reminders: [r({ title: 'Matin', time: '08:00' }), r({ title: 'Soir', time: '21:00' })] }, '2027-01-12', '2027-01-13');
+    expect(brief(out)).toEqual({ '2027-01-12': ['reminder:Matin ! ·', 'reminder:Soir ·'], '2027-01-13': ['reminder:Matin ·', 'reminder:Soir ·'] });
+    expect(out.get('2027-01-12')!.map(standsOut)).toEqual([true, false]);
+  });
+
+  // The same in both zones: days are local days, whatever the clocks did.
+  for (const zone of ['Europe/Paris', 'UTC']) {
+    it(`groups days into today, tomorrow, this week and later, over a month end and a change of hour (${zone})`, () => {
+      const before = process.env.TZ;
+      process.env.TZ = zone;
+      try {
+        const due = (day: string) => r({ title: day, nextDue: day });
+        const groups = (today: string, days: string[]) =>
+          ahead(calendar({ now: new Date(`${today}T12:00:00`).getTime(), reminders: days.map(due) }, today, '2027-12-31'), today).map((d) => `${d.day} ${d.group}`);
+        // Thursday; the clocks go forward on Sunday the 28th.
+        expect(groups('2027-03-25', ['2027-03-25', '2027-03-26', '2027-03-28', '2027-03-29'])).toEqual(['2027-03-25 today', '2027-03-26 tomorrow', '2027-03-28 week', '2027-03-29 later']);
+        // Sunday, the last of October: tomorrow is in another week and another month.
+        expect(groups('2027-10-31', ['2027-11-01', '2027-11-02'])).toEqual(['2027-11-01 tomorrow', '2027-11-02 later']);
+      } finally {
+        if (before === undefined) delete process.env.TZ;
+        else process.env.TZ = before;
+      }
+    });
+  }
+
+  it('skips days with only what comes back every day', () => {
+    const out = calendar({ now, reminders: [r({ title: 'Soir', time: '21:00' })] }, '2027-01-12', '2027-01-20');
+    expect(ahead(out, '2027-01-12')).toEqual([]);
   });
 });

@@ -12,6 +12,7 @@ import { longDay } from '@/lib/careFormat';
 import { tscan } from '@/lib/scanText';
 import { cardInfo } from '@/components/ItemCard';
 import { KeepToMyself, MoveBy } from '@/components/Household';
+import { ItemPouches } from '@/components/Pouches';
 import { SharedItem } from '@/components/SharedItem';
 import { useMe } from '@/lib/circleApi';
 import { useNames } from '@/lib/householdApi';
@@ -234,6 +235,8 @@ function MyItem({ id }: { id: string }) {
               />
             ) : null}
           </Row>
+
+          <ItemPouches item={item} />
 
           <BoxRestock item={item} />
 

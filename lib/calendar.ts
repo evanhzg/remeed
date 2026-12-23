@@ -99,7 +99,8 @@ export function calendar(input: CalInput, from: string, to: string): Map<string,
       for (let n = 0; at !== null && at < end && n < 400; n++) {
         const day = dayKey(new Date(at));
         const done = day === today && shown.state === 'done';
-        put({ ...base, title: shown.title, key: `r:${r.id}:${day}`, day, at, daily: every === 1, ...(done ? { done } : {}) });
+        const late = day === today && shown.state === 'overdue';
+        put({ ...base, title: shown.title, key: `r:${r.id}:${day}`, day, at, daily: every === 1, ...(done ? { done } : late ? { late } : {}) });
         at = nextRoutine(r, startOfDay(at) + DAY_MS);
       }
     } else if (isOnce(r)) {
@@ -153,4 +154,24 @@ export function calendar(input: CalInput, from: string, to: string): Map<string,
 
   for (const list of out.values()) list.sort(order);
   return out;
+}
+
+/** What is shown on its own line: all but what comes back every day, unless that is late. */
+export const standsOut = (e: CalEvent) => !e.daily || !!e.late;
+
+export type AheadGroup = 'today' | 'tomorrow' | 'week' | 'later';
+
+/** The coming days that have something, in order, each with the group it is listed under. A week ends on Sunday. */
+export function ahead(events: Map<string, CalEvent[]>, today: string): { day: string; group: AheadGroup; events: CalEvent[] }[] {
+  const tomorrow = addDays(today, 1);
+  const sunday = weekOf(today)[6];
+  return [...events.keys()]
+    .filter((day) => day >= today)
+    .sort()
+    .map((day) => ({
+      day,
+      group: (day === today ? 'today' : day === tomorrow ? 'tomorrow' : day <= sunday ? 'week' : 'later') as AheadGroup,
+      events: events.get(day)!.filter(standsOut),
+    }))
+    .filter((d) => d.events.length > 0);
 }

@@ -9,6 +9,7 @@ import { space } from '@/constants/theme';
 import { foldKey, useChapterFold } from '@/lib/chapterFold';
 import { chapterList, type Goal, type GroupMode, GROUP_MODES, groupSteps, type Priority, type Step, type StepGroup, type TimeBucket } from '@/lib/goals';
 import { useGoals } from '@/lib/goalsStore';
+import { tfl } from '@/lib/flowText';
 import { tgc, tgd, tst } from '@/lib/i18n';
 import { numberOf, sectionsOf } from '@/lib/outline';
 
@@ -45,7 +46,11 @@ export function GroupedSteps({ goal, steps, mode, onMode, today, canEdit = true 
         <View style={{ gap: space.xs }}>
           {steps.length > 1 && <Segments options={GROUP_MODES.map((k) => ({ key: k, label: tgc.modes[k] }))} value={mode} onChange={onMode} />}
           {tools && (
-            <Row style={{ justifyContent: 'flex-end', gap: 2 }}>
+            // The steps start right under it: the line of icons is their heading, not a gap.
+            <Row style={{ gap: 2, marginBottom: -space.md }}>
+              <View style={{ flex: 1 }}>
+                <Eyebrow>{tfl.steps}</Eyebrow>
+              </View>
               {mode === 'chapter' && !reordering && canEdit && <Button compact variant="ghost" icon="add" accessibilityLabel={tgd.addChapter} onPress={() => setEditing(null)} />}
               {mode === 'chapter' && !reordering && (
                 <Button compact variant="ghost" icon={allFolded ? 'chevron-expand' : 'chevron-collapse'} accessibilityLabel={allFolded ? tgd.unfoldAll : tgd.foldAll} disabled={!groups.length} onPress={() => useChapterFold.getState().setAll(keys, !allFolded)} />

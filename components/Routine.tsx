@@ -3,10 +3,13 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { DiscussionButton } from '@/components/CircleDiscussion';
 import { rangeColor, useNow } from '@/components/diabetes';
+import { PageSummary } from '@/components/Flow';
+import { IconField, ItemIcon } from '@/components/ItemIcon';
+import { LIST_ICONS } from '@/components/ListsPanel';
 import { Prop3D } from '@/components/Prop3D';
 import { Reorder } from '@/components/Reorder';
 import { BlockSheet, ExercisePicker, ExerciseSheet } from '@/components/RoutineSheets';
-import { Body, Button, Card, Eyebrow, Field, FieldLabel, goBack, H2, Icon, Mono, Muted, PageHeader, pressedState, Row, SaveBar, Screen, Title, usePalette } from '@/components/ui';
+import { Body, Button, Card, Eyebrow, Field, FieldLabel, goBack, H2, Icon, Mono, Muted, PageHeader, pressedState, Row, SaveBar, Screen, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { unlockAudio } from '@/lib/alarm';
 import { useGlucoseEntries } from '@/lib/cgmStore';
@@ -53,19 +56,17 @@ export function RoutineScreen({ list }: { list: List }) {
     <Screen>
       <PageHeader
         back
-        scrollTitle={list.name}
+        mark={<ItemIcon name={list.icon ?? LIST_ICONS.workout} size={20} />}
+        title={list.name}
         onClose={() => goBack('/plan?tab=lists')}
         right={
-          <Row>
+          <Row style={{ gap: 0 }}>
             <DiscussionButton kind="list" id={list.id} title={list.name} />
             <Button variant="ghost" icon="ellipsis-horizontal" accessibilityLabel={tl.options(list.name)} aria-expanded={options} onPress={() => setOptions(!options)} />
           </Row>
         }
       />
-      <View style={{ gap: 4 }}>
-        <Title numberOfLines={2}>{list.name}</Title>
-        <Mono style={{ color: c.muted, fontSize: 13 }}>{[two.facts(items.length, Math.max(1, Math.round(estimateSec(plan) / 60))), week ? two.week(week) : ''].filter(Boolean).join(' · ')}</Mono>
-      </View>
+      <PageSummary facts={[two.facts(items.length, Math.max(1, Math.round(estimateSec(plan) / 60))), week ? two.week(week) : ''].filter(Boolean).join(' · ')} />
       {options && <Options list={list} onClose={() => setOptions(false)} />}
 
       {/* While reordering, only the order is on screen. */}
@@ -143,6 +144,7 @@ function Options({ list, onClose }: { list: List; onClose: () => void }) {
       <Row>
         <Field label={tl.listName} value={name} onChangeText={setName} onSubmitEditing={save} />
       </Row>
+      <IconField value={list.icon} auto={LIST_ICONS.workout} onChange={(icon) => useLists.getState().setListIcon(list.id, icon)} />
       <SaveBar inline icon="checkmark" label={tl.rename} onSave={save} disabled={!ok} />
       <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
         <Button

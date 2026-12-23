@@ -55,12 +55,14 @@ test('create a list, add parsed entries, tick, clear, and keep them after a relo
 
   await page.goto('plan?tab=lists');
   const card = page.getByTestId('list-card').filter({ hasText: 'Marché' });
-  await expect(card).toContainText('3 restants');
-  await card.getByRole('button', { name: 'Options de Marché' }).tap();
+  await expect(card).toContainText('3 à prendre');
+  await card.getByRole('link').tap();
+  await button(page, 'Options de Marché').tap();
   await field(page, 'Nom de la liste').fill('Dimanche');
   await button(page, 'Renommer').tap();
-  const renamed = page.getByTestId('list-card').filter({ hasText: 'Dimanche' });
-  await renamed.getByRole('button', { name: 'Options de Dimanche' }).tap();
+  await expect(page.getByRole('heading', { name: 'Dimanche' }).first()).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await button(page, 'Options de Dimanche').tap();
   await button(page, 'Supprimer la liste').tap();
   await button(page, 'Toucher encore pour supprimer').tap();
   await expect(page.getByTestId('list-card')).toHaveCount(1);
@@ -99,7 +101,7 @@ test('right side takes, house marks at home, and a tap puts either back', async 
   await page.goto('lists?add=1');
   const taken = page.getByTestId('taken');
   const toBuy = page.getByTestId('to-buy');
-  await expect(taken).toContainText('Ce que vous prenez, ou avez à la maison, monte ici.');
+  await expect(taken).toHaveCount(0);
   await type(page, 'savon');
   await type(page, 'lait');
 
@@ -154,6 +156,7 @@ test('common things suggested with their icon, then sorted by store and aisle', 
   await expect(entry(page, 'Lait').getByTestId('entry-icon').locator('svg')).toBeVisible();
 
   // Two stores, each with its aisles.
+  await button(page, 'Options de Courses').tap();
   await button(page, 'Catégories').tap();
   const sheet = page.getByTestId('cats-sheet');
   await field(page, 'Nouvelle catégorie').fill('Lidl');
@@ -190,4 +193,54 @@ test('common things suggested with their icon, then sorted by store and aisle', 
   await page.reload();
   await expect(groups.nth(0)).toContainText(/Lidl.*Légumes.*Carottes/);
   await expect(button(page, 'Carrefour')).toBeVisible();
+});
+
+test('what is taken sits under what is left, folded once it is long', async ({ page }) => {
+  await page.goto('lists?add=1');
+  for (const text of ['savon', 'riz', 'sel', 'eau', 'lait']) await type(page, text);
+  for (const name of ['Savon', 'Riz', 'Sel', 'Eau']) await tick(page, name).tap();
+  const taken = page.getByTestId('taken');
+  const below = async () => (await taken.boundingBox())!.y > (await page.getByTestId('to-buy').boundingBox())!.y;
+  expect(await below()).toBe(true);
+  // Ticking never folds it under the finger.
+  await expect(taken.getByTestId('list-entry')).toHaveCount(4);
+
+  await page.reload();
+  await expect(taken.getByTestId('list-entry')).toHaveCount(0);
+  await button(page, /^Pris · 4/i).tap();
+  await expect(taken.getByTestId('list-entry')).toHaveCount(4);
+  await expect(page.getByTestId('page-summary')).toContainText('1 à prendre sur 5');
+  await button(page, 'Vider les cochés').tap();
+  await expect(taken).toHaveCount(0);
+});
+
+test('a price is optional: typed with its €, totalled, edited and taken over', async ({ page }) => {
+  await page.goto('lists?add=1');
+  await type(page, 'savon');
+  const summary = page.getByTestId('page-summary');
+  await expect(summary).not.toContainText('€');
+
+  await type(page, '2 lait 1,20 €');
+  await expect(entry(page, 'Lait').getByTestId('entry-price')).toHaveText(/2,40\s€/);
+  await expect(entry(page, 'Lait')).toContainText(/1,20\s€ l'unité/);
+  await type(page, 'café 3€50');
+  await expect(summary).toContainText('5,90 €');
+  await expect(summary).toContainText('1 sans prix');
+
+  await tick(page, 'Lait').tap();
+  await expect(summary).toContainText('Dans le panier 2,40 € · reste 3,50 €');
+
+  await button(page, /^Modifier Savon/).tap();
+  await field(page, 'Prix (facultatif)').fill('2,10');
+  await button(page, 'Enregistrer').tap();
+  await expect(summary).toContainText('reste 5,60 €');
+  await expect(summary).not.toContainText('sans prix');
+
+  // The same thing again keeps its price.
+  await type(page, 'café');
+  await expect(entry(page, 'Café').getByTestId('entry-price')).toHaveCount(2);
+  await page.reload();
+  await expect(summary).toContainText('reste 9,10 €');
+  await page.goto('plan?tab=lists');
+  await expect(page.getByTestId('list-card')).toContainText('3 à prendre · 9,10 €');
 });

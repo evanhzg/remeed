@@ -6,14 +6,17 @@ import { Chip } from '@/components/diabetes';
 import { SwapSheet, SwapText, useSwapTint } from '@/components/ListSwap';
 import { Sheet } from '@/components/GoalsBits';
 import { StepperField } from '@/components/StepperField';
-import { Body, Button, Eyebrow, Field, Icon, Mono, pressedState, Row, SaveBar, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
+import { Body, Button, Eyebrow, Field, Icon, Mono, Muted, pressedState, Row, SaveBar, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { radius, size, space } from '@/constants/theme';
-import { num, t, th, tk, tl, tst } from '@/lib/i18n';
+import { parseEuros, typedEuros } from '@/lib/costs';
+import { euros } from '@/lib/costsText';
+import { isFr, num, t, th, tk, tl, tst } from '@/lib/i18n';
+import { tlx } from '@/lib/listsText';
 import type { Item } from '@/lib/predict';
 import { IconField, ItemIcon } from '@/components/ItemIcon';
 import { defaultIcon } from '@/lib/icons';
 import { tic } from '@/lib/iconsText';
-import { type ListItem, qtyLabel, restockBoxes, restockQty, subFor, type Swap, swapOf } from '@/lib/lists';
+import { linePrice, type ListItem, qtyLabel, restockBoxes, restockQty, subFor, type Swap, swapOf } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
 import { qtyInc } from '@/lib/steps';
 import { useStore } from '@/lib/store';
@@ -62,11 +65,20 @@ export function ListEntryRow({ entry, siblings, n, icons }: Props) {
           {[entry.brand, entry.variant].filter(Boolean).join(' · ')}
         </Body>
       ) : null}
+      {entry.price !== undefined && entry.qty !== undefined && !entry.unit ? <Mono style={{ color: sub, fontSize: 12 }}>{tlx.each(euros(entry.price))}</Mono> : null}
       {entry.note ? <Mono style={{ color: sub, fontSize: 12 }}>{entry.note}</Mono> : null}
     </View>
   );
   const icon = entry.icon ?? (icons ? defaultIcon(entry.text) : undefined);
-  const amount = qty && !swap ? <Mono style={{ color: sub }}>{qty}</Mono> : null;
+  const price = linePrice(entry);
+  const count = swap ? '' : qty;
+  const amount =
+    count || price !== undefined ? (
+      <View style={{ alignItems: 'flex-end' }}>
+        {count ? <Mono style={{ color: sub }}>{count}</Mono> : null}
+        {price !== undefined ? <Mono testID="entry-price" style={{ color: sub, fontSize: 12 }}>{euros(price)}</Mono> : null}
+      </View>
+    ) : null;
 
   return (
     <View
@@ -165,6 +177,7 @@ function Restock({ entry, stock }: { entry: ListItem; stock: Item }) {
 }
 
 function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void; askSwap: () => void }) {
+  const c = usePalette();
   const [text, setText] = useState(entry.text);
   const [qty, setQty] = useState(entry.qty === undefined ? '' : num(entry.qty));
   const [unit, setUnit] = useState(entry.unit ?? '');
@@ -172,19 +185,22 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
   const [brand, setBrand] = useState(entry.brand ?? '');
   const [variant, setVariant] = useState(entry.variant ?? '');
   const [icon, setIcon] = useState(entry.icon);
+  const [price, setPrice] = useState(typedEuros(entry.price, isFr));
+  const cents = price.trim() ? parseEuros(price) : undefined;
+  const bad = cents === null;
   const cats = useLists((s) => s.lists.find((l) => l.id === entry.listId)?.cats) ?? [];
   const [cat, setCat] = useState(entry.cat && cats.some((x) => x.name === entry.cat) ? entry.cat : '');
   const subs = cats.find((x) => x.name === cat)?.subs ?? [];
   const [sub, setSub] = useState(entry.sub && subs.includes(entry.sub) ? entry.sub : '');
-  const [start] = useState({ text, qty, unit, note, cat, sub, brand, variant, icon });
-  const dirty = useDirty(start, { text, qty, unit, note, cat, sub, brand, variant, icon });
+  const [start] = useState({ text, qty, unit, note, cat, sub, brand, variant, icon, price });
+  const dirty = useDirty(start, { text, qty, unit, note, cat, sub, brand, variant, icon, price });
   const pickCat = (name: string) => {
     setCat(name);
     setSub(subFor(text, cats.find((x) => x.name === name)) ?? '');
   };
   const { leave, dialog } = useLeaveGuard(dirty);
   const save = () => {
-    if (!dirty || !text.trim()) return;
+    if (!dirty || !text.trim() || cents === null) return;
     const n = parseFloat(qty.replace(',', '.'));
     useLists.getState().edit(entry.id, {
       text: text.trim() || entry.text,
@@ -194,6 +210,8 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
       brand: brand.trim() || undefined,
       variant: variant.trim() || undefined,
       icon,
+      // Untouched, the field leaves the price as it is.
+      ...(price !== start.price ? { price: cents } : {}),
       cat: cat || undefined,
       sub: (cat && sub) || undefined,
     });
@@ -212,6 +230,10 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
         <StepperField label={tl.qty} name={tl.qty} value={parseFloat(qty.replace(',', '.')) || undefined} onChange={(v) => setQty(v ? num(v) : '')} inc={(v) => qtyInc(v, unit)} empty={unit ? 0 : 1} />
         <Field label={tl.unit} value={unit} onChangeText={setUnit} />
       </Row>
+      <Row>
+        <Field label={tlx.price} value={price} onChangeText={setPrice} inputMode="decimal" maxLength={12} onSubmitEditing={save} />
+      </Row>
+      {bad && <Muted style={{ fontSize: 13, color: c.danger }}>{tlx.priceBad}</Muted>}
       <Row style={{ flexWrap: 'wrap' }}>
         <Field label={tic.brand} value={brand} onChangeText={setBrand} placeholder="Fleur du Pays" maxLength={60} />
         <Field label={tic.variant} value={variant} onChangeText={setVariant} placeholder={tic.variantHint} maxLength={60} />
@@ -273,7 +295,7 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
           </>
         )}
       </Row>
-      <SaveBar inline icon="checkmark" onSave={save} disabled={!dirty || !text.trim()} />
+      <SaveBar inline icon="checkmark" onSave={save} disabled={!dirty || !text.trim() || bad} />
     </View>
     {dialog}
     </Sheet>

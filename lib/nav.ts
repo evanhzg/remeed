@@ -22,7 +22,7 @@ export function sectionOf(path: string, last: TabPath = '/', bar: readonly TabPa
   if (isTabPath(path)) return path;
   const pick = (...candidates: TabPath[]): TabPath => candidates.find((c) => bar.includes(c)) ?? last;
   const [, first, second = ''] = path.split('/');
-  if (first === 'item') return pick('/stock');
+  if (first === 'item' || first === 'pouch') return pick('/stock');
   if (first === 'lists') return pick('/groceries', '/plan');
   if (first === 'goals') return pick('/objectives', '/plan');
   if (first === 'meals' || first === 'diabetes-settings' || first === 'questionnaire' || first === 'support' || first === 'report' || first === 'glucose-report' || first === 'visits' || first === 'prescriptions' || first === 'prescription') return pick('/follow');
@@ -36,5 +36,5 @@ export function sectionOf(path: string, last: TabPath = '/', bar: readonly TabPa
 }
 
 /** Without an account: Plan (lists, goals, reminders) and Stock, with what they open, Réglages, the circle (which asks to sign in) and the pages readable before anything. */
-const GUEST = ['stock', 'plan', 'objectives', 'groceries', 'item', 'lists', 'goals', 'reminder', 'add', 'due', 'settings', 'legal', 'consent', 'join', 'connect', 'meedling', 'welcome', 'design', 'circle', 'auth', 'prescriptions', 'prescription', 'visit', 'visits', 'emergency', 'sources', 'sick', 'travel', 'costs', 'wrapped'];
+const GUEST = ['stock', 'plan', 'objectives', 'groceries', 'item', 'lists', 'goals', 'reminder', 'add', 'due', 'settings', 'legal', 'consent', 'join', 'connect', 'meedling', 'welcome', 'design', 'circle', 'auth', 'prescriptions', 'prescription', 'visit', 'visits', 'emergency', 'sources', 'sick', 'travel', 'costs', 'wrapped', 'pouch'];
 export const guestMay = (path: string) => GUEST.includes(path.split('/')[1] ?? '');

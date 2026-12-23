@@ -181,7 +181,8 @@ export function Sheet({ open, title, onClose, children, testID }: { open: boolea
             </H2>
             <IconButton icon="close" label={tnav.close} onPress={onClose} tone="ghost" />
           </Row>
-          <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.lg, paddingBottom: space.xs }} keyboardShouldPersistTaps="handled">
+          {/* Out to the edges of the sheet: a scroller cuts the shadow of a highlighted button. */}
+          <ScrollView style={{ flexGrow: 0, marginHorizontal: -space.lg }} contentContainerStyle={{ gap: space.lg, paddingHorizontal: space.lg, paddingBottom: space.lg }} keyboardShouldPersistTaps="handled">
             <InSheet.Provider value>{children}</InSheet.Provider>
           </ScrollView>
         </View>

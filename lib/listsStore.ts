@@ -11,7 +11,7 @@ import { boxWord } from './packs';
 import { useStore } from './store';
 import {
   addCat, addSub, type Cat, freeName, moveCat, subFor,
-  type List, type ListItem, type ListKind, listKindFor, moveOrder, needsPharmacy, PHARMACY_SEED_ID, nextOrder, type Parsed, parseEntry, pendingFor, PUT_BACK, redundantSeeds, remember, SEED_PREFIX, sortLists, type Swap, takenPatch, capitalizeFirst } from './lists';
+  type List, type ListItem, type ListKind, listKindFor, moveOrder, needsPharmacy, PHARMACY_SEED_ID, nextOrder, type Parsed, parseEntry, pendingFor, PUT_BACK, redundantSeeds, remember, SEED_PREFIX, sortLists, type Swap, takenPatch, capitalizeFirst, keepPrices, pastPrice, priceKey } from './lists';
 import { useWriting } from './writingPrefs';
 import { blockList, type Exercise, exercisesOf, newWeights, type Session } from './workout';
 
@@ -22,6 +22,8 @@ type State = {
   entries: ListItem[];
   /** Past entry texts per list, for suggestions. This device only. */
   history: Record<string, string[]>;
+  /** Per list, the last price of what was cleared from it, by normalized name: next week's shopping has it again. This device only. */
+  prices: Record<string, Record<string, number>>;
   seeded: boolean;
   /** The pharmacy list was offered once (never again, even if deleted). Missing on older saves. */
   pharmacySeeded?: boolean;
@@ -40,7 +42,7 @@ type State = {
   groceriesId: () => string;
   /** Adds what was typed ("2 lait"); returns the new entry's id. */
   add: (listId: string, input: string, extra?: Partial<Pick<ListItem, 'itemId' | 'qty' | 'cat'>>) => string | undefined;
-  edit: (id: string, patch: Partial<Pick<ListItem, 'text' | 'qty' | 'unit' | 'note' | 'ex' | 'chapter' | 'cat' | 'sub' | 'icon' | 'brand' | 'variant'>>) => void;
+  edit: (id: string, patch: Partial<Pick<ListItem, 'text' | 'qty' | 'unit' | 'note' | 'ex' | 'chapter' | 'cat' | 'sub' | 'icon' | 'brand' | 'variant' | 'price'>>) => void;
   /** Categories and sub-categories: a new name follows on its entries; a removed one leaves them unsorted. */
   addCat: (listId: string, name: string) => void;
   renameCat: (listId: string, from: string, to: string) => void;
@@ -102,6 +104,7 @@ export const useLists = create<State>()(
         lists: [],
         entries: [],
         history: {},
+        prices: {},
         seeded: false,
         seed: () => {
           if (get().seeded) return;
@@ -146,11 +149,14 @@ export const useLists = create<State>()(
           if (useWriting.getState().capitalize) parsed.text = capitalizeFirst(parsed.text);
           const id = uid();
           const now = Date.now();
-          const { entries, history, lists } = get();
+          const { entries, history, lists, prices } = get();
           const cat = extra?.cat ? catsOf(listId).find((c) => c.name === extra.cat) : undefined;
           const sub = subFor(parsed.text, cat);
+          // The same thing again keeps the price it had here.
+          const price = parsed.price ?? pastPrice(entries, listId, parsed) ?? prices[listId]?.[priceKey(parsed)];
           const entry: ListItem = {
             ...parsed,
+            ...(price !== undefined ? { price } : {}),
             ...extra,
             cat: cat?.name,
             ...(sub ? { sub } : {}),
@@ -306,7 +312,11 @@ export const useLists = create<State>()(
           set({ entries: [...get().entries.map((e) => (weights.has(e.id) ? { ...e, ex: weights.get(e.id), updatedAt: now } : e)), entry] });
           return id;
         },
-        clearDone: (listId) => set({ entries: get().entries.filter((e) => !(e.listId === listId && e.done && !e.session)) }),
+        clearDone: (listId) => {
+          const { entries, prices } = get();
+          const gone = entries.filter((e) => e.listId === listId && e.done && !e.session);
+          set({ entries: entries.filter((e) => !gone.includes(e)), prices: { ...prices, [listId]: keepPrices(prices[listId], gone) } });
+        },
         addStockItem: (itemId, name, chosen) => {
           const item = useStore.getState().items.find((i) => i.id === itemId);
           const kind = listKindFor(item ? typeOf(item) : 'other');

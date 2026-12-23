@@ -3,7 +3,7 @@
 import { KEY_PREFIX } from './backup-format';
 
 /** The device's own choices. Everything else under our prefix belongs to the person, new stores included. */
-const DEVICE_KEYS = ['remeed-theme', 'remeed-lang', 'remeed-icon', 'remeed-nav-prefs'];
+const DEVICE_KEYS = ['remeed-theme', 'remeed-lang', 'remeed-icon', 'remeed-nav-prefs', 'remeed-calendar'];
 
 export const personalKeys = (keys: readonly string[]) => keys.filter((k) => k.startsWith(KEY_PREFIX) && !DEVICE_KEYS.includes(k));
 
