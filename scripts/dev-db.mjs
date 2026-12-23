@@ -2,6 +2,7 @@
 //   npm run dev:db -- migrate       runs the migrations it doesn't have yet
 //   npm run dev:db -- functions     puts supabase/functions on it
 //   npm run dev:db -- copy EMAIL    replaces that account on dev with its current state on remeed.fr
+//   npm run dev:db -- give EMAIL N  gives that account N meeds on dev (below zero takes some back)
 //   npm run dev:db -- demo          makes (again) the made-up test account and its year of data, up to now
 // Reads ~/.config/remeed/dev.env (written once by deploy/setup-dev.sh's "db" step, see docs/DEPLOY.md) and
 // goes through the deploy user's SSH tunnel. "copy" also needs SUPABASE_ACCESS_TOKEN, to read production.
@@ -138,13 +139,17 @@ async function copy(email) {
     'public.account_flags': `t.user_id = ${id}`,
     'public.profiles': `t.user_id = ${id}`,
     'public.plans': `t.user_id = ${id}`,
+    'public.meeds_accounts': `t.user_id = ${id}`,
+    'public.meeds_days': `t.user_id = ${id}`,
+    'public.meeds_opened': `t.user_id = ${id}`,
+    'public.meeds_extra': `t.user_id = ${id}`,
     'public.records': `t.user_id = ${id}`,
     'public.messages': `t.owner_id = ${id} and t.author_id = ${id}`,
     'public.thread_follows': `t.owner_id = ${id} and t.user_id = ${id}`,
   };
   const got = {};
   // Not there until its migration has run on remeed.fr.
-  for (const table of ['public.consents', 'public.account_flags']) if (!(await readProd(`select to_regclass('${table}') is not null as yes`))[0].yes) delete own[table];
+  for (const table of ['public.consents', 'public.account_flags', 'public.meeds_accounts', 'public.meeds_days', 'public.meeds_opened', 'public.meeds_extra']) if (!(await readProd(`select to_regclass('${table}') is not null as yes`))[0].yes) delete own[table];
   for (const [table, where] of Object.entries(own)) got[table] = (await readProd(`select coalesce(jsonb_agg(to_jsonb(t)), '[]') as rows from ${table} t where ${where}`))[0].rows;
   if (got['auth.users'].length !== 1) fail('No such account on remeed.fr.');
 
@@ -152,7 +157,7 @@ async function copy(email) {
   // Copied messages are old news: nothing to send.
   run += 'alter table public.messages disable trigger user;\n';
   // What is stored there may be from before the consent question: copied as it is.
-  const ASKS = ['records', 'thread_follows'];
+  const ASKS = ['records', 'thread_follows', ...(got['public.meeds_days'] ? ['meeds_days'] : [])];
   for (const t of ASKS) run += `alter table public.${t} disable trigger ${t}_need_consent;\n`;
   for (const [table, rows] of Object.entries(got)) {
     if (!rows.length) continue;
@@ -170,6 +175,15 @@ async function copy(email) {
     console.log(table, `${n}/${rows.length}`);
     if (n !== rows.length) process.exitCode = 1;
   }
+}
+
+/** Meeds, on dev only (supabase/migrations/20270107000000_meeds.sql). */
+function give(email, n) {
+  if (!email?.includes('@') || !/^-?[1-9]\d{0,4}$/.test(n ?? '')) fail('Which account, and how many? npm run dev:db -- give EMAIL 100');
+  const who = `(select id from auth.users where lower(email) = lower(${lit(email.trim())}))`;
+  const [{ given }] = sql(`select public.meeds_give(${lit(email)}, ${n}) as given`, true);
+  const [{ has, plan }] = sql(`select public.meeds_balance(${who}) as has, public.has_design(${who}) as plan`, true);
+  console.log(`given: ${n} (${given} in all). The account now has ${has} on dev.${plan ? '' : ' It has no remeed design there, so they will not show.'}`);
 }
 
 const DEMO = {
@@ -228,9 +242,9 @@ async function demo() {
   console.log(`${camille.email} and ${sam.email} are ready; their password is in ${DEMO_FILE}`);
 }
 
-const [what, arg] = process.argv.slice(2);
-const job = { migrate, functions, copy: () => copy(arg), demo }[what];
-if (!job) fail('migrate, functions, copy EMAIL or demo');
+const [what, arg, more] = process.argv.slice(2);
+const job = { migrate, functions, copy: () => copy(arg), give: () => give(arg, more), demo }[what];
+if (!job) fail('migrate, functions, copy EMAIL, give EMAIL N or demo');
 try {
   if (what !== 'functions') await reach();
   await job();

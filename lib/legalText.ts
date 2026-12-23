@@ -19,7 +19,7 @@ export function legal(s: typeof SELLER = SELLER): Record<LegalPart, Section[]> {
       {
         title: '2. Ce qui est vendu',
         lines: [
-          "remeed design, une option de l'application remeed, sur tous les supports où elle est proposée : le choix des couleurs, des titres, des angles et du fond ; l'ordre des blocs de la page Aujourd'hui et leur affichage en tuiles ; un cercle de plusieurs personnes.",
+          "remeed design, une option de l'application remeed, sur tous les supports où elle est proposée : le choix des couleurs, des titres, des angles et du fond ; l'ordre des blocs de la page Aujourd'hui et leur affichage en tuiles ; les meeds et les décorations qu'elles ouvrent ; un cercle de plusieurs personnes.",
           "Tout le reste de remeed est gratuit et le reste : ce qui touche à la santé et à la sécurité, les rappels, les capteurs, le widget, l'export et la suppression des données, et les personnes déjà dans un cercle.",
           "Il faut un compte remeed, une connexion internet et un téléphone, une tablette ou un ordinateur dont le système est à jour. L'option est liée au compte : elle suit d'un appareil à l'autre.",
         ],
@@ -86,7 +86,7 @@ export function legal(s: typeof SELLER = SELLER): Record<LegalPart, Section[]> {
       {
         title: 'Avec votre accord : vos données en ligne',
         lines: [
-          "Si vous cochez la case et l'acceptez, ce que vous notez est enregistré en ligne : mesures, ressentis, glycémies, insuline, repas, questionnaires et plan de soutien, rappels et prises, ordonnances, rendez-vous, carte d'urgence, frais de santé, lectures d'un capteur relié, stock, listes, objectifs, réglages, messages et photos des discussions. Les photos d'ordonnances restent sur l'appareil.",
+          "Si vous cochez la case et l'acceptez, ce que vous notez est enregistré en ligne : mesures, ressentis, glycémies, insuline, repas, questionnaires et plan de soutien, rappels et prises, ordonnances, rendez-vous, carte d'urgence, frais de santé, lectures d'un capteur relié, stock, listes, objectifs, meeds, réglages, messages et photos des discussions. Les photos d'ordonnances restent sur l'appareil.",
           "Beaucoup sont des données de santé. Elles ne sont enregistrées en ligne que sur la base de votre consentement explicite (articles 6 et 9 du RGPD), pour les retrouver sur vos appareils, faire sonner vos rappels, relier un capteur ou un widget, et partager avec votre cercle. Refuser ne vous prive de rien d'autre. Avant 15 ans, il faut aussi l'accord d'un parent.",
           "Personne d'autre ne les lit dans l'app, sauf les personnes que vous invitez dans votre cercle, pour ce que vous cochez. Le suivi du quotidien, les questionnaires et le plan de soutien ne se partagent jamais. Il n'y a pas de chiffrement de bout en bout : la personne qui gère le service peut techniquement accéder à la base.",
           "Elles sont hébergées par Supabase à Francfort, en Allemagne. Cet hébergeur n'est pas certifié « hébergeur de données de santé » (HDS).",

@@ -1,4 +1,5 @@
 import { type Href, router } from 'expo-router';
+import { useEffect } from 'react';
 import { Platform, View } from 'react-native';
 import { useColorScheme } from '@/components/useColorScheme';
 import { DesignLink } from '@/components/DesignLink';
@@ -10,26 +11,32 @@ import { useDesign, useDesignStore, useLook } from '@/lib/designStore';
 import { tde } from '@/lib/designText';
 import { dateLocale, t } from '@/lib/i18n';
 import { isUnlocked } from '@/lib/look';
-import { byDay, COST, KINDS, type Color, type Kind, UNLOCK_DAYS, UNLOCKABLE, unlockedUntil } from '@/lib/meeds';
-import { openLook, putOn, useBalance, useMeeds } from '@/lib/meedsStore';
+import { byDay, KINDS, type Color, type Kind, UNLOCKABLE, unlockedUntil } from '@/lib/meeds';
+import { putOn, refreshMeeds, useBalance, useMeeds, useOpened } from '@/lib/meedsStore';
 import { tpi } from '@/lib/piecesText';
 
 const RECENT = 7;
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(dateLocale, { weekday: 'long', day: 'numeric', month: 'long' });
 
-/** Meeds: how many, how they come, and what they open: a colour set for 30 days, or with remeed design, pieces to keep. */
+/** Meeds, part of remeed design: how many the account has, how they come, and the pieces they open. Without the plan: what they are, and what is kept. */
 export default function MeedsPage() {
   const meeds = useMeeds((s) => s.meeds);
+  const account = useMeeds((s) => s.account);
   const plan = useDesign();
-  const pieces = useMeeds((s) => s.pieces.length);
+  const pieces = useOpened().length;
   const n = useBalance();
-  const days = byDay(meeds).slice(0, RECENT);
+  const days = byDay(meeds, account).slice(0, RECENT);
+  // Opened with meeds before they came with the plan: these run to their end.
+  const looks = plan ? [] : UNLOCKABLE.filter((k) => unlockedUntil(meeds, k, Date.now()));
+  useEffect(() => {
+    void refreshMeeds();
+  }, [plan]);
   return (
     <Screen>
       <PageHeader back scrollTitle={t.meeds.name} onClose={() => goBack('/settings')} />
       <View testID="meeds-balance" style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
         <MeedMark size={56} />
-        <Title style={{ flex: 1, fontSize: 32, lineHeight: 38 }}>{t.meeds.count(n)}</Title>
+        <Title style={{ flex: 1, fontSize: 32, lineHeight: 38 }}>{plan ? t.meeds.count(n) : t.meeds.name}</Title>
       </View>
       <Muted>{t.meeds.intro}</Muted>
 
@@ -37,15 +44,22 @@ export default function MeedsPage() {
         <MeedsCollection />
       ) : (
         <>
-          <Card testID="meeds-looks" style={{ gap: space.md }}>
-            <Eyebrow>{t.meeds.looks}</Eyebrow>
-            <Muted style={{ fontSize: 14 }}>{t.meeds.looksHint(COST, UNLOCK_DAYS)}</Muted>
-            {UNLOCKABLE.map((k) => (
-              <LookRow key={k} colors={k} have={n} until={unlockedUntil(meeds, k, Date.now())} />
-            ))}
-            <Button compact variant="ghost" icon="color-palette-outline" label={t.meeds.adjust} onPress={() => router.push('/design' as Href)} style={{ alignSelf: 'flex-start' }} />
-          </Card>
-          <DesignLink text={pieces ? tpi.waiting(pieces) : tpi.without} />
+          <DesignLink text={tpi.without} />
+          {n || pieces ? (
+            <Card testID="meeds-kept" style={{ gap: space.sm }}>
+              {n ? <Body>{tpi.kept(n)}</Body> : null}
+              {pieces ? <Body>{tpi.waiting(pieces)}</Body> : null}
+            </Card>
+          ) : null}
+          {looks.length ? (
+            <Card testID="meeds-looks" style={{ gap: space.md }}>
+              <Eyebrow>{t.meeds.looks}</Eyebrow>
+              {looks.map((k) => (
+                <LookRow key={k} colors={k} until={unlockedUntil(meeds, k, Date.now())!} />
+              ))}
+              <Button compact variant="ghost" icon="color-palette-outline" label={t.meeds.adjust} onPress={() => router.push('/design' as Href)} style={{ alignSelf: 'flex-start' }} />
+            </Card>
+          ) : null}
         </>
       )}
 
@@ -61,7 +75,7 @@ export default function MeedsPage() {
         <Muted style={{ fontSize: 13 }}>{t.meeds.calm}</Muted>
       </Card>
 
-      <Card testID="meeds-recent" style={{ gap: space.sm }}>
+      {plan ? <Card testID="meeds-recent" style={{ gap: space.sm }}>
         <Eyebrow>{t.meeds.recent}</Eyebrow>
         {days.length ? (
           days.map((d) => (
@@ -73,12 +87,12 @@ export default function MeedsPage() {
         ) : (
           <Muted>{t.meeds.none}</Muted>
         )}
-      </Card>
+      </Card> : null}
     </Screen>
   );
 }
 
-function LookRow({ colors, have, until }: { colors: Color; have: number; until: string | null }) {
+function LookRow({ colors, until }: { colors: Color; until: string }) {
   const c = usePalette();
   const p = PALETTES[colors][useColorScheme()];
   const drawn = useLook();
@@ -95,18 +109,12 @@ function LookRow({ colors, have, until }: { colors: Color; have: number; until: 
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Body style={{ fontFamily: font.textMedium }}>{name}</Body>
-        {until ? (
-          <Muted style={{ fontSize: 13 }}>{t.meeds.openUntil(new Date(until).toLocaleDateString(dateLocale, { day: 'numeric', month: 'long' }))}</Muted>
-        ) : have < COST ? (
-          <Muted style={{ fontSize: 13 }}>{t.meeds.missing(COST - have)}</Muted>
-        ) : null}
+        <Muted style={{ fontSize: 13 }}>{t.meeds.openUntil(new Date(until).toLocaleDateString(dateLocale, { day: 'numeric', month: 'long' }))}</Muted>
       </View>
       {restart ? (
         <Button compact variant="soft" icon="refresh-outline" label={tde.apply} onPress={() => window.location.reload()} />
-      ) : until ? (
-        <Button compact variant="soft" label={inUse ? t.meeds.inUse : t.meeds.use} accessibilityLabel={inUse ? `${name}, ${t.meeds.inUse}` : t.meeds.useName(name)} disabled={inUse} onPress={() => putOn(colors)} />
       ) : (
-        <Button compact variant={have < COST ? 'soft' : 'primary'} label={t.meeds.unlock(COST)} accessibilityLabel={t.meeds.unlockName(name, COST)} disabled={have < COST} onPress={() => openLook(colors)} />
+        <Button compact variant="soft" label={inUse ? t.meeds.inUse : t.meeds.use} accessibilityLabel={inUse ? `${name}, ${t.meeds.inUse}` : t.meeds.useName(name)} disabled={inUse} onPress={() => putOn(colors)} />
       )}
     </View>
   );

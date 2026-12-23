@@ -36,7 +36,7 @@ import { useDiabetes } from './diabetesStore';
 import { useGoals } from './goalsStore';
 import { useLists } from './listsStore';
 import { cleanMeeds } from './meeds';
-import { mergeMeeds, mergePieces, useMeeds } from './meedsStore';
+import { mergeMeeds, mergePieces, syncMeeds, useMeeds } from './meedsStore';
 import { useMeals } from './mealsStore';
 import type { Pack } from './packs';
 import { useReminders } from './remindersStore';
@@ -363,8 +363,8 @@ async function run() {
   if (!consent) return stay();
   if (answerOf(consent) !== 'yes') {
     stay();
-    // The plan says nothing about health, and someone may have paid for it.
-    void refreshDesign().catch(() => undefined);
+    // The plan says nothing about health, and someone may have paid for it. Nor do the pieces meeds opened: no day is sent.
+    void refreshDesign().then(() => syncMeeds(session.user.id, false)).catch(() => undefined);
     // Refused on another device: what this one believed online is gone. Taken in once; the data here stays.
     if (answerOf(consent) === 'no') {
       const was = await loadMeta(session.user.id);
@@ -427,8 +427,8 @@ async function run() {
     base = merged.base;
   }
   await pullReadings(session.user.id);
-  // A cosmetic plan: never a reason for a sync to fail.
-  void refreshDesign().catch(() => undefined);
+  // A cosmetic plan, and its meeds: never a reason for a sync to fail.
+  void refreshDesign().then(() => syncMeeds(session.user.id, true)).catch(() => undefined);
   const lastSync = new Date().toISOString();
   await AsyncStorage.setItem(META_KEY, JSON.stringify({ userId: session.user.id, known, base, cursor, lastSync, v: META_V, w: meta.w } satisfies Meta));
   useSync.setState({ status: 'idle', lastSync, error: undefined });
@@ -521,7 +521,9 @@ export function syncSoon(delay = 4000) {
 
 /** Starts syncing on changes, focus and a timer. Returns a stop function. */
 export function startSync(): () => void {
-  const offs = [useStore, useDiabetes, useReminders, useMeals, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useLearnStore, useRx, useVisits, useEmergency, useModes, useCosts, usePouches, useDays, useMeeds].map((s) => s.subscribe(() => syncSoon()));
+  const offs = [useStore, useDiabetes, useReminders, useMeals, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useLearnStore, useRx, useVisits, useEmergency, useModes, useCosts, usePouches, useDays].map((s) => s.subscribe(() => syncSoon()));
+  // Not when the server's own count has just arrived.
+  offs.push(useMeeds.subscribe((now, before) => (now.meeds !== before.meeds || now.pieces !== before.pieces) && syncSoon()));
   offs.push(useDesignStore.subscribe((now, before) => (now.look !== before.look || now.extra !== before.extra) && syncSoon()));
   offs.push(usePrefs.subscribe((now, before) => now.theme !== before.theme && syncSoon()));
   offs.push(...[useNavPrefs, useWriting].map((s) => s.subscribe(() => syncSoon())));

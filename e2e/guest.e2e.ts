@@ -25,9 +25,12 @@ test('without an account: Plan and Stock only, and the + is the way in', async (
   await expect(page.getByRole('textbox', { name: 'E-mail', exact: true })).toBeVisible();
 });
 
-test('without an account: Réglages leads to the meeds all the same', async ({ page }) => {
+test('without an account: remeed design leads to what meeds are, without a count', async ({ page }) => {
   await page.goto('settings');
-  await page.getByTestId('settings-meeds').tap();
+  await expect(page.getByTestId('settings-design')).toBeVisible();
+  await expect(page.getByTestId('settings-meeds')).toHaveCount(0);
+  await page.goto('design');
+  await page.getByTestId('meeds-link').tap();
   await expect(page).toHaveURL(/\/meeds$/);
   await expect(page.getByTestId('meeds-how')).toBeVisible();
 });

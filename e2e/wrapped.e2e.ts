@@ -142,7 +142,17 @@ test.describe('the pages', () => {
     await expect(bar(page)).toHaveAttribute('aria-valuemax', '7');
   });
 
+  test('without remeed design, the end thanks and says nothing of meeds', async ({ page }) => {
+    await page.goto('./wrapped?month=2026-11');
+    await expect(shown(page, 'days')).toBeVisible();
+    for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
+    await expect(shown(page, 'end')).toBeVisible();
+    await expect(shown(page, 'end')).not.toContainText('meed');
+  });
+
   test('share a picture of counts, without any title or name', async ({ page }) => {
+    // Meeds, the figure of the last page, come with the plan.
+    await page.addInitScript(() => localStorage.setItem('remeed-design', JSON.stringify({ look: null, plan: { active: true, until: null }, selling: false })));
     await page.addInitScript(() => {
       const w = window as unknown as { drawn: string[]; shared: string[] };
       w.drawn = [];

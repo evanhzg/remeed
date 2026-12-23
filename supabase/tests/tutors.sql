@@ -571,7 +571,7 @@ begin
   perform set_config('role', 'postgres', true); -- still t1, but may call it
   was := public.export_stored_before_tutors();
   perform pg_temp.be(t1);
-  if (a - 'tutors') is distinct from was or not a ?& array['account', 'profile', 'consents', 'shares', 'invites', 'messages', 'payments'] then raise exception 'FAIL export: something was lost'; end if;
+  if (a - 'tutors' - 'meeds') is distinct from was or not a ?& array['account', 'profile', 'consents', 'shares', 'invites', 'messages', 'payments'] then raise exception 'FAIL export: something was lost'; end if;
   a := a -> 'tutors';
   if jsonb_array_length(a -> 'guardianships') <> 1 or a::text like '%hash%' or jsonb_array_length(a -> 'consents_given_for') < 1 then raise exception 'FAIL export %', a; end if;
   perform pg_temp.be(null);

@@ -10,19 +10,25 @@
 | Seasons | | four seasonal looks, each with its own ground, or "Au fil des saisons" (`lib/look.ts`) |
 | Accent | the usual one | one hue of one's own, over any colour set or season (`lib/accent.ts`) |
 | Tint of Today | | the glow takes the colour of a glucose reading under 15 minutes old, off by default: decoration only, the figures and alerts stay free (`lib/rangeTint.ts`) |
-| Meeds | one colour set for 30 days | motifs, halos and shapes, opened for good (`lib/pieces.ts`) |
+| Meeds | | counted on the account, they open motifs, halos and shapes for good (`lib/pieces.ts`) |
 | Today | hide blocks | any order, each block as a card, a tile or a line that opens in place, and four ready-made layouts, the mixed one until another is chosen (`lib/todayLayout.ts`) |
 | Circle | one person | several |
 
 Never behind the plan: anything about health or safety, reminders and notifications, sensors, the widget, export and deletion, and **people already in someone's circle** (they stay when the plan ends or the sale opens). When a plan ends, choices are kept but not drawn.
 
-Seasons, accent and tint can be tried without the plan, and are kept and drawn only with it. Meeds don't open them. Danger, warning, success and glucose colours never change, and hues close to them are refused. These choices are in their own record, `settings/look-extra`, so an older version of the app doesn't erase them.
+Seasons, accent and tint can be tried without the plan, and are kept and drawn only with it. Danger, warning, success and glucose colours never change, and hues close to them are refused. These choices are in their own record, `settings/look-extra`, so an older version of the app doesn't erase them.
 
-## The other way in: meeds
+## Meeds
 
-Meeds are earned by looking after oneself (a reminder done, a goal step, a check-in, a closed day: `lib/meeds.ts`) and never taken back. 60 of them open one colour set for 30 days: while it is open and chosen, the whole look is drawn as with the plan, then the choice is kept but not drawn. Only the looks: never the tiles, the circle, or anything about health. Like the looks, it is checked in the app only.
+Meeds are earned by looking after oneself (a reminder done, a goal step, a check-in, a closed day: `lib/meeds.ts`) and never taken back. They come with the plan and belong to the account: a new phone finds them, and two devices can't spend the same ones. They open pieces of decoration, kept for good: a shape for the meeds (30), a background motif (60), a halo (90). Each can be tried on the whole app before it is opened. Halos only use hues that mean nothing, and the glucose tint always takes their place. Meeds are never sold.
 
-**With the plan**, the colour sets are open already, so meeds open pieces of decoration instead, kept for good: a shape for the meeds (30), a background motif (60), a halo (90). Each can be tried on the whole app before it is opened. Halos only use hues that mean nothing, and the glucose tint always takes their place. When the plan ends, the pieces are kept but not drawn. The pieces opened are in `settings/meeds-pieces`, the ones in use in `settings/look-extra`. Meeds are never sold, and the plan doesn't earn more of them.
+**On the server** (`supabase/migrations/20270107000000_meeds.sql`, checked by `supabase/tests/meeds.sql`): `meeds_days` (how many of each kind a day had, numbers only), `meeds_opened` (pieces), `meeds_extra` (gifts, and what colour sets cost before). No one reads or writes them directly. The app calls `meeds_sync` (sends the days the server knows less of, hears the account's count) and `meeds_open` (checks the plan, the price and the count, one at a time). The server can't know whether a reminder was really done: it takes the device's word, within what a day may bring.
+
+- The first `meeds_sync` of an account takes in, once, its records `settings/meeds` and `settings/meeds-pieces`, where devices kept their own count before. These records go on: they remember what was already counted, and the look back at the year reads them.
+- Someone who keeps their data on the device sends no day: the count stays there, and only gifts and opened pieces are on the account.
+- Without the plan, nothing is shown or can be spent. What gets done is still remembered in the person's own data, and counts once the plan starts. When a plan ends, meeds and pieces are kept, not drawn. Colour sets opened for 30 days before meeds came with the plan run to their end.
+
+Give meeds to someone, from the SQL editor (below zero takes some back): `select public.meeds_give('someone@example.com', 100);`
 
 ## How it works
 

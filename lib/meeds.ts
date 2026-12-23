@@ -5,6 +5,9 @@
 // changes (a reminder only remembers its last time, a step can be deleted).
 // After a month a day is closed for good: its keys give way to four small numbers, or the
 // synced record would outgrow its 64 KB within months.
+// Meeds come with remeed design, and the account's own count is the server's (`Account`,
+// supabase/migrations/20270107000000_meeds.sql): it only gets numbers per day, never what was done.
+// Without the plan nothing is shown, and what was done is still remembered here.
 // Pure: no React Native here.
 
 import { dayKey, type Entry } from './diabetes';
@@ -13,10 +16,7 @@ import { isStepDone, type Step } from './goals';
 import type { Track } from './care';
 import { type Reminder, resolve } from './reminders';
 import { COLORS, type Look } from './look';
-import { isOpened, type Opened, PIECE_COST, PIECE_KINDS, PIECES, spentOn } from './pieces';
-
-export const COST = 60;
-export const UNLOCK_DAYS = 30;
+import { cleanOpened, isOpened, mergeOpened, type Opened, PIECE_COST, PIECE_KINDS, PIECES, spentOn } from './pieces';
 
 /** What one of each brings, and how many count in a day ('r' reminder, 's' step, 'c' check-in, 'd' closed day). */
 export const KINDS = {
@@ -28,7 +28,7 @@ export const KINDS = {
 export type Kind = keyof typeof KINDS;
 
 export type Color = Look['colors'];
-/** The colour sets meeds can open: all but the app's own. */
+/** The colour sets meeds could open for 30 days, before they came with remeed design: all but the app's own. */
 export const UNLOCKABLE: readonly Color[] = COLORS.filter((c) => c !== 'encre');
 
 export type Spend = { at: string; what: Color; cost: number; until: string };
@@ -127,7 +127,6 @@ function closeUntil(m: Meeds, until: string): Meeds {
   }
   return { ...m, kept: Object.fromEntries(Object.entries(m.kept).filter(([, day]) => day > until)), folded: { until, days: pack(days), ...(Object.keys(done).length ? { done } : {}) } };
 }
-/** Both had closed the same days: the higher number of each, so that merging again changes nothing. */
 /** The closed days, one by one. */
 export function closedCounts(f: Folded | undefined): Record<string, Counts> {
   const out: Record<string, Counts> = {};
@@ -147,6 +146,7 @@ function pack(days: Record<string, Counts>): Folded['days'] {
   }
   return out;
 }
+/** The higher number of each, so that putting together again changes nothing. */
 const higher = (a: Counts | undefined, b: Counts): Counts => (a ? (a.map((n, i) => Math.max(n, b[i])) as Counts) : b);
 
 /** Closes the days older than KEEP_DAYS; the same object when there is nothing to close. */
@@ -202,20 +202,65 @@ export function merge(a: Meeds, b: Meeds): Meeds {
   return { ...out, folded: { until, days: pack(days), ...(Object.keys(done).length ? { done } : {}) } };
 }
 
-export type DayEarned = { day: string; total: number } & Record<Kind, number>;
+/** What the server keeps for the account, as last heard (`meeds_state`). */
+export type Account = {
+  user: string;
+  /** False: what is noted stays on the device, and so does the count of the days. */
+  stored: boolean;
+  /** Day → four digits (Counts). */
+  days: Record<string, string>;
+  /** Given, less what colour sets cost before. */
+  extra: number;
+  opened: Opened[];
+};
 
-/** What each day brought (within the daily caps), newest first. */
-export function byDay(m: Meeds): DayEarned[] {
+/** What the server answered or the device had saved; null when it isn't one. */
+export function cleanAccount(raw: unknown, user?: string): Account | null {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Account>;
+  const who = user ?? r.user;
+  if (typeof who !== 'string' || !who || typeof r.stored !== 'boolean' || !Number.isFinite(r.extra)) return null;
+  const days = Object.fromEntries(Object.entries(r.days && typeof r.days === 'object' ? r.days : {}).filter(([day, n]) => isDay(day) && typeof n === 'string' && /^\d{4}$/.test(n)));
+  return { user: who, stored: r.stored, days, extra: r.extra!, opened: cleanOpened(r.opened) };
+}
+
+const allCounts = (m: Meeds): Record<string, Counts> => {
   const days = closedCounts(m.folded);
   for (const [day, n] of Object.entries(countsOf(m.kept))) days[day] = higher(days[day], n);
+  return days;
+};
+
+/** How far back a day may still be sent (the server's own limit is the same). */
+const SEND_DAYS = 399;
+/** The days this device knows more of than the server. */
+export function unsent(m: Meeds, a: Account | null, now: number): Record<string, string> {
+  const from = addDays(now, -SEND_DAYS);
+  const out: Record<string, string> = {};
+  for (const [day, n] of Object.entries(allCounts(m))) {
+    if (day >= from && n.some((x, i) => x > +(a?.days[day]?.[i] ?? 0))) out[day] = n.join('');
+  }
+  return out;
+}
+
+export type DayEarned = { day: string; total: number } & Record<Kind, number>;
+
+/** What each day brought (within the daily caps), newest first: here and on the account. */
+export function byDay(m: Meeds, a: Account | null = null): DayEarned[] {
+  const days = allCounts(m);
+  for (const [day, n] of Object.entries(a?.days ?? {})) days[day] = higher(days[day], [...n].map(Number) as Counts);
   return Object.entries(days)
     .map(([day, [r, s, c, d]]) => ({ day, r, s, c, d, total: r * KINDS.r.each + s * KINDS.s.each + c * KINDS.c.each + d * KINDS.d.each }))
     .sort((a, b) => b.day.localeCompare(a.day));
 }
 
-export const earned = (m: Meeds) => byDay(m).reduce((n, d) => n + d.total, 0);
-/** What is left once the colour sets and the pieces (lib/pieces.ts) are paid for. Never below zero, even if two offline devices spent the same meeds. */
-export const balance = (m: Meeds, opened: Opened[]) => Math.max(0, earned(m) - m.spent.reduce((n, s) => n + s.cost, 0) - spentOn(opened));
+export const earned = (m: Meeds, a: Account | null = null) => byDay(m, a).reduce((n, d) => n + d.total, 0);
+/** The pieces opened, here and on the account. */
+export const allOpened = (opened: Opened[], a: Account | null): Opened[] => (a ? mergeOpened(opened, a.opened) : opened);
+/** What is left once everything opened is paid for: the account's sum, and what it hasn't been told yet. Never below zero. */
+export function balance(m: Meeds, opened: Opened[], a: Account | null = null): number {
+  // The account's `extra` holds the colour sets already, unless the days are counted here.
+  const looks = a?.stored ? 0 : m.spent.reduce((n, s) => n + s.cost, 0);
+  return Math.max(0, earned(m, a) + (a?.extra ?? 0) - looks - spentOn(allOpened(opened, a)));
+}
 
 /** Until when this colour set is open, or null. */
 export function unlockedUntil(m: Meeds, what: Color, now: number): string | null {
@@ -223,17 +268,9 @@ export function unlockedUntil(m: Meeds, what: Color, now: number): string | null
   return until.length ? until.sort()[until.length - 1] : null;
 }
 
-/** Opens a colour set for 30 days; null when it is already open or there aren't enough meeds. */
-export function unlock(m: Meeds, what: Color, now: number, opened: Opened[] = []): Meeds | null {
-  if (!UNLOCKABLE.includes(what) || unlockedUntil(m, what, now) || balance(m, opened) < COST) return null;
-  const until = new Date(now);
-  until.setDate(until.getDate() + UNLOCK_DAYS);
-  return { ...m, spent: [...m.spent, { at: new Date(now).toISOString(), what, cost: COST, until: until.toISOString() }] };
-}
-
-/** Is there something left to open that these meeds can pay for? With the plan, pieces; without, a colour set. */
-export function canSpend(m: Meeds, opened: Opened[], plan: boolean, now: number): boolean {
-  const have = balance(m, opened);
-  if (plan) return PIECE_KINDS.some((k) => have >= PIECE_COST[k] && PIECES[k].some((id) => !isOpened(opened, id)));
-  return have >= COST && UNLOCKABLE.some((k) => !unlockedUntil(m, k, now));
+/** Is there a piece left that these meeds can open? */
+export function canSpend(m: Meeds, opened: Opened[], a: Account | null = null): boolean {
+  const have = balance(m, opened, a);
+  const mine = allOpened(opened, a);
+  return PIECE_KINDS.some((k) => have >= PIECE_COST[k] && PIECES[k].some((id) => !isOpened(mine, id)));
 }

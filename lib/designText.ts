@@ -9,7 +9,7 @@ const en = {
   gives: 'What it opens',
   features: [
     { icon: 'color-palette-outline', title: 'Your own look', text: 'Colours, seasons, your own accent, titles, corners and background.' },
-    { icon: 'sparkles-outline', title: 'More to open with your meeds', text: 'Motifs, halos and shapes, yours to keep.' },
+    { icon: 'sparkles-outline', title: 'Meeds', text: 'Rewards for looking after yourself, kept on your account. They open motifs, halos and shapes, yours to keep.' },
     { icon: 'grid-outline', title: 'Today, laid out your way', text: 'See more without scrolling: tiles, lines that open, in any order.' },
     { icon: 'people-outline', title: 'A circle of several people', text: 'Without it, one person at a time.' },
   ],
@@ -69,7 +69,7 @@ const fr: typeof en = {
   gives: "Ce que ça ouvre",
   features: [
     { icon: 'color-palette-outline', title: 'Votre propre allure', text: 'Couleurs, saisons, accent à vous, titres, angles et fond.' },
-    { icon: 'sparkles-outline', title: 'Plus à ouvrir avec vos meeds', text: 'Des motifs, des halos et des formes, à garder.' },
+    { icon: 'sparkles-outline', title: 'Les meeds', text: 'Des récompenses gagnées en prenant soin de vous, sur votre compte. Elles ouvrent des motifs, des halos et des formes, à garder.' },
     { icon: 'grid-outline', title: "Aujourd'hui, à votre façon", text: "Plus de choses sans défiler : des tuiles, des lignes qui s'ouvrent, dans l'ordre que vous voulez." },
     { icon: 'people-outline', title: 'Un cercle à plusieurs', text: 'Sans lui, une personne à la fois.' },
   ],

@@ -70,6 +70,7 @@ From a computer with the deploy key and `~/.config/remeed/dev.env`:
 - `npm run dev:db -- migrate` runs the migrations it doesn't have yet. **Do this before production**: it is where a migration is tried.
 - `npm run dev:db -- functions` puts the functions on it.
 - `npm run dev:db -- copy EMAIL` replaces an account on dev with its current state on remeed.fr (same password); needs `SUPABASE_ACCESS_TOKEN`. What was changed in it on dev is lost. CareLink and sensor links, notification addresses, the widget and the circle's other people are left out: connect or turn on again what you want to test.
+- `npm run dev:db -- give EMAIL 100` gives an account meeds, on dev only (below zero takes some back). On remeed.fr: `docs/REMEED-DESIGN.md`.
 - `npm run dev:db -- demo` makes the test accounts `camille@demo.test` (a made-up year of data, up to now: `scripts/demo-year.ts`) and `sam@demo.test` (in Camille's circle), or puts them back as new. Their password is in `~/.config/remeed/demo-account.txt`, never here.
 
 **Dev accounts.** `account_flags.dev` marks an account for testing. On remeed.fr such an account can't sign in and nobody sees it; on dev it is an ordinary account. In the SQL editor: `select public.set_dev('someone@example.com');`, and `select public.set_dev('someone@example.com', false);` to undo. A database counts as production unless `app_config` has `env` = `{"dev": true}`, which only `dev:db -- migrate` writes.
