@@ -9,10 +9,11 @@ export const isSection = (s: string | undefined): s is Section => (SECTIONS as r
 export const ELSEWHERE = { diabetes: '/diabetes-settings', meals: '/meals', emergency: '/emergency', sources: '/sources' } as const;
 export type RowKey = Section | keyof typeof ELSEWHERE;
 
-/** The account comes before the groups, on its own. */
-export const MENU: { key: 'health' | 'app' | 'people'; rows: RowKey[] }[] = [
+/** The account, then meeds and "remeed design" (components/RewardTiles.tsx), come before the groups. */
+export const MENU: { key: 'health' | 'display' | 'phone' | 'people'; rows: RowKey[] }[] = [
   { key: 'health', rows: ['care', 'diabetes', 'sensor', 'meals', 'emergency'] },
-  { key: 'app', rows: ['look', 'today', 'nav', 'push', 'widget', 'shortcuts', 'install'] },
+  { key: 'display', rows: ['look', 'today', 'nav'] },
+  { key: 'phone', rows: ['push', 'widget', 'shortcuts', 'install'] },
   { key: 'people', rows: ['circle', 'sources', 'data'] },
 ];
 

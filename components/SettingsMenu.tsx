@@ -3,6 +3,7 @@ import { appVersion } from '@/lib/appVersion';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { NAV_META } from '@/components/navMeta';
+import { RewardTiles } from '@/components/RewardTiles';
 import { day, installed, useLastExport } from '@/components/SettingsSections';
 import { Body, Card, Eyebrow, Icon, type IconName, Mono, Muted, Row, useIsDesktop, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
@@ -104,6 +105,8 @@ export function SettingsMenu({ current }: { current?: RowKey }) {
           </Card>
         )}
       </Pressable>
+
+      <RewardTiles />
 
       {MENU.map((g) => (
         <View key={g.key} style={{ gap: 6 }}>

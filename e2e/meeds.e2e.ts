@@ -17,8 +17,11 @@ const seed = (page: Page, n: number, plan = false) =>
 const accent = (page: Page) => button(page, 'Ajout rapide').evaluate((el) => [el, ...el.querySelectorAll('*')].map((x) => getComputedStyle(x).backgroundColor).filter((c) => c !== 'rgba(0, 0, 0, 0)').join(' '));
 
 test('the counter leads to the page, which says how to earn', async ({ page }) => {
-  await page.goto('settings/look');
-  await page.getByTestId('meeds-link').tap();
+  // From Today: the gear, then the tile at the top.
+  await page.goto('./');
+  await button(page, 'Réglages').tap();
+  await expect(page.getByTestId('settings-meeds')).toBeInViewport({ ratio: 1 });
+  await page.getByRole('link', { name: '0 meed, Vos récompenses' }).tap();
   await expect(page).toHaveURL(/meeds$/);
   await expect(page.getByTestId('meeds-balance')).toContainText('0 meed');
   await expect(page.getByTestId('meeds-how')).toContainText('Un rappel fait');
@@ -65,6 +68,15 @@ test('meeds open a look for 30 days; when it ends the choice is kept, not drawn'
   await expect(page.getByTestId('meeds-balance')).toContainText('3 meeds');
   await expect.poll(() => accent(page)).toBe(usual);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('remeed-design')!).look.colors)).toBe('lagon');
+});
+
+test('Réglages says when there are meeds to spend, and the design page leads to them', async ({ page }) => {
+  await seed(page, 21, true);
+  await page.goto('settings');
+  await expect(page.getByRole('link', { name: '63 meeds, À dépenser' })).toBeVisible();
+  await page.getByRole('link', { name: 'remeed design, Actif' }).tap();
+  await page.getByTestId('meeds-link').tap();
+  await expect(page.getByTestId('meeds-collection')).toBeVisible();
 });
 
 test('with remeed design: a piece is tried, opened for good, worn and put away', async ({ page }) => {

@@ -25,6 +25,13 @@ test('without an account: Plan and Stock only, and the + is the way in', async (
   await expect(page.getByRole('textbox', { name: 'E-mail', exact: true })).toBeVisible();
 });
 
+test('without an account: Réglages leads to the meeds all the same', async ({ page }) => {
+  await page.goto('settings');
+  await page.getByTestId('settings-meeds').tap();
+  await expect(page).toHaveURL(/\/meeds$/);
+  await expect(page.getByTestId('meeds-how')).toBeVisible();
+});
+
 test.describe('the welcome tour', () => {
   test.use({ skipSetup: false });
   test('asks to sign in, and without an account ends on Plan', async ({ page }) => {
