@@ -44,6 +44,7 @@ test('stock: a scanned box is named, linked to an item, then found and restocked
   await typeCode(page, '96385074');
   await expect(sheet).toContainText('En stock : 13 u');
   await button(page, 'Ouvrir').tap();
+  await button(page, 'Détails').tap();
   await expect(page.getByTestId('item-codes')).toContainText('96385074');
 });
 
