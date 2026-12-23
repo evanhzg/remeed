@@ -62,7 +62,7 @@ function Connection({ me }: { me: string }) {
     return (
       <Card style={{ gap: space.md }}>
         <Body>{tcn.notYet}</Body>
-        <Button variant="soft" icon="link-outline" label={tcn.toCircle} onPress={() => router.replace('/settings/circle' as Href)} />
+        <Button variant="soft" icon="link-outline" label={tcn.toCircle} onPress={() => router.replace('/circle' as Href)} />
       </Card>
     );
   if (!state) return <Muted role="status">{lost ? tcn.lost : tcn.loading}</Muted>;

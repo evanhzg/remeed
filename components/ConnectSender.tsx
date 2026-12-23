@@ -216,7 +216,7 @@ function Done({ request }: { request: ConnectRequest }) {
     <Card testID="connect-done" style={{ gap: space.md }}>
       <StepTitle>{tcn.done}</StepTitle>
       <Scopes request={request} title={tcn.doneSender(request.name || tcn.someone)} />
-      <Button icon="people-outline" label={tcn.seeCircle} onPress={() => router.replace('/settings/circle' as Href)} />
+      <Button icon="people-outline" label={tcn.seeCircle} onPress={() => router.replace('/circle' as Href)} />
     </Card>
   );
 }

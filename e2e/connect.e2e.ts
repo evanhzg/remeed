@@ -212,7 +212,8 @@ test('two phones: available, found by @tag, accepted, the code, and both are tol
   expect(server.shares).toMatchObject([{ owner_id: ANA, member_id: LOU, role: 'viewer', scopes: ['reminders'] }]);
   await expect(lou.getByTestId('join-done')).toContainText('Vous êtes dans le cercle de Ana');
   await button(ana, 'Voir mon cercle').tap();
-  await expect(ana.getByTestId('circle-card')).toContainText('Lou');
+  await expect(ana).toHaveURL(/\/circle$/);
+  await expect(ana.getByTestId('circle-person')).toContainText('Lou');
   await button(lou, "Ouvrir l'espace de Ana").tap();
   await expect(lou).toHaveURL(new RegExp(`/circle/${ANA}`));
 });
@@ -347,8 +348,6 @@ test('someone already in the circle is said to be; the entry is by the invitatio
   server.shares.push({ owner_id: ANA, member_id: LOU, role: 'editor', scopes: ['stock'], notify: [], created_at: '2026-12-01T00:00:00Z' });
   server.available[LOU] = { token: TOKEN };
   const ana = await phone(browser, server, ANA);
-  await ana.goto('settings/circle');
-  await expect(ana.getByTestId('connect-entry')).toBeVisible();
   await ana.goto('circle');
   await ana.getByTestId('connect-entry').getByRole('button').tap();
   await button(ana, 'Je partage mon espace').tap();
@@ -357,8 +356,8 @@ test('someone already in the circle is said to be; the entry is by the invitatio
   await expect(button(ana, 'Demander à Lou')).toHaveCount(0);
 
   server.old = true;
-  await ana.goto('settings/circle');
-  await expect(ana.getByTestId('circle-card')).toContainText('Lou');
+  await ana.goto('circle');
+  await expect(ana.getByTestId('circle-person')).toContainText('Lou');
   await expect(ana.getByTestId('connect-entry')).toHaveCount(0);
   await ana.goto('connect');
   await expect(ana.getByText("Pas disponible pour l'instant. Invitez plutôt avec un lien.")).toBeVisible();
