@@ -45,10 +45,10 @@ export async function loadCheckins(me: string) {
     circlesIBelong(me),
     supabase.from('checkin_mutes').select('other_id'),
     supabase.from('checkin_helpers').select('member_id'),
-    supabase.rpc('circle_silent'),
+    supabase.rpc('circle_silent', {}, { get: true }),
     // The name I gave them, where I gave one.
     myWords(me).catch(() => null),
-    list.some((c) => c.person_id === me && c.state === 'help') ? supabase.rpc('checkin_unreached') : null,
+    list.some((c) => c.person_id === me && c.state === 'help') ? supabase.rpc('checkin_unreached', {}, { get: true }) : null,
   ]);
   const people = new Map<string, Linked>();
   for (const p of belong) people.set(p.owner_id, { id: p.owner_id, name: words?.[p.owner_id]?.nickname || p.name, mine: false });
