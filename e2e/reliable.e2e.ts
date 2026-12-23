@@ -173,7 +173,7 @@ test('a database without the migration: messages leave as before, and nothing el
   await expect(page.getByTestId('outgoing')).toHaveCount(0);
   expect(s.messages).toHaveLength(1);
   await page.goto('circle');
-  await expect(page.getByTestId('circle-owner')).toBeVisible();
+  await expect(page.getByTestId('circle-person').first()).toBeVisible();
   await expect(button(page, 'Tout va bien ?')).toHaveCount(0);
 });
 
@@ -262,4 +262,8 @@ test('a silent phone: said to the person first, and in their space, without any 
   await expect(page.getByTestId('silent-me')).toContainText('Vos rappels ne peuvent pas sonner');
   await page.goto(`circle/${C}`);
   await expect(page.getByTestId('silent-phone')).toContainText('Aucun appareil de Paul ne peut recevoir de notifications');
+  await page.goto(`circle/person?id=${C}`);
+  await expect(page.getByTestId('silent-phone')).toContainText('Aucun appareil de Paul ne peut recevoir de notifications');
+  await expect(page.getByTestId('ask-ok')).toBeVisible();
+  await page.screenshot({ path: `test-results/person-${test.info().project.name}.png` });
 });

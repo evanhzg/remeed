@@ -16,7 +16,6 @@ const when = (iso: string) => {
 
 const en = {
   title: 'Are you OK?',
-  intro: 'One tap to ask someone close to you, one tap to answer.',
   signIn: 'Sign in first: the question goes through your account.',
   failed: 'That didn’t go through. Check the connection, then try again.',
   // To me
@@ -27,7 +26,6 @@ const en = {
   note: 'A word with it (optional)',
   notSent: 'Your answer didn’t leave. Answer here.',
   consent: 'Your answer would be kept online for 7 days, and you haven’t agreed to online storage. You can agree, or call instead.',
-  thanked: (name: string): string => `${name} knows you’re OK.`,
   gone: 'This question is no longer there.',
   helpSent: (names: string): string => `${names} ${names.includes(',') || names.includes(' and ') ? 'have' : 'has'} been sent your call for help. Don’t wait for an answer: call if it can’t wait.`,
   better: 'I’m better: say so',
@@ -37,7 +35,6 @@ const en = {
   call112: 'Call 112',
   // About someone
   needsHelp: (name: string): string => `${name} needs help`,
-  saysOk: (name: string): string => `${name} is OK`,
   call: 'Call',
   callName: (name: string): string => `Call ${name}`,
   number: (name: string): string => `${name}’s number`,
@@ -78,7 +75,6 @@ const en = {
 
 const fr: typeof en = {
   title: 'Tout va bien ?',
-  intro: 'Un geste pour demander à un proche, un geste pour répondre.',
   signIn: 'Connectez-vous d’abord : la question passe par votre compte.',
   failed: 'Ce n’est pas parti. Vérifiez la connexion, puis réessayez.',
   asksYou: (name) => `${name} demande si tout va bien`,
@@ -88,7 +84,6 @@ const fr: typeof en = {
   note: 'Un mot avec (facultatif)',
   notSent: 'Votre réponse n’est pas partie. Répondez ici.',
   consent: 'Votre réponse serait gardée en ligne 7 jours, et vous n’avez pas accepté l’enregistrement en ligne. Vous pouvez l’accepter, ou plutôt appeler.',
-  thanked: (name) => `${name} sait que tout va bien.`,
   gone: 'Cette question n’est plus là.',
   helpSent: (names) => `Votre appel à l’aide est parti vers ${names}. N’attendez pas de réponse : appelez si ça ne peut pas attendre.`,
   better: 'Ça va mieux : le dire',
@@ -96,7 +91,6 @@ const fr: typeof en = {
   call15: 'Appeler le 15',
   call112: 'Appeler le 112',
   needsHelp: (name) => `${name} a besoin d’aide`,
-  saysOk: (name) => `${name} : tout va bien`,
   call: 'Appeler',
   callName: (name) => `Appeler ${name}`,
   number: (name) => `Numéro de ${name}`,

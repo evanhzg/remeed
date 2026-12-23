@@ -127,6 +127,17 @@ export async function closeOutbox() {
   await eraseOutboxPhotos();
 }
 
+/** Another tab of the app wrote or sent something: what is saved is the truth, or this one would write over it. */
+export function fromOtherTab(saved: string | null) {
+  let list: unknown;
+  try {
+    list = saved && JSON.parse(saved).state?.list;
+  } catch {
+    return;
+  }
+  useOutbox.setState((s) => ({ list: [...cleanOutbox(list), ...s.list.filter((m) => m.state === 'sent')] }));
+}
+
 /** Tries again when the network or the app is back, and at sign-in. */
 export function startOutbox() {
   const now = () => {
@@ -134,9 +145,10 @@ export function startOutbox() {
     void flushOutbox();
   };
   window.addEventListener('online', now);
+  window.addEventListener('storage', (e) => !closed && e.key === OUTBOX_KEY && fromOtherTab(e.newValue));
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && now());
   // Outside its callback: supabase-js holds its lock while it runs.
-  supabase.auth.onAuthStateChange((e) => void ((e === 'SIGNED_IN' || e === 'INITIAL_SESSION') && setTimeout(now, 0)));
+  supabase.auth.onAuthStateChange((e) => void ((e === 'SIGNED_IN' || e === 'INITIAL_SESSION' || e === 'TOKEN_REFRESHED') && setTimeout(now, 0)));
   useOutbox.persist.onFinishHydration(now);
   if (useOutbox.persist.hasHydrated()) now();
 }

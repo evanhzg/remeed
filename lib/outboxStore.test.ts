@@ -24,7 +24,7 @@ vi.mock('./circleApi', () => ({
   },
 }));
 
-const { flushOutbox, resend, sendLater, unsentMessages, useOutbox } = await import('./outboxStore');
+const { flushOutbox, fromOtherTab, resend, sendLater, unsentMessages, useOutbox } = await import('./outboxStore');
 const write = (body: string, me = 'a', thread = 'item:1') => sendLater({ me, owner: 'o', thread, body, remindAt: null, photo: null });
 const settled = async () => {
   for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
@@ -97,5 +97,20 @@ describe('the outbox', () => {
     resend(refused.id);
     await settled();
     expect(s.posted.map((p) => p.body)).toEqual(['yes', 'no']);
+  });
+
+  it('two tabs: what the other one wrote is kept, what it sent is not sent again', async () => {
+    s.next = [() => ({ status: 0 })];
+    await write('here');
+    await settled();
+    const saved = JSON.parse(store.get('remeed-outbox')!);
+    const [mine] = saved.state.list;
+    fromOtherTab(JSON.stringify({ ...saved, state: { list: [mine, { ...mine, id: 'there', body: 'there' }] } }));
+    expect(unsentMessages('a')).toBe(2);
+    fromOtherTab('not json');
+    expect(unsentMessages('a')).toBe(2);
+    fromOtherTab(JSON.stringify({ ...saved, state: { list: [] } }));
+    await flushOutbox();
+    expect(s.posted).toEqual([]);
   });
 });
