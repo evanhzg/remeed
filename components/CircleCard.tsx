@@ -12,6 +12,9 @@ import { CircleError, createInvite, myCircle, myName, type Person, removeShare, 
 import { DesignLink } from '@/components/DesignLink';
 import { useDesign, useDesignStore } from '@/lib/designStore';
 import { tde } from '@/lib/designText';
+import { ConsentFirst } from '@/components/Consent';
+import { tco } from '@/lib/consentText';
+import { useOnline } from '@/lib/sync';
 import { useHasDiabetes } from '@/lib/careStore';
 import { t, tcircle } from '@/lib/i18n';
 import type { SeenRow } from '@/lib/seenText';
@@ -73,6 +76,7 @@ function Signed({ me }: { me: string }) {
   const [busy, setBusy] = useState(false);
   const dirty = useDirty(savedName, name);
   const design = useDesign();
+  const local = useOnline() === 'local';
   const selling = useDesignStore((s) => s.selling);
   // The server decides (circle_room); this only says so before trying.
   const full = selling && !design && people.length > 0;
@@ -134,7 +138,9 @@ function Signed({ me }: { me: string }) {
         disabled={busy || !validName(name) || !dirty}
       />
 
-      {full ? (
+      {local ? (
+        <ConsentFirst text={tco.needShare} />
+      ) : full ? (
         <DesignLink text={tde.circleFull} />
       ) : (
         <>

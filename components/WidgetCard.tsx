@@ -5,7 +5,9 @@ import { WidgetChoices } from '@/components/WidgetChoices';
 import { SignInFirst } from '@/components/SignInFirst';
 import { space } from '@/constants/theme';
 import { t, twidget, twidgetSizes } from '@/lib/i18n';
-import { useSync } from '@/lib/sync';
+import { ConsentFirst } from '@/components/Consent';
+import { tco } from '@/lib/consentText';
+import { useOnline } from '@/lib/sync';
 import { listWidgets, newWidget, registerWidget, revokeWidgets, type WidgetInfo } from '@/lib/widget';
 
 /** Scripts made before this don't follow the choices below: they need one last copy. */
@@ -23,7 +25,8 @@ export function WidgetCard() {
 }
 
 function WidgetScript() {
-  const signedIn = useSync((s) => s.status !== 'off');
+  const online = useOnline();
+  const signedIn = online !== 'off';
   const [list, setList] = useState<WidgetInfo[]>([]);
   const [script, setScript] = useState('');
   const [copied, setCopied] = useState<boolean | null>(null);
@@ -80,6 +83,8 @@ function WidgetScript() {
       <Muted>{twidget.intro}</Muted>
       {!signedIn ? (
         <SignInFirst text={twidget.signInFirst} />
+      ) : online === 'local' ? (
+        <ConsentFirst text={tco.needWidget} />
       ) : (
         <>
           {list.length ? <Muted>{`${twidget.active(list.length)}${minutes !== null ? ` · ${twidget.lastUsed(t.ago(minutes))}` : ''}`}</Muted> : null}

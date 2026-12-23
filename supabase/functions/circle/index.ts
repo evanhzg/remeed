@@ -3,11 +3,14 @@
 //   invite.create {role, scopes}            signed in → { code, expires_at } (the code is shown once; only its SHA-256 is kept)
 //   invite.peek   {code}                    anyone    → { owner_name, role, scopes, expires_at } for a usable code
 //   invite.accept {code}                    signed in → joins the owner's circle
+//   Answers { error: 'consent' } to invite.create when the owner has not agreed to online storage: there is nothing to share.
+//   Joining needs no consent: what a member sees is stored under the owner's.
 //   Answers { error: 'full' } when the owner's circle has no room (20261224000000_design.sql).
 //   invite.signup {code, email, password, name}  anyone → creates the account (public sign-ups are off) and joins
 // Bad codes are limited per IP (5 an hour). A failed sign-up never says whether the email exists.
 // Deploy with JWT verification off: the function checks the caller itself.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { mayStore } from './_shared/mayStore.ts';
 import { canSignUp, cleanScopes, isInviteCode, NAME_MAX } from './_shared/circle.ts';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -98,6 +101,7 @@ Deno.serve(async (req) => {
       const role = body.role === 'editor' ? 'editor' : body.role === 'viewer' ? 'viewer' : null;
       const scopes = cleanScopes(Array.isArray(body.scopes) ? body.scopes : []);
       if (!role || !scopes.length) return json({ error: 'form' }, 400);
+      if (!(await mayStore(db, user.id))) return json({ error: 'consent' }, 403);
       const { count } = await db
         .from('invites')
         .select('code_hash', { count: 'exact', head: true })

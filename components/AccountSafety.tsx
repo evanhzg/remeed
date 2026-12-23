@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Body, Button, Card, Eyebrow, Field, Muted, Row, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
 import { tsafe, tsync } from '@/lib/i18n';
+import { useAnswer } from '@/lib/consentStore';
 import { changePassword, clearPersonalData, signOut, signOutEverywhere, unsentChanges } from '@/lib/sync';
 
 /** The stores still hold the data in memory: read everything again from storage. */
@@ -31,6 +32,8 @@ export function SignOut() {
   const { busy, note, run } = useBusy();
   const [asking, setAsking] = useState(false);
   const [unsent, setUnsent] = useState(0);
+  // Nothing online: this device is the only place where the data is.
+  const onlyHere = useAnswer() === 'no';
 
   const ask = run(async () => {
     setUnsent(await unsentChanges());
@@ -58,9 +61,9 @@ export function SignOut() {
   return (
     <View testID="sign-out" style={{ gap: space.sm, padding: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: c.lineDefault }}>
       <Body>{tsafe.signOutTitle}</Body>
-      <Muted>{tsafe.signOutBody}</Muted>
-      {unsent ? <Muted style={{ color: c.warn }}>{tsafe.unsent(unsent)}</Muted> : null}
-      <Button variant={unsent ? 'danger' : 'primary'} icon="log-out-outline" label={tsafe.outErase} disabled={busy} onPress={erase} />
+      <Muted style={onlyHere ? { color: c.warn } : undefined}>{onlyHere ? tsafe.signOutLocal : tsafe.signOutBody}</Muted>
+      {unsent && !onlyHere ? <Muted style={{ color: c.warn }}>{tsafe.unsent(unsent)}</Muted> : null}
+      <Button variant={unsent || onlyHere ? 'danger' : 'primary'} icon="log-out-outline" label={tsafe.outErase} disabled={busy} onPress={erase} />
       <Button variant="soft" label={tsafe.outKeep} disabled={busy} onPress={run(signOut)} />
       <Button variant="ghost" label={tsafe.cancel} disabled={busy} onPress={() => setAsking(false)} />
       {note ? <Muted style={{ color: c.danger }}>{note}</Muted> : null}

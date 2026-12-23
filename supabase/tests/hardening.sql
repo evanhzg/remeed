@@ -9,6 +9,8 @@ declare
   ok int := 0;
 begin
   insert into auth.users (id, email) values (u, u || '@test.invalid');
+  -- They agreed to be stored online (supabase/tests/consent.sql checks what happens without).
+  insert into public.consents (user_id, version, given) select id, 1, true from auth.users where email like '%@test.invalid';
   foreach e in array good loop
     insert into public.push_subscriptions (endpoint, user_id, p256dh, auth) values (e, u, 'k', 'a');
     ok := ok + 1;

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { AGREED, CONSENT_STATE } from './agreed';
 
 // Photos in a chat, signed in against a pretend Supabase (like account.e2e.ts).
 
@@ -38,6 +39,7 @@ async function server(page: Page) {
       photos.set(id, { data: p.p_data, width: p.p_width, height: p.p_height });
       return json(id);
     }
+    if (url.pathname === CONSENT_STATE) return json(AGREED);
     if (url.pathname === '/rest/v1/messages' && req.method() === 'GET') return json(messages);
     if (url.pathname === '/rest/v1/message_photos') {
       const p = photos.get(url.searchParams.get('message_id')!.replace('eq.', ''));

@@ -61,6 +61,11 @@ Each goes out once per person (`push_log`), and only to people who still have ac
 - The owner: Réglages → Partage → **Retirer** next to the person. Access stops at once (records, messages, names, notifications). Their own messages stay in the threads until they delete them or their account.
 - A member: **Cercles** → **Quitter**.
 - Deleting an account removes its profile, shares (both ways), invites, messages and follows.
+- **Ne plus stocker en ligne** (`docs/RGPD.md`) removes the shares the person gave, their invites, their space's discussions and the messages they wrote elsewhere. They stay in the circles of others, and their devices keep being told of those.
+
+## Consent
+
+Sharing one's space needs one's own agreement to online storage: without it, creating an invitation, writing in one's own discussions and following them are refused, by the app and by the database. Joining someone, reading their space, writing there and turning notifications on for it need nothing: what is seen is stored under the owner's consent, and the address of a device is not health data. Someone who only helps is never asked.
 
 ## Privacy notes
 

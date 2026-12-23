@@ -8,11 +8,14 @@
 // Relatives chosen on a reminder that insists are told when it stays undone, and what can wait is
 // held during each person's quiet hours. The evening "close the day" and Sunday's "your week"
 // (lib/dayPush.ts) go to the account's own devices only.
+// Nothing is planned from the data of an account that has not agreed to online storage. Someone who
+// only follows a relative still gets that relative's: it rests on the relative's consent.
 // With {"message": id} (and the secret) it sends that one message's pushes at once.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
 import { alertPush, offsetMs, planAlerts, planPushes, planSettled, type Push, ringButtons, settledPush } from './_shared/pushPlan.ts';
 import { actionSecret, endpointTag, signAction } from './_shared/actionToken.ts';
+import { mayStoreAmong } from './_shared/mayStore.ts';
 import { cleanDayPush, planDayPushes } from './_shared/dayPush.ts';
 import { cleanRx } from './_shared/prescriptions.ts';
 import { planRxPushes } from './_shared/rxPush.ts';
@@ -159,8 +162,10 @@ async function scan() {
     if (!cache.has(userId)) cache.set(userId, load(userId));
     return cache.get(userId)!;
   };
+  const may = await mayStoreAmong(db, [...byUser.keys()]);
   let sent = 0;
   for (const [userId, subs] of byUser) {
+    if (!may.has(userId)) continue;
     const d = await dataOf(userId);
     // deno-lint-ignore no-explicit-any
     const pushes = planPushes({ now: Date.now(), tz: subs[0].tz, lang: subs[0].lang, ...(d as any) });
@@ -212,7 +217,7 @@ async function scanAlerts(byUser: Map<string, Sub[]>, dataOf: (id: string) => Pr
   // Not only among people with notifications on: a phone lost or switched off is when this matters.
   const { data: rows, error } = await db.from('records').select('user_id').eq('store', 'reminder').eq('deleted', false).eq('data->>insist', 'true').not('data->alert', 'is', null);
   if (error) throw error;
-  const owners = [...new Set((rows as { user_id: string }[]).map((r) => r.user_id))];
+  const owners = [...(await mayStoreAmong(db, (rows as { user_id: string }[]).map((r) => r.user_id)))];
   if (!owners.length) return 0;
   const { data, error: e2 } = await db.from('shares').select('owner_id,member_id,role,scopes,notify').in('owner_id', owners);
   if (e2) throw e2;
@@ -265,8 +270,9 @@ async function scanTimers(byUser: Map<string, Sub[]>, quiet: Record<string, Quie
     .gte('data->>endsAt', String(now - TIMER_PUSH_MS))
     .lte('data->>endsAt', String(now));
   if (error) throw error;
+  const may = await mayStoreAmong(db, (data as { user_id: string }[]).map((r) => r.user_id));
   const steps = (data as { user_id: string; id: string; data: { goalId: string; title: string; kind?: string; done?: boolean; endsAt?: number } }[])
-    .filter((r) => r.data.done !== true)
+    .filter((r) => r.data.done !== true && may.has(r.user_id))
     .map((r) => ({ owner: r.user_id, id: r.id, goalId: r.data.goalId, title: r.data.title, kind: r.data.kind, done: r.data.done, endsAt: r.data.endsAt }));
   if (!steps.length) return 0;
 
@@ -299,7 +305,9 @@ async function scanTimers(byUser: Map<string, Sub[]>, quiet: Record<string, Quie
 async function scanCircle(byUser: Map<string, Sub[]>, dataOf: (id: string) => Promise<Loaded>, quiet: Record<string, Quiet>) {
   const { data, error } = await db.from('shares').select('owner_id,member_id,role,scopes,notify').neq('notify', '{}');
   if (error) throw error;
-  const shares = (data as Share[]).filter((s) => byUser.has(s.member_id) && s.notify.some((n) => s.scopes.includes(n)));
+  const wanted = (data as Share[]).filter((s) => byUser.has(s.member_id) && s.notify.some((n) => s.scopes.includes(n)));
+  const may = await mayStoreAmong(db, wanted.map((s) => s.owner_id));
+  const shares = wanted.filter((s) => may.has(s.owner_id));
   if (!shares.length) return 0;
   const who = await names(shares.map((s) => s.owner_id));
   let sent = 0;
@@ -354,7 +362,9 @@ async function sendMessageNow(id: string) {
 }
 
 /** Sends what is due for these messages. push_log keys make a second pass send nothing. */
-async function deliver(messages: Message[]) {
+async function deliver(all: Message[]) {
+  const may = await mayStoreAmong(db, all.map((m) => m.owner_id));
+  const messages = all.filter((m) => may.has(m.owner_id));
   if (!messages.length) return 0;
   const owners = [...new Set(messages.map((m) => m.owner_id))];
   const [follows, shares] = await Promise.all([

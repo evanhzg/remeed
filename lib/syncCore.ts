@@ -108,6 +108,14 @@ export function planPush(local: LocalMap, known: Known, now: string): { rows: Ro
   return { rows, known: next };
 }
 
+/**
+ * After a full read of the account: the records that did not find their place here, by key. One deleted
+ * here and not sent yet is meant to be missing. Settings are left out: a value this version
+ * can't read is replaced by the device's own.
+ */
+export const missingHere = (local: LocalMap, knownBefore: Known, rows: Row[]): string[] =>
+  rows.filter((r) => !r.deleted && r.store !== 'settings').map((r) => keyOf(r.store, r.id)).filter((k) => !(k in local) && knownBefore[k] === undefined);
+
 /** Applies changes to a list of records by id, keeping order; new ones go first or last. */
 export function applyToList<T extends { id: string }>(list: T[], changes: { id: string; value: unknown }[], newFirst = false): T[] {
   if (!changes.length) return list;

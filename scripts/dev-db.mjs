@@ -122,6 +122,7 @@ async function copy(email) {
   const own = {
     'auth.users': `t.id = ${id}`,
     'auth.identities': `t.user_id = ${id}`,
+    'public.consents': `t.user_id = ${id}`,
     'public.profiles': `t.user_id = ${id}`,
     'public.plans': `t.user_id = ${id}`,
     'public.records': `t.user_id = ${id}`,
@@ -129,19 +130,25 @@ async function copy(email) {
     'public.thread_follows': `t.owner_id = ${id} and t.user_id = ${id}`,
   };
   const got = {};
+  // Not there until its migration has run on remeed.fr.
+  if (!(await readProd("select to_regclass('public.consents') is not null as yes"))[0].yes) delete own['public.consents'];
   for (const [table, where] of Object.entries(own)) got[table] = (await readProd(`select coalesce(jsonb_agg(to_jsonb(t)), '[]') as rows from ${table} t where ${where}`))[0].rows;
   if (got['auth.users'].length !== 1) fail('No such account on remeed.fr.');
 
   let run = `begin;\ndelete from auth.users where id = ${lit(got['auth.users'][0].id)}::uuid or lower(email) = ${q};\n`;
   // Copied messages are old news: nothing to send.
   run += 'alter table public.messages disable trigger user;\n';
+  // What is stored there may be from before the consent question: copied as it is.
+  const ASKS = ['records', 'thread_follows'];
+  for (const t of ASKS) run += `alter table public.${t} disable trigger ${t}_need_consent;\n`;
   for (const [table, rows] of Object.entries(got)) {
     if (!rows.length) continue;
     const [schema, name] = table.split('.');
-    const cols = sql(`select column_name c from information_schema.columns where table_schema = '${schema}' and table_name = '${name}' and is_generated = 'NEVER'`, true).map((r) => r.c).filter((c) => c in rows[0]);
+    const cols = sql(`select column_name c from information_schema.columns where table_schema = '${schema}' and table_name = '${name}' and is_generated = 'NEVER' and is_identity = 'NO'`, true).map((r) => r.c).filter((c) => c in rows[0]);
     const list = cols.map((c) => `"${c}"`).join(', ');
     run += `insert into ${table} (${list}) select ${list} from jsonb_populate_recordset(null::${table}, ${lit(rows)}::jsonb);\n`;
   }
+  for (const t of ASKS) run += `alter table public.${t} enable trigger ${t}_need_consent;\n`;
   sql(`${run}alter table public.messages enable trigger user;\ncommit;`);
   for (const [table, rows] of Object.entries(got)) {
     const [{ n }] = sql(`select count(*)::int n from ${table} t where ${own[table]}`, true);

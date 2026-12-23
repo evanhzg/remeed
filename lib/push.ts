@@ -42,6 +42,7 @@ function ownKey(sub: PushSubscription): boolean {
 export async function enablePush(): Promise<'on' | 'denied'> {
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') return 'denied';
+  // The address of this device isn't health data: no consent needed (docs/RGPD.md). Someone who only helps in a circle needs it.
   const reg = await registration();
   const old = await reg.pushManager.getSubscription();
   const kept = old && ownKey(old) ? old : null;
@@ -89,6 +90,15 @@ export async function disablePush() {
   // The phone's side first: it works offline, and the server drops a dead address by itself.
   await sub.unsubscribe();
   await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
+}
+
+/** The account said no: the server kept this device's address for someone in another's circle, else let it go. The phone follows. */
+export async function dropPushIfGone() {
+  const reg = Platform.OS === 'web' && 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration('/') : undefined;
+  const sub = await reg?.pushManager?.getSubscription();
+  if (!sub) return;
+  const { data, error } = await supabase.from('push_subscriptions').select('endpoint').eq('endpoint', sub.endpoint);
+  if (!error && !data.length) await sub.unsubscribe();
 }
 
 /** Sends a notification to this account's devices; resolves with how many got it. */

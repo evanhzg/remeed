@@ -14,6 +14,9 @@ import type { Message } from '@/lib/circle';
 import {
   clearMark, deleteMessage, editMessage, flagMessage, isFollowing, loadMarks, loadMessages, loadPhoto, type Mark, names, sendMessage, sendPhoto, setFollow, setMark, setReminder, useMe, watchThread,
 } from '@/lib/circleApi';
+import { ConsentFirst } from '@/components/Consent';
+import { tco } from '@/lib/consentText';
+import { useOnline } from '@/lib/sync';
 import { dayKey } from '@/lib/diabetes';
 import { dateLocale, num, tcircle, t, th, tl } from '@/lib/i18n';
 import { tic } from '@/lib/iconsText';
@@ -267,6 +270,8 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [low, setLow] = useState(false);
+  // In one's own space, writing needs one's own agreement; in someone else's, theirs.
+  const local = useOnline() === 'local' && owner === me;
 
   const load = useCallback(async () => {
     // The owner starts following when someone else first writes, so read it again each time.
@@ -534,7 +539,7 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
   );
 
   return (
-    <Screen footer={dock} stickToEnd>
+    <Screen footer={local ? <ConsentFirst text={tco.needThread} /> : dock} stickToEnd>
       <PageHeader
         back
         title={title}

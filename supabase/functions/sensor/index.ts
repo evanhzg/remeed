@@ -10,6 +10,7 @@ import {
   DEXCOM, dexcomError, dexcomId, type DexcomRegion, isDexcomRegion, libreHost, libreTicket, parseDexcom, parseLibreGraph,
   parseLibreLogin, parseLibrePeople, type Provider, PROVIDERS, type SensorError, sensorStatus,
 } from './_shared/sensorParse.ts';
+import { mayStore, mayStoreAmong } from './_shared/mayStore.ts';
 import type { CarelinkStatus, Reading } from './_shared/carelinkParse.ts';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -221,7 +222,9 @@ async function fail(link: Link, e: unknown) {
 async function pollAll() {
   const { data, error } = await db.from('sensor_links').select('user_id,link_id,provider,region,secret,last_reading_at').eq('status', 'connected').not('secret', 'is', null).or(`wait_until.is.null,wait_until.lt.${new Date().toISOString()}`);
   if (error) throw error;
-  const links = data as Link[];
+  // Without consent to online storage: not read at all, and nothing marked as failed.
+  const may = await mayStoreAmong(db, (data as Link[]).map((l) => l.user_id));
+  const links = (data as Link[]).filter((l) => may.has(l.user_id));
   let added = 0;
   // A few at a time: one slow account must not hold up the others.
   for (let i = 0; i < links.length; i += 5) {
@@ -238,6 +241,8 @@ async function connect(userId: string, body: Record<string, unknown>) {
   const username = typeof body.username === 'string' ? body.username.trim() : '';
   const password = typeof body.password === 'string' ? body.password : '';
   if (!provider || !username || !password || username.length > 200 || password.length > 200) return { error: 'credentials' };
+  // Before the maker hears of it.
+  if (!(await mayStore(db, userId))) return { error: 'consent' };
   // One source of readings at a time, or they would overwrite each other.
   const pump = await db.from('carelink_links').select('status').eq('user_id', userId).eq('status', 'connected').maybeSingle();
   if (pump.error) throw pump.error;

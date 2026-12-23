@@ -1,3 +1,4 @@
+import { requireConsent } from './consentStore';
 import { isFr } from './i18n';
 import { SUPABASE_URL, supabase } from './supabase';
 import { widgetScript } from './widgetScript';
@@ -19,6 +20,7 @@ export function newWidget(): { token: string; script: string } {
 }
 
 export async function registerWidget(token: string) {
+  await requireConsent();
   const { error } = await supabase.from('widget_tokens').insert({
     hash: await sha256Hex(token),
     tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Paris',

@@ -11,6 +11,8 @@ import { t, tsen } from '@/lib/i18n';
 import { loadRxPhotos, useRxPhotos } from '@/lib/rxPhotos';
 import { countSources, LATE_MIN, minutesSince } from '@/lib/sources';
 import { tsrc } from '@/lib/sourcesText';
+import { ConsentFirst } from '@/components/Consent';
+import { tco } from '@/lib/consentText';
 import { syncNow, useSync } from '@/lib/sync';
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
@@ -64,6 +66,8 @@ export default function Sources() {
       <Section id="account" title={tsrc.account}>
         {sync.status === 'off' ? (
           <Body>{tsrc.signedOut}</Body>
+        ) : sync.status === 'consent' ? (
+          <ConsentFirst text={tco.no} />
         ) : (
           <>
             {sync.status === 'syncing' ? <Body>{tsrc.syncing}</Body> : sync.status === 'error' ? <Body role="alert">{tsrc.syncError}</Body> : ago(sync.lastSync) ? <Body>{tsrc.synced(ago(sync.lastSync)!)}</Body> : null}

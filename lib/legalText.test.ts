@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { consentFr } from './consentText';
 import { legal } from './legalText';
 import { SELLER, sellerReady } from './seller';
 import { PRICE } from './stripe';
@@ -19,6 +20,13 @@ describe('legal texts', () => {
   });
   it('hold for a phone app as for the web: no browser is named', () => {
     expect(text(full)).not.toMatch(/navigateur|safari|chrome|edge|firefox/i);
+  });
+  it('say the same as the consent screen on what matters', () => {
+    const data = JSON.stringify(legal(full).donnees);
+    for (const words of ['Francfort', 'HDS', 'bout en bout', 'Ne plus stocker en ligne', '15 ans', "photos d'ordonnances restent sur l'appareil"]) {
+      expect(data).toContain(words);
+      expect(JSON.stringify(consentFr.terms)).toContain(words);
+    }
   });
   it('give the price that is charged', () => {
     expect(PRICE.currency).toBe('eur');

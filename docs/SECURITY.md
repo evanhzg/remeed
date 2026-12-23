@@ -4,6 +4,7 @@ Review of 17 December 2026: database rules, server functions, stored secrets, th
 
 ## How it holds
 
+- **Consent first:** nothing a person notes is stored online before they explicitly agree. The app asks the server before each sync, and triggers refuse new rows of an account without consent whoever writes them, service role included (`supabase/tests/consent.sql`). Every write the app makes is listed in `lib/consent.test.ts`: a new one fails there until someone says how it is gated. See `docs/RGPD.md`.
 - **Access:** every table has row-level security and nothing is readable signed out. Members of a circle read only the scopes ticked for them, and only goals marked as shared. `supabase/tests/*.sql` checks the allowed and refused cases (run them after any change to a rule; each ends with the error `ALL_OK`).
 - **Check-ins, questionnaires and the support plan** (store `track`, `settings/care`) have no scope at all: no circle member can read them, whatever is ticked (`supabase/tests/care.sql`). The evening reminder's title says nothing of what is followed, and settings show how many measures, not which.
 - **Server functions** check the caller themselves: a session, the cron secret, or a widget token of which only the SHA-256 is stored.
@@ -13,7 +14,7 @@ Review of 17 December 2026: database rules, server functions, stored secrets, th
 - **The page** runs only its own files and talks only to its Supabase project, and to Open Food Facts (with its sister sites for cosmetics, household and pet products) and openFDA (US medicine boxes only) for one thing: naming a scanned barcode, where only the code is sent, without cookies or referrer (Content-Security-Policy written by `scripts/stamp-sw.js`). A French medicine's code is sent to none of them: it is looked up in the official list (BDPM), served by remeed from `public/medicines` and refreshed with `npm run medicines`. The barcode reader for browsers without one is WebAssembly served from our own files (`zxing_reader.wasm`), hence `'wasm-unsafe-eval'`; no JavaScript is ever run from strings. The camera picture never leaves the phone.
 - **Photos in chats** are made small and re-drawn as a plain JPEG on the device, so their place, time and camera details never leave it. They are kept in the database (`message_photos`), readable by exactly who reads their message, removed with it, and at most 600 in one person's space (`supabase/tests/chat_photos.sql`). A notification only says “📷 Photo”.
 - **One device, one person:** a device that holds data synced with one account never syncs it with another (`lib/localData.ts`). Signing out stops its notifications and offers to erase it.
-- **Retention:** nightly clean-up of used invitations, invitation attempts, and cron and notification logs. Deleted records keep no content. Sensor readings are kept until the account is deleted.
+- **Retention:** nightly clean-up of used invitations, invitation attempts, and cron and notification logs. Deleted records keep no content. Sensor readings are kept until the person stops storing online or deletes the account.
 
 ## Found and fixed
 
@@ -37,4 +38,4 @@ Review of 17 December 2026: database rules, server functions, stored secrets, th
 - **Forgotten password:** no reset by e-mail, since no mail server is set up.
 - **Leaked-password check** needs a paid Supabase plan.
 - **npm audit:** 6 moderate reports, in build tools and in an SVG feature the app does not use.
-- **Opening remeed to the public** most likely needs certified health-data hosting (HDS) in France, which Supabase does not claim, and a data-protection review. See `docs/REMEED-DESIGN.md`.
+- **Opening remeed to the public** most likely needs certified health-data hosting (HDS) in France, which Supabase does not claim, and a data-protection review. Consent does not replace it. See `docs/RGPD.md` and `docs/REMEED-DESIGN.md`.

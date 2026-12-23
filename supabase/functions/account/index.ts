@@ -1,5 +1,6 @@
 // Deletes the signed-in account and, by cascade, everything stored online for
-// it: records, notification subscriptions and log, CareLink link, widgets.
+// it: records, messages and their photos, shares, invitations, notification subscriptions and
+// log, sensor and CareLink links, widgets, consents. A payment stays, without its account.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -18,5 +19,8 @@ Deno.serve(async (req) => {
     console.error(error);
     return json({ error: 'server' }, 500);
   }
+  // What the cascade can't see: other people's notification log names the account in its keys. The account is gone either way.
+  const { error: traces } = await db.rpc('forget_traces', { p_user: data.user.id });
+  if (traces) console.error('forget_traces', traces.message);
   return json({ ok: true });
 });

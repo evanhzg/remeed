@@ -8,6 +8,7 @@
 //   encrypted with SENSOR_KEY. Medtronic's answers hold names and serial numbers: never stored, logged or sent back.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { type CarelinkStatus, hourlyToWrite, isHourly, parseEvents, parseReadings, parseRedirect, parseStatus, withoutManual } from './_shared/carelinkParse.ts';
+import { mayStore, mayStoreAmong } from './_shared/mayStore.ts';
 import type { Entry } from './_shared/diabetes.ts';
 import { isSealed, seal, sealKey, unseal } from './_shared/seal.ts';
 
@@ -240,8 +241,11 @@ async function fail(link: Link, e: unknown) {
 async function pollAll() {
   const { data, error } = await db.from('carelink_links').select('*').eq('status', 'connected');
   if (error) throw error;
+  // Without consent to online storage: not read at all (its tokens stay as they are), and nothing marked as failed.
+  const may = await mayStoreAmong(db, (data as Link[]).map((l) => l.user_id));
   let added = 0;
   for (const link of data as Link[]) {
+    if (!may.has(link.user_id)) continue;
     try {
       added += await poll(await unlock(link));
     } catch (e) {
@@ -259,6 +263,7 @@ async function otherSensor(userId: string) {
 }
 
 async function start(userId: string, country: string, lang: string) {
+  if (!(await mayStore(db, userId))) return { error: 'consent' };
   // One source of readings at a time (see supabase/functions/sensor).
   if (await otherSensor(userId)) return { error: 'busy' };
   const d = await discover();
@@ -308,6 +313,7 @@ async function finish(userId: string, redirect: string) {
   const { data } = await db.from('carelink_links').select('*').eq('user_id', userId).maybeSingle();
   const link = data as Link | null;
   if (!link?.verifier) return { error: 'not-started' };
+  if (!(await mayStore(db, userId))) return { error: 'consent' };
   if (await otherSensor(userId)) return { error: 'busy' };
   if (parsed.state && link.state && parsed.state !== link.state) return { error: 'state' };
   const res = await fetch(link.token_url, {

@@ -3,6 +3,7 @@ import { appVersion } from '@/lib/appVersion';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type LayoutChangeEvent, type LayoutRectangle, Platform, Pressable, StyleSheet, Text, type DimensionValue, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useConsentQuestion } from '@/components/Consent';
 import { GummyIcon, PlusSpin, SlidingPill } from '@/components/Gummy';
 import { Logo } from '@/components/Logo';
 import { QuickAddFan, QuickAddSheet } from '@/components/QuickAdd';
@@ -60,7 +61,9 @@ export function AppNav({ children }: { children: ReactNode }) {
   const shut = guest && !guestMay(path) && !opensFirst(path);
   // Signed in for the first time after a tour without an account (and the account has no bar yet): the end of the tour.
   const setupDone = useNavPrefs((p) => p.setupDone);
-  const synced = useSync((s) => s.status === 'idle');
+  // In step with the account, or known to stay on the device.
+  const synced = useSync((s) => s.status === 'idle' || s.status === 'consent');
+  useConsentQuestion(path, !guest && prefsReady && !!navKey && seen >= ONBOARDING_VERSION);
   useEffect(() => {
     if (!guest && synced && !setupDone && prefsReady && navKey && seen >= ONBOARDING_VERSION && path !== '/welcome' && !opensFirst(path)) router.replace('/welcome?part=end');
   }, [guest, synced, setupDone, prefsReady, navKey, seen, path]);

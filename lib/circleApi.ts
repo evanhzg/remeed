@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { cleanScopes, type Message, type Role, type Scope, type Share } from './circle';
+import { requireConsent } from './consentStore';
 import { useMyColor } from './myColor';
 import { supabase } from './supabase';
 import type { Photo } from './photo';
@@ -92,7 +93,11 @@ async function circle<T>(body: Record<string, unknown>): Promise<T> {
 export type InviteInfo = { owner_name: string | null; role: Role; scopes: Scope[]; expires_at: string };
 export type Joined = { owner_id: string; owner_name: string | null; role: Role; scopes: Scope[] };
 
-export const createInvite = (role: Role, scopes: Scope[]) => circle<{ code: string; expires_at: string }>({ action: 'invite.create', role, scopes });
+/** Sharing one's space: there must be something of it online. Joining someone else's needs nothing. */
+export async function createInvite(role: Role, scopes: Scope[]) {
+  await requireConsent();
+  return circle<{ code: string; expires_at: string }>({ action: 'invite.create', role, scopes });
+}
 export const peekInvite = (code: string) => circle<InviteInfo>({ action: 'invite.peek', code });
 export const acceptInvite = (code: string) => circle<Joined>({ action: 'invite.accept', code });
 
@@ -204,12 +209,14 @@ export async function loadMessages(owner: string, thread: string): Promise<Messa
 
 /** Sends a message; its author follows the thread from then on. */
 export async function sendMessage(me: string, owner: string, thread: string, body: string, remindAt?: string | null) {
+  if (owner === me) await requireConsent();
   check(await supabase.from('messages').insert({ owner_id: owner, thread, author_id: me, body: body.trim(), remind_at: remindAt ?? null }));
   await setFollow(me, owner, thread, true).catch(() => undefined);
 }
 
 /** Sends a photo (from lib/photo.ts), with or without words, as one message. */
 export async function sendPhoto(me: string, owner: string, thread: string, body: string, photo: Photo, remindAt?: string | null) {
+  if (owner === me) await requireConsent();
   const { error } = await supabase.rpc('send_photo', {
     p_owner: owner, p_thread: thread, p_body: body.trim(), p_data: photo.data, p_width: photo.width, p_height: photo.height, p_remind_at: remindAt ?? null,
   });
@@ -262,6 +269,7 @@ export async function loadMarks(messageIds: string[]): Promise<Mark[]> {
 }
 
 export async function setMark(me: string, owner: string, messageId: string, tag: string, state: Mark['state']) {
+  if (owner === me) await requireConsent();
   check(await supabase.from('message_marks').insert({ message_id: messageId, tag, owner_id: owner, state, by_id: me }));
 }
 
@@ -276,6 +284,7 @@ export async function isFollowing(me: string, owner: string, thread: string): Pr
 
 export async function setFollow(me: string, owner: string, thread: string, on: boolean) {
   if (on) {
+    if (owner === me) await requireConsent();
     const { error } = await supabase.from('thread_follows').insert({ user_id: me, owner_id: owner, thread });
     // Already following.
     if (error && (error as { code?: string }).code !== '23505') throw error;

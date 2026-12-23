@@ -5,12 +5,15 @@ import { space } from '@/constants/theme';
 import { tpush } from '@/lib/i18n';
 import { disablePush, enablePush, isSubscribed, pushSupport, testPush } from '@/lib/push';
 import { usePushState } from '@/lib/pushState';
-import { useSync } from '@/lib/sync';
+import { ConsentFirst } from '@/components/Consent';
+import { tco } from '@/lib/consentText';
+import { useOnline } from '@/lib/sync';
 
 /** Réglages: turn notifications on for this device, and send a test. */
 export function PushCard() {
   const c = usePalette();
-  const signedIn = useSync((s) => s.status !== 'off');
+  const online = useOnline();
+  const signedIn = online !== 'off';
   const support = pushSupport();
   const [on, setOn] = useState<boolean | null>(null);
   const [note, setNote] = useState('');
@@ -67,6 +70,7 @@ export function PushCard() {
       <Muted>{tpush.intro}</Muted>
       {body}
       {note ? <Muted>{note}</Muted> : null}
+      {online === 'local' && support === 'ok' ? <ConsentFirst text={`${tco.needPush} ${tco.pushOthers}`} /> : null}
       <Muted style={{ fontSize: 13 }}>{tpush.delay}</Muted>
     </Card>
   );

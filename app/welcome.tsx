@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,7 +17,9 @@ import { useSignedIn } from '@/lib/account';
 import { dismissBoot } from '@/lib/boot';
 import type { ConditionId } from '@/lib/care';
 import { useCare, useHasDiabetes } from '@/lib/careStore';
-import { useHelping } from '@/lib/circleHome';
+import { circlesIBelong, useMe } from '@/lib/circleApi';
+import { useHelping, useNothingOfMine } from '@/lib/circleHome';
+import { useAnswer } from '@/lib/consentStore';
 import { tcw } from '@/lib/circleWelcomeText';
 import { tca } from '@/lib/careText';
 import { classify, formatGlucose } from '@/lib/diabetes';
@@ -112,11 +114,30 @@ export default function Welcome() {
 
   // Signed in during a first start, in a circle, nothing of their own: they came to help. The tour ends here.
   const helping = useHelping().length > 0;
-  const synced = useSync((s) => s.status === 'idle');
+  const empty = useNothingOfMine();
+  const me = useMe();
+  const synced = useSync((s) => s.status === 'idle' || s.status === 'consent');
   const firstStart = useNavPrefs((p) => p.seen < ONBOARDING_VERSION);
   useEffect(() => {
     if (helping && synced && firstStart && !chose) leave();
   }, [helping, synced, firstStart, chose]);
+
+  // Just signed in here: whether the data goes online is asked before what follows. Not of someone who came to help, for whom the tour ends.
+  const answer = useAnswer();
+  const [put, setPut] = useState(false);
+  useEffect(() => {
+    if (put || step !== 'account' || !signedIn || !synced || answer !== 'ask' || !me?.id) return;
+    let alive = true;
+    const helper = empty ? circlesIBelong(me.id).then((o) => o.length > 0, () => true) : Promise.resolve(false);
+    void helper.then((h) => {
+      if (!alive || h) return;
+      setPut(true);
+      router.push('/consent' as Href);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [put, step, signedIn, synced, answer, empty, me?.id]);
 
   // The page's loader stays until the 3D tablet can take its place; never for long.
   useEffect(() => {

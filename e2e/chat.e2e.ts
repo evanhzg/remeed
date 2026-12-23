@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { AGREED, CONSENT_STATE } from './agreed';
 
 // The chat screen, signed in against a pretend Supabase (like photos.e2e.ts): the field pinned
 // below, its icons, and "/" suggestions added to a list or refused.
@@ -43,6 +44,7 @@ async function server(page: Page, messages: Msg[]) {
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
     const json = (body: unknown, status = 200) => route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
     const q = (k: string) => url.searchParams.get(k)?.replace(/^eq\./, '');
+    if (url.pathname === CONSENT_STATE) return json(AGREED);
     if (url.pathname === '/rest/v1/messages' && req.method() === 'GET') return json(messages);
     if (url.pathname === '/rest/v1/messages' && req.method() === 'PATCH') {
       const m = messages.find((x) => x.id === q('id'));

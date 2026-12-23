@@ -21,7 +21,8 @@ import { useNavPrefs } from '@/lib/navPrefsStore';
 import { usePrefs } from '@/lib/prefs';
 import { isSubscribed } from '@/lib/push';
 import { DIABETES_ROWS, hrefOf, MENU, type RowKey } from '@/lib/settingsMenu';
-import { useSync } from '@/lib/sync';
+import { tco } from '@/lib/consentText';
+import { useOnline, useSync } from '@/lib/sync';
 import { useTodayLayout } from '@/lib/todayStore';
 import { usePump } from '@/lib/usePump';
 
@@ -40,7 +41,7 @@ function useValues(): Partial<Record<RowKey, Value>> {
   const sensor = useCgm((s) => s.status);
   const theme = usePrefs((s) => s.theme);
   const tabs = useNavPrefs((s) => s.tabs);
-  const signedIn = useSync((s) => s.status !== 'off');
+  const online = useOnline() === 'on';
   const hidden = useTodayLayout().hidden.length;
   const follows = useCare((s) => s.care?.measures.length ?? 0);
   const card = useEmergency((s) => !isBlank(s.card));
@@ -62,7 +63,7 @@ function useValues(): Partial<Record<RowKey, Value>> {
     today: { text: hidden ? ttoday.hidden(hidden) : ttoday.all },
     nav: { text: tabs.map((id) => NAV_META[id].label).join(', ') },
     push: push === undefined ? undefined : { text: push ? tmenu.on : tmenu.off },
-    data: last === undefined ? undefined : { text: last ? day(last) : tmenu.neverSaved, warn: !signedIn && needsBackup(last, Date.now()) },
+    data: last === undefined ? undefined : { text: last ? day(last) : tmenu.neverSaved, warn: !online && needsBackup(last, Date.now()) },
   };
 }
 
@@ -94,7 +95,7 @@ export function SettingsMenu({ current }: { current?: RowKey }) {
             <View style={{ flex: 1, gap: 2 }}>
               <Body numberOfLines={1} style={{ fontFamily: font.textMedium }}>{signedIn ? email : tmenu.signIn}</Body>
               <Muted numberOfLines={2} style={{ fontSize: 13, color: status === 'error' || status === 'other' ? c.danger : c.muted }}>
-                {!signedIn ? tmenu.signedOut : status === 'other' ? tsafe.otherTitle : status === 'error' ? tmenu.syncError : status === 'syncing' ? tmenu.syncing : tmenu.sync}
+                {!signedIn ? tmenu.signedOut : status === 'other' ? tsafe.otherTitle : status === 'error' ? tmenu.syncError : status === 'consent' ? tmenu.local : status === 'syncing' ? tmenu.syncing : tmenu.sync}
               </Muted>
             </View>
             <Icon name="chevron-forward" size={18} color={c.muted} />
@@ -129,7 +130,7 @@ export function SettingsMenu({ current }: { current?: RowKey }) {
           </Card>
         </View>
       ))}
-      <Muted testID="settings-about" style={{ fontSize: 12, textAlign: 'center' }}>{`${ts.version(appVersion())} · ${signedIn ? tsync.privacy : ts.localOnly}`}</Muted>
+      <Muted testID="settings-about" style={{ fontSize: 12, textAlign: 'center' }}>{`${ts.version(appVersion())} · ${status === 'consent' ? tco.no : signedIn ? tsync.privacy : ts.localOnly}`}</Muted>
     </View>
   );
 }
