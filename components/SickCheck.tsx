@@ -40,6 +40,7 @@ export function CheckForm() {
   const [vomit, setVomit] = useState(false);
   const [feel, setFeel] = useState<number>();
   const [note, setNote] = useState('');
+  const [noting, setNoting] = useState(false);
   const [bad, setBad] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
   const sugar = diabetes && ready;
@@ -85,6 +86,7 @@ export function CheckForm() {
     setVomit(false);
     setFeel(undefined);
     setNote('');
+    setNoting(false);
     setSaved(true);
   };
 
@@ -107,7 +109,13 @@ export function CheckForm() {
         <Muted style={{ fontSize: 13 }}>{tmo.feel}</Muted>
         <Faces value={feel} onChange={typed(setFeel)} />
       </View>
-      <Field label={tmo.note} value={note} onChangeText={typed(setNote)} multiline maxLength={300} />
+      {noting ? (
+        <Row>
+          <Field label={tmo.note} value={note} onChangeText={typed(setNote)} multiline maxLength={300} autoFocus />
+        </Row>
+      ) : (
+        <Button compact variant="ghost" icon="create-outline" label={tmo.addNote} onPress={() => setNoting(true)} style={{ alignSelf: 'flex-start' }} />
+      )}
       {bad.length ? <Body role="alert">{tmo.bad(bad.join(', '))}</Body> : null}
       <Button label={tmo.saveCheck} disabled={!filled} onPress={save} />
       {saved ? <Muted role="status">{tmo.saved}</Muted> : null}

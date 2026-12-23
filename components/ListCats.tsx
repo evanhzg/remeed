@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
 import { ChipBar } from '@/components/Flow';
-import { Sheet } from '@/components/GoalsBits';
 import { Body, Button, Eyebrow, Field, Icon, Muted, Row, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { shelfPresets } from '@/lib/groceries';
@@ -40,7 +39,7 @@ export function CatBar({ cats, scope, onScope }: { cats: Cat[]; scope?: string; 
 }
 
 /** Make, rename, order and delete a list's categories, and the sub-categories of each. */
-export function CatSheet({ list, open, onClose }: { list: List; open: boolean; onClose: () => void }) {
+export function CatsPanel({ list }: { list: List }) {
   const cats = list.cats ?? [];
   const [openCat, setOpenCat] = useState<string | undefined>(cats.length === 1 ? cats[0].name : undefined);
   const [name, setName] = useState('');
@@ -52,27 +51,25 @@ export function CatSheet({ list, open, onClose }: { list: List; open: boolean; o
     setName('');
   };
   return (
-    <Sheet open={open} title={tl.cats} onClose={onClose} testID="cats-sheet">
-      <View style={{ gap: space.lg }}>
-        <Muted style={{ fontSize: 14 }}>{tl.catsHint}</Muted>
-        {cats.map((c, i) => (
-          <CatEditor
-            key={c.name}
-            list={list}
-            cat={c}
-            first={i === 0}
-            last={i === cats.length - 1}
-            open={openCat === c.name}
-            onToggle={() => setOpenCat(openCat === c.name ? undefined : c.name)}
-            onRenamed={(to) => setOpenCat(to)}
-          />
-        ))}
-        <Row style={{ alignItems: 'flex-end', gap: space.sm }}>
-          <Field label={tl.newCat} value={name} onChangeText={setName} onSubmitEditing={create} placeholder={list.kind === 'groceries' ? tl.catPlaceholder : tl.catPlaceholderOther} />
-          <Button icon="add" accessibilityLabel={tl.newCat} disabled={!name.trim()} onPress={create} />
-        </Row>
-      </View>
-    </Sheet>
+    <View style={{ gap: space.lg }}>
+      <Muted style={{ fontSize: 14 }}>{tl.catsHint}</Muted>
+      {cats.map((c, i) => (
+        <CatEditor
+          key={c.name}
+          list={list}
+          cat={c}
+          first={i === 0}
+          last={i === cats.length - 1}
+          open={openCat === c.name}
+          onToggle={() => setOpenCat(openCat === c.name ? undefined : c.name)}
+          onRenamed={(to) => setOpenCat(to)}
+        />
+      ))}
+      <Row style={{ alignItems: 'flex-end', gap: space.sm }}>
+        <Field label={tl.newCat} value={name} onChangeText={setName} onSubmitEditing={create} placeholder={list.kind === 'groceries' ? tl.catPlaceholder : tl.catPlaceholderOther} />
+        <Button icon="add" accessibilityLabel={tl.newCat} disabled={!name.trim()} onPress={create} />
+      </Row>
+    </View>
   );
 }
 

@@ -246,7 +246,7 @@ export function DayList({ day, events, today, compact, narrow, plain }: { day: s
       {folded.length > 0 && daily === day && card(folded)}
       {!compact && (
         <>
-          <Button compact icon="add" label={tcal.add} aria-expanded={adding === day} onPress={() => setAdding(adding === day ? undefined : day)} style={{ alignSelf: 'flex-start' }} />
+          <Button compact variant="soft" icon="add" label={tcal.add} aria-expanded={adding === day} onPress={() => setAdding(adding === day ? undefined : day)} style={{ alignSelf: 'flex-start' }} />
           {adding === day && (
             <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
               <Button compact variant="soft" icon="notifications-outline" label={tcal.addReminder} onPress={() => router.push(`/reminder?day=${day}` as Href)} />

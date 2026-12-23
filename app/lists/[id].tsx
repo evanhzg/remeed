@@ -2,7 +2,7 @@ import { type Href, useLocalSearchParams } from 'expo-router';
 import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { DiscussionButton } from '@/components/CircleDiscussion';
-import { CatBar, CatSheet, useCatScope } from '@/components/ListCats';
+import { CatBar, CatsPanel, useCatScope } from '@/components/ListCats';
 import { ChipBar, PageSummary } from '@/components/Flow';
 import { Sheet } from '@/components/GoalsBits';
 import { LIST_ICONS } from '@/components/ListsPanel';
@@ -38,8 +38,7 @@ export default function ListScreen() {
   const [typed, setTyped] = useState('');
   const capitalize = useWriting((s) => s.capitalize);
   const [ordering, setOrdering] = useState(false);
-  const [catsOpen, setCatsOpen] = useState(false);
-  const [options, setOptions] = useState(false);
+  const [sheet, setSheet] = useState<'options' | 'cats'>();
   const [scan, setScan] = useState(false);
   const [scope, setScope] = useCatScope(list);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
@@ -99,24 +98,26 @@ export default function ListScreen() {
         right={
           <Row style={{ gap: 0 }}>
             <DiscussionButton kind="list" id={list.id} title={list.name} />
-            <Button variant="ghost" icon="ellipsis-horizontal" accessibilityLabel={tl.options(list.name)} aria-expanded={options} onPress={() => setOptions(true)} />
+            <Button variant="ghost" icon="ellipsis-horizontal" accessibilityLabel={tl.options(list.name)} aria-expanded={!!sheet} onPress={() => setSheet('options')} />
           </Row>
         }
       />
       {total > 0 && <PageSummary facts={facts.filter(Boolean).join(' · ')} />}
-      <Sheet open={options} title={list.name} onClose={() => setOptions(false)} testID="list-sheet">
-        {options && (
+      {/* One sheet for both: a second one opening as the first closes would lose the focus to it. */}
+      <Sheet open={!!sheet} title={sheet === 'cats' ? tl.cats : list.name} onClose={() => setSheet(undefined)} testID={sheet === 'cats' ? 'cats-sheet' : 'list-sheet'}>
+        {sheet === 'cats' ? (
+          <CatsPanel list={list} />
+        ) : sheet ? (
           <ListOptions
             list={list}
-            close={() => setOptions(false)}
-            onCats={() => setCatsOpen(true)}
+            close={() => setSheet(undefined)}
+            onCats={() => setSheet('cats')}
             order={canOrder ? () => setOrdering(!ordering) : undefined}
             ordering={ordering}
             clear={taken.some((e) => e.done)}
           />
-        )}
+        ) : null}
       </Sheet>
-      <CatSheet list={list} open={catsOpen} onClose={() => setCatsOpen(false)} />
       <ScanSheet open={scan} onClose={() => setScan(false)} target={{ kind: 'list', listId: list.id }} />
       {cats.length > 0 && <CatBar cats={cats} scope={scope} onScope={setScope} />}
 
@@ -250,7 +251,7 @@ function ListOptions({ list, close, onCats, order, ordering, clear }: { list: Li
         <SaveBar inline icon="checkmark" label={tl.rename} onSave={rename} disabled={!ok} />
       </View>
       <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
-        <Button compact variant="soft" icon="pricetags-outline" label={tl.cats} onPress={then(onCats)} />
+        <Button compact variant="soft" icon="pricetags-outline" label={tl.cats} onPress={onCats} />
         {order && <Button compact variant="soft" icon={ordering ? 'checkmark' : 'swap-vertical'} label={ordering ? tst.reorderDone : tst.reorder} onPress={then(order)} />}
         {clear && <Button compact variant="soft" icon="checkmark-done" label={tl.clearDone} onPress={then(() => useLists.getState().clearDone(list.id))} />}
         <Button

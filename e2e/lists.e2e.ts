@@ -60,7 +60,8 @@ test('create a list, add parsed entries, tick, clear, and keep them after a relo
   await button(page, 'Options de Marché').tap();
   await field(page, 'Nom de la liste').fill('Dimanche');
   await button(page, 'Renommer').tap();
-  await expect(page.getByRole('heading', { name: 'Dimanche' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dimanche' }).first()).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await button(page, 'Options de Dimanche').tap();
   await button(page, 'Supprimer la liste').tap();
   await button(page, 'Toucher encore pour supprimer').tap();
