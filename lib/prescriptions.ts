@@ -86,6 +86,17 @@ export function bookDay(rx: Rx, now: number): string | null {
 /** A pick-up done on this day. Nothing changes when none is left. */
 export const pickUp = (rx: Rx, day: string): Rx => (rx.done >= rx.fills ? rx : { ...rx, done: rx.done + 1, last: day });
 
+/**
+ * What a pick-up may add to the stock, to be confirmed: the covered items sold by the box, with as
+ * many boxes as the last time some were added (else one). `rest`: those counted without a box.
+ */
+export function pickBoxes(rx: Pick<Rx, 'items'>, items: Item[], moves: { itemId: string; reason: string; boxes?: number; at: number }[]): { lines: { item: Item; boxes: number }[]; rest: Item[] } {
+  const covered = items.filter((i) => rx.items.includes(i.id));
+  const last = (id: string) => moves.filter((m) => m.itemId === id && m.reason === 'restock' && m.boxes).sort((a, b) => b.at - a.at)[0]?.boxes ?? 1;
+  return { lines: covered.filter((i) => i.box?.size).map((item) => ({ item, boxes: Math.min(MAX_BOXES, last(item.id)) })), rest: covered.filter((i) => !i.box?.size) };
+}
+export const MAX_BOXES = 99;
+
 /** The day this item runs out at its current use, or null when unknown. */
 export function runOutDay(item: Item, entries: Entry[], now: number): string | null {
   const it = resolveItem(item, entries, now);

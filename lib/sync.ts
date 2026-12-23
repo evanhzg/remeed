@@ -133,7 +133,7 @@ function readLocal(): LocalMap {
   const look = useDesignStore.getState().look;
   if (look) out[keyOf('settings', 'look')] = look;
   const { meeds } = useMeeds.getState();
-  if (meeds.spent.length || Object.keys(meeds.kept).length) out[keyOf('settings', 'meeds')] = meeds;
+  if (meeds.spent.length || meeds.folded || Object.keys(meeds.kept).length) out[keyOf('settings', 'meeds')] = meeds;
   // A device that never synced it holds defaults: the account's choices win (syncCore planPull).
   out[keyOf('settings', 'prefs')] = readPrefs();
   // Only once there is something: a new device never replaces the account's days or choice.

@@ -123,3 +123,28 @@ test('a photo of the prescription stays on this device and opens from its card',
   await expect(page).toHaveURL(/\/prescriptions$/);
   await expect(button(page, "Voir l'ordonnance")).toHaveCount(0);
 });
+
+test('a pick-up offers its boxes for the stock: as many as last time, to confirm, and undone in one tap', async ({ page }) => {
+  await page.addInitScript(() => {
+    const box = { size: 30 };
+    const item = (id: string, name: string, more = {}) => ({ id, name, icon: 'cube', unit: 'pcs', qty: 5, minQty: 1, leadDays: 2, createdAt: 1, type: 'medication', ...more });
+    const moves = [{ id: 'mv', itemId: 'a', delta: 60, reason: 'restock', at: 1767000000000, boxes: 2 }];
+    if (!localStorage.getItem('seeded')) localStorage.setItem('remeed-v1', JSON.stringify({ state: { items: [item('a', 'Capteurs', { box }), item('b', 'Bandelettes', { box }), item('c', 'Coton')], moves }, version: 2 }));
+    localStorage.setItem('seeded', '1');
+  });
+  await page.addInitScript((v) => localStorage.setItem('remeed-prescriptions', v), seed([rx('Diabète', { items: ['a', 'b', 'c'] })]));
+  await page.goto('prescriptions');
+  await button(page, "Récupérée aujourd'hui").tap();
+  const ask = page.getByTestId('rx-boxes');
+  await expect(ask).toContainText('2 boîtes (60)');
+  await expect(ask).toContainText('1 boîte (30)');
+  await expect(ask).toContainText('Coton');
+  await ask.getByRole('button', { name: /^Bandelettes : .*moins/i }).tap();
+  const qty = () => page.evaluate(() => (JSON.parse(localStorage.getItem('remeed-v1')!).state.items as { qty: number }[]).map((i) => i.qty));
+  expect(await qty()).toEqual([5, 5, 5]);
+  await button(page, 'Ajouter au stock').tap();
+  await expect(ask).toHaveCount(0);
+  await expect.poll(qty).toEqual([65, 5, 5]);
+  await page.getByTestId('undo-toast').getByRole('button', { name: 'Annuler' }).tap();
+  await expect.poll(qty).toEqual([5, 5, 5]);
+});
