@@ -21,6 +21,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Backdrop, type Tint } from '@/components/Backdrop';
 import { Prop3D } from '@/components/Prop3D';
+import { flowCard, useFlow } from '@/components/useFlow';
 import { useKeyboardInset } from '@/components/useKeyboardInset';
 import { PATHS } from '@/lib/iconPaths';
 import { footerLift } from '@/lib/keyboard';
@@ -145,7 +146,7 @@ export function Mark({ children }: { children: ReactNode }) {
 /* ---------- Layout ---------- */
 
 /** Content has scrolled under the pinned header. */
-export const Scrolled = createContext(false);
+const Scrolled = createContext(false);
 
 /** Frosted bar on the web (content scrolls under it); react-native-web passes it through. */
 const frost = Platform.OS === 'web' ? ({ backdropFilter: 'blur(18px) saturate(1.4)', WebkitBackdropFilter: 'blur(18px) saturate(1.4)' } as object) : null;
@@ -173,7 +174,7 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint
   stickToEnd?: boolean;
   /** Today's glow in the colour of the last reading (lib/rangeTint.ts). */
   tint?: Tint | null;
-  /** Stays on the left edge, under the header, while the page scrolls (components/TodayBubbles.tsx). */
+  /** Stays on the left edge, under the header; the page flows around it as it scrolls (components/TodayBubbles.tsx, components/useFlow.ts). */
   aside?: ReactNode;
 }) {
   const c = usePalette();
@@ -200,7 +201,9 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint
     paddingBottom: (footer ? Math.max(168, footerH + tabBar + space.lg) : desk ? space.xxl : 128) + keyboard,
   };
   const column = { width: '100%', maxWidth: size.maxContent, alignSelf: 'center' } as const;
-  const inner = <View style={[column, { gap: space.lg }]}>{all.filter((x) => x !== header && x !== saveBar)}</View>;
+  const [page, edge, rim] = [useRef<ComponentRef<typeof View>>(null), useRef<ComponentRef<typeof View>>(null), useRef<ComponentRef<typeof View>>(null)];
+  useFlow(!!aside && scroll, scroller, page, edge, rim);
+  const inner = <View ref={page} style={[column, { gap: space.lg }]}>{all.filter((x) => x !== header && x !== saveBar)}</View>;
 
   useEffect(keepFieldInView, []);
   // A chat at its end stays there when the field below grows (icons, a photo, a bubble) or the keyboard opens:
@@ -234,8 +237,11 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint
         <View style={[{ flex: 1 }, pad]}>{inner}</View>
       )}
       {aside ? (
-        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, top: headerTop + size.bar + space.md, zIndex: 6, ...asideEdge }}>
-          <Scrolled.Provider value={scrolled}>{aside}</Scrolled.Provider>
+        <View ref={rim} aria-hidden pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 5 }, { color: c.line } as object]} />
+      ) : null}
+      {aside ? (
+        <View ref={edge} pointerEvents="box-none" style={{ position: 'absolute', left: 0, top: headerTop + size.bar + space.md, zIndex: 6, ...asideEdge }}>
+          {aside}
         </View>
       ) : null}
       {footer ? <SaveFooter onHeight={setFooterH}>{footer}</SaveFooter> : null}
@@ -468,7 +474,7 @@ function SaveFooter({ children, onHeight }: { children: ReactNode; onHeight?: (h
 /** A raised surface: off-white on paper (ink-blue at night), soft layered shadow, hairline edge. */
 export function Card({ style, ...p }: ViewProps) {
   const c = usePalette();
-  return <View style={[s.card, { backgroundColor: c.surface, borderColor: c.line, boxShadow: c.shadowCard }, style]} {...p} />;
+  return <View {...flowCard} style={[s.card, { backgroundColor: c.surface, borderColor: c.line, boxShadow: c.shadowCard }, style]} {...p} />;
 }
 
 export function Row({ style, ...p }: ViewProps) {

@@ -85,3 +85,44 @@ test('pouches are always in the column: one opens itself, several open their lis
   await expect(page).toHaveURL(/\/pouches$/);
   await expect(page.getByTestId('pouch-card')).toHaveCount(2);
 });
+
+test('the page flows around the bubbles: nothing it says is under one, at any scroll', async ({ page }) => {
+  await seed(page, [pouch('a', 'Trousse du sac', 1)]);
+  await page.addInitScript(() => {
+    const at = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+    localStorage.setItem('remeed-bubbles', JSON.stringify({ sick: 1, pouches: 1 }));
+    localStorage.setItem('remeed-diabetes', JSON.stringify({ state: { entries: [1, 2, 3, 4].map((h) => ({ id: `g${h}`, kind: 'glucose', at: at(h), value: 110 + h * 9 })) }, version: 0 }));
+    localStorage.setItem('remeed-reminders', JSON.stringify({ state: { reminders: ['08:00', '09:00', '10:00'].map((time, i) => ({ id: `r${i}`, kind: 'custom', title: `Rappel ${i}`, time, everyDays: 1, enabled: true })), dismissed: [] }, version: 1 }));
+  });
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('./');
+  await expect(page.getByTestId('bubble-pouches')).toBeVisible();
+  /** The words, pictures and buttons of the page that a bubble covers. */
+  const covered = () =>
+    page.evaluate(() => {
+      const bubbles = [...document.querySelectorAll('[data-testid="today-bubbles"] > *')].map((b) => b.getBoundingClientRect());
+      const column = [...document.querySelectorAll<HTMLElement>('div')].find((d) => d.style.clipPath.startsWith('path') && d.scrollHeight > d.clientHeight)!;
+      const out: string[] = [];
+      const check = (r: DOMRect, name: string) => {
+        if (r.width && bubbles.some((b) => r.left < b.right - 0.5 && r.right > 0 && r.top < b.bottom - 6 && r.bottom > b.top + 6)) out.push(name);
+      };
+      const walk = document.createTreeWalker(column, NodeFilter.SHOW_TEXT);
+      while (walk.nextNode()) {
+        const range = document.createRange();
+        range.selectNodeContents(walk.currentNode);
+        if (walk.currentNode.textContent!.trim()) check(range.getBoundingClientRect(), walk.currentNode.textContent!);
+      }
+      column.querySelectorAll('svg').forEach((s) => check(s.getBoundingClientRect(), 'svg'));
+      return out;
+    });
+  const end = await page.evaluate(() => { const d = [...document.querySelectorAll<HTMLElement>('div')].find((x) => x.style.clipPath.startsWith('path'))!; return d.scrollHeight - d.clientHeight; });
+  expect(end).toBeGreaterThan(200);
+  for (let y = 0; y <= end; y += 45) {
+    await scrollTo(page, y);
+    await expect.poll(covered, { message: `scrolled to ${y}` }).toEqual([]);
+  }
+  // Out of reach again, all is back in its place.
+  await scrollTo(page, 0);
+  await expect.poll(covered).toEqual([]);
+  expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('div')].some((d) => d.scrollWidth > d.clientWidth + 1 && getComputedStyle(d).overflowX === 'auto'))).toBe(false);
+});

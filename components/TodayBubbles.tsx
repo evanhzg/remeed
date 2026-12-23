@@ -1,4 +1,4 @@
-import { type ComponentRef, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useMyQuestions } from '@/components/Checkin';
 import { useEveningDue } from '@/components/DayWrap';
@@ -6,7 +6,7 @@ import { useNow } from '@/components/diabetes';
 import { useReducedMotion } from '@/components/Gummy';
 import { pouchWaiting } from '@/components/Pouches';
 import { appointmentWhen } from '@/components/Reminders';
-import { Body, ItemIcon, Scrolled, usePalette } from '@/components/ui';
+import { Body, ItemIcon, usePalette } from '@/components/ui';
 import { font, type Palette, space } from '@/constants/theme';
 import { tok } from '@/lib/checkinText';
 import { useDays } from '@/lib/daysStore';
@@ -39,7 +39,7 @@ type Bubble = {
   icon: string;
   /** Null: nothing to do there, drawn quietly. */
   color: keyof Palette['goal'] | null;
-  /** Said beside the bubble when it arrives or changes, and under the mouse. */
+  /** Said beside the bubble the first time it is there, and under the mouse. */
   label: string;
   /** The whole of it, for a screen reader. */
   full: string;
@@ -157,11 +157,10 @@ export function TodayBubbles() {
   );
 }
 
-/** What each bubble last said (a number that stands for it), on this device: said once, or it would cover the page each time. */
+/** The bubbles that have said what they are, on this device: once each, or they would cover the page. */
 const SAID = 'remeed-bubbles';
 const SAY_MS = 2600;
-const mark = (text: string) => [...text].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) | 0, 7);
-function isNews(id: string, label: string): boolean {
+function isNew(id: string): boolean {
   const store = globalThis.localStorage;
   if (!store) return false;
   let said: Record<string, number> = {};
@@ -170,25 +169,23 @@ function isNews(id: string, label: string): boolean {
   } catch {
     // Unreadable: said again, once.
   }
-  if (said[id] === mark(label)) return false;
-  store.setItem(SAID, JSON.stringify({ ...said, [id]: mark(label) }));
+  if (said[id]) return false;
+  store.setItem(SAID, JSON.stringify({ ...said, [id]: 1 }));
   return true;
 }
 
 function Half({ b }: { b: Bubble }) {
   const c = usePalette();
   const reduced = useReducedMotion();
-  const scrolled = useContext(Scrolled);
   const ref = useRef<ComponentRef<typeof View>>(null);
   const [saying, setSaying] = useState(false);
   const [over, setOver] = useState(false);
   useEffect(() => {
-    // A complete pouch has nothing to say.
-    if (!b.color || !isNews(b.id, b.label)) return setSaying(false);
+    if (!isNew(b.id)) return;
     setSaying(true);
     const end = setTimeout(() => setSaying(false), SAY_MS);
     return () => clearTimeout(end);
-  }, [b.id, b.label]);
+  }, [b.id]);
   const wide = saying || over;
   const fill = b.color ? c.goal[b.color] : c.surface;
   const ink = b.color ? c.surface : c.ink2;
@@ -225,8 +222,7 @@ function Half({ b }: { b: Bubble }) {
           borderWidth: b.color ? 0 : 1,
           borderColor: c.line,
           boxShadow: c.shadowCard,
-          // Tucked in while reading further down.
-          transform: [{ translateX: scrolled && !wide ? -8 : 0 }, { scaleX: pressed ? 0.88 : 1 }, { scaleY: pressed ? 1.08 : 1 }],
+          transform: [{ scaleX: pressed ? 0.88 : 1 }, { scaleY: pressed ? 1.08 : 1 }],
         },
         spring('transform'),
       ]}>

@@ -3,6 +3,7 @@ import { Fragment, type ReactNode, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { GlucoseChart, rangeColor, TREND_ARROW, useNow } from '@/components/diabetes';
 import { upcomingLines } from '@/components/Upcoming';
+import { flowCard } from '@/components/useFlow';
 import { Body, Button, Card, Icon, type IconName, Muted, useIsDesktop, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { checksToday } from '@/lib/care';
@@ -52,6 +53,7 @@ function Tile({ block }: { block: TodayBlock }) {
   const { icon, value, sub, color, href, chart } = FACT[block]();
   return (
     <Pressable
+      {...flowCard}
       testID={`tile-${block}`}
       accessibilityRole="link"
       accessibilityLabel={[ttoday.blocks[block], value, sub].filter(Boolean).join(', ')}
