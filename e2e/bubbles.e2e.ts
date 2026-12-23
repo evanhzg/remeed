@@ -43,6 +43,8 @@ test('a bubble opens over the whole screen, holds Today still, and closes by ×,
     await expect(page).not.toHaveURL(/sick/);
     await expect(page.getByTestId('drop')).toHaveCount(0);
     await expect(page.getByRole('tablist')).toBeVisible();
+    // The bubble is back in its place.
+    await expect(bubble).toHaveCSS('opacity', '1');
     // Where it was left.
     await expect.poll(() => scrolled(page)).toBe(120);
   }

@@ -12,7 +12,7 @@ import { tok } from '@/lib/checkinText';
 import { useDays } from '@/lib/daysStore';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { BUBBLE } from '@/lib/drop';
-import { openDrop } from '@/lib/dropStore';
+import { openDrop, useDrop } from '@/lib/dropStore';
 import { t } from '@/lib/i18n';
 import { dayOf } from '@/lib/itemTypes';
 import { currentTrip, dayNumber, nextCheck, packing, tripDays } from '@/lib/modes';
@@ -186,13 +186,15 @@ function Half({ b }: { b: Bubble }) {
     const end = setTimeout(() => setSaying(false), SAY_MS);
     return () => clearTimeout(end);
   }, [b.id]);
-  const wide = saying || over;
+  // It is the drop while that moves: not drawn twice.
+  const away = useDrop((s) => s.moving && s.drawn && s.at?.bubble === `bubble-${b.id}`);
+  const wide = (saying || over) && !away;
   const fill = b.color ? c.goal[b.color] : c.surface;
   const ink = b.color ? c.surface : c.ink2;
   const open = () => {
     const box = (ref.current as unknown as HTMLElement | null)?.getBoundingClientRect?.();
     b.onOpen?.();
-    openDrop(b.href, { route: b.route, y: box ? box.top + box.height / 2 : 120, color: b.color ? fill : c.bgMuted });
+    openDrop(b.href, { bubble: `bubble-${b.id}`, route: b.route, y: box ? box.top + box.height / 2 : 120, color: fill, icon: b.icon, ink });
   };
   const spring = (property: string) => (reduced ? null : ({ transitionProperty: property, transitionDuration: '380ms', transitionTimingFunction: 'cubic-bezier(0.34, 1.45, 0.64, 1)' } as object));
   return (
@@ -222,6 +224,7 @@ function Half({ b }: { b: Bubble }) {
           borderWidth: b.color ? 0 : 1,
           borderColor: c.line,
           boxShadow: c.shadowCard,
+          opacity: away ? 0 : 1,
           transform: [{ scaleX: pressed ? 0.88 : 1 }, { scaleY: pressed ? 1.08 : 1 }],
         },
         spring('transform'),
