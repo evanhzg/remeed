@@ -15,7 +15,7 @@ copy() {
     [ -f "$out/$dep.ts" ] || sed -i -E "/^import type .* from '\.\/$dep\.ts';\$/d" "$out"/*.ts
   done
 }
-copy push mayStore insist quiet pump pushPlan upcoming itemTypes reminders diabetes predict circle goals lists groceries actionToken checkin checkinToken days dayPush prescriptions rxPush
+copy push mayStore insist quiet pump pushPlan upcoming itemTypes reminders diabetes predict circle goals lists groceries actionToken checkin checkinToken pushOnce days dayPush prescriptions rxPush
 copy reminder-action mayStore actionToken checkinToken reminderAction reminderLearn consume insist quiet pump pushPlan upcoming itemTypes reminders diabetes predict goals lists groceries
 copy carelink mayStore carelinkParse diabetes seal
 copy sensor mayStore sensorParse carelinkParse diabetes

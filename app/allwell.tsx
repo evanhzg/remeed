@@ -1,5 +1,5 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { AskOk, CallPerson, EmergencyCalls, HelpCard, nameOf, Question, whyNot } from '@/components/Checkin';
 import { ConsentFirst } from '@/components/Consent';
@@ -8,26 +8,27 @@ import { SignInFirst } from '@/components/SignInFirst';
 import { Body, Button, Card, Eyebrow, Field, goBack, H2, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { type Checkin, helpToMe, NOTE_MAX, openToMe } from '@/lib/checkin';
-import { setHelper, setMuted, tellOk, useCheckins, useCheckinWatch, useNow } from '@/lib/checkinApi';
+import { reloadCheckins, setHelper, setMuted, tellOk, useCheckins, useCheckinWatch, useNow } from '@/lib/checkinApi';
 import { listed, tok } from '@/lib/checkinText';
 import { useMe } from '@/lib/circleApi';
 import { useOnline } from '@/lib/sync';
 
-/** "Tout va bien ?": answer, ask, say it, and who hears a call for help. `help`, `failed`: back from a notification's button. */
+/** "Tout va bien ?": answer, ask, say it, and who hears a call for help. `sending`, `failed`: opened by a notification's button (public/sw.js). */
 export default function AllWell() {
   const me = useMe();
+  const { sending } = useLocalSearchParams<{ sending?: string }>();
   const back = () => goBack('/circle' as Href);
   return (
     <Screen>
       <PageHeader back title={tok.title} onClose={back} />
       {me === null ? <SignInFirst text={tok.signIn} /> : null}
-      {me ? <Signed me={me.id} /> : null}
+      {me ? <Signed me={me.id} /> : sending ? <EmergencyCalls /> : null}
     </Screen>
   );
 }
 
 function Signed({ me }: { me: string }) {
-  const { failed } = useLocalSearchParams<{ failed?: string }>();
+  const { failed, sending } = useLocalSearchParams<{ failed?: string; sending?: string }>();
   useCheckinWatch(me);
   const s = useCheckins();
   const now = useNow();
@@ -35,14 +36,16 @@ function Signed({ me }: { me: string }) {
   const said = s.list.filter((c) => c.person_id === me && c.state).sort((a, b) => Date.parse(b.answered_at!) - Date.parse(a.answered_at!));
   const calling = said[0]?.state === 'help' && now - Date.parse(said[0].answered_at!) < 24 * 3_600_000 ? said : null;
   const open = openToMe(s.list, me);
+  const waited = useWaited(!!sending && !calling);
   return (
     <>
-      {failed && open.length ? <Muted role="alert">{tok.notSent}</Muted> : null}
+      {sending && !calling ? <Sending unsure={waited} /> : null}
+      {failed && (open.length || !s.ready) ? <Muted role="alert">{tok.notSent}</Muted> : null}
       {calling ? <Calling said={calling} /> : null}
       {helpToMe(s.list, me, now).map((h) => (
         <HelpCard key={h.id} h={h} />
       ))}
-      {open.map((q) => (
+      {(sending && !calling && !waited ? [] : open).map((q) => (
         <Question key={q.id} q={q} />
       ))}
       {s.ready && !s.people.length ? (
@@ -66,26 +69,75 @@ function Signed({ me }: { me: string }) {
         </>
       ) : null}
       {/* Nothing of the above shown: the numbers still are. */}
-      {open.length || calling ? null : <EmergencyCalls />}
+      {open.length || calling || sending ? null : <EmergencyCalls />}
     </>
   );
 }
 
-/** I asked for help: what was sent, the numbers, and saying that it is better. */
+/** Time for the call for help to be confirmed; after that, we don't know. */
+const SURE_MS = 4000;
+
+/** true once the wait is over without an answer. Asks the server meanwhile: the button's message may come before this page listens. */
+function useWaited(on: boolean) {
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    const again = setInterval(() => void reloadCheckins(), 1500);
+    const end = setTimeout(() => setOver(true), SURE_MS);
+    // Late but there: it is shown as sent.
+    const stop = setTimeout(() => clearInterval(again), 60_000);
+    return () => {
+      clearInterval(again);
+      clearTimeout(end);
+      clearTimeout(stop);
+    };
+  }, [on]);
+  return over;
+}
+
+/** Opened by "J'ai besoin d'aide" in a notification: the numbers at once, then whether it left. */
+function Sending({ unsure }: { unsure: boolean }) {
+  const c = usePalette();
+  return (
+    <Card testID="checkin-sending" style={{ gap: space.md, borderColor: c.danger }}>
+      <H2>{tok.callFirst}</H2>
+      <EmergencyCalls />
+      <Body role={unsure ? 'alert' : 'status'}>{unsure ? tok.unsure : tok.sending}</Body>
+    </Card>
+  );
+}
+
+/** I asked for help: the numbers first, who it was sent to (never that it was seen), and saying that it is better. */
 function Calling({ said }: { said: Checkin[] }) {
   const c = usePalette();
   const people = useCheckins((s) => s.people);
+  const unreached = useCheckins((s) => s.unreached);
+  // Whether a phone can ring is known a little after the sending.
+  useEffect(() => {
+    const t = setInterval(() => void reloadCheckins(), 15_000);
+    return () => clearInterval(t);
+  }, []);
   const at = Date.parse(said[0].answered_at!);
   // The same call for help, to each person it went to.
   const to = said.filter((x) => x.state === 'help' && at - Date.parse(x.answered_at!) < 60_000).map((x) => x.other_id);
+  const away = to.filter((id) => unreached.includes(id));
   const [error, setError] = useState('');
   return (
     <Card testID="checkin-calling" style={{ gap: space.md, borderColor: c.danger }}>
-      <Body>{tok.helpSent(listed(to.map((id) => nameOf(people, id))))}</Body>
+      <H2>{tok.callFirst}</H2>
       <EmergencyCalls />
       {to.map((id) => (
-        <CallPerson key={id} id={id} name={nameOf(people, id)} />
+        <Row key={id} style={{ justifyContent: 'space-between' }}>
+          <Body style={{ flexShrink: 1 }}>{nameOf(people, id)}</Body>
+          <CallPerson id={id} name={nameOf(people, id)} />
+        </Row>
       ))}
+      <Body role="status">{tok.helpSent(listed(to.map((id) => nameOf(people, id))))}</Body>
+      {away.length ? (
+        <Body testID="checkin-unreached" role="alert" style={{ color: c.danger }}>
+          {tok.unreached(listed(away.map((id) => nameOf(people, id))))}
+        </Body>
+      ) : null}
       <Button variant="soft" icon="checkmark" label={tok.better} onPress={() => void tellOk(to, '').catch((e) => setError(whyNot(e)))} />
       {error ? <Muted role="alert" style={{ color: c.danger }}>{error}</Muted> : null}
     </Card>

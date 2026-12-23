@@ -9,7 +9,7 @@ const ORIGIN = 'https://app.example.test';
 const API = 'https://api.example.test';
 const ENDPOINT = 'https://push.example.test/device';
 
-type Reply = { ok: boolean; body?: unknown } | 'offline';
+type Reply = { ok: boolean; body?: unknown } | 'offline' | Promise<{ ok: boolean; body?: unknown }>;
 
 function worker(opts: { api?: string; reply?: Reply; subscribed?: boolean; open?: boolean } = {}) {
   const handlers: Record<string, (e: unknown) => void> = {};
@@ -36,10 +36,11 @@ function worker(opts: { api?: string; reply?: Reply; subscribed?: boolean; open?
   const fetchFake = async (url: string, init: { method: string; body: string }) => {
     fetched.push({ url, init });
     if (reply === 'offline') throw new TypeError('offline');
-    return { ok: reply.ok, json: async () => reply.body };
+    const r = await reply;
+    return { ok: r.ok, json: async () => r.body };
   };
   const code = SOURCE.replace("const API = '';", `const API = '${opts.api ?? API}';`);
-  runInNewContext(code, { self, fetch: fetchFake, caches: {}, URL, Request, Response, console });
+  runInNewContext(code, { self, fetch: fetchFake, caches: {}, setTimeout: (fn: () => void) => setTimeout(fn, 5), URL, Request, Response, console });
 
   const push = async (msg: unknown) => {
     let wait: Promise<unknown> = Promise.resolve();
@@ -200,14 +201,38 @@ describe('"Tout va bien ?"', () => {
     expect(w.messages).toEqual([{ type: 'remeed-checkin' }]);
   });
 
-  it('"J’ai besoin d’aide" is sent, and always opens the numbers to call', async () => {
-    const w = worker();
-    await w.click(data, 'check-help');
-    expect(said(w)).toMatchObject([{ action: 'check-help' }]);
-    expect(w.opened).toEqual([`${ORIGIN}/allwell?help=1`]);
-    const off = worker({ reply: 'offline' });
-    await off.click(data, 'check-help');
-    expect(off.opened).toEqual([`${ORIGIN}/allwell?failed=1`]);
+  it('"J’ai besoin d’aide" is sent, and opens the numbers to call, whatever happens to it', async () => {
+    for (const reply of [{ ok: true, body: { status: 'ok' } }, 'offline', { ok: false }] as Reply[]) {
+      const w = worker({ reply });
+      await w.click(data, 'check-help');
+      expect(said(w)).toMatchObject([{ action: 'check-help' }]);
+      expect(w.opened).toEqual([`${ORIGIN}/allwell?sending=1`]);
+    }
+  });
+
+  it('on a network that hangs, the numbers are open before any answer; a late one only tells the app', async () => {
+    let arrive: (r: { ok: boolean; body: unknown }) => void = () => undefined;
+    const w = worker({ reply: new Promise((r) => (arrive = r)) });
+    const click = w.click(data, 'check-help');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(w.opened).toEqual([`${ORIGIN}/allwell?sending=1`]);
+    expect(w.messages).toEqual([]);
+    arrive({ ok: true, body: { status: 'ok' } });
+    await click;
+    expect(w.opened).toHaveLength(1);
+    expect(w.messages).toEqual([{ type: 'remeed-checkin' }]);
+  });
+
+  it('"Oui" on a network that hangs: the app asks; a late one only tells it', async () => {
+    let arrive: (r: { ok: boolean; body: unknown }) => void = () => undefined;
+    const w = worker({ reply: new Promise((r) => (arrive = r)) });
+    const click = w.click(data, 'check-ok');
+    await new Promise((r) => setTimeout(r, 30));
+    expect(w.opened).toEqual([`${ORIGIN}/allwell?failed=1`]);
+    arrive({ ok: true, body: { status: 'already' } });
+    await click;
+    expect(w.opened).toHaveLength(1);
+    expect(w.messages).toEqual([{ type: 'remeed-checkin' }]);
   });
 
   it('an answer that did not leave, or a question that is gone: asked in the app', async () => {

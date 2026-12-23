@@ -350,6 +350,18 @@ $$;
 revoke all on function public.circle_silent() from public, anon;
 grant execute on function public.circle_silent() to authenticated;
 
+-- Of the people my call for help went to this last day, those with no device that can be notified: told
+-- to me at once, so that I call. Nothing about anyone else, never which device, nor why.
+create function public.checkin_unreached() returns setof uuid
+language sql stable security definer set search_path = '' as $$
+  select distinct c.other_id from public.checkins c
+  where c.person_id = (select auth.uid()) and c.state = 'help' and c.answered_at > now() - interval '1 day'
+    and c.other_id <> all (public.hidden_accounts())
+    and not public.push_reaches(c.other_id);
+$$;
+revoke all on function public.checkin_unreached() from public, anon;
+grant execute on function public.checkin_unreached() to authenticated;
+
 /* ---------- Consent, and the copy of what is online ---------- */
 
 -- Added around the functions as they are, not by writing them out again: other migrations of the same

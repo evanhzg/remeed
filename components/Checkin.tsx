@@ -76,10 +76,10 @@ export function Question({ q }: { q: Checkin }) {
     try {
       const r = await answerOk(q.id, state, note);
       if (r === 'gone') setError(tok.gone);
-      else if (state === 'help') router.push('/allwell?help=1' as Href);
+      else if (state === 'help') router.push(PAGE);
     } catch (e) {
       if (String((e as Error).message).includes('consent_required')) setRefused(true);
-      else setError(tok.failed);
+      else setError(state === 'help' ? tok.unsure : tok.failed);
     } finally {
       setBusy(false);
     }

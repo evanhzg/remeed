@@ -22,8 +22,10 @@ type State = {
   helpers: string[];
   /** Whose phones can't be notified; maybe mine. */
   silent: string[];
+  /** Of those my call for help went to, who has no device that can be notified. */
+  unreached: string[];
 };
-const EMPTY: State = { ready: false, list: [], people: [], muted: [], helpers: [], silent: [] };
+const EMPTY: State = { ready: false, list: [], people: [], muted: [], helpers: [], silent: [], unreached: [] };
 export const useCheckins = create<State>(() => EMPTY);
 
 const check = <T>(r: { data: T; error: unknown }): T => {
@@ -38,7 +40,7 @@ export async function loadCheckins(me: string) {
   // A database that doesn't know it yet.
   if (first.error?.code === 'PGRST205' || first.error?.code === '42P01') return;
   const list = check(first) as Checkin[];
-  const [shares, belong, mutes, helpers, silent, words] = await Promise.all([
+  const [shares, belong, mutes, helpers, silent, words, unreached] = await Promise.all([
     myCircle(me),
     circlesIBelong(me),
     supabase.from('checkin_mutes').select('other_id'),
@@ -46,6 +48,7 @@ export async function loadCheckins(me: string) {
     supabase.rpc('circle_silent'),
     // The name I gave them, where I gave one.
     myWords(me).catch(() => null),
+    list.some((c) => c.person_id === me && c.state === 'help') ? supabase.rpc('checkin_unreached') : null,
   ]);
   const people = new Map<string, Linked>();
   for (const p of belong) people.set(p.owner_id, { id: p.owner_id, name: words?.[p.owner_id]?.nickname || p.name, mine: false });
@@ -59,6 +62,7 @@ export async function loadCheckins(me: string) {
     muted: (check(mutes) as { other_id: string }[]).map((m) => m.other_id),
     helpers: (check(helpers) as { member_id: string }[]).map((h) => h.member_id),
     silent: silent.error || !Array.isArray(silent.data) ? [] : (silent.data as string[]),
+    unreached: Array.isArray(unreached?.data) ? (unreached.data as string[]) : [],
   });
   // On screen here: it did arrive on a phone.
   if (list.some((c) => c.kind === 'ask' && c.person_id === me && !c.arrived_at) && (typeof document === 'undefined' || document.visibilityState === 'visible')) {
@@ -84,12 +88,18 @@ function watch(me: string) {
   const seen = () => document.visibilityState === 'visible' && again();
   const told = (e: MessageEvent) => (e.data as { type?: string } | null)?.type === 'remeed-checkin' && again();
   const sw = typeof navigator !== 'undefined' && 'serviceWorker' in navigator ? navigator.serviceWorker : null;
-  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', seen);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', seen);
+    window.addEventListener('online', again);
+  }
   sw?.addEventListener('message', told);
   again();
   return () => {
     clearTimeout(soon);
-    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', seen);
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', seen);
+      window.removeEventListener('online', again);
+    }
     sw?.removeEventListener('message', told);
     void supabase.removeChannel(ch);
   };
@@ -124,7 +134,7 @@ export function useNow(every = 20_000) {
   return now;
 }
 
-const reload = async () => {
+export const reloadCheckins = async () => {
   const { me } = useCheckins.getState();
   if (me) await loadCheckins(me).catch(() => undefined);
 };
@@ -132,27 +142,30 @@ const reload = async () => {
 /** A question says nothing about anyone's health: it needs no consent. */
 export async function askOk(person: string) {
   check(await supabase.rpc('checkin_ask', { p_person: person }));
-  await reload();
+  await reloadCheckins();
 }
+
+/** A network that hangs is a failure too: the person must know in time to call. */
+const ANSWER_MS = 10_000;
 
 /** 'gone': the question isn't there any more. Rests on my consent. */
 export async function answerOk(id: string, state: 'ok' | 'help', note: string): Promise<'ok' | 'already' | 'gone'> {
   await requireConsent();
-  const r = check(await supabase.rpc('checkin_answer', { p_id: id, p_state: state, p_note: note.trim() || null })) as 'ok' | 'already' | 'gone';
-  await reload();
+  const r = check(await supabase.rpc('checkin_answer', { p_id: id, p_state: state, p_note: note.trim() || null }).abortSignal(AbortSignal.timeout(ANSWER_MS))) as 'ok' | 'already' | 'gone';
+  await reloadCheckins();
   return r;
 }
 
 export async function tellOk(to: string[], note: string) {
   await requireConsent();
   check(await supabase.rpc('checkin_tell', { p_to: to, p_note: note.trim() || null }));
-  await reload();
+  await reloadCheckins();
 }
 
 export async function setMuted(me: string, other: string, on: boolean) {
   if (on) check(await supabase.from('checkin_mutes').insert({ user_id: me, other_id: other }));
   else check(await supabase.from('checkin_mutes').delete().eq('user_id', me).eq('other_id', other));
-  await reload();
+  await reloadCheckins();
 }
 
 export async function setHelper(me: string, member: string, on: boolean) {
@@ -160,5 +173,5 @@ export async function setHelper(me: string, member: string, on: boolean) {
     await requireConsent();
     check(await supabase.from('checkin_helpers').insert({ owner_id: me, member_id: member }));
   } else check(await supabase.from('checkin_helpers').delete().eq('owner_id', me).eq('member_id', member));
-  await reload();
+  await reloadCheckins();
 }

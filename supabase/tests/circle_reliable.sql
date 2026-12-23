@@ -342,6 +342,37 @@ begin
   if exists (select 1 from public.push_silence where user_id = o) then raise exception 'FAIL still silent'; end if;
   ok := ok + 7;
 
+  /* ---------- Who a call for help can't ring ---------- */
+  perform set_config('request.jwt.claims', '', true);
+  delete from public.checkins where person_id = o and state = 'help';
+  delete from public.push_subscriptions where user_id in (m, v);
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', o, 'role', 'authenticated')::text, true);
+  if exists (select public.checkin_unreached()) then raise exception 'FAIL unreached without a call for help'; end if;
+  perform set_config('role', 'none', true);
+  insert into public.checkins (kind, person_id, other_id, state, answered_at) values ('tell', o, m, 'help', now()), ('tell', o, v, 'help', now());
+  insert into public.push_subscriptions (endpoint, user_id, p256dh, auth) values ('https://web.push.apple.com/' || v, v, 'k', 'a');
+  perform set_config('role', 'authenticated', true);
+  if array(select public.checkin_unreached()) <> array[m] then raise exception 'FAIL unreached: %', array(select public.checkin_unreached()); end if;
+  -- The others learn nothing from it.
+  foreach who in array array[m, v, x] loop
+    perform set_config('request.jwt.claims', json_build_object('sub', who, 'role', 'authenticated')::text, true);
+    if exists (select public.checkin_unreached()) then raise exception 'FAIL unreached told to someone else'; end if;
+  end loop;
+  perform set_config('role', 'none', true);
+  update public.push_subscriptions set refused_at = now() where user_id = v;
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', o, 'role', 'authenticated')::text, true);
+  if (select count(*) from public.checkin_unreached()) <> 2 then raise exception 'FAIL a refused device counts as reached'; end if;
+  perform set_config('role', 'none', true);
+  update public.checkins set answered_at = now() - interval '25 hours' where person_id = o and state = 'help';
+  perform set_config('role', 'authenticated', true);
+  if exists (select public.checkin_unreached()) then raise exception 'FAIL unreached for an old call'; end if;
+  if has_function_privilege('anon', 'public.checkin_unreached()', 'execute') then raise exception 'FAIL anon'; end if;
+  perform set_config('role', 'none', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', m, 'role', 'authenticated')::text, true);
+  ok := ok + 6;
+
   /* ---------- Export, leaving, withdrawing, deleting ---------- */
   perform set_config('role', 'authenticated', true);
   j := public.export_stored();

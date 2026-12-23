@@ -111,13 +111,25 @@ async function tellServer(action, token) {
   }
 }
 
-/** "Oui, tout va bien": sent, nothing to open. "J'ai besoin d'aide": sent, and the app opens on the numbers to call. If it could not be sent, the app asks. */
+/** How long "Oui, tout va bien" may take before the app opens to ask. */
+const ANSWER_MS = 4000;
+
+/**
+ * "J'ai besoin d'aide": the app opens at once on the numbers to call, whatever the network does; the
+ * page finds out by itself whether the call for help left. "Oui, tout va bien": sent, nothing to
+ * open, unless it didn't leave or that isn't known in time. The sending goes on either way: arriving
+ * late, or twice, changes nothing.
+ */
 async function answerCheck(action, check, url) {
-  const res = await tellServer(action, check.token);
-  const done = !!res && (res.status === 'ok' || res.status === 'already');
-  if (done) for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage({ type: 'remeed-checkin' });
-  if (action === 'check-help') return show(url + (done ? '?help=1' : '?failed=1'));
-  if (!done) return show(url + '?failed=1');
+  const sending = tellServer(action, check.token).then(async (res) => {
+    const done = !!res && (res.status === 'ok' || res.status === 'already');
+    if (done) for (const c of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) c.postMessage({ type: 'remeed-checkin' });
+    return done;
+  });
+  if (action === 'check-help') return Promise.all([show(url + '?sending=1'), sending]);
+  const done = await Promise.race([sending, new Promise((r) => setTimeout(() => r(false), ANSWER_MS))]);
+  if (!done) await show(url + '?failed=1');
+  return sending;
 }
 
 /** One of our own pages, never another site's. */

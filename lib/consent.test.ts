@@ -76,6 +76,7 @@ describe('nothing goes around it', () => {
       'checkinApi.ts checkin_helpers.insert', // requireConsent
       'checkinApi.ts checkin_mutes.insert', // a choice of notifications: not health data
       'checkinApi.ts checkin_tell()', // requireConsent
+      'checkinApi.ts checkin_unreached()', // reads
       'checkinApi.ts circle_silent()', // reads
       'circleApi.ts circle()', // creating an invitation: requireConsent; joining: the owner's consent
       'circleApi.ts mark_seen()', // when I last opened someone's space: about the visit, not health; said on the page

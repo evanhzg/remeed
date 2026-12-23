@@ -19,6 +19,7 @@ import { alertPush, offsetMs, planAlerts, planPushes, planSettled, type Push, ri
 import { actionSecret, endpointTag, signAction } from './_shared/actionToken.ts';
 import { type Checkin, checkinButtons, checkinPushes, type CheckinPush, FRESH_MS } from './_shared/checkin.ts';
 import { signCheckin } from './_shared/checkinToken.ts';
+import { LOUD_TIMEOUT_MS, pushOnce } from './_shared/pushOnce.ts';
 import { mayStoreAmong } from './_shared/mayStore.ts';
 import { cleanDayPush, planDayPushes } from './_shared/dayPush.ts';
 import { cleanRx } from './_shared/prescriptions.ts';
@@ -84,7 +85,7 @@ async function send(sub: Sub, p: CheckinPush, own = false): Promise<boolean> {
     await webpush.sendNotification(
       { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
       JSON.stringify({ title: p.title, body: p.body, url: p.url, tag: p.key, ...extra }),
-      { TTL: 3600, urgency: 'high' },
+      { TTL: 3600, urgency: 'high', ...(p.loud ? { timeout: LOUD_TIMEOUT_MS } : {}) },
     );
     await noteRefusal(sub, false);
     return true;
@@ -137,13 +138,17 @@ async function load(userId: string) {
 
 type Loaded = Awaited<ReturnType<typeof load>>;
 
-/** Logs the push once for this user (push_log's primary key), then sends it to each device. */
+/** Logs the push once for this user (push_log's primary key), then sends it to each device. A call for help that none took is left for the next minute's run. */
 async function sendOnce(userId: string, subs: Sub[], p: CheckinPush, own = false): Promise<number> {
-  const { error: dup } = await db.from('push_log').insert({ user_id: userId, key: p.key });
-  if (dup) return 0;
-  let sent = 0;
-  for (const s of subs) if (await send(s, p, own && s.user_id === userId)) sent++;
-  return sent;
+  return pushOnce(subs, !!p.loud, {
+    claim: async () => !(await db.from('push_log').insert({ user_id: userId, key: p.key })).error,
+    release: async () => {
+      const free = () => db.from('push_log').delete().eq('user_id', userId).eq('key', p.key);
+      const { error } = await free();
+      if (error && (await free()).error) console.error('call for help not left for another try', error.message);
+    },
+    send: (s) => send(s, p, own && s.user_id === userId),
+  });
 }
 
 async function names(ids: string[]): Promise<Record<string, string>> {
@@ -486,12 +491,10 @@ async function deliverCheckins(all: Checkin[]) {
   const langs: Record<string, 'fr' | 'en'> = {};
   for (const [u, s] of byUser) langs[u] = s[0].lang;
   const muted = new Set((mutes.data as { user_id: string; other_id: string }[]).map((m) => `${m.user_id}|${m.other_id}`));
-  let sent = 0;
-  for (const { userId, push } of checkinPushes({ now: Date.now(), rows, names: who, langs, quiet: await quietOf(byUser), muted })) {
-    const to = byUser.get(userId);
-    if (to) sent += await sendOnce(userId, to, push);
-  }
-  return sent;
+  // All at once: nobody waits behind someone else's slow device.
+  const pushes = checkinPushes({ now: Date.now(), rows, names: who, langs, quiet: await quietOf(byUser), muted });
+  const sent = await Promise.all(pushes.map(({ userId, push }) => (byUser.has(userId) ? sendOnce(userId, byUser.get(userId)!, push) : 0)));
+  return sent.reduce((a, b) => a + b, 0);
 }
 
 Deno.serve(async (req) => {

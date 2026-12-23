@@ -19,7 +19,7 @@ const session = (id: string) => ({
 type Row = { id: string; kind: string; person_id: string; other_id: string; state: string | null; note: string | null; asked_at: string; arrived_at: string | null; answered_at: string | null };
 type Msg = Record<string, unknown> & { id: string; body: string; author_id: string };
 type Srv = {
-  messages: Msg[]; checkins: Row[]; silent: string[]; helpers: string[]; calls: string[]; agreed: boolean; old: boolean;
+  messages: Msg[]; checkins: Row[]; silent: string[]; unreached: string[]; stuck: boolean; helpers: string[]; calls: string[]; agreed: boolean; old: boolean;
   /** What becomes of the next messages sent: the answer is lost, or they are refused. */
   post: ('down' | 'lost' | 'refused')[]; posts: number;
 };
@@ -27,7 +27,7 @@ const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 const row = (n: number, p: Partial<Row>): Row => ({ id: `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`, kind: 'ask', person_id: A, other_id: B, state: null, note: null, asked_at: ago(2), arrived_at: null, answered_at: null, ...p });
 
 async function start(page: Page, opts: Partial<Srv> = {}, theme = 'light'): Promise<Srv> {
-  const s: Srv = { messages: [], checkins: [], silent: [], helpers: [], calls: [], agreed: true, old: false, post: [], posts: 0, ...opts };
+  const s: Srv = { messages: [], checkins: [], silent: [], unreached: [], stuck: false, helpers: [], calls: [], agreed: true, old: false, post: [], posts: 0, ...opts };
   await page.addInitScript(
     ([key, v, a, look]) => {
       if (localStorage.getItem('test-ready')) return;
@@ -74,6 +74,8 @@ async function start(page: Page, opts: Partial<Srv> = {}, theme = 'light'): Prom
       if (req.method() === 'POST') s.helpers.push(req.postDataJSON().member_id);
       return json(s.helpers.map((member_id) => ({ member_id })), req.method() === 'POST' ? 201 : 200);
     }
+    if (at === 'rpc/checkin_unreached') return json(s.unreached);
+    if (at === 'rpc/checkin_answer' && s.stuck) return;
     if (at === 'rpc/circle_silent') return json(s.silent);
     if (at.startsWith('rpc/checkin_')) {
       s.calls.push(at.slice(4));
@@ -201,7 +203,8 @@ test('"J’ai besoin d’aide" with a word: sent, then the numbers and who was t
   await q.getByRole('textbox').fill('Je suis tombé');
   await q.getByRole('button', { name: 'J’ai besoin d’aide' }).click();
   const calling = page.getByTestId('checkin-calling');
-  await expect(calling).toContainText('Votre appel à l’aide est parti vers Ana.');
+  await expect(calling).toContainText('Votre appel à l’aide a été envoyé à Ana. Cela ne veut pas dire qu’on l’a vu.');
+  await expect(page.getByTestId('checkin-unreached')).toHaveCount(0);
   await expect(calling.getByRole('button', { name: 'Appeler le 112' })).toBeVisible();
   expect(s.checkins[0]).toMatchObject({ state: 'help', note: 'Je suis tombé' });
   await calling.getByRole('button', { name: 'Ça va mieux : le dire' }).click();
@@ -266,4 +269,55 @@ test('a silent phone: said to the person first, and in their space, without any 
   await expect(page.getByTestId('silent-phone')).toContainText('Aucun appareil de Paul ne peut recevoir de notifications');
   await expect(page.getByTestId('ask-ok')).toBeVisible();
   await page.screenshot({ path: `test-results/person-${test.info().project.name}.png` });
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`a call for help: the numbers first, who it went to, and who can’t be notified (${theme})`, async ({ page }) => {
+    const help = { state: 'help', answered_at: ago(1) };
+    await start(page, { checkins: [row(1, help), row(2, { ...help, kind: 'tell', other_id: C })], unreached: [C] }, theme);
+    await page.goto('allwell');
+    const calling = page.getByTestId('checkin-calling');
+    await expect(calling).toContainText('envoyé à Ana et Paul');
+    await expect(page.getByTestId('checkin-unreached')).toHaveText('Aucune notification ne peut arriver chez Paul en ce moment : appelez.');
+    const y = async (l: ReturnType<Page['locator']>) => (await l.boundingBox())!.y;
+    expect(await y(calling.getByRole('button', { name: 'Appeler le 15' }))).toBeLessThan(await y(calling.getByText(/envoyé à/)));
+    await page.screenshot({ path: `test-results/calling-${theme}-${test.info().project.name}.png` });
+  });
+}
+
+test('opened by the notification while the network hangs: the numbers at once, then "we don’t know", then sent when it is', async ({ page }) => {
+  const s = await start(page, { checkins: [row(1, {})] });
+  await page.goto('allwell?sending=1');
+  const sending = page.getByTestId('checkin-sending');
+  await expect(sending.getByRole('button', { name: 'Appeler le 15' })).toBeVisible();
+  await expect(sending).toContainText('en train de partir');
+  await expect(sending).toContainText('Nous ne savons pas si votre appel à l’aide est parti', { timeout: 8000 });
+  // It can be sent again from here.
+  await expect(page.getByTestId('checkin-question').getByRole('button', { name: 'J’ai besoin d’aide' })).toBeVisible();
+  await page.screenshot({ path: `test-results/unsure-${test.info().project.name}.png` });
+  // The first one arrives late.
+  Object.assign(s.checkins[0], { state: 'help', answered_at: ago(0) });
+  await expect(page.getByTestId('checkin-calling')).toContainText('envoyé à Ana');
+  await expect(sending).toHaveCount(0);
+  await expect(page.getByTestId('checkin-question')).toHaveCount(0);
+});
+
+test('opened by the notification without any network: the numbers, and never "sent"', async ({ page }) => {
+  await start(page);
+  await page.route(/supabase\.co/, (r) => r.abort('connectionfailed'));
+  await page.goto('allwell?sending=1');
+  const sending = page.getByTestId('checkin-sending');
+  await expect(sending.getByRole('button', { name: 'Appeler le 112' })).toBeVisible();
+  await expect(sending).toContainText('Nous ne savons pas', { timeout: 8000 });
+  await expect(page.getByTestId('checkin-calling')).toHaveCount(0);
+});
+
+test('asking for help in the app while the network hangs: said in time, with the numbers beside', async ({ page }) => {
+  await start(page, { checkins: [row(1, {})], stuck: true });
+  await page.goto('allwell');
+  const q = page.getByTestId('checkin-question');
+  await q.getByRole('button', { name: 'J’ai besoin d’aide' }).click();
+  await expect(q.getByRole('button', { name: 'Appeler le 112' })).toBeVisible();
+  await expect(q).toContainText('Nous ne savons pas si votre appel à l’aide est parti', { timeout: 14_000 });
+  await expect(q.getByRole('button', { name: 'J’ai besoin d’aide' })).toBeEnabled();
 });
