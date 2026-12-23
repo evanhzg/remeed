@@ -3,7 +3,7 @@ import type { Track } from './care';
 import { DEFAULT_SETTINGS, type Entry } from './diabetes';
 import type { Goal, Step } from './goals';
 import type { List, ListItem } from './lists';
-import { EMPTY_MEEDS } from './meeds';
+import { EMPTY_MEEDS, fold, keep, type Meeds } from './meeds';
 import type { Reminder } from './reminders';
 import type { Move } from './store';
 import { activity, cardFor, FLOOR_DAYS, health, type Input, type MonthPeriod, parsePeriod, pastPeriods, periodDays, periodKey, periodQuery, recap, windows } from './wrapped';
@@ -279,5 +279,27 @@ describe('the measures', () => {
   it('says when older sensor readings are gone', () => {
     expect(health({ ...base, sensor: true }, NOVEMBER)!.sensorPartial).toBe(true);
     expect(health({ ...base, sensor: true, now: at('2026-11-20T10:00:00') }, NOVEMBER)!.sensorPartial).toBe(false);
+  });
+});
+
+describe('days that meeds have closed', () => {
+  // Eight reminders a day (more than meeds count) for the whole year, without any other trace of them.
+  const days = Array.from({ length: 365 }, (_, i) => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10));
+  const all: Meeds = keep(EMPTY_MEEDS, days.flatMap((day, i) => Array.from({ length: 8 }, (_, k) => ({ key: `r:r${k}:${day}`, day })).filter((_, k) => k !== 7 || i % 2 === 0)));
+  const now = at('2027-12-28T10:00:00');
+  const reminders: Reminder[] = [{ id: 'r7', kind: 'custom', title: 'Marcher', enabled: true, time: '08:00' }];
+  const closed = fold(all, now);
+  it('give the same year and the same months as before', () => {
+    expect(Object.keys(closed.kept).length).toBeLessThan(300);
+    for (const p of [{ kind: 'year', year: 2027 }, { kind: 'month', year: 2027, month: 4 }, { kind: 'month', year: 2027, month: 10 }] as const) {
+      const before = recap(input({ now, meeds: all, reminders }), p);
+      expect(recap(input({ now, meeds: closed, reminders }), p)).toEqual(before);
+      expect(before.reminders!.count).toBeGreaterThan(5 * before.days);
+    }
+  });
+  it('do not count twice what the stock still remembers', () => {
+    const moves: Move[] = days.slice(0, 200).map((day, i) => ({ id: `m${i}`, itemId: 'x', delta: -1, reason: 'use', reminderId: 'r0', at: at(`${day}T09:00:00`) }));
+    const y = { kind: 'year', year: 2027 } as const;
+    expect(recap(input({ now, meeds: closed, reminders, moves }), y).reminders).toEqual(recap(input({ now, meeds: all, reminders }), y).reminders);
   });
 });

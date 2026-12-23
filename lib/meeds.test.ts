@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { balance, byDay, cleanMeeds, COST, earned, EMPTY_MEEDS, history, type History, keep, merge, unlock, unlockedUntil } from './meeds';
+import { balance, byDay, cleanMeeds, COST, earned, EMPTY_MEEDS, fold, history, type History, keep, merge, unlock, unlockedUntil } from './meeds';
 import type { Reminder } from './reminders';
 import type { Step } from './goals';
 import { lookOf, parseSaved } from './look';
@@ -84,5 +84,60 @@ describe('two devices', () => {
   it('reads anything saved', () => {
     expect(cleanMeeds(null)).toEqual(EMPTY_MEEDS);
     expect(cleanMeeds({ spent: [{ what: 'x' }, null], kept: { 'q:1': '2026-12-18', 's:1': 'no', 's:2': '2026-12-18' } })).toEqual({ spent: [], kept: { 's:2': '2026-12-18' } });
+  });
+});
+
+describe('closing old days', () => {
+  const DAY = 86_400_000;
+  const long = (n: number) =>
+    keep(EMPTY_MEEDS, Array.from({ length: n }, (_, i) => new Date(NOW - i * DAY).toISOString().slice(0, 10)).flatMap((day) => [...Array.from({ length: 12 }, (_, k) => ({ key: `r:reminder-with-an-id-${k}:${day}`, day })), { key: `d:${day}`, day }]));
+
+  it('takes nothing back and shows the same days', () => {
+    const m = long(100);
+    const f = fold(m, NOW);
+    expect(earned(f)).toBe(earned(m));
+    expect(byDay(f)).toEqual(byDay(m));
+    expect(Object.values(f.kept).every((d) => d > f.folded!.until)).toBe(true);
+    expect(fold(f, NOW)).toBe(f);
+    expect(cleanMeeds(JSON.parse(JSON.stringify(f)))).toEqual(f);
+  });
+  it('stays far under the 64 KB of a record, for years', () => {
+    expect(JSON.stringify(long(365)).length).toBeGreaterThan(64_000);
+    expect(JSON.stringify(fold(long(3 * 365), NOW)).length).toBeLessThan(45_000);
+  });
+  it('does not count again what the stores still remember of a closed day', () => {
+    const old = step('s1', { doneAt: NOW - 60 * DAY });
+    const f = fold(earn({ steps: [old] }), NOW);
+    expect(earned(f)).toBe(1);
+    expect(keep(f, history({ ...base, steps: [old] }))).toBe(f);
+  });
+  it('merges with a device that has not closed them, either way, as often as it likes', () => {
+    const m = long(100);
+    const f = fold(m, NOW);
+    for (const x of [merge(f, m), merge(m, f), merge(merge(f, m), f), merge(f, fold(m, NOW - 20 * DAY))]) {
+      expect(earned(x)).toBe(earned(m));
+      expect(x).toEqual(f);
+    }
+  });
+  it('keeps the meeds of a device that was away', () => {
+    const f = fold(long(100), NOW);
+    const away = keep(EMPTY_MEEDS, [{ key: 'c:x', day: new Date(NOW - 50 * DAY).toISOString().slice(0, 10) }]);
+    expect(earned(merge(f, away))).toBe(earned(f) + 1);
+  });
+  it('drops what is not a count', () => {
+    expect(cleanMeeds({ folded: { until: 'x', days: {} } }).folded).toBeUndefined();
+    expect(cleanMeeds({ folded: { until: '2026-10-01', days: { '2026-09': '91010000', '2026-08': '1', z: '1111' } } }).folded!.days).toEqual({ '2026-09': '51010000' });
+  });
+  it('remembers by month how often each reminder was done, the same whichever device closed first', () => {
+    const m = long(100);
+    const count = (x: typeof m, id: string) => Object.values(x.folded?.done ?? {}).reduce((n, by) => n + (by[id] ?? 0), 0) + Object.keys(x.kept).filter((k) => k.startsWith(`r:${id}:`)).length;
+    const late = fold(m, NOW);
+    const early = fold(m, NOW - 20 * DAY);
+    expect(count(late, 'reminder-with-an-id-3')).toBe(100);
+    for (const x of [fold(early, NOW), merge(early, late), merge(late, early), merge(merge(m, early), late), merge(merge(late, early), early)]) {
+      expect(count(x, 'reminder-with-an-id-3')).toBe(100);
+      expect(x).toEqual(late);
+    }
+    expect(cleanMeeds({ folded: { until: '2026-10-01', days: {}, done: { '2026-09': { a: 4, b: -1, c: 40 }, x: { a: 1 } } } }).folded!.done).toEqual({ '2026-09': { a: 4 } });
   });
 });

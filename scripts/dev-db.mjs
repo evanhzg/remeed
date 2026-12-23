@@ -80,6 +80,10 @@ function migrate() {
     sql(`begin;\n${text}\n;insert into dev_ops.applied (name) values (${lit(f)});\nnotify pgrst, 'reload schema';\ncommit;`);
     console.log('migrated', f);
   }
+  // The small server drops runs when its functions all start on the same second (reminders then ring a
+  // minute late): the sensors go after the reminders. remeed.fr has no such trouble.
+  sql(`select cron.alter_job(jobid, command := 'select pg_sleep(' || case jobname when 'remeed-sensor' then 25 else 40 end || ');' || command)
+    from cron.job where jobname in ('remeed-sensor', 'remeed-carelink') and command not like 'select pg_sleep%';`);
 }
 
 function functions() {

@@ -9,7 +9,7 @@ import { dayKey, type Entry, type Settings } from './diabetes';
 import { type Goal, isStepDone, type Step } from './goals';
 import type { List, ListItem } from './lists';
 import { fold } from './meals';
-import { byDay, type Meeds } from './meeds';
+import { byDay, closedCounts, type Folded, type Meeds } from './meeds';
 import { CHECK_IN, type Reminder } from './reminders';
 import type { Move } from './store';
 import { glucoseOver } from './week';
@@ -74,6 +74,8 @@ export type Activity = {
   since: string | null;
   /** Reminder id → the days it was done. */
   done: Map<string, Set<string>>;
+  /** Older days, of which meeds only keep numbers. */
+  folded?: Folded;
 };
 
 const typed = (e: Entry) => e.source !== 'pump' && !e.auto;
@@ -105,11 +107,12 @@ export function activity(input: Input): Activity {
     if (m.reason === 'use' && m.reminderId) did(m.reminderId, at(m.at));
     else note(at(m.at));
   }
-  // What meeds remembered: reminders, steps, check-ins and closed days, never pruned.
+  // What meeds remembered: reminders, steps, check-ins and closed days; after a month, only how many.
   for (const [key, day] of Object.entries(input.meeds.kept)) {
     if (key.startsWith('r:')) did(key.slice(2, key.lastIndexOf(':')), day);
     else note(day);
   }
+  for (const day of Object.keys(closedCounts(input.meeds.folded))) note(day);
   for (const r of input.reminders) if (r.lastDone) did(r.id, at(r.lastDone));
   for (const s of input.steps) if (s.doneAt && mine(s.doneBy)) note(at(s.doneAt));
   for (const e of input.listEntries) {
@@ -123,7 +126,28 @@ export function activity(input: Input): Activity {
 
   let since: string | null = null;
   for (const d of days) if (since === null || d < since) since = d;
-  return { today, days, since, done };
+  return { today, days, since, done, folded: input.meeds.folded };
+}
+
+/** On how many days of the period each reminder was done. */
+function doneIn(a: Activity, prefix: string): Map<string, number> {
+  const until = a.folded?.until ?? '';
+  const out = new Map<string, number>();
+  /** Of the days closed, those the stores still remember one by one, by month. */
+  const seen = new Map<string, number>();
+  for (const [id, set] of a.done) {
+    for (const d of set) {
+      if (!d.startsWith(prefix) || d > a.today) continue;
+      if (d > until) out.set(id, (out.get(id) ?? 0) + 1);
+      else seen.set(`${d.slice(0, 7)} ${id}`, (seen.get(`${d.slice(0, 7)} ${id}`) ?? 0) + 1);
+    }
+  }
+  for (const [month, by] of Object.entries(a.folded?.done ?? {})) {
+    if (!month.startsWith(prefix)) continue;
+    for (const [id, n] of Object.entries(by)) seen.set(`${month} ${id}`, Math.max(n, seen.get(`${month} ${id}`) ?? 0));
+  }
+  for (const [key, n] of seen) out.set(key.slice(8), (out.get(key.slice(8)) ?? 0) + n);
+  return out;
 }
 
 export type Recap = {
@@ -209,9 +233,7 @@ export function recap(input: Input, period: Period, a: Activity = activity(input
   let count = 0;
   let habit: Recap['habit'] = null;
   const titles = new Map(input.reminders.map((r) => [r.id, r]));
-  for (const [id, set] of a.done) {
-    let n = 0;
-    for (const d of set) if (within(d)) n++;
+  for (const [id, n] of doneIn(a, prefix)) {
     count += n;
     const r = titles.get(id);
     // Insulin and glucose checks stay on the optional page of measures.
