@@ -1,8 +1,8 @@
-import { router } from 'expo-router';
+import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { ItemIcon } from '@/components/ItemIcon';
-import { cardInfo } from '@/components/ItemCard';
+import { cardInfo, PrivateMark } from '@/components/ItemCard';
 import { Body, Eyebrow, Icon, levelColors, Mono, Row, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
@@ -41,10 +41,11 @@ export function SortChips({ value, onChange }: { value: StockSort; onChange: (s:
   );
 }
 
-/** Everything in plain rows: a colour dot, the name, how much is left. No cards, no buttons. */
-export function StockList({ items, sort }: { items: Item[]; sort: StockSort }) {
+/** Everything in plain rows: a colour dot, the name, how much is left. No cards, no buttons. `hrefOf`: someone else's stock, opened there. */
+export function StockList({ items, sort, hrefOf }: { items: Item[]; sort: StockSort; hrefOf?: (id: string) => string }) {
   const c = usePalette();
-  const entries = useDiabetes((s) => s.entries);
+  const log = useDiabetes((s) => s.entries);
+  const entries = hrefOf ? [] : log;
   const [now] = useState(() => Date.now());
   const groups = groupStock(items, sort, now);
   return (
@@ -67,12 +68,15 @@ export function StockList({ items, sort }: { items: Item[]; sort: StockSort }) {
                 testID="stock-row"
                 accessibilityRole="link"
                 accessibilityLabel={tsv.open(tName(i.name))}
-                onPress={() => router.push(`/item/${i.id}`)}
+                onPress={() => router.push((hrefOf?.(i.id) ?? `/item/${i.id}`) as Href)}
                 style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: c.line, backgroundColor: pressed ? c.bgMuted : 'transparent' }]}>
                 <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: fg }} />
                 <ItemIcon name={i.icon} size={20} />
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Body numberOfLines={1} style={{ fontSize: 17 }}>{tName(i.name)}</Body>
+                  <Row style={{ gap: space.xs }}>
+                    <Body numberOfLines={1} style={{ fontSize: 17, flexShrink: 1 }}>{tName(i.name)}</Body>
+                    {i.private ? <PrivateMark /> : null}
+                  </Row>
                   {meta ? <Mono numberOfLines={1} style={{ color: c.muted, fontSize: 12 }}>{meta}</Mono> : null}
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 2 }}>

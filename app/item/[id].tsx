@@ -9,6 +9,10 @@ import { tic } from '@/lib/iconsText';
 import { longDay } from '@/lib/careFormat';
 import { tscan } from '@/lib/scanText';
 import { cardInfo } from '@/components/ItemCard';
+import { KeepToMyself, MoveBy } from '@/components/Household';
+import { SharedItem } from '@/components/SharedItem';
+import { useMe } from '@/lib/circleApi';
+import { useNames } from '@/lib/householdApi';
 import { buildDetails, formChangedAt, initDetailsForm, TypeEditor, TypeSummary } from '@/components/ItemDetails';
 import { IconField } from '@/components/ItemIcon';
 import { Body, Button, Card, Eyebrow, Field, Mono, Muted, PageHeader, Pill, Ring, Row, SaveBar, Screen, Stepper, Title, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
@@ -33,13 +37,23 @@ const num = (s: string) => {
   return Number.isFinite(n) && n > 0 ? n : undefined;
 };
 
+/** One of my items, or with `owner` one of someone who shares their stock with me. */
 export default function ItemScreen() {
+  const { id, owner } = useLocalSearchParams<{ id: string; owner?: string }>();
+  const me = useMe();
+  if (!owner) return <MyItem id={id} />;
+  if (me === undefined) return null;
+  return me?.id === owner ? <MyItem id={id} /> : <SharedItem key={`${owner}/${id}`} owner={owner} id={id} me={me?.id} />;
+}
+
+function MyItem({ id }: { id: string }) {
   const c = usePalette();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const me = useMe();
   const item = useStore((s) => s.items.find((i) => i.id === id));
   const allMoves = useStore((s) => s.moves);
   const allItems = useStore((s) => s.items);
   const moves = useMemo(() => allMoves.filter((m) => m.itemId === id).slice(0, 12), [allMoves, id]);
+  const who = useNames(moves.map((m) => m.by));
   const entries = useDiabetes((st) => st.entries);
   const reminders = useReminders((st) => st.reminders);
   const lists = useLists((st) => st.lists);
@@ -329,11 +343,13 @@ export default function ItemScreen() {
       <SaveBar disabled={!dirty} onSave={save} />
       {dialog}
 
+      {me ? <KeepToMyself on={!!item.private} onChange={(on) => update(item.id, { private: on })} /> : null}
+
       {moves.length > 0 && (
         <View style={{ gap: space.sm }}>
           <Eyebrow>{t.history}</Eyebrow>
           <Card style={{ gap: space.sm }}>
-            {moves.map((m) => (
+            {moves.map((m) => m.by ? <MoveBy key={m.id} move={m} item={item} name={who[m.by]} /> : (
               <Row key={m.id} style={{ justifyContent: 'space-between' }}>
                 <Mono style={{ color: c.muted, fontSize: 13 }}>{fmt(m.at)}</Mono>
                 <Mono style={{ color: c.muted, fontSize: 12, flex: 1, paddingHorizontal: space.sm }} numberOfLines={1}>

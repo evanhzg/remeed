@@ -9,13 +9,16 @@ import { radius, space } from '@/constants/theme';
 import { expiryAfter, expiryOf, fetchProduct, isFrenchMedicine, itemByCode, normalizeCode, type Product, withCode } from '@/lib/barcodes';
 import { longDay } from '@/lib/careFormat';
 import { useCodes } from '@/lib/codesStore';
+import { sharedItemPath } from '@/lib/household';
+import type { SharedStock } from '@/lib/householdApi';
+import { thh } from '@/lib/householdText';
 import { isFr, tName, tpk } from '@/lib/i18n';
 import { defaultIcon } from '@/lib/icons';
 import { type InsulinFormat, sameUnit } from '@/lib/itemTypes';
 import { useLists } from '@/lib/listsStore';
 import { tscan } from '@/lib/scanText';
 import type { Item } from '@/lib/predict';
-import { TEMPLATES, useStore } from '@/lib/store';
+import { makeItem, TEMPLATES, useStore } from '@/lib/store';
 import { useToast } from '@/lib/toast';
 
 const TYPES = ['ean13', 'ean8', 'upc_a', 'upc_e', 'datamatrix', 'code128'] as const;
@@ -35,20 +38,23 @@ function prepareDecoder(): Promise<void> {
   return decoder;
 }
 
-/** Where the scan was started: the stock, or one list. */
-export type ScanFor = { kind: 'stock' } | { kind: 'list'; listId: string };
+/** Where the scan was started: the stock, one list, or the stock of someone who lets me add to it. */
+export type ScanFor = { kind: 'stock' } | { kind: 'list'; listId: string } | { kind: 'shared'; owner: string; name: string; stock: SharedStock };
 
 type Scan = { code: string; expiresAt?: number };
 
 /** Scan (or type) a code, then: restock, open, link or add the item (stock), or put it on the list. */
 export function ScanSheet({ open, onClose, target }: { open: boolean; onClose: () => void; target: ScanFor }) {
   const [scan, setScan] = useState<Scan | null>(null);
+  /** What the last scan did, when there is no toast to say it. */
+  const [note, setNote] = useState('');
   useEffect(() => {
-    if (!open) setScan(null);
+    if (!open) (setScan(null), setNote(''));
   }, [open]);
   return (
     <Sheet open={open} title={tscan.scanCode} onClose={onClose} testID="scan-sheet">
-      {open && (scan ? <Result {...scan} target={target} onAgain={() => setScan(null)} onClose={onClose} /> : <Scanner onCode={setScan} />)}
+      {open && (scan ? <Result {...scan} target={target} onAgain={(said = '') => (setScan(null), setNote(said))} onClose={onClose} /> : <Scanner onCode={setScan} />)}
+      {open && !scan && note ? <Body role="status" testID="scan-note">{note}</Body> : null}
     </Sheet>
   );
 }
@@ -112,8 +118,10 @@ function itemFor(product: Product | null, name: string, code: string, expiresAt?
   return { key: 'custom', extra: { ...extra, type: 'other', ...(drawn ? { icon: drawn } : {}), ...(product?.brand ? { brand: product.brand } : {}), ...(product?.quantity ? { variant: product.quantity } : {}) } };
 }
 
-function Result({ code, expiresAt, target, onAgain, onClose }: Scan & { target: ScanFor; onAgain: () => void; onClose: () => void }) {
-  const items = useStore((s) => s.items);
+function Result({ code, expiresAt, target, onAgain, onClose }: Scan & { target: ScanFor; onAgain: (said?: string) => void; onClose: () => void }) {
+  const own = useStore((s) => s.items);
+  const shared = target.kind === 'shared' ? target : null;
+  const items = shared ? shared.stock.items : own;
   const item = itemByCode(items, code);
   const known = useCodes((s) => s.names[code]);
   const [name, setName] = useState(item ? tName(item.name) : (known ?? ''));
@@ -141,6 +149,12 @@ function Result({ code, expiresAt, target, onAgain, onClose }: Scan & { target: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
 
+  /** Someone else's stock: done once their database says so. */
+  const [busy, setBusy] = useState(false);
+  const online = (done: Promise<boolean>, said: string) => {
+    setBusy(true);
+    void done.then((ok) => onAgain(ok ? said : thh.notDone));
+  };
   const toast = (text: string, onUndo: () => void) => useToast.getState().show({ text, action: tpk.undo, onUndo });
   const addTo = (listId: string) => {
     const text = name.trim();
@@ -156,6 +170,9 @@ function Result({ code, expiresAt, target, onAgain, onClose }: Scan & { target: 
     const text = name.trim();
     if (!text || !count) return;
     const { key, extra } = itemFor(product, text, code, expiresAt);
+    if (shared) {
+      return online(shared.stock.add(makeItem(TEMPLATES.find((x) => x.key === key)!, text, count, extra)), thh.addedTo(text, shared.name));
+    }
     const id = useStore.getState().add(TEMPLATES.find((x) => x.key === key)!, text, count, extra);
     toast(tscan.restocked(text), () => useStore.getState().remove(id));
     onAgain();
@@ -177,10 +194,10 @@ function Result({ code, expiresAt, target, onAgain, onClose }: Scan & { target: 
           <Row>
             <Field label={tscan.name} value={name} onChangeText={setName} autoFocus={!name} />
           </Row>
-          {target.kind === 'stock' && <Field label={unit ? `${tscan.qty} (${unit})` : tscan.qty} value={qty} onChangeText={(v) => setQty(v.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" inputMode="numeric" style={{ maxWidth: 220 }} />}
+          {target.kind !== 'list' && <Field label={unit ? `${tscan.qty} (${unit})` : tscan.qty} value={qty} onChangeText={(v) => setQty(v.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" inputMode="numeric" style={{ maxWidth: 220 }} />}
         </View>
       )}
-      {expiresAt && target.kind === 'stock' ? <Muted style={{ fontSize: 13 }}>{tscan.expires(longDay(expiresAt))}</Muted> : null}
+      {expiresAt && target.kind !== 'list' ? <Muted style={{ fontSize: 13 }}>{tscan.expires(longDay(expiresAt))}</Muted> : null}
 
       {target.kind === 'list' ? (
         <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
@@ -200,8 +217,14 @@ function Result({ code, expiresAt, target, onAgain, onClose }: Scan & { target: 
           <Button
             icon="add"
             label={tscan.restock(item.box ? `${item.box.size} ${item.unit}` : `1 ${item.unit}`)}
+            disabled={busy}
             onPress={() => {
               const n = item.box?.size ?? 1;
+              if (shared) {
+                const until = expiresAt ? expiryAfter(item, expiresAt, Date.now()) : undefined;
+                const added = shared.stock.change(item.id, n, item.box ? { boxes: 1 } : {});
+                return online(until && until !== item.expiresAt ? added.then((ok) => ok && shared.stock.edit(item.id, { expiresAt: until })) : added, thh.changedBy(tName(item.name), n, item.unit));
+              }
               const moves = useStore.getState().restock([{ itemId: item.id, delta: n, ...(item.box ? { boxes: 1 } : {}) }]);
               const before = item.expiresAt;
               if (expiresAt) useStore.getState().update(item.id, { expiresAt: expiryAfter(item, expiresAt, Date.now()) });
@@ -212,18 +235,18 @@ function Result({ code, expiresAt, target, onAgain, onClose }: Scan & { target: 
               onAgain();
             }}
           />
-          <Button variant="soft" icon="open-outline" label={tscan.open} onPress={() => (onClose(), router.push(`/item/${item.id}` as Href))} />
-          <Button variant="soft" icon="cart-outline" label={tscan.toList} onPress={() => addTo(useLists.getState().listIdOf('groceries'))} />
+          <Button variant="soft" icon="open-outline" label={tscan.open} onPress={() => (onClose(), router.push((shared ? sharedItemPath(shared.owner, item.id) : `/item/${item.id}`) as Href))} />
+          {shared ? null : <Button variant="soft" icon="cart-outline" label={tscan.toList} onPress={() => addTo(useLists.getState().listIdOf('groceries'))} />}
         </Row>
       ) : (
         !looking && (
           <View style={{ gap: space.md }}>
             <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-              <Button icon="cube-outline" label={tscan.addNow} disabled={!name.trim() || !count} onPress={addNow} />
-              <Button variant="soft" icon="cart-outline" label={tscan.toList} disabled={!name.trim()} onPress={() => addTo(useLists.getState().listIdOf('groceries'))} />
-              <Button variant="ghost" icon="create-outline" label={tscan.newItem} disabled={!name.trim()} onPress={() => (onClose(), router.push(`/add?name=${encodeURIComponent(name.trim())}&code=${code}${expiresAt ? `&expires=${expiresAt}` : ''}` as Href))} />
+              <Button icon="cube-outline" label={tscan.addNow} disabled={!name.trim() || !count || busy} onPress={addNow} />
+              {shared ? null : <Button variant="soft" icon="cart-outline" label={tscan.toList} disabled={!name.trim()} onPress={() => addTo(useLists.getState().listIdOf('groceries'))} />}
+              <Button variant="ghost" icon="create-outline" label={tscan.newItem} disabled={!name.trim()} onPress={() => (onClose(), router.push(`/add?name=${encodeURIComponent(name.trim())}&code=${code}${expiresAt ? `&expires=${expiresAt}` : ''}${shared ? `&owner=${shared.owner}` : ''}` as Href))} />
             </Row>
-            {items.length > 0 && (
+            {items.length > 0 && !shared && (
               <View style={{ gap: space.xs }}>
                 <Body style={{ fontSize: 15 }}>{tscan.link}</Body>
                 <Muted style={{ fontSize: 13 }}>{tscan.linkHint}</Muted>
@@ -251,7 +274,7 @@ function Result({ code, expiresAt, target, onAgain, onClose }: Scan & { target: 
           </View>
         )
       )}
-      {!(target.kind === 'list') && <Button variant="ghost" icon="barcode-outline" label={tscan.again} onPress={onAgain} style={{ alignSelf: 'flex-start' }} />}
+      {!(target.kind === 'list') && <Button variant="ghost" icon="barcode-outline" label={tscan.again} onPress={() => onAgain()} style={{ alignSelf: 'flex-start' }} />}
     </View>
   );
 }

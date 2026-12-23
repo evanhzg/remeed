@@ -1,4 +1,5 @@
-import { router } from 'expo-router';
+import { type Href, router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { BoxRestock } from '@/components/BoxRestock';
 import { fmtDateTime, posologyText } from '@/components/ItemDetails';
@@ -6,7 +7,8 @@ import { ListSendButton } from '@/components/ListSendButton';
 import { Body, Button, Card, Icon, Mono, Muted, Pill, Ring, Row, Stepper, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
-import { t, tit, tName } from '@/lib/i18n';
+import { thh } from '@/lib/householdText';
+import { num, t, tit, tName } from '@/lib/i18n';
 import { nextSite, openExpiry, resolveItem, rxState, sitesFor, typeOf } from '@/lib/itemTypes';
 import { daysUntil, fill, type Item, type Level, status } from '@/lib/predict';
 import { useStore } from '@/lib/store';
@@ -56,21 +58,28 @@ export function cardInfo(raw: Item, entries: Parameters<typeof resolveItem>[1], 
 
 const fmtShort = (ts: number) => fmtDateTime(ts);
 
+/** Where it opens, and what can be done from here; without `change`, it is only looked at. */
+export type SharedCard = { href: string; change?: (delta: number, boxes?: number) => void; send?: ReactNode };
+const NO_LOG: Parameters<typeof resolveItem>[1] = [];
+
 /**
  * One stock item, always in the same order: what it is and how long it lasts,
  * then how many are left with what
  * changes that (a box bought, one opened), then the shopping list.
+ * `shared`: an item of someone else's stock (components/SharedStock.tsx).
  */
-export function ItemCard({ item }: { item: Item }) {
+export function ItemCard({ item, shared }: { item: Item; shared?: SharedCard }) {
   const c = usePalette();
   const bump = useStore((st) => st.bump);
   const markChanged = useStore((st) => st.markChanged);
-  const entries = useDiabetes((st) => st.entries);
+  const log = useDiabetes((st) => st.entries);
+  // My own doses say nothing about someone else's insulin.
+  const entries = shared ? NO_LOG : log;
   const info = cardInfo(item, entries);
   const type = typeOf(item);
   const boxed = !!item.box?.size;
   const replace =
-    item.changeEveryDays || type === 'insulin' ? (
+    !shared && (item.changeEveryDays || type === 'insulin') ? (
       <Button
         compact
         variant="soft"
@@ -87,13 +96,16 @@ export function ItemCard({ item }: { item: Item }) {
     <Card testID="item-card" style={{ padding: 0 }}>
       <Pressable
         accessibilityRole="link"
-        onPress={() => router.push(`/item/${item.id}`)}
+        onPress={() => router.push((shared?.href ?? `/item/${item.id}`) as Href)}
         style={({ pressed }) => [st.top, { backgroundColor: pressed ? c.bgSubtle : 'transparent' }]}>
         <Ring value={fill(resolveItem(item, entries))} level={info.level} icon={item.icon} />
         <View style={{ flex: 1, gap: 4 }}>
-          <Body style={{ fontSize: 17 }} numberOfLines={2}>
-            {tName(item.name)}
-          </Body>
+          <Row style={{ gap: space.xs }}>
+            <Body style={{ fontSize: 17, flexShrink: 1 }} numberOfLines={2}>
+              {tName(item.name)}
+            </Body>
+            {item.private ? <PrivateMark /> : null}
+          </Row>
           {item.brand || item.variant ? (
             <Muted numberOfLines={1} style={{ fontSize: 13 }}>
               {[item.brand, item.variant].filter(Boolean).join(' · ')}
@@ -106,17 +118,31 @@ export function ItemCard({ item }: { item: Item }) {
       </Pressable>
       <View style={[st.bottom, { borderTopColor: c.line }]}>
         <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
-          {item.box?.size ? <BoxRestock item={item} simple /> : (replace ?? <Muted>{tit.inStock}</Muted>)}
-          <Stepper value={item.qty} unit={item.unit} onMinus={() => bump(item.id, -1)} onPlus={() => bump(item.id, 1)} />
+          {item.box?.size && (!shared || shared.change) ? <BoxRestock item={item} simple onAdd={shared?.change} /> : (replace ?? <Muted>{tit.inStock}</Muted>)}
+          {shared && !shared.change ? (
+            <Mono style={{ fontSize: 17 }}>{`${num(item.qty)} ${item.unit}`}</Mono>
+          ) : (
+            <Stepper value={item.qty} unit={item.unit} onMinus={() => (shared?.change ?? ((d) => bump(item.id, d)))(-1)} onPlus={() => (shared?.change ?? ((d) => bump(item.id, d)))(1)} />
+          )}
         </Row>
-        {below || info.level !== 'ok' ? (
+        {below || (shared ? shared.send : info.level !== 'ok') ? (
           <Row testID="item-actions" style={{ gap: space.sm, flexWrap: 'wrap' }}>
             {below}
-            {info.level !== 'ok' ? <ListSendButton item={item} short /> : null}
+            {shared ? shared.send : info.level !== 'ok' ? <ListSendButton item={item} short /> : null}
           </Row>
         ) : null}
       </View>
     </Card>
+  );
+}
+
+/** A small lock on what is kept from the circle. */
+export function PrivateMark() {
+  const c = usePalette();
+  return (
+    <View role="img" accessibilityLabel={thh.kept} testID="item-private">
+      <Icon name="lock-closed-outline" size={15} color={c.muted} />
+    </View>
   );
 }
 

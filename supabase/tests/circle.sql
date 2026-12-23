@@ -101,10 +101,10 @@ begin
   update public.records set data = '{"id":"i1","name":"Strips","qty":4}', updated_at = '2000-01-01' where user_id = o and store = 'item' and id = 'i1';
   get diagnostics n = row_count;
   if n <> 1 then raise exception 'FAIL editor could not update an item (old client date must not make it stale)'; end if;
-  -- A tombstone is fine.
-  update public.records set data = null, deleted = true where user_id = o and store = 'move' and id = 'mv1';
+  -- A tombstone is fine (not on an item or a move, since 20270101000000_household_stock.sql).
+  update public.records set data = null, deleted = true where user_id = o and store = 'reminder' and id = 'r9';
   get diagnostics n = row_count;
-  if n <> 1 then raise exception 'FAIL editor could not tombstone a move'; end if;
+  if n <> 1 then raise exception 'FAIL editor could not tombstone a reminder'; end if;
   -- The key can't be moved to another store (the trigger pins it).
   update public.records set store = 'entry' where user_id = o and store = 'item' and id = 'i1';
   update public.records set data = '{"id":"e1","value":40}' where user_id = o and store = 'entry';
@@ -267,11 +267,11 @@ begin
   update public.messages set remind_at = now() + interval '1 hour' where id = msg;
   get diagnostics n = row_count;
   if n <> 1 then raise exception 'FAIL author could not set a reminder'; end if;
-  begin
-    update public.messages set body = 'edited' where id = msg;
-    raise exception 'FAIL body edited';
-  exception when insufficient_privilege then ok := ok + 1;
-  end;
+  -- The words too, since 20261228000000_chat_edit_pin.sql (chat_edit_pin.sql checks who may).
+  update public.messages set body = 'I can drive you there' where id = msg;
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL author could not edit'; end if;
+  ok := ok + 1;
   insert into public.thread_follows (owner_id, thread) values (o, 'reminder:r1');
   begin
     insert into public.thread_follows (owner_id, thread) values (o, 'item:i1');

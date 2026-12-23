@@ -102,7 +102,14 @@ Deno.serve(async (req) => {
 
     // Newer than what is stored, so the devices take it (records_before_write keeps the newest).
     const updated_at = new Date().toISOString();
-    const rows = result.writes.map((w) => ({ user_id: userId, store: w.store, id: w.id, data: w.data, deleted: false, updated_at }));
+    // The dose out of the stock first, counted by the database: someone of the circle may be changing it too.
+    const move = result.writes.find((w) => w.store === 'move')?.data as { id: string; itemId: string; delta: number } | undefined;
+    if (move) {
+      const { error } = await db.rpc('stock_change', { p_owner: userId, p_item: move.itemId, p_delta: move.delta, p_move: move });
+      // The item went meanwhile: the reminder is done all the same.
+      if (error && error.code !== 'P0002') throw error;
+    }
+    const rows = result.writes.filter((w) => w.store === 'reminder').map((w) => ({ user_id: userId, store: w.store, id: w.id, data: w.data, deleted: false, updated_at }));
     const { error } = await db.from('records').upsert(rows, { onConflict: 'user_id,store,id' });
     if (error) throw error;
     return json({ status: 'ok', ...(result.open ? { open: result.open } : {}) });

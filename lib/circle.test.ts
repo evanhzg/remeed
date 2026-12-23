@@ -7,6 +7,7 @@ import {
   canSignUp,
   canWrite,
   cleanScopes,
+  forMembers,
   inviteLink,
   isInviteCode,
   memberPushes,
@@ -18,7 +19,7 @@ import {
   threadPath,
   threadScope,
 } from './circle';
-import type { Push } from './pushPlan';
+import { planPushes, type Push } from './pushPlan';
 
 const O = 'owner-1';
 const M = 'member-1';
@@ -117,8 +118,21 @@ describe('memberPushes', () => {
   it('keeps only what is both granted and chosen, titled with the owner', () => {
     const out = memberPushes(pushes, { owner_id: O, scopes: ['stock', 'reminders'], notify: ['stock', 'diabetes'] }, 'Evan');
     expect(out).toEqual([
-      { key: `circle:${O}:s:low:0`, title: 'Evan · Bientôt à court : Bandelettes', body: 'y', url: `/circle/${O}`, category: 'stock' },
+      { key: `circle:${O}:s:low:0`, title: 'Evan · Bientôt à court : Bandelettes', body: 'y', url: `/item/s?owner=${O}`, category: 'stock' },
     ]);
+  });
+
+  it('opens the space for anything else', () => {
+    expect(memberPushes(pushes, { owner_id: O, scopes: ['reminders'], notify: ['reminders'] }, 'Evan')[0].url).toBe(`/circle/${O}`);
+  });
+
+  it('says nothing of an item kept private: low, prescription, opened or to change', () => {
+    const now = Date.parse('2026-12-16T10:00:00Z');
+    const item = { id: 's', name: 'CGM sensor', type: 'sensor' as const, icon: 'pulse', unit: 'u', qty: 0, minQty: 1, leadDays: 7, createdAt: 1, changeEveryDays: 10, lastChangedAt: now - 10 * 86_400_000 };
+    const change = { id: 'c', kind: 'change' as const, title: 'CGM sensor', itemId: 's', enabled: true };
+    const plan = (keep: boolean) => planPushes(forMembers({ now, tz: 'UTC', lang: 'fr' as const, entries: [], reminders: [change], items: [{ ...item, private: keep }] }));
+    expect(plan(false).map((p) => p.category).sort()).toEqual(['reminders', 'stock']);
+    expect(plan(true)).toEqual([]);
   });
 
   it('sends nothing without a choice', () => {

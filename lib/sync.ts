@@ -47,7 +47,7 @@ import { askConsent, eraseOnline, forgetConsent, knownAnswer, recallConsent } fr
 import { heldByOther, personalKeys } from './localData';
 import { disablePush, dropPushIfGone } from './push';
 import { SUPABASE_URL, supabase } from './supabase';
-import { applyToList, type Change, missingHere, type Known, keyOf, type LocalMap, planPull, planPush, type Row, type Store } from './syncCore';
+import { applyToList, type Base, type Change, type ItemPush, missingHere, type Known, keyOf, type LocalMap, planItems, planPull, planPush, type Row, settleItems, type Store } from './syncCore';
 
 // Two-way sync of the local stores with public.records. Runs after a change,
 // when the app comes back to the front, and every few minutes; offline it
@@ -60,10 +60,13 @@ const PAGE = 500;
 /** Re-read this much before the cursor, for rows committed slightly out of order. */
 const OVERLAP_MS = 2 * 60_000;
 /** Bumped when the app learns new stores: one full re-pull. */
-const META_V = 17;
+const META_V = 18;
 
 /** `w`: the last "no" to online storage this state takes into account (lib/consent.ts afterWithdrawal). */
-type Meta = { userId: string; cursor: string | null; known: Known; lastSync?: string; v?: number; w?: string | null };
+type Meta = { userId: string; cursor: string | null; known: Known; /** Stock items as last seen on the server, to merge changes made on both sides. */ base?: Base; lastSync?: string; v?: number; w?: string | null };
+/** Someone else changing the same item between our read and our write: read it again, at most this many times. */
+const ITEM_TURNS = 3;
+const COLS = 'store,id,data,deleted,updated_at,synced_at';
 
 /**
  * 'other': signed in, but the device holds another account's data. Nothing is sent or read until the person chooses.
@@ -239,7 +242,7 @@ function applyChanges(changes: Change[]) {
 async function loadMeta(userId: string): Promise<Meta> {
   try {
     const m = JSON.parse((await AsyncStorage.getItem(META_KEY)) ?? 'null') as Meta | null;
-    // v2 (lists), v3 (goals), v4 (packs), v5 (care), v6 (widget, today), v7 (look), v8 (alerts), v9 (prefs), v10 (days, day-push), v11 (meeds), v12 (learn), v13 (prescriptions), v14 (visits), v15 (emergency), v16 (modes), v17 (costs): read everything once more, so a device
+    // v2 (lists), v3 (goals), v4 (packs), v5 (care), v6 (widget, today), v7 (look), v8 (alerts), v9 (prefs), v10 (days, day-push), v11 (meeds), v12 (learn), v13 (prescriptions), v14 (visits), v15 (emergency), v16 (modes), v17 (costs), v18 (the items' `base`): read everything once more, so a device
     // updated from an older version gets the records it pulled but could not keep.
     if (m && m.userId === userId) {
       if (m.v === META_V) return m;
@@ -281,13 +284,13 @@ let closed = false;
 let erasing = false;
 
 /** Pulled rows go into the stores. Returns what both sides now agree on. */
-function takeIn(rows: Row[], known: Known): Known {
+function takeIn(rows: Row[], known: Known, base: Base): { known: Known; base: Base } {
   // Meeds are put together, not replaced: neither device's earnings are lost.
   const meeds = rows.find((r) => r.store === 'settings' && r.id === 'meeds' && !r.deleted);
   if (meeds) mergeMeeds(cleanMeeds(meeds.data));
-  const plan = planPull(readLocal(), known, rows);
+  const plan = planPull(readLocal(), known, rows, base);
   applyChanges(plan.changes);
-  return plan.known;
+  return { known: plan.known, base: plan.base };
 }
 
 async function run() {
@@ -334,17 +337,19 @@ async function run() {
   const meta = afterWithdrawal(await loadMeta(session.user.id), consent);
   let known = meta.known;
   let cursor = meta.cursor;
+  let base = meta.base ?? {};
+  const save = () => AsyncStorage.setItem(META_KEY, JSON.stringify({ ...meta, known, base, cursor } satisfies Meta));
 
   // Pull: everything stored since the cursor, page by page. Only this
   // account's rows: a member of someone's circle can also read the owner's
   // shared rows, which must never land in this phone's own stores.
   let from = cursor ? new Date(Date.parse(cursor) - OVERLAP_MS).toISOString() : null;
   for (;;) {
-    let q = supabase.from('records').select('store,id,data,deleted,updated_at,synced_at').eq('user_id', session.user.id).neq('store', 'cgm').order('synced_at').limit(PAGE);
+    let q = supabase.from('records').select(COLS).eq('user_id', session.user.id).neq('store', 'cgm').order('synced_at').limit(PAGE);
     if (from) q = q.gt('synced_at', from);
     const { data: rows, error } = await q;
     if (error) throw error;
-    known = takeIn(rows as Row[], known);
+    ({ known, base } = takeIn(rows as Row[], known, base));
     if (rows.length) {
       const last = rows[rows.length - 1].synced_at as string;
       if (!cursor || last > cursor) cursor = last;
@@ -352,24 +357,63 @@ async function run() {
     }
     if (rows.length < PAGE) break;
   }
-  await AsyncStorage.setItem(META_KEY, JSON.stringify({ ...meta, known, cursor }));
+  await save();
   // The account's lists are all here: drop this device's unused first list.
   useLists.getState().dropRedundantSeeds();
 
-  // Push: every local change since the last sync.
-  const now = new Date().toISOString();
-  const plan = planPush(readLocal(), known, now);
-  for (let i = 0; i < plan.rows.length; i += 200) {
-    const chunk = plan.rows.slice(i, i + 200).map(({ synced_at: _s, ...r }) => r);
-    const { error } = await supabase.from('records').upsert(chunk, { onConflict: 'user_id,store,id' });
+  // Push: every local change since the last sync. Stock items go with the version they were made
+  // from: one that someone else changed since our pull is refused, merged here, and sent again.
+  for (let turn = 1; ; turn++) {
+    const before = known;
+    const plan = planPush(readLocal(), known, new Date().toISOString());
+    const { items, rest, base: sending } = planItems(plan.rows, base);
+    if (items.length) {
+      base = sending;
+      await save();
+    }
+    const written = await pushItems(items);
+    await upsert(rest);
+    const settled = settleItems(items, written, before, plan.known, base);
+    known = settled.known;
+    base = settled.base;
+    if (!settled.refused.length || turn >= ITEM_TURNS) break;
+    const { data: rows, error } = await supabase.from('records').select(COLS).eq('user_id', session.user.id).eq('store', 'item').in('id', settled.refused.slice(0, 100));
     if (error) throw error;
+    const merged = planPull(readLocal(), known, rows as Row[], base);
+    applyChanges(merged.changes);
+    known = merged.known;
+    base = merged.base;
   }
   await pullReadings(session.user.id);
   // A cosmetic plan: never a reason for a sync to fail.
   void refreshDesign().catch(() => undefined);
   const lastSync = new Date().toISOString();
-  await AsyncStorage.setItem(META_KEY, JSON.stringify({ userId: session.user.id, known: plan.known, cursor, lastSync, v: META_V, w: meta.w } satisfies Meta));
+  await AsyncStorage.setItem(META_KEY, JSON.stringify({ userId: session.user.id, known, base, cursor, lastSync, v: META_V, w: meta.w } satisfies Meta));
   useSync.setState({ status: 'idle', lastSync, error: undefined });
+}
+
+async function upsert(rows: Row[]) {
+  for (let i = 0; i < rows.length; i += 200) {
+    const chunk = rows.slice(i, i + 200).map(({ synced_at: _s, ...r }) => r);
+    const { error } = await supabase.from('records').upsert(chunk, { onConflict: 'user_id,store,id' });
+    if (error) throw error;
+  }
+}
+
+/** Sends the stock items (public.stock_push); returns the ids the server took. */
+async function pushItems(items: ItemPush[]): Promise<string[]> {
+  const written: string[] = [];
+  for (let i = 0; i < items.length; i += 200) {
+    const chunk = items.slice(i, i + 200);
+    const { data, error } = await supabase.rpc('stock_push', { p_rows: chunk });
+    // A database without it yet: as before, the last write wins.
+    if (error?.code === 'PGRST202') {
+      await upsert(chunk.map(({ base: _b, ...r }) => ({ ...r, store: 'item' as const })));
+      written.push(...chunk.map((r) => r.id));
+    } else if (error) throw error;
+    else written.push(...((data as string[] | null) ?? []));
+  }
+  return written;
 }
 
 /** Sensor readings from CareLink: the last KEEP_DAYS days, newer than the last pull. */
@@ -583,11 +627,11 @@ async function copyHere(userId: string) {
       break;
     }
   }
-  const known = takeIn(rows, meta.known);
+  const { known, base } = takeIn(rows, meta.known, meta.base ?? {});
   if (missingHere(readLocal(), meta.known, rows).length) throw new Error('copy: not everything could be kept');
   await pullReadings(userId);
   await saveAll();
-  await AsyncStorage.setItem(META_KEY, JSON.stringify({ ...meta, known } satisfies Meta));
+  await AsyncStorage.setItem(META_KEY, JSON.stringify({ ...meta, known, base } satisfies Meta));
 }
 
 export type EraseResult = 'done' | 'other' | 'not-copied' | 'not-erased';
