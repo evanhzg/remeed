@@ -14,6 +14,7 @@ import { ModesCard } from '@/components/ModesCard';
 import { TodayPushPrompt } from '@/components/PushPrompt';
 import { VisitCard } from '@/components/VisitCard';
 import { WorkoutToday } from '@/components/WorkoutToday';
+import { WrappedCard } from '@/components/WrappedCard';
 import { useHasDiabetes } from '@/lib/careStore';
 import { useDesign } from '@/lib/designStore';
 import { isFr, t, ttoday } from '@/lib/i18n';
@@ -54,6 +55,7 @@ export default function Today() {
       <ModesCard />
       <VisitCard />
       <WeekCard />
+      <WrappedCard />
       <EveningWrap />
       {groupsOf(layout, diabetes).map((r) => {
         if ('tiles' in r) return <Tiles key={r.tiles.join()} blocks={r.tiles} />;

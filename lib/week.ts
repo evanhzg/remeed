@@ -48,7 +48,8 @@ export type WeekInput = {
 const pct = (a: number, b: number) => (b > 0 ? Math.round((100 * a) / b) : null);
 const avgOf = (v: number[]) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
 
-function glucoseOver(entries: Entry[], days: string[], s: Settings) {
+/** Time in range (0–100), average (mg/dL) and number of readings over these days. */
+export function glucoseOver(entries: Entry[], days: string[], s: Settings) {
   const set = new Set(days);
   const g = entries.filter((e) => e.kind === 'glucose' && set.has(dayKey(e.at)));
   if (!g.length) return { tir: null, avg: null, count: 0 };

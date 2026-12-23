@@ -6,8 +6,8 @@ export type TabPath = (typeof TAB_PATHS)[number];
 
 export const isTabPath = (path: string): path is TabPath => (TAB_PATHS as readonly string[]).includes(path);
 
-/** True modals (quick-add forms, editors, the set-up) and a workout under way: they cover the tab bar. */
-export const isModalPath = (path: string) => ['/add', '/log', '/check', '/reminder', '/welcome', '/consent'].includes(path) || path.startsWith('/lists/play/');
+/** True modals (quick-add forms, editors, the set-up), the look back and a workout under way: they cover the tab bar. */
+export const isModalPath = (path: string) => ['/add', '/log', '/check', '/reminder', '/welcome', '/consent', '/wrapped'].includes(path) || path.startsWith('/lists/play/');
 
 /** The bar before the person chooses. */
 export const DEFAULT_BAR: readonly TabPath[] = ['/', '/stock', '/plan', '/follow'];
@@ -36,5 +36,5 @@ export function sectionOf(path: string, last: TabPath = '/', bar: readonly TabPa
 }
 
 /** Without an account: Plan (lists, goals, reminders) and Stock, with what they open, Réglages, the circle (which asks to sign in) and the pages readable before anything. */
-const GUEST = ['stock', 'plan', 'objectives', 'groceries', 'item', 'lists', 'goals', 'reminder', 'add', 'due', 'settings', 'legal', 'consent', 'join', 'welcome', 'design', 'circle', 'auth', 'prescriptions', 'prescription', 'visit', 'visits', 'emergency', 'sources', 'sick', 'travel', 'costs'];
+const GUEST = ['stock', 'plan', 'objectives', 'groceries', 'item', 'lists', 'goals', 'reminder', 'add', 'due', 'settings', 'legal', 'consent', 'join', 'welcome', 'design', 'circle', 'auth', 'prescriptions', 'prescription', 'visit', 'visits', 'emergency', 'sources', 'sick', 'travel', 'costs', 'wrapped'];
 export const guestMay = (path: string) => GUEST.includes(path.split('/')[1] ?? '');
