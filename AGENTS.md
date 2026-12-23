@@ -32,6 +32,7 @@ Run lint and typecheck before declaring any task done.
 ## Building with EAS
 
 Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
+In this project, always go through `npm run native` (build, update, Expo Go): `docs/NATIVE.md`.
 Docs: https://docs.expo.dev/eas/index.md
 
 ## Rules

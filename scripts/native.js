@@ -43,7 +43,7 @@ function main([what, ...rest]) {
     const [message, ...more] = rest;
     if (!message) return usage();
     // No variant: made for Expo Go's own SDK (app.config.js).
-    return eas(['update', '--branch', 'expo-go', '--environment', 'preview', '--message', message, ...more], { APP_VARIANT: '' });
+    return eas(['update', '--channel', 'expo-go', '--environment', 'preview', '--message', message, ...more], { APP_VARIANT: '' });
   }
   return usage();
 }

@@ -59,6 +59,7 @@ Une personne qui aide seulement quelqu'un d'autre a un compte et peut recevoir d
 | Apple, Google, Mozilla | Acheminement des notifications | Monde | Contenu chiffré de bout en bout par le protocole Web Push ; ils voient l'adresse de l'appareil et l'heure |
 | Dexcom, Abbott, Medtronic | Source des lectures, si la personne relie son compte | Selon le fabricant | Accès non officiels : conditions d'utilisation |
 | Google, Meta | Connexion, si choisie | Monde | |
+| Expo (650 Industries) | Application iPhone et Android en préparation : recherche d'une mise à jour à l'ouverture. Reçoit l'adresse IP, un numéro d'installation, la version et le système ; jamais ce que la personne note | États-Unis | DPA ; durée des journaux |
 | Stripe | Paiement, quand la vente ouvrira | | DPA |
 | Open Food Facts, openFDA | Nom d'un code-barres scanné : reçoivent le code et l'adresse IP | France, États-Unis | |
 

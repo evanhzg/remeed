@@ -47,7 +47,7 @@ Then re-run the workflow (Actions → CI & deploy → Run workflow), or push to 
 
 The version is worked out from git history at build time (`scripts/version.js`, read by `app.config.js`), never typed by hand. From v1.0.0, each pull request merged into main moves it once: a feature 1.4.2 → 1.5.0, a fix or visible change 1.4.2 → 1.4.3, a break in the synced data 2.0.0, and nothing for docs, tests or deploy only. A pull request says which with a `Release: feature`, `Release: fix`, `Release: none` or `Release: major` line in one of its commits. Without one, a change to the app counts as a fix. The build number (iOS `buildNumber`, Android `versionCode`) is the count of commits.
 
-`node scripts/version.js --log` lists each pull request and the version it made. Anything not on main yet is `<next>-dev`. After a deploy, CI publishes the GitHub release `v<version>` with its notes, unless the version didn't move. CI checks out the whole history for this (`fetch-depth: 0`) and refuses to build without it.
+`node scripts/version.js --log` lists each pull request and the version it made. Anything not on main yet is `<next>-dev`. After a deploy, CI publishes the GitHub release `v<version>` with its notes, unless the version didn't move. CI checks out the whole history for this (`fetch-depth: 0`) and refuses to build without it. Expo's build machines have no history either: `npm run native` sends them the version ([`NATIVE.md`](NATIVE.md#build-and-update)).
 
 ## Manual deploy
 ```bash

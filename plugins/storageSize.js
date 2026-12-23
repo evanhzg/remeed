@@ -1,7 +1,7 @@
 const { withGradleProperties } = require('expo/config-plugins');
 
-// Android caps what the app can save on the phone at 6 MB; past it, nothing more is kept. A year of
-// sensor readings and doses takes about 3: room for the years after.
+// Android caps what the app can save on the phone at 6 MB; past it, nothing more is kept. A full year
+// of notes and readings takes more than 1: room for the years after.
 const KEY = 'AsyncStorage_db_size_in_MB';
 
 module.exports = (config) =>

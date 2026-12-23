@@ -98,6 +98,7 @@ npm run web        # or: npx expo start
 npm run typecheck
 npm test           # unit tests
 npm run build:web  # static site in dist/
+npm run go         # on a phone, in Expo Go
 npm run e2e        # Playwright on iPhone and Android screens (npx playwright install chromium webkit once)
 ```
 
@@ -112,5 +113,6 @@ The screenshots above come from `node scripts/readme-shots.mjs` (after `npm run 
 | [`docs/SECURITY.md`](docs/SECURITY.md) | how data is protected, and the known limits |
 | [`docs/SHARING.md`](docs/SHARING.md) | how the circle works |
 | [`docs/ANDROID.md`](docs/ANDROID.md) | the Android app: installing and building it |
+| [`docs/NATIVE.md`](docs/NATIVE.md) | the iPhone and Android app being made with Expo |
 
 <p align="center"><sub>Made in France, with care ✱ <a href="https://remeed.fr">remeed.fr</a></sub></p>

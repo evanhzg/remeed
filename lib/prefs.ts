@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+import { Appearance, Platform } from 'react-native';
 import { create } from 'zustand';
 
 export type ThemePref = 'auto' | 'light' | 'dark';
@@ -19,10 +19,22 @@ export const usePrefs = create<{ theme: ThemePref; setTheme: (t: ThemePref) => v
     set({ theme });
     AsyncStorage.setItem(THEME_KEY, theme);
     if (Platform.OS === 'web') applyToDocument(theme);
+    else applyToPhone(theme);
   },
 }));
 
-if (Platform.OS !== 'web') AsyncStorage.getItem(THEME_KEY).then((v) => usePrefs.setState({ theme: validTheme(v) }));
+if (Platform.OS !== 'web') {
+  AsyncStorage.getItem(THEME_KEY).then((v) => {
+    const theme = validTheme(v);
+    usePrefs.setState({ theme });
+    applyToPhone(theme);
+  });
+}
+
+/** The keyboard, the phone's own boxes and its navigation bar go with the app. */
+function applyToPhone(theme: ThemePref) {
+  Appearance.setColorScheme(theme === 'auto' ? 'unspecified' : theme);
+}
 
 /** Page background and browser chrome, outside React's reach. public/index.html does the same at boot. */
 function applyToDocument(theme: ThemePref) {
