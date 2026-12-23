@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { Body, Button, Card, Eyebrow, Icon, type IconName, Muted, usePalette } from '@/components/ui';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Body, Button, Card, Eyebrow, Icon, type IconName, Mono, Muted, Row, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { tfl } from '@/lib/flowText';
 
@@ -24,6 +24,46 @@ export function PageTabs<K extends string>({ tabs, value, onChange }: { tabs: { 
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+/** Room for the shadow of a highlighted chip: a sideways scroller cuts whatever leaves its box. */
+const SHADE = { top: 8, bottom: 22 };
+
+/** Choices on one line that scrolls sideways, from edge to edge of the page. The line takes no more room than its chips. */
+export function ChipBar({ label, testID, children }: { label?: string; testID?: string; children: ReactNode }) {
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      accessibilityLabel={label}
+      testID={testID}
+      style={{ flexGrow: 0, marginHorizontal: -space.lg, marginTop: -SHADE.top, marginBottom: -SHADE.bottom }}
+      contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg, paddingTop: SHADE.top, paddingBottom: SHADE.bottom }}>
+      {children}
+    </ScrollView>
+  );
+}
+
+/**
+ * What a page is about, right under its title (which is in the PageHeader): its note, how far it is,
+ * the facts on one line, and its small actions at the end of that line.
+ */
+export function PageSummary({ note, progress, facts, actions, children }: { note?: string; progress?: ReactNode; facts?: string; actions?: ReactNode; children?: ReactNode }) {
+  const c = usePalette();
+  return (
+    <View testID="page-summary" style={{ gap: space.sm }}>
+      {note ? <Muted>{note}</Muted> : null}
+      {progress}
+      {facts || actions ? (
+        <Row style={{ gap: space.sm }}>
+          <Mono style={{ flex: 1, color: c.muted, fontSize: 13 }}>{facts}</Mono>
+          {actions}
+        </Row>
+      ) : null}
+      {children}
     </View>
   );
 }

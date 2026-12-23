@@ -8,18 +8,18 @@ import { GoalSharing } from '@/components/GoalsSharing';
 import { GoalShareSheet } from '@/components/GoalsShareSheet';
 import { Prop3D } from '@/components/Prop3D';
 import { AccentPicker, fmtDay, PriorityMark, PriorityPicker, ProgressBar, Sheet } from '@/components/GoalsBits';
+import { PageSummary } from '@/components/Flow';
 import { GoalMark, IconField } from '@/components/ItemIcon';
 import { GroupedSteps } from '@/components/GoalsGroups';
 import { PeopleLegend, PersonColorsProvider, useOwnPersonColors } from '@/components/PersonColors';
 import { DateField } from '@/components/Reminders';
-import { Body, Button, Card, Field, Mono, Muted, PageHeader, Row, SaveBar, Screen, Title, usePalette } from '@/components/ui';
+import { Body, Button, Card, Field, Muted, PageHeader, Row, SaveBar, Screen } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { tg, tgs, tgsh } from '@/lib/i18n';
 import { type Accent, chapterList, type Goal, goalProgress, isDay, isStepDone, localDay, type Priority, stepsOf } from '@/lib/goals';
 import { useGoals, useGoalsReady } from '@/lib/goalsStore';
 
 export default function GoalScreen() {
-  const c = usePalette();
   const { id, add } = useLocalSearchParams<{ id: string; add?: string }>();
   const ready = useGoalsReady();
   const goal = useGoals((s) => s.goals.find((g) => g.id === id));
@@ -47,33 +47,29 @@ export default function GoalScreen() {
     <Screen>
       <PageHeader
         back
-        scrollTitle={goal.title}
+        mark={<GoalMark goal={goal} size={10} />}
+        title={goal.title}
         onClose={back}
         right={
-          <Row>
+          <Row style={{ gap: 0 }}>
             <DiscussionButton kind="goal" id={goal.id} title={goal.title} />
-            {!goal.archived && <Button variant="ghost" icon="share-outline" accessibilityLabel={tgsh.button} onPress={() => setSharing(true)} />}
             <Button variant="ghost" icon="ellipsis-horizontal" accessibilityLabel={tg.options(goal.title)} aria-expanded={editing} onPress={() => setEditing(!editing)} />
           </Row>
         }
       />
 
-      <View style={{ gap: space.sm }}>
-        <Row style={{ gap: space.sm, alignItems: 'center' }}>
-          <GoalMark goal={goal} size={10} />
-          <Title numberOfLines={3} style={{ flex: 1, fontSize: 28, lineHeight: 34 }}>
-            {goal.title}
-            {goal.priority && goal.priority !== 'none' ? ' ' : ''}
+      <PageSummary
+        note={goal.note}
+        progress={<ProgressBar value={goalProgress(steps)} accent={goal.accent} segments={colors.bar(steps)} height={4} />}
+        facts={[tg.steps(done, steps.length), goal.target ? tg.by(fmtDay(goal.target, today)) : '', goal.shared ? tgs.sharedTag : ''].filter(Boolean).join(' · ')}
+        actions={
+          <>
             <PriorityMark priority={goal.priority} />
-          </Title>
-        </Row>
-        {goal.note ? <Muted>{goal.note}</Muted> : null}
-        <ProgressBar value={goalProgress(steps)} accent={goal.accent} segments={colors.bar(steps)} height={3} />
+            {!goal.archived && <Button compact variant="ghost" icon="share-outline" accessibilityLabel={tgsh.button} onPress={() => setSharing(true)} />}
+          </>
+        }>
         <PeopleLegend value={colors} />
-        <Mono style={{ color: c.muted, fontSize: 12, opacity: 0.85 }}>
-          {[tg.steps(done, steps.length), goal.target ? tg.by(fmtDay(goal.target, today)) : '', goal.shared ? tgs.sharedTag : ''].filter(Boolean).join(' · ')}
-        </Mono>
-      </View>
+      </PageSummary>
 
       <GoalShareSheet goal={goal} open={sharing} onClose={() => setSharing(false)} />
 
