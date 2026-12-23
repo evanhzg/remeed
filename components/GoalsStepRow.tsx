@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { Pressable, View, StyleSheet } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { accentOf, PriorityMark, ProgressBar, whenLabel } from '@/components/GoalsBits';
 import { usePersonColorsContext } from '@/components/PersonColors';
 import { PostponeSheet, StepSheet } from '@/components/GoalsSheets';
 import { TimerControl } from '@/components/GoalsTimer';
 import { StepperField } from '@/components/StepperField';
+import { Fill, useTint } from '@/components/Tinted';
 import { Body, Button, Icon, Mono, Row, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { num, tg, tst } from '@/lib/i18n';
-import { type Accent, dueState, isStepDone, POSTPONED_SHOWN, type Step } from '@/lib/goals';
+import { type Accent, dueState, isStepDone, POSTPONED_SHOWN, type Step, stepProgress } from '@/lib/goals';
 import { useGoals } from '@/lib/goalsStore';
+import { tplan } from '@/lib/planText';
 import { amountInc } from '@/lib/steps';
 
 /** `n`: its number in the list or in its chapter ("2.1"). `siblings`: the steps shown together with it. */
@@ -24,14 +26,20 @@ export function StepRow({ step, n, accent, today, siblings }: Props) {
   const [sheet, setSheet] = useState<'details' | 'postpone' | null>(null);
   const done = isStepDone(step);
   const state = dueState(step, today);
+  // Its colour says how far it is: full once done, filling while under way, plain before; what is late has its own.
+  const progress = stepProgress(step);
+  const tint = useTint(accent ?? 'blue');
+  const look = done ? { bg: tint.fill, line: tint.fill } : state === 'overdue' ? { bg: c.warnSoft, line: c.warn } : progress > 0 ? { bg: tint.soft, line: tint.line } : { bg: c.surface, line: c.line };
   const meta = [
     step.due && !done ? whenLabel(step, today) : '',
     step.kind === 'slider' && step.stops ? step.stops[Math.min(step.stop ?? 0, step.stops.length - 1)] : '',
+    !done && progress > 0 ? tplan.underWay(Math.round(progress * 100)) : '',
     (step.postponed ?? 0) >= POSTPONED_SHOWN ? tg.postponed(step.postponed!) : '',
   ].filter(Boolean);
 
   return (
-    <View testID="goal-step" style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.line, paddingVertical: space.sm, gap: space.sm }}>
+    <View testID="goal-step" style={{ borderRadius: 16, borderWidth: 1, borderColor: look.line, backgroundColor: look.bg, overflow: 'hidden', padding: space.sm, gap: space.sm }}>
+      {!done && state !== 'overdue' ? <Fill value={progress} color={tint.fill} /> : null}
       <Row style={{ gap: space.sm, alignItems: 'flex-start' }}>
         {step.kind === 'check' && <CheckBox step={step} accent={accent} onPatch={(p) => useGoals.getState().editStep(step.id, p)} />}
         <Pressable
@@ -40,18 +48,18 @@ export function StepRow({ step, n, accent, today, siblings }: Props) {
           onPress={() => setSheet('details')}
           style={{ flex: 1, minHeight: size.icon, justifyContent: 'center', gap: 2, paddingLeft: step.kind === 'check' ? 0 : space.xs }}>
           <Row style={{ gap: 6, alignItems: 'baseline' }}>
-            {n ? <Mono style={{ fontSize: 12, color: c.muted, opacity: 0.7 }}>{n}</Mono> : null}
-            <Body style={[{ flexShrink: 1 }, done && { color: c.muted, textDecorationLine: 'line-through' }]}>{step.title}</Body>
+            {n ? <Mono style={{ fontSize: 12, color: c.ink2 }}>{n}</Mono> : null}
+            <Body style={[{ flexShrink: 1 }, done && { color: c.ink2, textDecorationLine: 'line-through' }]}>{step.title}</Body>
             <PriorityMark priority={step.priority} />
           </Row>
           {meta.length > 0 && (
-            <Mono style={{ fontSize: 12, color: state === 'overdue' && !done ? c.warn : c.muted }}>
+            <Mono style={{ fontSize: 12, color: state === 'overdue' && !done ? c.warn : c.ink2 }}>
               {step.remind && step.due && !done ? '◷ ' : ''}
               {meta.join(' · ')}
             </Mono>
           )}
           {step.note ? (
-            <Mono numberOfLines={1} style={{ fontSize: 12, color: c.muted }}>
+            <Mono numberOfLines={1} style={{ fontSize: 12, color: c.ink2 }}>
               {step.note}
             </Mono>
           ) : null}

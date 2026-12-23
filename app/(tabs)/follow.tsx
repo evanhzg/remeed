@@ -1,9 +1,9 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { CareFollow } from '@/components/CareFollow';
-import { PageTabs } from '@/components/Flow';
 import { FollowJournal } from '@/components/FollowJournal';
 import { FollowTools } from '@/components/FollowTools';
 import { GlucoseFollow } from '@/components/GlucoseFollow';
+import { type PageTab, PageTabs } from '@/components/PageTabs';
 import { IconButton, Screen, TopBar } from '@/components/ui';
 import { useCare, useHasDiabetes } from '@/lib/careStore';
 import { tca } from '@/lib/careText';
@@ -17,7 +17,7 @@ export default function Follow() {
   const { view } = useLocalSearchParams<{ view?: string }>();
   const diabetes = useHasDiabetes();
   const checks = useCare((s) => !!s.care?.measures.length || s.tracks.length > 0);
-  const tabs: { key: View; label: string }[] = [
+  const tabs: PageTab<View>[] = [
     ...(diabetes ? [{ key: 'glucose' as const, label: tca.glucose }] : []),
     ...(!diabetes || checks ? [{ key: 'care' as const, label: tfl.checks }] : []),
     { key: 'journal', label: tfl.journal },

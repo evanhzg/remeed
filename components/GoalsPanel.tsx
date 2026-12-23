@@ -1,24 +1,34 @@
 import { type Href, router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
+import { GoalCard } from '@/components/GoalCard';
 import { GoalsSharedWithMe } from '@/components/GoalsSharedWithMe';
 import { useOwnPersonColors } from '@/components/PersonColors';
-import { AccentPicker, PriorityMark, ProgressBar, fmtDay, whenLabel } from '@/components/GoalsBits';
-import { GoalMark } from '@/components/ItemIcon';
-import { Body, Button, Card, Empty, Field, Icon, Mono, Row, usePalette } from '@/components/ui';
-import { size, space } from '@/constants/theme';
+import { AccentPicker } from '@/components/GoalsBits';
+import { Grid, GridToggle } from '@/components/Tinted';
+import { Button, Card, Empty, Eyebrow, Field, Row } from '@/components/ui';
+import { space } from '@/constants/theme';
 import { tg } from '@/lib/i18n';
-import { type Accent, addDays, dueState, type Goal, goalProgress, isStepDone, localDay, nextDue, sortGoals, stepsOf } from '@/lib/goals';
+import { type Accent, addDays, type Goal, goalProgress, localDay, sortGoals, stepsOf } from '@/lib/goals';
 import { useGoals, useGoalsReady } from '@/lib/goalsStore';
+import { tplan } from '@/lib/planText';
+import { usePlanView } from '@/lib/planView';
+import { type Stage, stageOf } from '@/lib/tint';
 
-/** Plan → Objectifs: one card per goal, finished ones folded away. */
+const STAGES: Stage[] = ['doing', 'todo', 'done'];
+
+/** Plan → Objectifs: one card per goal, by how far it is, finished ones folded away. */
 export function GoalsPanel({ adding: addParam }: { adding?: boolean }) {
   const ready = useGoalsReady();
   const goals = useGoals((s) => s.goals);
+  const steps = useGoals((s) => s.steps);
+  const grid = usePlanView((s) => !!s.grid.goals);
   const [adding, setAdding] = useState(!!addParam);
   const [showDone, setShowDone] = useState(false);
   if (!ready) return null;
   const active = sortGoals(goals.filter((g) => !g.archived));
+  // What is under way first, then what waits, then what is there and only needs closing.
+  const groups = STAGES.map((stage) => ({ stage, goals: active.filter((g) => stageOf(goalProgress(stepsOf(steps, g.id))) === stage) })).filter((g) => g.goals.length > 0);
   const finished = goals.filter((g) => g.archived).sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0));
 
   return (
@@ -37,8 +47,14 @@ export function GoalsPanel({ adding: addParam }: { adding?: boolean }) {
           }
         />
       )}
-      {active.map((g) => (
-        <GoalCard key={g.id} goal={g} />
+      {groups.map((g, i) => (
+        <View key={g.stage} testID={`goals-${g.stage}`} style={{ gap: space.sm, marginTop: i ? space.sm : 0 }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Eyebrow>{`${tplan.stages[g.stage]} · ${g.goals.length}`}</Eyebrow>
+            {i === 0 && <GridToggle what="goals" />}
+          </Row>
+          <Cards goals={g.goals} grid={grid} />
+        </View>
       ))}
       {adding ? (
         <NewGoal onClose={() => setAdding(false)} />
@@ -56,7 +72,7 @@ export function GoalsPanel({ adding: addParam }: { adding?: boolean }) {
             onPress={() => setShowDone(!showDone)}
             style={{ alignSelf: 'flex-start' }}
           />
-          {showDone && finished.map((g) => <GoalCard key={g.id} goal={g} />)}
+          {showDone && <Cards goals={finished} grid={grid} />}
         </View>
       )}
       <GoalsSharedWithMe />
@@ -87,42 +103,17 @@ function NewGoal({ onClose }: { onClose: () => void }) {
   );
 }
 
-function GoalCard({ goal }: { goal: Goal }) {
-  const c = usePalette();
+function OwnGoal({ goal, tile }: { goal: Goal; tile: boolean }) {
   const all = useGoals((s) => s.steps);
   const steps = useMemo(() => stepsOf(all, goal.id), [all, goal.id]);
   const colors = useOwnPersonColors(steps, goal.shared);
-  const done = steps.filter(isStepDone).length;
-  const today = localDay();
-  const next = goal.archived ? undefined : nextDue(steps);
-  const late = next && dueState(next, today) === 'overdue';
-  const facts = [tg.steps(done, steps.length), goal.target ? tg.by(fmtDay(goal.target, today)) : ''].filter(Boolean).join(' · ');
+  return <GoalCard testID="goal-card" goal={goal} steps={steps} segments={colors.bar(steps)} href={`/goals/${goal.id}`} tile={tile} />;
+}
 
-  return (
-    <Card testID="goal-card" style={{ padding: 0, opacity: goal.archived ? 0.7 : 1 }}>
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel={`${goal.title}, ${facts}`}
-        onPress={() => router.push(`/goals/${goal.id}` as Href)}
-        style={({ pressed }) => ({ padding: space.lg, gap: space.sm, minHeight: size.tap, borderRadius: 20, backgroundColor: pressed ? c.bgSubtle : 'transparent' })}>
-        <Row style={{ gap: space.sm }}>
-          <GoalMark goal={goal} />
-          <Body numberOfLines={2} style={{ flex: 1, fontSize: 17 }}>
-            {goal.title}
-          </Body>
-          <PriorityMark priority={goal.priority} />
-          <Icon name="chevron-forward" size={18} color={c.muted} />
-        </Row>
-        <ProgressBar value={goalProgress(steps)} accent={goal.accent} segments={colors.bar(steps)} />
-        <Mono style={{ color: c.muted, fontSize: 12 }}>{facts}</Mono>
-        {next && (
-          <Mono numberOfLines={1} style={{ color: late ? c.warn : c.ink2, fontSize: 12 }}>
-            {tg.next(next.title, whenLabel(next, today))}
-          </Mono>
-        )}
-      </Pressable>
-    </Card>
-  );
+/** Goals one under the other, or side by side. */
+function Cards({ goals, grid }: { goals: Goal[]; grid: boolean }) {
+  const cards = goals.map((g) => <OwnGoal key={g.id} goal={g} tile={grid} />);
+  return grid ? <Grid>{cards}</Grid> : <View style={{ gap: space.sm }}>{cards}</View>;
 }
 
 /** One worked example: a goal with a step of each kind. */

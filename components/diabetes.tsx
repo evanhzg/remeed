@@ -29,7 +29,7 @@ export function useNow(everyMs = 30_000) {
   return now;
 }
 
-export function Chip({ label, on, onPress, accessibilityLabel }: { label: string; on?: boolean; onPress: () => void; accessibilityLabel?: string }) {
+export function Chip({ label, on, onPress, accessibilityLabel, dot }: { label: string; on?: boolean; onPress: () => void; accessibilityLabel?: string; /** The colour it stands for. */ dot?: string }) {
   const c = usePalette();
   return (
     <Pressable
@@ -42,7 +42,7 @@ export function Chip({ label, on, onPress, accessibilityLabel }: { label: string
         { borderColor: on ? c.accent : c.lineDefault, backgroundColor: on ? c.accent : pressed ? c.bgMuted : c.surface },
         on && { boxShadow: c.shadowAccent },
       ]}>
-      {on ? <Icon name="checkmark" size={16} color={c.onAccent} /> : null}
+      {on ? <Icon name="checkmark" size={16} color={c.onAccent} /> : dot ? <View aria-hidden style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: dot }} /> : null}
       <Text style={{ fontFamily: font.textMedium, fontSize: 14, color: on ? c.onAccent : c.ink }}>{label}</Text>
     </Pressable>
   );

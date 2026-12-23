@@ -1,15 +1,16 @@
 import { type Href, useLocalSearchParams } from 'expo-router';
 import { type ComponentRef, useMemo, useRef, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 import { DiscussionButton } from '@/components/CircleDiscussion';
 import { CatBar, CatsPanel, useCatScope } from '@/components/ListCats';
 import { ChipBar, PageSummary } from '@/components/Flow';
 import { Sheet } from '@/components/GoalsBits';
 import { LIST_ICONS } from '@/components/ListsPanel';
 import { ScanSheet } from '@/components/ScanSheet';
-import { ListEntryRow } from '@/components/ListEntryRow';
+import { ListEntryRow, ListEntryTile } from '@/components/ListEntryRow';
 import { Reorder } from '@/components/Reorder';
 import { RoutineScreen } from '@/components/Routine';
+import { Block, Grid, GridToggle } from '@/components/Tinted';
 import { Body, Button, Eyebrow, Field, goBack, Icon, Muted, PageHeader, Row, SaveBar, Screen, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { IconField, ItemIcon } from '@/components/ItemIcon';
@@ -18,11 +19,15 @@ import { productName, productOf, suggestProducts } from '@/lib/groceries';
 import { defaultIcon } from '@/lib/icons';
 import { isFr, t, tcs, tk, tl, tst } from '@/lib/i18n';
 import { tscan } from '@/lib/scanText';
-import { catGroups, type List, type ListItem, listTotals, normalize, parseEntry, sections, sortLists, suggest } from '@/lib/lists';
+import { aisleOf, catGroups, type List, type ListItem, listTotals, normalize, parseEntry, sections, sortLists, suggest } from '@/lib/lists';
 import { tlx } from '@/lib/listsText';
+import { usePlanView } from '@/lib/planView';
+import { AISLE_ACCENT, AISLE_ICONS, catAccent, KIND_ACCENT, tintOf } from '@/lib/tint';
 import { useWriting } from '@/lib/writingPrefs';
 import { useLists, useListsReady } from '@/lib/listsStore';
 import { useLiveSync } from '@/lib/liveSync';
+
+const foldKey = (listId: string, name: string) => `${listId}|${name}`;
 
 export default function ListScreen() {
   const c = usePalette();
@@ -41,6 +46,7 @@ export default function ListScreen() {
   const [sheet, setSheet] = useState<'options' | 'cats'>();
   const [scan, setScan] = useState(false);
   const [scope, setScope] = useCatScope(list);
+  const grid = usePlanView((s) => !!s.grid.entries);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const { toBuy, taken } = useMemo(() => sections(all, id), [all, id]);
   const onList = [...toBuy, ...taken.filter((e) => !e.done)];
@@ -71,6 +77,14 @@ export default function ListScreen() {
   const sorting = canOrder && ordering;
   const groups = catGroups(toBuy, cats, { aisles: list.kind === 'groceries', only: scope });
   const icons = list.kind !== 'todo';
+  const show = (es: ListItem[]) =>
+    grid ? (
+      <View style={{ paddingVertical: space.sm }}>
+        <Grid phone={icons ? 3 : 2}>{es.map((e) => <ListEntryTile key={e.id} entry={e} siblings={es} icons={icons} />)}</Grid>
+      </View>
+    ) : (
+      es.map((e, i) => <ListEntryRow key={e.id} entry={e} siblings={es} n={numbered ? String(i + 1) : undefined} icons={icons} last={i === es.length - 1} />)
+    );
   // "2 lait" then a suggestion: the suggestion, with the 2.
   const parsed = parseEntry(typed);
   const withQty = (text: string) =>
@@ -151,9 +165,13 @@ export default function ListScreen() {
               accessibilityRole="button"
               accessibilityLabel={text}
               onPress={() => submit(withQty(text))}
-              style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: space.md, borderRadius: radius.pill, backgroundColor: c.bgMuted }}>
+              style={({ pressed }) => {
+                const tint = tintOf(c, icons ? AISLE_ACCENT[aisleOf(text)] : KIND_ACCENT[list.kind]);
+                return { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: space.md, paddingRight: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: tint.line, backgroundColor: pressed ? tint.fill : tint.soft };
+              }}>
               {icons && icon ? <ItemIcon name={icon} size={16} /> : null}
               <Body style={{ fontSize: 14 }}>{text}</Body>
+              <Icon name="add" size={16} color={c.ink2} />
             </Pressable>
           ))}
         </ChipBar>
@@ -162,34 +180,42 @@ export default function ListScreen() {
       <View testID="to-buy" style={{ gap: space.sm }}>
         <Row style={{ justifyContent: 'space-between' }}>
           <Eyebrow>{tk.toGet}</Eyebrow>
-          {sorting && <Button compact variant="soft" icon="checkmark" label={tst.reorderDone} onPress={() => setOrdering(false)} />}
+          {sorting ? <Button compact variant="soft" icon="checkmark" label={tst.reorderDone} onPress={() => setOrdering(false)} /> : toBuy.length > 0 ? <GridToggle what="entries" /> : null}
         </Row>
         {toBuy.length === 0 && <Muted>{taken.length ? tk.nothingLeft : tl.nothing}</Muted>}
         {sorting && (
           <Reorder sections={[{ key: '', ids: toBuy.map((e) => e.id) }]} label={(x) => toBuy.find((e) => e.id === x)?.text ?? ''} noSection="" onChange={(next) => useLists.getState().arrange(list.id, next)} />
         )}
         {toBuy.length > 0 && !sorting &&
-          groups.map((g) => (
-            <View key={g.cat ?? '_none'} testID="cat-group" style={{ gap: space.sm }}>
-              {cats.length > 0 && (!scope || !g.cat) && (
-                <Row style={{ gap: space.sm, paddingTop: space.xs }}>
-                  <Body style={{ fontFamily: font.textMedium, fontSize: 17, flexShrink: 1 }}>{g.cat ?? tl.noCat}</Body>
-                  <Text style={{ fontFamily: font.mono, fontSize: 12, color: c.muted }}>{g.parts.reduce((n, p) => n + p.entries.length, 0)}</Text>
-                </Row>
-              )}
-              {g.parts.map((p) => {
-                const heading = p.sub ?? (p.aisle ? tl.aisles[p.aisle] : p.other ? tl.otherSub : undefined);
-                return (
-                  <View key={p.sub ?? p.aisle ?? (p.other ? '_other' : '_all')}>
-                    {heading && <Eyebrow>{heading}</Eyebrow>}
-                    {p.entries.map((e, i) => (
-                      <ListEntryRow key={e.id} entry={e} siblings={p.entries} n={numbered ? String(i + 1) : undefined} icons={icons} />
-                    ))}
-                  </View>
-                );
-              })}
-            </View>
-          ))}
+          groups.map((g) => {
+            const accent = catAccent(cats, g.cat);
+            const count = g.parts.reduce((n, p) => n + p.entries.length, 0);
+            return (
+              <View key={g.cat ?? '_none'} testID="cat-group" style={{ gap: space.sm }}>
+                {cats.length ? (
+                  // One card per category; its aisles are headings in it.
+                  <Block title={!scope || !g.cat ? (g.cat ?? tl.noCat) : undefined} icon="pricetag-outline" accent={accent} count={count} foldKey={foldKey(list.id, g.cat ?? '')}>
+                    {g.parts.map((p) => {
+                      const heading = p.sub ?? (p.aisle ? tl.aisles[p.aisle] : p.other ? tl.otherSub : undefined);
+                      return (
+                        <View key={p.sub ?? p.aisle ?? (p.other ? '_other' : '_all')} style={{ paddingTop: heading ? space.xs : 0 }}>
+                          {heading && <Eyebrow>{heading}</Eyebrow>}
+                          {show(p.entries)}
+                        </View>
+                      );
+                    })}
+                  </Block>
+                ) : (
+                  // One card per aisle; a list without any is one card.
+                  g.parts.map((p) => (
+                    <Block key={p.aisle ?? '_all'} title={p.aisle && tl.aisles[p.aisle]} icon={p.aisle ? AISLE_ICONS[p.aisle] : 'list-outline'} accent={p.aisle ? AISLE_ACCENT[p.aisle] : KIND_ACCENT[list.kind]} count={p.entries.length} foldKey={p.aisle && foldKey(list.id, p.aisle)}>
+                      {show(p.entries)}
+                    </Block>
+                  ))
+                )}
+              </View>
+            );
+          })}
       </View>
 
       {taken.length > 0 && <Taken key={list.id} listId={list.id} entries={taken} />}
@@ -208,7 +234,7 @@ function Taken({ listId, entries }: { listId: string; entries: ListItem[] }) {
   // Folded, a stock item just ticked still shows, so it can go back into the stock.
   const shown = open ? entries : entries.filter((e) => e.done && e.itemId && !e.restockedAt && (e.doneAt ?? 0) >= since);
   return (
-    <View testID="taken">
+    <View testID="taken" style={{ borderRadius: 20, borderWidth: 1, borderColor: c.line, backgroundColor: c.successSoft, paddingHorizontal: space.md }}>
       <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
         <Pressable
           accessibilityRole="button"
@@ -220,8 +246,8 @@ function Taken({ listId, entries }: { listId: string; entries: ListItem[] }) {
         </Pressable>
         {entries.some((e) => e.done) && <Button compact variant="ghost" icon="trash-outline" label={tl.clearDone} onPress={() => useLists.getState().clearDone(listId)} />}
       </Row>
-      {shown.map((e) => (
-        <ListEntryRow key={e.id} entry={e} />
+      {shown.map((e, i) => (
+        <ListEntryRow key={e.id} entry={e} last={i === shown.length - 1} />
       ))}
     </View>
   );

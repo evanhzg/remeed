@@ -1,14 +1,12 @@
-import { type Href, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { ProgressBar, whenLabel } from '@/components/GoalsBits';
-import { GoalMark } from '@/components/ItemIcon';
+import { View } from 'react-native';
+import { GoalCard } from '@/components/GoalCard';
 import { usePersonColors, useViewer } from '@/components/PersonColors';
-import { Body, Card, Eyebrow, Icon, Mono, Row, usePalette } from '@/components/ui';
-import { size, space } from '@/constants/theme';
+import { Body, Eyebrow } from '@/components/ui';
+import { space } from '@/constants/theme';
 import { circlesIBelong, ownerRecords, useMe, watchOwner } from '@/lib/circleApi';
-import { type Goal, goalProgress, isStepDone, localDay, nextDue, sortGoals, type Step, stepsOf } from '@/lib/goals';
-import { tcircle, tg, tsg } from '@/lib/i18n';
+import { type Goal, sortGoals, type Step, stepsOf } from '@/lib/goals';
+import { tcircle, tsg } from '@/lib/i18n';
 
 type Owner = { id: string; name: string; goals: Goal[]; steps: Step[] };
 
@@ -88,34 +86,7 @@ function Shared({ me }: { me: string }) {
 }
 
 function SharedCard({ owner, goal, steps }: { owner: string; goal: Goal; steps: Step[] }) {
-  const c = usePalette();
   const viewer = useViewer();
   const colors = usePersonColors({ owner, viewer, steps, shared: true });
-  const today = localDay();
-  const next = nextDue(steps);
-  const facts = tg.steps(steps.filter(isStepDone).length, steps.length);
-  return (
-    <Card style={{ padding: 0 }}>
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel={`${goal.title}, ${facts}`}
-        onPress={() => router.push(`/circle/${owner}?goal=${encodeURIComponent(goal.id)}` as Href)}
-        style={({ pressed }) => ({ padding: space.lg, gap: space.sm, minHeight: size.tap, borderRadius: 20, backgroundColor: pressed ? c.bgSubtle : 'transparent' })}>
-        <Row style={{ gap: space.sm }}>
-          <GoalMark goal={goal} />
-          <Body numberOfLines={2} style={{ flex: 1, fontSize: 17 }}>
-            {goal.title}
-          </Body>
-          <Icon name="chevron-forward" size={18} color={c.muted} />
-        </Row>
-        <ProgressBar value={goalProgress(steps)} accent={goal.accent} segments={colors.bar(steps)} />
-        <Mono style={{ color: c.muted, fontSize: 12 }}>{facts}</Mono>
-        {next && (
-          <Mono numberOfLines={1} style={{ color: c.ink2, fontSize: 12 }}>
-            {tg.next(next.title, whenLabel(next, today))}
-          </Mono>
-        )}
-      </Pressable>
-    </Card>
-  );
+  return <GoalCard goal={goal} steps={steps} segments={colors.bar(steps)} href={`/circle/${owner}?goal=${encodeURIComponent(goal.id)}`} />;
 }
