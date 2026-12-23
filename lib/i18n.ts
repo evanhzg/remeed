@@ -2979,7 +2979,11 @@ export const two = isFr ? workoutFr : workoutEn;
 /* ---------- Réglages: the menu ---------- */
 
 const menuEn = {
-  groups: { health: 'Health', app: 'App', people: 'Sharing and data' },
+  groups: { health: 'Health', display: 'Display', phone: 'Notifications and phone', people: 'Sharing and data' },
+  toSpend: 'Ready to spend',
+  earned: 'Your rewards',
+  designOn: 'Active',
+  designOff: 'Your own look',
   rows: {
     account: 'Account', care: 'My health', diabetes: 'Diabetes', sensor: 'Sensor and pump', meals: 'Meals and foods', emergency: 'Emergency card', look: 'Appearance', today: 'Today page', nav: 'Navigation', push: 'Notifications', widget: 'iPhone widget', shortcuts: 'Shortcuts',
     install: 'Install the app', circle: 'Circle and my colour', sources: 'Data sources', data: 'My data',
@@ -3007,7 +3011,11 @@ const menuEn = {
 };
 
 const menuFr: typeof menuEn = {
-  groups: { health: 'Santé', app: 'Application', people: 'Partage et données' },
+  groups: { health: 'Santé', display: 'Affichage', phone: 'Notifications et téléphone', people: 'Partage et données' },
+  toSpend: 'À dépenser',
+  earned: 'Vos récompenses',
+  designOn: 'Actif',
+  designOff: 'Votre allure',
   rows: {
     account: 'Compte', care: 'Ma santé', diabetes: 'Diabète', sensor: 'Capteur et pompe', meals: 'Repas et aliments', emergency: 'Carte d’urgence', look: 'Apparence', today: "Page Aujourd'hui", nav: 'Navigation', push: 'Notifications', widget: 'Widget iPhone', shortcuts: 'Raccourcis',
     install: "Installer l'app", circle: 'Cercle et ma couleur', sources: 'Sources des données', data: 'Mes données',

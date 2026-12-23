@@ -32,9 +32,9 @@ export default function Design() {
       </View>
       <State />
       <Withdraw />
+      <MeedsLink />
       {/* Remounted when the plan opens: the tried look gives way to the kept one. */}
       <LookEditor key={String(active)} />
-      <MeedsLink />
       <Card style={{ gap: space.md }}>
         <Eyebrow>{tde.gives}</Eyebrow>
         {tde.features.map((f) => (

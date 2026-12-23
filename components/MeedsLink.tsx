@@ -6,7 +6,7 @@ import { font, space } from '@/constants/theme';
 import { t } from '@/lib/i18n';
 import { useBalance } from '@/lib/meedsStore';
 
-/** The meeds counter, the way to their page. In Réglages only, next to "remeed design". */
+/** The meeds counter on the "remeed design" page, the way to theirs. In Réglages: components/RewardTiles.tsx. */
 export function MeedsLink() {
   const c = usePalette();
   const n = useBalance();

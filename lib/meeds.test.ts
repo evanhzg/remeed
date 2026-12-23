@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { balance, byDay, cleanMeeds, COST, earned, EMPTY_MEEDS, fold, history, type History, keep, merge, unlock, unlockedUntil } from './meeds';
+import { balance, byDay, canSpend, cleanMeeds, COST, earned, EMPTY_MEEDS, fold, history, type History, keep, merge, unlock, unlockedUntil } from './meeds';
 import type { Reminder } from './reminders';
 import type { Step } from './goals';
 import { lookOf, parseSaved } from './look';
+import { PIECES } from './pieces';
 
 const at = (s: string) => Date.parse(s);
 const NOW = at('2026-12-18T12:00:00');
@@ -69,6 +70,14 @@ describe('spending', () => {
     expect(saved.look?.colors).toBe('lagon');
     expect(lookOf({ ...saved, look: { ...saved.look!, colors: 'prune' } }, NOW).colors).toBe('encre');
   });
+});
+
+it('says when there is something to spend them on', () => {
+  // 30 opens a shape with the plan; without it, a colour set takes 60.
+  expect([canSpend(rich(10), [], true, NOW), canSpend(rich(10), [], false, NOW)]).toEqual([true, false]);
+  expect([canSpend(rich(9), [], true, NOW), canSpend(rich(20), [], false, NOW)]).toEqual([false, true]);
+  const shapes = PIECES.mark.map((id) => ({ id, at: '2026-12-01T00:00:00Z', cost: 0 }));
+  expect(canSpend(rich(10), shapes, true, NOW)).toBe(false);
 });
 
 describe('two devices', () => {

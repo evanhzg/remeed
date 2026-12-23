@@ -13,7 +13,7 @@ import { isStepDone, type Step } from './goals';
 import type { Track } from './care';
 import { type Reminder, resolve } from './reminders';
 import { COLORS, type Look } from './look';
-import { type Opened, spentOn } from './pieces';
+import { isOpened, type Opened, PIECE_COST, PIECE_KINDS, PIECES, spentOn } from './pieces';
 
 export const COST = 60;
 export const UNLOCK_DAYS = 30;
@@ -229,4 +229,11 @@ export function unlock(m: Meeds, what: Color, now: number, opened: Opened[] = []
   const until = new Date(now);
   until.setDate(until.getDate() + UNLOCK_DAYS);
   return { ...m, spent: [...m.spent, { at: new Date(now).toISOString(), what, cost: COST, until: until.toISOString() }] };
+}
+
+/** Is there something left to open that these meeds can pay for? With the plan, pieces; without, a colour set. */
+export function canSpend(m: Meeds, opened: Opened[], plan: boolean, now: number): boolean {
+  const have = balance(m, opened);
+  if (plan) return PIECE_KINDS.some((k) => have >= PIECE_COST[k] && PIECES[k].some((id) => !isOpened(opened, id)));
+  return have >= COST && UNLOCKABLE.some((k) => !unlockedUntil(m, k, now));
 }
