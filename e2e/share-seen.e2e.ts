@@ -116,8 +116,11 @@ for (const theme of ['light', 'dark']) {
       { member_id: A, scope: 'stock', seen_at: new Date(paris('09:05').getTime() - 86_400_000).toISOString() },
     ];
     await device(page, { ...toAna, views }, theme);
-    await page.goto('settings/circle');
-    const card = page.getByTestId('circle-card');
+    // On the circle's home, the last time at a glance; on the person's page, each part on tap.
+    await page.goto('circle');
+    await expect(page.getByTestId('person-seen')).toHaveText("Vu aujourd'hui à 14:10");
+    await page.goto(`circle/person?id=${A}`);
+    const card = page.getByTestId('at-mine');
     const line = button(page, "Ana · Vu aujourd'hui à 14:10");
     await expect(line).toHaveAttribute('aria-expanded', 'false');
     await line.tap();
@@ -129,13 +132,13 @@ for (const theme of ['light', 'dark']) {
 
 test('the owner: someone who has not opened yet', async ({ page }) => {
   await device(page, toAna);
-  await page.goto('settings/circle');
-  await expect(page.getByTestId('seen-line')).toHaveText('Pas encore ouvert');
+  await page.goto('circle');
+  await expect(page.getByTestId('person-seen')).toHaveText('Pas encore ouvert');
 });
 
 test('the owner without the database sees their people as before', async ({ page }) => {
   await device(page, { ...toAna, views: 'missing' });
-  await page.goto('settings/circle');
-  await expect(button(page, 'Retirer')).toBeVisible();
-  await expect(page.getByTestId('seen-line')).toHaveCount(0);
+  await page.goto('circle');
+  await expect(button(page, 'Réglages pour Ana')).toBeVisible();
+  await expect(page.getByTestId('person-seen')).toHaveCount(0);
 });

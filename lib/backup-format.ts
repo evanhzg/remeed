@@ -2,6 +2,8 @@
 
 export const KEY_PREFIX = 'remeed';
 export const LAST_EXPORT_KEY = 'remeed-last-export';
+/** lib/circleDeviceStore.ts: never in the backup file. */
+export const CIRCLE_DEVICE_KEY = 'remeed-circle-device';
 
 export type Backup = { app: 'remeed'; version: 1; exportedAt: string; keys: Record<string, string> };
 

@@ -74,7 +74,7 @@ export function InsistFields({ kind, canTell, insist, onInsist, alert, onAlert, 
           ) : (
             <>
               <Muted style={{ fontSize: 13 }}>{tin.nobody}</Muted>
-              <Button compact variant="soft" icon="people-outline" label={tin.circle} onPress={() => router.push('/settings/circle' as Href)} style={{ alignSelf: 'flex-start' }} />
+              <Button compact variant="soft" icon="people-outline" label={tin.circle} onPress={() => router.push('/circle' as Href)} style={{ alignSelf: 'flex-start' }} />
             </>
           )}
         </View>

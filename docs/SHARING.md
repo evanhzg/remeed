@@ -11,7 +11,8 @@ The data is health data (GDPR art. 9). Every rule below is enforced by the datab
 | `profiles` | `user_id`, `name` | Everyone reads and edits their own. People in the same circle (owner and members, or two members of one owner) read each other's name. |
 | `shares` | `owner_id`, `member_id`, `role` (`viewer` or `editor`), `scopes`, `notify` | The owner reads it, changes `role` and `scopes`, and deletes it (revoke). The member reads it, changes only `notify`, and deletes it (leave). No one else sees it. Nobody creates one directly: accepting an invite does. |
 | `share_views` | `owner_id`, `member_id`, `scope`, `seen_at`: the last time a member opened each shared part | The owner and that member read it. Nobody writes it directly: the member's app calls `mark_seen(owner, scopes)`. Rows go with the share, or with the scope. |
-| `invites` | SHA-256 of the code, `owner_id`, `role`, `scopes`, `expires_at` (7 days), `used_by`, `used_at` | The owner creates, lists and deletes their own. The code itself is never stored. |
+| `invites` | SHA-256 of the code, `owner_id`, `role`, `scopes`, `expires_at` (7 days), `used_by`, `used_at`, and the inviter's `relation`, `label`, `nickname` | The owner creates, lists and deletes their own, and may change only the last three while it waits. The code itself is never stored. |
+| `circle_relations` | `user_id`, `other_id`, `relation`, `label` (one's own word, 30 characters), `nickname`: what someone is to me | Its author only reads and writes it, about someone who shares at least one link with them. Gone when the last link between the two goes. Tested in `supabase/tests/circle_relations.sql`. |
 | `invite_attempts` | salted hash of the caller's IP, time | Only the `circle` function. Used to refuse a caller after 5 bad codes in an hour. |
 | `messages` | `owner_id`, `thread` (`reminder:<id>`, `item:<id>`, `list:<id>`), `author_id`, `body` (≤ 2000), `remind_at` | Read and written by the owner and by members whose scopes cover the thread. Only the author can set or clear `remind_at` and delete the message. The text can't be edited. |
 | `thread_follows` | `user_id`, `owner_id`, `thread` | Each person manages their own, only for threads they can see. |
@@ -29,7 +30,7 @@ The data is health data (GDPR art. 9). Every rule below is enforced by the datab
 
 **Telling a relative:** the owner picks people on one reminder that insists. After 30 min, 1 h, 1 h 30 (the default) or 2 h without an answer they get one notification with the owner's name, the reminder's title and its time. The push function sends it only to someone still in the circle with that category shared (diabetes for a dose or a glucose check, reminders otherwise), whatever their other notification choices. Once the reminder is marked done (up to 12 hours after its time), those who were told, and only they, get one more: "it's done". The check-in can't be used for this. "Not this time" tells nobody, but shows on the reminder to those it is shared with.
 
-**Who saw what:** under each person of the circle (Réglages → Partage), the owner sees when they last opened the shared space, and each part on tap; otherwise "Pas encore ouvert". Both sides know: the member's page of the space says "… voit quand vous ouvrez son espace." Only the last time, per member and per scope, is kept: no history, no count, nothing per element. `mark_seen` takes the member from the session and the time from the server, counts only scopes shared with the caller, and writes at most once every 5 minutes per scope. The app calls it when the sections are loaded and on screen, once per visit, not on reloads out of sight. The stock opened from the Stock tab counts as well, and says so too. Without the migration, neither side shows anything.
+**Who saw what:** on each person's card and page in **Mon cercle**, the owner sees when they last opened the shared space, and each part on tap; otherwise "Pas encore ouvert". Both sides know: the member's page of the space says "… voit quand vous ouvrez son espace." Only the last time, per member and per scope, is kept: no history, no count, nothing per element. `mark_seen` takes the member from the session and the time from the server, counts only scopes shared with the caller, and writes at most once every 5 minutes per scope. The app calls it when the sections are loaded and on screen, once per visit, not on reloads out of sight. The stock opened from the Stock tab counts as well, and says so too. Without the migration, neither side shows anything.
 
 Never shared: other settings (quiet hours, bolus calculator, dismissed suggestions, stock packs: the `settings` record `packs`). Members see an item's box size with the item, never the packs. A member never deletes a row; a deletion would be a tombstone.
 
@@ -56,12 +57,20 @@ The host's phone works offline, so it sends its items with the version each one 
 
 **Garder pour moi.** `private: true` on an item hides it from every member: the item, its moves, its discussion (messages, photos, follows), and its notifications. This holds once it is deleted. Everything is visible by default, as before. What stays visible under its own scope: the reminders linked to the item, and its name if the host puts it on a shared list. The item's page says so.
 
+## Mon cercle
+
+- `/circle`: one card per person, even when sharing goes both ways: their name and colour, who they are to me, what they see of mine, what I see of theirs, when they last opened it, and what waits (new for 14 days, unread messages). "Unread" is kept per device. Then "Ajouter quelqu'un" and the pending invitations. Réglages → Partage is a short way there.
+- `/circle/person?id=…`: what they see of mine, changed with a plain preview and saved on a tap; what I see of theirs; my notifications about them; who they are to me; removing or leaving, with the consequence said first. `/circle/<owner id>` stays the shared space itself, so old links and notifications keep working.
+- **Presets** (`lib/circlePresets.ts`) only fill the usual role and scopes; they are not access rules and are not stored. Aide au quotidien: editor, reminders, stock, lists. Santé: viewer, diabetes, reminders. Urgence seulement: viewer, reminders. Anything else shows as "Personnalisé" and is left alone unless changed.
+- **Relations** open nothing. Each side writes its own word and sees only its own.
+- What was last loaded is kept on the device for when there is no connection, and said as such.
+
 ## Invitations
 
-1. Réglages → **Partage**: the owner sets their name, picks what the person can do and see, and creates a link `https://remeed.fr/join?code=…` (valid once, for 7 days).
+1. **Mon cercle** → **Ajouter quelqu'un**, three steps: who (a name to remember them by and a relation, both private), what they see, then a link `https://remeed.fr/join?code=…` (valid once, for 7 days) to share, copy or show as a QR code. Each step shows what the other person will read. The draft stays on the device until it is finished. A pending invitation can be sent again (from the device that made it; elsewhere a new link replaces it) or cancelled.
 2. The person opens it. The page shows who invites them and what will be shared. They sign in, or create an account there (public sign-ups stay off; the `circle` function creates the account only for a valid, unused code, with the email already confirmed).
-3. The page then says, per shared scope, what they can do, and they choose their notifications among them (none by default), here or later in **Cercles**, turning them on for the device in the same place (on an iPhone browser: how to install the app first). Then the owner's space, with a hint on what can be tapped (put away per owner, on that device).
-4. Someone who only helps is not asked about their own health: a first start through an invitation skips the welcome tour, and while they have nothing of their own, Today shows the way to the circle. The owner sees for two weeks who joined, with the way to have them told of an unanswered reminder.
+3. The page then says, per shared scope, what they can do, and they choose their notifications among them (none by default), here or later on the person's page in **Mon cercle**, turning them on for the device in the same place (on an iPhone browser: how to install the app first). Then the owner's space, with a hint on what can be tapped (put away per owner, on that device).
+4. Someone who only helps is not asked about their own health: a first start through an invitation skips the welcome tour, and while they have nothing of their own, Today shows the way to the circle. For two weeks the owner sees who joined as new, and their page offers to have them told of an unanswered reminder.
 
 A failed sign-up gives the same answer whatever went wrong, so the page never tells whether an email already has an account.
 
@@ -77,8 +86,9 @@ Each goes out once per person (`push_log`), and only to people who still have ac
 
 ## Revoking and leaving
 
-- The owner: Réglages → Partage → **Retirer** next to the person. Access stops at once (records, messages, names, notifications). Their own messages stay in the threads until they delete them or their account.
-- A member: **Cercles** → **Quitter**.
+- The owner: **Mon cercle** → the person → **Retirer … de chez moi**. Access stops at once (records, messages, names, notifications). Their own messages stay in the threads until they delete them or their account.
+- A member: **Mon cercle** → the person → **Quitter l'espace de …**.
+- When no link remains either way, both people's `circle_relations` rows about each other are deleted.
 - Deleting an account removes its profile, shares (both ways), invites, messages and follows.
 - **Ne plus stocker en ligne** (`docs/RGPD.md`) removes the shares the person gave, their invites, their space's discussions and the messages they wrote elsewhere. They stay in the circles of others, and their devices keep being told of those.
 
@@ -100,5 +110,7 @@ Sharing one's space needs one's own agreement to online storage: without it, cre
 2. `scripts/build-functions.sh`, then deploy `supabase/functions/circle` with JWT verification **off** (it checks the caller itself, and the sign-up from an invite has no account yet).
 3. Redeploy `supabase/functions/push`, also with JWT verification off.
 4. Who saw what: apply `supabase/migrations/20261231000000_share_views.sql`, then run `supabase/tests/share_views.sql`: it must end with `ALL_OK 29 checks`. The web app may be published before or after.
+
+Names and relations: apply `supabase/migrations/20270104000000_circle_relations.sql`, then run `supabase/tests/circle_relations.sql`: it must end with `ALL_OK 35 checks`. No function to deploy. The web app may be published before or after: without the migration, relations are hidden and invitations go out without them. A later migration that redefines `export_stored()` must keep `circle_relations` in it.
 
 The household stock, later: `20270101000000_household_stock.sql` first (`supabase/tests/household_stock.sql` must end with `ALL_OK`), then the web app, then `push` and `reminder-action` (after `scripts/build-functions.sh`; both without JWT verification).

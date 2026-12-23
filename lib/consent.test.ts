@@ -82,6 +82,8 @@ describe('nothing goes around it', () => {
       'circleApi.ts send_photo()', // in one's own space: requireConsent
       'circleApi.ts shares.update', // narrower or wider, on a share that exists
       'circleApi.ts thread_follows.insert', // in one's own space: requireConsent
+      'circleRelationsApi.ts circle_relations.upsert', // my own words for someone already linked to me (a relation, a name): no health data, no consent needed, gone with the link
+      'circleRelationsApi.ts invites.update', // the same words on an invitation, which itself needed consent
       'consentStore.ts consent_give()',
       'consentStore.ts consent_state()',
       'consentStore.ts consent_withdraw()',
