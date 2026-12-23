@@ -31,15 +31,16 @@ test('a daily reminder and a timed appointment are grouped and can be done', asy
   await tab(page, 'Plan').tap();
 
   await row(page, 'Boire de l’eau').getByRole('button', { name: 'Fait', exact: true }).tap();
-  await expect(row(page, 'Boire de l’eau')).toContainText("Fait aujourd'hui");
-  await expect(page.getByText(/01\s+Aujourd'hui/)).toBeVisible();
+  await expect(page.getByTestId('done-today')).toContainText("Fait aujourd'hui · 1");
+  await expect(page.getByTestId('done-today')).toContainText('Boire de l’eau');
+  await expect(row(page, 'Boire de l’eau')).toHaveCount(0);
 
   await row(page, 'Psychiatre').getByRole('button', { name: 'Fait', exact: true }).tap();
   // A one-off appointment is switched off once done.
   await expect(page.getByText(/Désactivés/)).toBeVisible();
 
   await page.reload();
-  await expect(row(page, 'Boire de l’eau')).toContainText("Fait aujourd'hui");
+  await expect(page.getByTestId('done-today')).toContainText('Boire de l’eau');
 });
 
 const daily = async (page: Page, title: string, time: string, insist: boolean) => {

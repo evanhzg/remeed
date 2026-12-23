@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Href, router } from 'expo-router';
 import { createElement } from 'react';
 import { Linking, Platform, Pressable, Switch, View } from 'react-native';
+import { Fold, FoldCard } from '@/components/Flow';
 import { ItemIcon } from '@/components/ItemIcon';
 import { LearnOffer } from '@/components/LearnOffer';
 import { Body, Button, Card, Field, Mono, Pill, Row, usePalette, type IconName } from '@/components/ui';
@@ -141,7 +142,7 @@ export function openUrl(url: string) {
  * One reminder on one line: what, when, and the one thing to do now. The rest (turning it off, the calendar,
  * the repeat) is in its page, a tap away. `compact`: on Today, without how it repeats. `offer`: may ask to move to the hour it is really done.
  */
-export function ReminderRow({ r, compact, offer = true }: { r: Resolved; compact?: boolean; offer?: boolean }) {
+export function ReminderRow({ r, compact, offer = true, line }: { r: Resolved; compact?: boolean; offer?: boolean; line?: boolean }) {
   const c = usePalette();
   const update = useReminders((s) => s.update);
   const canDo = r.enabled && r.state !== 'done' && r.state !== 'unscheduled';
@@ -151,14 +152,14 @@ export function ReminderRow({ r, compact, offer = true }: { r: Resolved; compact
   const undo = canUndo(r);
   const where = hasAt(r) ? [r.practitioner, r.place].filter(Boolean).join(' · ') : '';
   return (
-    <Card testID="reminder-row" style={{ paddingVertical: space.sm, gap: space.xs }}>
-      <Row style={{ gap: space.sm }}>
+    <View testID="reminder-row" style={{ paddingVertical: 6, paddingLeft: space.md, paddingRight: space.sm, gap: space.xs, borderTopWidth: line ? 1 : 0, borderTopColor: c.line }}>
+      <Row style={{ gap: space.xs }}>
         <Pressable
           accessibilityRole="button"
           onPress={() => (r.kind === 'change' && r.itemId ? router.push(`/item/${r.itemId}`) : openEditor(r.id))}
           style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, flex: 1, minHeight: size.tap + 4 }}>
-          <View style={{ width: 36, height: 36, borderRadius: radius.pill, backgroundColor: r.state === 'done' ? c.warmSoft : c.bgMuted, alignItems: 'center', justifyContent: 'center' }}>
-            {r.state === 'done' ? <Ionicons aria-hidden name="checkmark" size={18} color={c.warm} /> : <ItemIcon name={reminderIcon(r)} size={18} />}
+          <View style={{ width: 32, height: 32, borderRadius: radius.pill, backgroundColor: r.state === 'done' ? c.warmSoft : c.bgMuted, alignItems: 'center', justifyContent: 'center' }}>
+            {r.state === 'done' ? <Ionicons aria-hidden name="checkmark" size={18} color={c.warm} /> : <ItemIcon name={reminderIcon(r)} size={17} />}
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Body style={{ fontSize: 16 }} numberOfLines={2}>
@@ -169,10 +170,10 @@ export function ReminderRow({ r, compact, offer = true }: { r: Resolved; compact
                 {where}
               </Mono>
             ) : null}
-            <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
+            <Row style={{ gap: space.sm }}>
               <Pill text={reminderLabel(r)} level={stateLevel(r)} />
               {/* "08:15" says it all for something of every day at that time. */}
-              {!compact && !(isRoutine(r) && cycleDays(r) <= 1 && now) && reminderRepeat(r) ? <Mono style={{ color: c.muted, fontSize: 12 }}>{reminderRepeat(r)}</Mono> : null}
+              {!compact && !(isRoutine(r) && cycleDays(r) <= 1 && now) && reminderRepeat(r) ? <Mono numberOfLines={1} style={{ color: c.muted, fontSize: 12, flexShrink: 1 }}>{reminderRepeat(r)}</Mono> : null}
             </Row>
           </View>
         </Pressable>
@@ -194,7 +195,7 @@ export function ReminderRow({ r, compact, offer = true }: { r: Resolved; compact
             <Button compact variant="ghost" icon="checkmark" accessibilityLabel={t.markDone} onPress={() => markDone(r)} />
           )
         ) : undo ? (
-          <Button compact variant="ghost" icon="arrow-undo" label={tcs.notYet} onPress={() => uncompleteReminder(r)} />
+          <Button compact variant="ghost" icon="arrow-undo" accessibilityLabel={tcs.notYet} onPress={() => uncompleteReminder(r)} />
         ) : r.state === 'unscheduled' ? (
           <Button compact variant="soft" icon="calendar-outline" label={t.doneOn} onPress={() => openEditor(r.id)} />
         ) : null}
@@ -203,7 +204,46 @@ export function ReminderRow({ r, compact, offer = true }: { r: Resolved; compact
       {planNext && !compact ? (
         <Mono style={{ color: c.muted, fontSize: 12 }}>{tappt.proposed(new Date(r.next!).toLocaleDateString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + clock(new Date(r.next!).toISOString()))}</Mono>
       ) : null}
+    </View>
+  );
+}
+
+/** Reminders as the lines of one card, `first` of them until the rest is asked for. */
+export function ReminderList({ list, first = list.length, compact, asks }: { list: Resolved[]; first?: number; compact?: boolean; asks?: string }) {
+  return (
+    <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
+      <Fold items={list} first={first}>{(r, i) => <ReminderRow key={r.id} r={r} compact={compact} offer={r.id === asks} line={i > 0} />}</Fold>
     </Card>
+  );
+}
+
+/**
+ * What is done today, closed on one line. Inside, a line each, with a way back for an intake;
+ * the same reminder at several hours is one line with its hours.
+ */
+export function DoneToday({ list }: { list: Resolved[] }) {
+  const c = usePalette();
+  const lines: { r: Resolved; hours: string[] }[] = [];
+  for (const r of list) {
+    const same = !canUndo(r) && !r.skipped && lines.find((l) => !canUndo(l.r) && !l.r.skipped && l.r.kind === r.kind && l.r.title === r.title);
+    const hour = r.time ?? '';
+    if (same) same.hours.push(hour);
+    else lines.push({ r, hours: [hour] });
+  }
+  return (
+    <FoldCard testID="done-today" title={tfl.doneToday(list.length)} hint={[...new Set(lines.map((l) => reminderTitle(l.r)))].join(', ')}>
+      <View>
+        {lines.map(({ r, hours }, i) => (
+          <Row key={r.id} testID="done-row" style={{ gap: space.sm, minHeight: size.tap, borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}>
+            <Pressable accessibilityRole="button" onPress={() => (r.kind === 'change' && r.itemId ? router.push(`/item/${r.itemId}`) : openEditor(r.id))} style={{ flex: 1, minHeight: size.tap, justifyContent: 'center' }}>
+              <Body style={{ fontSize: 15 }}>{reminderTitle(r)}</Body>
+              {hours.some(Boolean) || r.skipped ? <Mono style={{ color: c.muted, fontSize: 12 }}>{[hours.filter(Boolean).join(' · '), r.skipped && tin.skipped].filter(Boolean).join(' · ')}</Mono> : null}
+            </Pressable>
+            {canUndo(r) ? <Button compact variant="ghost" icon="arrow-undo" accessibilityLabel={tcs.notYet} onPress={() => uncompleteReminder(r)} /> : null}
+          </Row>
+        ))}
+      </View>
+    </FoldCard>
   );
 }
 

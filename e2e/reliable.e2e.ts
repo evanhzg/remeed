@@ -332,5 +332,7 @@ test('a phone not updated since 2022: messages leave, and a call for help too', 
   await page.goto('allwell');
   await page.getByTestId('checkin-question').getByRole('button', { name: 'J’ai besoin d’aide' }).click();
   await expect(page.getByTestId('checkin-calling')).toContainText('a été envoyé à Ana');
+  // Said on the page it was asked from, not on a second one over it.
+  await expect(page.getByTestId('checkin-calling')).toHaveCount(1);
   expect(s.checkins[0]).toMatchObject({ state: 'help' });
 });

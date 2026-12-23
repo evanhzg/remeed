@@ -31,6 +31,7 @@ const en = {
   moreLabel: 'More to add',
   lessLabel: 'Fewer choices',
   active: 'Reminder on',
+  doneToday: (n: number): string => `Done today · ${n}`,
   inStock: 'Stock',
   details: 'Details',
 };
@@ -66,6 +67,7 @@ const fr: Words = {
   moreLabel: "Plus d'ajouts",
   lessLabel: 'Moins de choix',
   active: 'Rappel actif',
+  doneToday: (n) => (n > 1 ? `Faits aujourd'hui · ${n}` : "Fait aujourd'hui · 1"),
   inStock: 'Stock',
   details: 'Détails',
 };

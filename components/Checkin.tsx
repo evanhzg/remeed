@@ -1,5 +1,5 @@
 // "Tout va bien ?": a question to answer, where mine stands, and the numbers to call.
-import { type Href, router } from 'expo-router';
+import { type Href, router, usePathname } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { View } from 'react-native';
 import { ConsentFirst } from '@/components/Consent';
@@ -61,6 +61,7 @@ export function CallPerson({ id, name, strong }: { id: string; name: string; str
 
 /** A question to me, with its two answers. */
 export function Question({ q }: { q: Checkin }) {
+  const path = usePathname();
   const c = usePalette();
   const people = useCheckins((s) => s.people);
   const helpers = useCheckins((s) => s.helpers);
@@ -76,7 +77,8 @@ export function Question({ q }: { q: Checkin }) {
     try {
       const r = await answerOk(q.id, state, note);
       if (r === 'gone') setError(tok.gone);
-      else if (state === 'help') router.push(PAGE);
+      // Already there, its card says it: the same page again would need two steps back.
+      else if (state === 'help' && path !== PAGE) router.push(PAGE);
     } catch (e) {
       if (String((e as Error).message).includes('consent_required')) setRefused(true);
       else setError(state === 'help' ? tok.unsure : tok.failed);

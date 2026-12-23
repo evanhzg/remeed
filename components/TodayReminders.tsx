@@ -1,7 +1,7 @@
 import { type Href, router } from 'expo-router';
 import { View } from 'react-native';
 import { useFirstOffer } from '@/components/LearnOffer';
-import { ReminderRow } from '@/components/Reminders';
+import { ReminderList } from '@/components/Reminders';
 import { Button, Eyebrow, Row } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { t } from '@/lib/i18n';
@@ -19,9 +19,7 @@ export function TodayReminders() {
         <Eyebrow>{t.plan}</Eyebrow>
         <Button compact variant="ghost" icon="chevron-forward" accessibilityLabel={t.plan} onPress={() => router.navigate('/plan' as Href)} />
       </Row>
-      {list.slice(0, 4).map((r) => (
-        <ReminderRow key={r.id} r={r} compact offer={r.id === asks} />
-      ))}
+      <ReminderList list={list.slice(0, 4)} compact asks={asks} />
     </View>
   );
 }

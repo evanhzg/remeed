@@ -54,7 +54,7 @@ export function FoldCard({ title, hint, testID, children }: { title: string; hin
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: size.tap + 12, paddingHorizontal: space.lg, paddingVertical: space.sm, backgroundColor: pressed ? c.bgMuted : 'transparent' })}>
         <View style={{ flex: 1 }}>
           <Body style={{ fontFamily: font.textMedium }}>{title}</Body>
-          {hint && !open ? <Muted style={{ fontSize: 13 }}>{hint}</Muted> : null}
+          {hint && !open ? <Muted numberOfLines={1} style={{ fontSize: 13 }}>{hint}</Muted> : null}
         </View>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={c.muted} />
       </Pressable>

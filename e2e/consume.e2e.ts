@@ -43,7 +43,8 @@ test('marking an intake done takes it out of the stock, once, and can be undone'
 
   // A routine done today offers "Pas encore pris" in Plan: the stock comes back.
   await page.goto('plan');
-  await page.getByTestId('reminder-row').filter({ hasText: 'Doliprane' }).getByRole('button', { name: 'Pas encore pris' }).tap();
+  await page.getByTestId('done-today').getByRole('button').first().tap();
+  await page.getByTestId('done-row').filter({ hasText: 'Doliprane' }).getByRole('button', { name: 'Pas encore pris' }).tap();
   await page.goto('item/m');
   await expect(page.getByText('20', { exact: true }).first()).toBeVisible();
   await expect(page.getByTestId('intake')).toContainText('En retard');

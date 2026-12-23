@@ -6,7 +6,7 @@ import { Fold, PageTabs } from '@/components/Flow';
 import { GoalsPanel } from '@/components/GoalsPanel';
 import { useFirstOffer } from '@/components/LearnOffer';
 import { ListsPanel } from '@/components/ListsPanel';
-import { openEditor, reminderRepeat, ReminderRow, runExport } from '@/components/Reminders';
+import { DoneToday, openEditor, ReminderList, reminderRepeat, runExport } from '@/components/Reminders';
 import { Platform } from 'react-native';
 import { isIos } from '@/lib/backup';
 import { Body, Button, Card, Empty, Eyebrow, Mono, Muted, Row, Screen, TopBar, usePalette } from '@/components/ui';
@@ -23,8 +23,8 @@ import { usePump } from '@/lib/usePump';
 const PLAN_TABS = ['reminders', 'calendar', 'lists', 'goals'] as const;
 type PlanTab = (typeof PLAN_TABS)[number];
 
-/** How many lines of each part show before "see the others". The late ones and today's are never cut. */
-const FIRST: Record<string, number> = { next: 4, past: 1, off: 1 };
+/** How many lines of each part show before "see the others". The late ones are never cut. */
+const FIRST: Record<string, number> = { today: 5, next: 4, past: 1, off: 1 };
 
 type Suggestion = { key: string; title: string; hint: string; add: () => void };
 
@@ -87,11 +87,14 @@ function RemindersPanel() {
 
   const groups: { key: string; label: string; list: Resolved[] }[] = [
     { key: 'late', label: t.overdue, list: list.filter((r) => r.state === 'overdue') },
-    { key: 'today', label: t.today_, list: list.filter((r) => r.state === 'today' || (r.state === 'done' && !(hasAt(r) && (r.days ?? 0) < 0))) },
+    { key: 'today', label: t.today_, list: list.filter((r) => r.state === 'today') },
     { key: 'next', label: t.upcoming, list: list.filter((r) => r.state === 'soon' || r.state === 'later' || r.state === 'unscheduled') },
+    // Under what is left to do, on one line.
+    { key: 'done', label: '', list: list.filter((r) => r.state === 'done' && !(hasAt(r) && (r.days ?? 0) < 0)) },
     { key: 'past', label: tappt.past, list: list.filter((r) => r.state === 'done' && hasAt(r) && (r.days ?? 0) < 0) },
     { key: 'off', label: t.remindersOff, list: off },
   ].filter((g) => g.list.length > 0);
+  const numbered = groups.filter((g) => g.key !== 'done');
 
   return (
     <View style={{ gap: space.lg }}>
@@ -105,11 +108,10 @@ function RemindersPanel() {
           } />
       )}
 
-      {groups.map((g, n) => (
+      {groups.map((g) => g.key === 'done' ? <DoneToday key={g.key} list={g.list} /> : (
         <View key={g.key} style={{ gap: space.sm }}>
-          <Eyebrow n={String(n + 1).padStart(2, '0')}>{g.label}</Eyebrow>
-          {/* What waits is all there; what comes later, is over or is off shows its first lines. */}
-          <Fold items={g.list} first={FIRST[g.key] ?? g.list.length}>{(r) => <ReminderRow key={r.id} r={r} offer={r.id === asks} />}</Fold>
+          <Eyebrow n={String(numbered.indexOf(g) + 1).padStart(2, '0')}>{g.label}</Eyebrow>
+          <ReminderList list={g.list} first={FIRST[g.key]} asks={asks} />
         </View>
       ))}
 

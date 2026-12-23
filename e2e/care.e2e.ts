@@ -60,7 +60,7 @@ test('choosing conditions shapes the app: no diabetes, nothing about glucose', a
   await expect(page).toHaveURL(/\/$/); // going back, unfinished, would cancel the next address
   // The evening reminder has nothing left to ask.
   await page.goto('plan');
-  await expect(page.getByTestId('reminder-row').filter({ hasText: 'Faire le point' })).toContainText("Fait aujourd'hui");
+  await expect(page.getByTestId('done-today')).toContainText('Faire le point');
   await tab(page, 'Suivi').tap();
   await expect(page.getByTestId('chart-headache')).toContainText('6 / 10');
   await button(page, 'Journal').tap();
