@@ -58,6 +58,8 @@ export function planPhone(input: PhoneInput, rung: ReadonlySet<string>): Ring[] 
 
   // Each reminder alone, at its own moments. The pump is read once: it only changes the name of the basal one.
   const entries = recent(input.entries, now);
+  const doses = entries.filter((e) => e.kind === 'insulin');
+  const readings = entries.filter((e) => e.kind === 'glucose');
   const settings = { ...input.settings, therapy: usesPump(input) ? ('pump' as const) : ('pens' as const) };
   for (const r of reminders) {
     if (!r.enabled) continue;
@@ -91,26 +93,26 @@ export function planPhone(input: PhoneInput, rung: ReadonlySet<string>): Ring[] 
       if (quietEnd) at.add(clock(day, quietEnd));
     }
     for (const t of [...at].filter((x) => x > now).sort((a, b) => a - b)) {
-      const due = planPushes({ now: t, tz, lang, reminders: [r], entries: r.kind === 'basal' || r.kind === 'check' ? entries : [], items: item ? [item] : [], settings, alerts });
+      const due = planPushes({ now: t, tz, lang, reminders: [r], entries: r.kind === 'basal' ? doses : r.kind === 'check' ? readings : [], items: item ? [item] : [], settings, alerts });
       take(t, due.filter((p) => p.key.startsWith(`${r.id}:`)), r);
     }
   }
 
   // A low reading to check again.
-  const glucose = input.entries.filter((e) => e.kind === 'glucose').reduce((last, e) => Math.max(last, Date.parse(e.at)), 0);
+  const glucose = readings.reduce((last, e) => Math.max(last, Date.parse(e.at)), 0);
   const recheck = glucose + 15 * MIN;
-  if (recheck > now) take(recheck, planPushes({ ...input, now: recheck, tz, reminders: [], items: [], steps: [], settings }).filter((p) => p.key.startsWith('recheck:')));
+  if (recheck > now) take(recheck, planPushes({ ...input, now: recheck, tz, reminders: [], items: [], steps: [], entries, settings }).filter((p) => p.key.startsWith('recheck:')));
 
-  // The rest of a day comes when the day starts (stock, prescriptions, goals), or in the evening.
+  // Stock, prescriptions and goals come when the day starts, or when the quiet hours end; the day's own two in the evening.
   const evening = parseTime((input.dayPush ?? DEFAULT_DAY_PUSH).time);
   for (let n = 0; n < DAYS_AHEAD; n++) {
     const day = clock(today, [0, 0], n);
-    const times = [[9, 0] as const, quietEnd, evening, [WEEK_HOUR, 0] as const].flatMap((x) => (x ? [clock(day, x)] : []));
-    for (const t of [...new Set(times)].filter((x) => x > now).sort((a, b) => a - b)) {
-      take(t, planPushes({ ...input, now: t, tz, reminders: [], entries, settings }));
-      take(t, planRxPushes({ now: t, tz, lang, list: input.prescriptions, items: input.items, entries, alerts }));
-      take(t, planDayPushes({ now: t, tz, lang, prefs: input.dayPush, days: input.days, reminders, entries, alerts }));
+    const next = (...times: (readonly [number, number] | null)[]) => [...new Set(times.flatMap((x) => (x ? [clock(day, x)] : [])))].filter((x) => x > now).sort((a, b) => a - b);
+    for (const t of next([9, 0], quietEnd)) {
+      take(t, planPushes({ ...input, now: t, tz, reminders: [], entries: doses, settings }));
+      take(t, planRxPushes({ now: t, tz, lang, list: input.prescriptions, items: input.items, entries: doses, alerts }));
     }
+    for (const t of next(evening, [WEEK_HOUR, 0], quietEnd)) take(t, planDayPushes({ now: t, tz, lang, prefs: input.dayPush, days: input.days, reminders, entries, alerts }));
   }
 
   let list = [...found.values()].sort((a, b) => a.at - b.at || (a.key < b.key ? -1 : 1));

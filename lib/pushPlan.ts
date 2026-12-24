@@ -147,7 +147,8 @@ const TEXT = {
 /** Timestamps moved to the wall clock of `tz`, where the shared reminder logic reads its hours. */
 const wallClock = (tz: string) => {
   const shift = (t: number) => t + offsetMs(tz, t);
-  const shiftIso = (iso?: string) => (iso ? new Date(shift(Date.parse(iso))).toISOString() : iso);
+  // On UTC (a phone's own plan) nothing moves: a long log isn't rewritten at each look.
+  const shiftIso = (iso?: string) => (iso && tz !== 'UTC' ? new Date(shift(Date.parse(iso))).toISOString() : iso);
   const reminder = (r: Reminder): Reminder => ({
     ...r,
     lastDone: shiftIso(r.lastDone),
