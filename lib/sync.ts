@@ -1,3 +1,4 @@
+import { eraseRxPhotos } from './rxPhotos';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { cleanAccountPrefs } from './accountPrefs';
@@ -655,6 +656,8 @@ export async function clearPersonalData() {
   closed = true;
   clearTimeout(timer);
   await closeOutbox();
+  // Health documents first: kept in their own database, not among the keys below.
+  await eraseRxPhotos();
   // A run under way writes its state when it ends; offline, it isn't worth the wait.
   await Promise.race([running, new Promise((r) => setTimeout(r, 3000))]);
   for (const k of personalKeys(await AsyncStorage.getAllKeys())) await AsyncStorage.removeItem(k);
