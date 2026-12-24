@@ -23,9 +23,11 @@ test('add a sensor, an insulin and a medication, count them and change the senso
   await add(page, /Médicament/, async () => {
     await field(page, 'Nom').fill('Metformine');
     await field(page, 'Dose par prise').fill('1');
+    await field(page, 'Heure').fill('08:00');
+    await button(page, 'Ajouter').tap();
     await field(page, 'Heure').fill('20:00');
     await button(page, 'Ajouter').tap();
-    await field(page, 'Quantité').fill('30');
+    await field(page, /^Quantité/).fill('30');
   });
 
   await page.goto('stock');
