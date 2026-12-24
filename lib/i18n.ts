@@ -781,6 +781,15 @@ const pushEn = {
   offSick: 'Without them, the checks of your sick day will not ring on this device.',
   offReminder: 'Without them, this reminder will not ring on this device.',
   notNow: 'Not now',
+  guestOne: 'Without an account, this will not ring',
+  guestMany: 'Without an account, your reminders will not ring',
+  guestWhy: 'Sign in and turn on notifications, or add it to your phone’s calendar once saved.',
+  guestManyWhy: 'Sign in and turn on notifications, or add them to your phone’s calendar (again after each change).',
+  guestStep: 'Sign in and turn on notifications to be reminded.',
+  guestSavedWhy: 'Sign in and turn on notifications, or add it to your phone’s calendar.',
+  guestNative: 'To be reminded, add it to your phone’s calendar once saved.',
+  guestNativeMany: 'To be reminded, add them to your phone’s calendar (again after each change).',
+  guestNativeStep: 'This app cannot send that notification yet.',
 };
 
 const pushFr: typeof pushEn = {
@@ -802,6 +811,15 @@ const pushFr: typeof pushEn = {
   offSick: 'Sans elles, les vérifications de votre jour de maladie ne sonneront pas sur cet appareil.',
   offReminder: 'Sans elles, ce rappel ne sonnera pas sur cet appareil.',
   notNow: 'Pas maintenant',
+  guestOne: 'Sans compte, ce rappel ne sonnera pas',
+  guestMany: 'Sans compte, vos rappels ne sonneront pas',
+  guestWhy: 'Connectez-vous et activez les notifications, ou, une fois enregistré, ajoutez-le au calendrier du téléphone.',
+  guestManyWhy: 'Connectez-vous et activez les notifications, ou ajoutez-les au calendrier du téléphone (à refaire après chaque changement).',
+  guestStep: 'Connectez-vous et activez les notifications pour être prévenu.',
+  guestSavedWhy: 'Connectez-vous et activez les notifications, ou ajoutez-le au calendrier du téléphone.',
+  guestNative: 'Pour être prévenu, ajoutez-le au calendrier du téléphone une fois enregistré.',
+  guestNativeMany: 'Pour être prévenu, ajoutez-les au calendrier du téléphone (à refaire après chaque changement).',
+  guestNativeStep: 'Cette application ne sait pas encore envoyer cette notification.',
 };
 
 export const tpush = isFr ? pushFr : pushEn;
@@ -2586,7 +2604,7 @@ const tourEn = {
     hello: ['Welcome to remeed', 'Your health, your supplies and the people close to you, in one place.'],
     glucose: ['Your glucose, at a glance', 'The colour tells you where you are before you read the number. Try it.'],
     stock: ['Stock that counts itself', 'Tick a dose and it leaves the stock. Running low? It goes on your list.'],
-    reminders: ['A reminder at the right time', 'Doses, appointments, sensors to change. Turn on notifications in Settings.'],
+    reminders: ['A reminder at the right time', 'Doses, appointments, sensors to change. To make them ring: an account, then notifications in Settings.'],
     circle: ['Easier together', 'Share a list, a goal or your stock. Everyone sees who did what.'],
   } as Record<'hello' | 'glucose' | 'stock' | 'reminders' | 'circle', [string, string]>,
   icon: 'App icon',
@@ -2620,7 +2638,7 @@ const tourFr: typeof tourEn = {
     hello: ['Bienvenue dans remeed', 'Votre santé, vos stocks et vos proches, au même endroit.'],
     glucose: ["Votre glycémie d'un coup d'œil", 'La couleur vous dit où vous en êtes avant même de lire le chiffre. Essayez.'],
     stock: ['Un stock qui se compte tout seul', "Cochez une prise, elle sort du stock. Bientôt à court ? C'est ajouté à votre liste."],
-    reminders: ['Un rappel au bon moment', 'Prises, rendez-vous, capteur à changer. Activez les notifications dans Réglages.'],
+    reminders: ['Un rappel au bon moment', 'Prises, rendez-vous, capteur à changer. Pour qu’ils sonnent : un compte, puis les notifications dans Réglages.'],
     circle: ['À plusieurs, c\'est plus simple', 'Partagez une liste, un objectif ou votre stock. Chacun voit qui a fait quoi.'],
   },
   icon: "Icône de l'app",

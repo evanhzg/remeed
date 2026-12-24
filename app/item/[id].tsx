@@ -34,7 +34,8 @@ import { categoriesOf, cleanCategory, MAX_CATEGORY } from '@/lib/stockView';
 import { boxSuggestion, derivedBefore, intakeReminders, medicationUsage, nextSite, posologyUsage, resolveItem, sitesFor, typeOf } from '@/lib/itemTypes';
 import { boxWord } from '@/lib/packs';
 import { fill, type Item } from '@/lib/predict';
-import { useReminders } from '@/lib/remindersStore';
+import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
+import { NoRing } from '@/components/PushPrompt';
 import { TEMPLATES, useStore } from '@/lib/store';
 import { changeItem, deleteItem, stepStock } from '@/lib/undo';
 import { tun } from '@/lib/undoText';
@@ -63,6 +64,7 @@ function MyItem({ id }: { id: string }) {
   const who = useNames(moves.map((m) => m.by));
   const entries = useDiabetes((st) => st.entries);
   const reminders = useReminders((st) => st.reminders);
+  const resolvedReminders = useResolvedReminders();
   const lists = useLists((st) => st.lists);
   // How many there are, and what is set: two halves of the page, the one used every day first.
   const [part, setPart] = useState<'stock' | 'details'>('stock');
@@ -373,6 +375,7 @@ function MyItem({ id }: { id: string }) {
         <>
           <Card style={{ gap: space.lg }}>
             <TypeEditor type={type} form={form} set={set} times={times} setTimes={setTimes} onReminders={createReminders} remindersMsg={remindersMsg} />
+            {remindersMsg ? <NoRing list={resolvedReminders.filter((r) => r.preset?.startsWith(`med:${item.id}:`))} many /> : null}
             <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
               <Field label={t.name} value={form.name} onChangeText={set('name')} />
               <Field label={t.unit} value={form.unit} onChangeText={set('unit')} />
