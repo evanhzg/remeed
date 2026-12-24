@@ -121,7 +121,7 @@ test('a changed dose and time change the reminders, not add to them', async ({ p
   await field(page, /^Dose/).first().fill('2');
   // 08:00 goes, 09:00 comes.
   await button(page, '08:00 ✕').tap();
-  await page.getByPlaceholder('08:00').fill('09:00');
+  await page.getByPlaceholder('HH:MM').fill('09:00');
   await button(page, 'Ajouter').tap();
   await button(page, 'Enregistrer').tap();
   await expect(page.getByTestId('undo-toast')).toContainText('Rappels mis à jour : 09:00, 20:00');
