@@ -49,7 +49,7 @@ test('quick −1 taps and "Changé" are undone from the stock, with the date of 
   const pills = card(page, 'Metformine');
   for (let i = 0; i < 4; i++) await pills.getByRole('button', { name: '−1' }).tap();
   await expect(pills).toContainText('36');
-  await expect(toast(page)).toContainText('Metformine: −4 cp');
+  await expect(toast(page)).toContainText('Metformine : −4 cp');
   await undo(page);
   await expect(pills).toContainText('40');
   await expect(toast(page)).toHaveCount(0);

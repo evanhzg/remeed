@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Item } from './predict';
 
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => undefined, removeItem: async () => undefined } }));
+const { isFr } = await import('./i18n');
 const { useStore } = await import('./store');
 const { useReminders } = await import('./remindersStore');
 const { useLists } = await import('./listsStore');
@@ -32,7 +33,7 @@ afterEach(() => vi.useRealTimers());
 describe('stock steps', () => {
   it('add up quick taps into one undo', () => {
     for (let i = 0; i < 3; i++) stepStock('a', -1);
-    expect([one().qty, toast().text]).toEqual([0, 'a: −3 u']);
+    expect([one().qty, toast().text]).toEqual([0, isFr ? 'a : −3 u' : 'a: −3 u']);
     undo();
     expect([one().qty, moves()]).toEqual([3, []]);
   });

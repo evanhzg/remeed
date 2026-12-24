@@ -20,7 +20,7 @@ const en = {
 
 const fr: typeof en = {
   undo: 'Annuler',
-  stock: en.stock,
+  stock: (name, n, unit) => `${name} : ${signed(n)} ${unit}`,
   changed: (name) => `${name} : changé`,
   yesterday: 'C’était hier',
   deleted: (name) => `${name} : supprimé`,

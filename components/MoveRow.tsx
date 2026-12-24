@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { DateField } from '@/components/Reminders';
-import { Button, Row, usePalette } from '@/components/ui';
+import { Button, Icon, Row, usePalette } from '@/components/ui';
 import { radius, size, space } from '@/constants/theme';
 import { dayOf } from '@/lib/itemTypes';
 import { type Move, useStore } from '@/lib/store';
@@ -31,6 +31,9 @@ export function MoveRow({ move, label, children }: { move: Move; label: string; 
         onPress={() => setOpen(!open)}
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: size.tap, borderRadius: radius.sm, backgroundColor: pressed ? c.bgSubtle : 'transparent' })}>
         {children}
+        <View style={{ paddingLeft: space.sm }}>
+          <Icon name={open ? 'chevron-up' : 'chevron-down'} size={16} color={c.muted} />
+        </View>
       </Pressable>
       {open ? (
         <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end', gap: space.sm }}>
