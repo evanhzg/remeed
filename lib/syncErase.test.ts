@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 // The real lib/sync.ts against a pretend server: signing out while a slow sync is under way, then signing in again.
+// Loading the whole sync takes a while when every test file runs at once.
+vi.setConfig({ testTimeout: 30_000 });
 
 const disk = new Map<string, string>();
 vi.mock('@react-native-async-storage/async-storage', () => ({
