@@ -15,8 +15,9 @@ type Stock = { items: Item[]; moves: Move[] };
  * it was its latest, otherwise the change made after it does.
  */
 function retime({ items, moves }: Stock, move: Move, at: number | undefined): Stock {
-  const was = move.was;
-  if (!was) return { items, moves };
+  // Changes recorded before `was` existed can be re-dated, not undone to an earlier date.
+  if (!move.was && (at === undefined || move.reason !== 'change')) return { items, moves };
+  const was = move.was ?? {};
   let item = items.find((i) => i.id === move.itemId);
   if (!item) return { items, moves };
   for (const k of DATES) {

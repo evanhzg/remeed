@@ -89,6 +89,14 @@ describe('a change', () => {
     expect([one().qty, one().lastChangedAt]).toEqual([3, 1000]);
   });
 
+  it('recorded before this can still be re-dated, and only gives the quantity back when undone', () => {
+    useStore.setState({ items: [item('a', 2, { type: 'sensor', lastChangedAt: 2000 })], moves: [{ id: 'm', itemId: 'a', delta: -1, reason: 'change', at: 2000 }] });
+    useStore.getState().redate('m', 1500);
+    expect([one().lastChangedAt, moves()[0].at]).toEqual([1500, 1500]);
+    useStore.getState().undoMoves(['m']);
+    expect([one().qty, one().lastChangedAt]).toEqual([3, 1500]);
+  });
+
   it('gives an insulin its opening date back', () => {
     useStore.setState({ items: [item('a', 3, { type: 'insulin', details: { openedAt: 500 } })] });
     changeItem('a');
