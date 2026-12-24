@@ -15,7 +15,6 @@ import {
   FORMAT_UNITS,
   INSULINS,
   type InsulinFormat,
-  INSULIN_WINDOW_DAYS,
   badDay,
   type ItemType,
   PUMP_SETS,
