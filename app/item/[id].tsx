@@ -17,7 +17,8 @@ import { ItemPouches } from '@/components/Pouches';
 import { SharedItem } from '@/components/SharedItem';
 import { useMe } from '@/lib/circleApi';
 import { useNames } from '@/lib/householdApi';
-import { buildDetails, formChangedAt, initDetailsForm, TypeEditor, TypeSummary } from '@/components/ItemDetails';
+import { AmountField } from '@/components/AmountField';
+import { buildDetails, detailsValid, formChangedAt, formTimes, initDetailsForm, TypeEditor, TypeSummary } from '@/components/ItemDetails';
 import { IconField } from '@/components/ItemIcon';
 import { Body, Button, Card, Eyebrow, Field, Mono, Muted, PageHeader, Pill, Ring, Row, SaveBar, Screen, Stepper, Title, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
@@ -27,9 +28,10 @@ import { uncompleteReminder } from '@/lib/consumeActions';
 import { ListSendButton } from '@/components/ListSendButton';
 import { useLists } from '@/lib/listsStore';
 import { listKindFor } from '@/lib/lists';
-import { isFr, num as fmtNum, t, tcs, tit, tName, tpk, ts, tsv } from '@/lib/i18n';
+import { isFr, num as fmtNum, t, tcs, tit, tName, tpk, ts, tsv, tval } from '@/lib/i18n';
+import { amountOf, anyInvalid, type Rule, RULES } from '@/lib/input';
 import { categoriesOf, cleanCategory, MAX_CATEGORY } from '@/lib/stockView';
-import { boxSuggestion, intakeReminders, nextSite, posologyUsage, resolveItem, sitesFor, typeOf } from '@/lib/itemTypes';
+import { boxSuggestion, derivedBefore, intakeReminders, medicationUsage, nextSite, posologyUsage, resolveItem, sitesFor, typeOf } from '@/lib/itemTypes';
 import { boxWord } from '@/lib/packs';
 import { fill, type Item } from '@/lib/predict';
 import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
@@ -40,10 +42,8 @@ import { tun } from '@/lib/undoText';
 import { useConfirm } from '@/lib/useConfirm';
 import { MoveRow } from '@/components/MoveRow';
 
-const num = (s: string) => {
-  const n = parseFloat(s.replace(',', '.'));
-  return Number.isFinite(n) && n > 0 ? n : undefined;
-};
+/** A figure for a field: no binary tail (0.2 pens × 300 U is 60). */
+const shown = (n: number) => String(Math.round(n * 1000) / 1000);
 
 /** One of my items, or with `owner` one of someone who shares their stock with me. */
 export default function ItemScreen() {
@@ -84,6 +84,9 @@ function MyItem({ id }: { id: string }) {
       name: tName(item.name),
       unit: item.unit,
       usagePerDay: item.usagePerDay?.toString() ?? '',
+      // Insulin is thought of in units, not in pens.
+      // No size yet: left out, so that it follows the stored use once the size is typed.
+      ...(item.details?.unitsPerContainer ? { unitsPerDay: item.usagePerDay ? shown(item.usagePerDay * item.details.unitsPerContainer) : '' } : {}),
       changeEveryDays: item.changeEveryDays?.toString() ?? '',
       minQty: item.minQty.toString(),
       leadDays: item.leadDays.toString(),
@@ -139,26 +142,61 @@ function MyItem({ id }: { id: string }) {
   const derivedUsage = type === 'insulin' ? resolved.usagePerDay !== item.usagePerDay || !!resolved.usagePerDay : type === 'medication' ? posologyUsage(buildDetails(type, item.details, form, times), form.unit || item.unit, now) !== undefined : false;
   const showChangeEvery = timed || type === 'other' || !!item.changeEveryDays;
   const showPerDay = !timed && !(type === 'medication' && derivedUsage);
+  // Insulin with a size per pen is typed in units a day; without one, in pens.
+  const perContainer = type === 'insulin' ? amountOf(form.unitsPerContainer, RULES.container) : undefined;
+  const pens = amountOf(form.usagePerDay, RULES.perDay);
+  const unitsPerDay = form.unitsPerDay ?? (perContainer && pens !== undefined ? shown(pens * perContainer) : (form.usagePerDay ?? ''));
+  // A figure the posologie gave, and no longer can, isn't shown as if someone had typed it.
+  const outdated = type === 'medication' && !derivedUsage && form.usagePerDay === base?.form.usagePerDay && derivedBefore(item);
+  // What is on screen and can't be saved as typed: Save waits.
+  const numbers: [string | undefined, Rule][] = [
+    ...(showPerDay ? [(perContainer ? [unitsPerDay, RULES.unitsPerDay] : [outdated ? '' : form.usagePerDay, RULES.perDay]) as [string | undefined, Rule]] : []),
+    ...(showChangeEvery ? [[form.changeEveryDays, RULES.cycle] as [string | undefined, Rule]] : []),
+    [form.minQty, RULES.stock],
+    [form.leadDays, RULES.lead],
+    [form.boxSize, RULES.box],
+  ];
+  const valid = !anyInvalid(...numbers) && detailsValid(type, form);
   const suggested = boxSuggestion(item);
   // Without one of its own: the one its name gives, else its kind's.
   const autoIcon = defaultIcon(form.name ?? item.name) ?? TEMPLATES.find((x) => x.type === type)?.icon ?? 'cube-outline';
   const set = (k: string) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+  // What the posologie or the units a day give, else what was typed.
+  const usageFor = (details: ReturnType<typeof buildDetails>, unit: string) => {
+    if (type === 'medication') {
+      const typed = showPerDay || outdated ? amountOf(form.usagePerDay, RULES.perDay) : item.usagePerDay;
+      return medicationUsage(item, { details, unit }, typed, form.usagePerDay !== base?.form.usagePerDay, now);
+    }
+    if (!showPerDay) return item.usagePerDay;
+    const units = amountOf(unitsPerDay, RULES.unitsPerDay);
+    const typed = perContainer ? (units === undefined ? undefined : units / perContainer) : amountOf(form.usagePerDay, RULES.perDay);
+    return typed || undefined;
+  };
+  /** The form now holds what is saved: a pending time joins the list. */
+  const saved = (details: ReturnType<typeof buildDetails>, usage: number | undefined) => {
+    const next = { ...form, newTime: '', usagePerDay: usage?.toString() ?? '' };
+    const list = type === 'medication' ? formTimes(form, times) : times;
+    setForm(next);
+    setTimes(list);
+    return { form: next, times: list };
+  };
   const save = () => {
+    if (!valid) return;
     const details = buildDetails(type, item.details, form, times);
     const unit = form.unit?.trim() || item.unit;
-    const posology = type === 'medication' ? posologyUsage(details, unit) : undefined;
-    const boxSize = Math.max(0, parseInt(form.boxSize ?? '', 10) || 0);
+    const usage = usageFor(details, unit);
+    const boxSize = amountOf(form.boxSize, RULES.box) ?? 0;
     const patch: Partial<Item> = {
       type,
       details,
       name: form.name?.trim() || item.name,
       unit,
       // Medication use follows the posologie (stored, so sync and push see it too).
-      usagePerDay: posology ?? (showPerDay ? num(form.usagePerDay ?? '') : item.usagePerDay),
-      changeEveryDays: showChangeEvery ? num(form.changeEveryDays ?? '') : item.changeEveryDays,
+      usagePerDay: usage,
+      changeEveryDays: showChangeEvery ? amountOf(form.changeEveryDays, RULES.cycle) || undefined : item.changeEveryDays,
       category: cleanCategory(form.category),
-      minQty: Math.max(0, parseInt(form.minQty ?? '', 10) || 0),
-      leadDays: Math.max(0, parseInt(form.leadDays ?? '', 10) || 0),
+      minQty: amountOf(form.minQty) ?? 0,
+      leadDays: amountOf(form.leadDays, RULES.lead) ?? 0,
       box: boxSize ? { size: boxSize, label: form.boxLabel?.trim() || undefined } : undefined,
       brand: form.brand?.trim() || undefined,
       variant: form.variant?.trim() || undefined,
@@ -169,11 +207,15 @@ function MyItem({ id }: { id: string }) {
     else if (patch.changeEveryDays && !item.lastChangedAt) patch.lastChangedAt = Date.now();
     update(item.id, patch);
     // Stay on the item: the form is now what is saved, so Save greys out again.
-    setBase({ form, times });
+    setBase(saved(details, usage));
   };
   const createReminders = () => {
     const details = buildDetails(type, item.details, form, times);
-    update(item.id, { details, usagePerDay: posologyUsage(details, form.unit?.trim() || item.unit) ?? item.usagePerDay });
+    const usage = usageFor(details, form.unit?.trim() || item.unit);
+    update(item.id, { details, usagePerDay: usage });
+    const { form: next } = saved(details, usage);
+    // Saved, not typed: a later change of unit may still drop it.
+    setBase((b) => (b ? { ...b, form: { ...b.form, usagePerDay: next.usagePerDay } } : b));
     const store = useReminders.getState();
     const made = intakeReminders({ id: item.id, name: form.name?.trim() || item.name }, details, store.reminders, Date.now(), item.createdAt, fmtNum);
     made.forEach((r) => store.add(r));
@@ -284,14 +326,14 @@ function MyItem({ id }: { id: string }) {
               </Row>
             ) : (
               <Row style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
-                <Field label={tcs.count} value={counting} onChangeText={setCounting} keyboardType="decimal-pad" inputMode="decimal" style={{ maxWidth: 160 }} />
+                <AmountField label={tcs.count} value={counting} onChangeText={setCounting} rule={RULES.stock} style={{ maxWidth: 160 }} />
                 <Button
                   compact
                   icon="checkmark"
                   label={tcs.saveCount}
-                  disabled={!(parseFloat(counting.replace(',', '.')) >= 0)}
+                  disabled={amountOf(counting) === undefined}
                   onPress={() => {
-                    const n = parseFloat(counting.replace(',', '.'));
+                    const n = amountOf(counting)!;
                     if (n !== item.qty) stepStock(item.id, Math.round((n - item.qty) * 1000) / 1000, 'correct');
                     setCounting(null);
                   }}
@@ -345,13 +387,17 @@ function MyItem({ id }: { id: string }) {
             <IconField value={form.icon === autoIcon ? undefined : form.icon} auto={autoIcon} onChange={(n) => set('icon')(n ?? autoIcon)} />
             {(showPerDay || (showChangeEvery && !timed)) && (
               <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                {showPerDay && <Field label={t.perDay} value={form.usagePerDay} onChangeText={set('usagePerDay')} keyboardType="decimal-pad" inputMode="decimal" placeholder="—" />}
-                {showChangeEvery && !timed && <Field label={t.changeEvery} value={form.changeEveryDays} onChangeText={set('changeEveryDays')} keyboardType="number-pad" inputMode="numeric" placeholder="—" />}
+                {showPerDay && (perContainer ? (
+                  <AmountField label={tval.unitsPerDay} value={unitsPerDay} onChangeText={set('unitsPerDay')} rule={RULES.unitsPerDay} placeholder="—" />
+                ) : (
+                  <AmountField label={`${t.perDay} (${form.unit || item.unit})`} value={outdated ? '' : form.usagePerDay} onChangeText={set('usagePerDay')} rule={RULES.perDay} placeholder="—" />
+                ))}
+                {showChangeEvery && !timed && <AmountField label={t.changeEvery} value={form.changeEveryDays} onChangeText={set('changeEveryDays')} rule={RULES.cycle} placeholder="—" />}
               </Row>
             )}
             <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-              <Field label={t.minQty} value={form.minQty} onChangeText={set('minQty')} keyboardType="number-pad" />
-              <Field label={t.lead} value={form.leadDays} onChangeText={set('leadDays')} keyboardType="number-pad" />
+              <AmountField label={t.minQty} value={form.minQty} onChangeText={set('minQty')} rule={RULES.stock} />
+              <AmountField label={t.lead} value={form.leadDays} onChangeText={set('leadDays')} rule={RULES.lead} />
             </Row>
             <View style={{ gap: space.sm }}>
               <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
@@ -369,7 +415,7 @@ function MyItem({ id }: { id: string }) {
             <View style={{ gap: space.sm }}>
               <Eyebrow>{tpk.packaging}</Eyebrow>
               <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                <Field label={tpk.perBox} value={form.boxSize} onChangeText={set('boxSize')} keyboardType="number-pad" inputMode="numeric" placeholder={String(suggested ?? '—')} />
+                <AmountField label={tpk.perBox} value={form.boxSize} onChangeText={set('boxSize')} rule={RULES.box} placeholder={String(suggested ?? '—')} />
                 <Field label={tpk.boxName} value={form.boxLabel} onChangeText={set('boxLabel')} placeholder={boxWord(undefined, 1, tpk.words)} maxLength={20} />
               </Row>
               {suggested && !form.boxSize ? <Button compact variant="soft" label={tpk.suggest(suggested)} onPress={() => set('boxSize')(String(suggested))} /> : null}
@@ -389,7 +435,7 @@ function MyItem({ id }: { id: string }) {
         </>
       )}
       {/* Not lost from sight with changes left on the other half. */}
-      {part === 'details' || dirty ? <SaveBar disabled={!dirty} onSave={save} /> : null}
+      {part === 'details' || dirty ? <SaveBar disabled={!dirty || !valid} onSave={save} /> : null}
       {dialog}
     </Screen>
   );

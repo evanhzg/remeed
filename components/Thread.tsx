@@ -1,3 +1,5 @@
+import { AmountField } from '@/components/AmountField';
+import { amountOf, anyInvalid, RULES } from '@/lib/input';
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Image, Modal, PanResponder, Platform, Pressable, Text, View } from 'react-native';
 import { FloatMenu, type FloatItem, type Rect } from '@/components/FloatMenu';
@@ -201,10 +203,10 @@ function EditAdded({ added, onClose, onSaved }: { added: Added | null; onClose: 
   const set = (k: string) => (v: string) => setF((p) => ({ ...p, [k]: v }));
   const save = async () => {
     if (!added || !f.text?.trim()) return;
-    const n = parseFloat((f.qty ?? '').replace(',', '.'));
+    if (anyInvalid([f.qty, RULES.dose])) return;
     await added.save({
       text: f.text.trim(),
-      qty: n > 0 ? n : undefined,
+      qty: amountOf(f.qty, RULES.dose),
       unit: f.unit?.trim() || undefined,
       brand: f.brand?.trim() || undefined,
       variant: f.variant?.trim() || undefined,
@@ -216,7 +218,7 @@ function EditAdded({ added, onClose, onSaved }: { added: Added | null; onClose: 
     <Sheet open={!!added} title={e?.text ?? ''} onClose={onClose} testID="edit-added">
       <Field label={tl.text} value={f.text} onChangeText={set('text')} />
       <Row style={{ flexWrap: 'wrap' }}>
-        <Field label={tl.qty} value={f.qty} onChangeText={set('qty')} inputMode="decimal" />
+        <AmountField label={tl.qty} value={f.qty} onChangeText={set('qty')} rule={RULES.dose} />
         <Field label={tl.unit} value={f.unit} onChangeText={set('unit')} />
       </Row>
       <Row style={{ flexWrap: 'wrap' }}>
@@ -224,7 +226,7 @@ function EditAdded({ added, onClose, onSaved }: { added: Added | null; onClose: 
         <Field label={tic.variant} value={f.variant} onChangeText={set('variant')} placeholder={tic.variantHint} maxLength={60} />
       </Row>
       <Field label={tl.note} value={f.note} onChangeText={set('note')} />
-      <SaveBar inline icon="checkmark" onSave={() => void save()} disabled={!f.text?.trim()} />
+      <SaveBar inline icon="checkmark" onSave={() => void save()} disabled={!f.text?.trim() || anyInvalid([f.qty, RULES.dose])} />
     </Sheet>
   );
 }

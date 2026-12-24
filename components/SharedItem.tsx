@@ -1,3 +1,5 @@
+import { AmountField } from '@/components/AmountField';
+import { amountOf, RULES } from '@/lib/input';
 import { type Href, router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -6,7 +8,7 @@ import { useNoteSeen } from '@/components/CircleSeen';
 import { MoveBy } from '@/components/Household';
 import { cardInfo } from '@/components/ItemCard';
 import { SendToHost, StockTrouble } from '@/components/SharedStock';
-import { Body, Button, Card, Eyebrow, Field, goBack, Mono, Muted, PageHeader, Pill, Ring, Row, Screen, Stepper, Title } from '@/components/ui';
+import { Body, Button, Card, Eyebrow, goBack, Mono, Muted, PageHeader, Pill, Ring, Row, Screen, Stepper, Title } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { threadKey, threadPath } from '@/lib/circle';
 import { longDay } from '@/lib/careFormat';
@@ -20,10 +22,7 @@ import { tseen } from '@/lib/seenText';
 import type { Move } from '@/lib/store';
 
 const back = () => goBack('/stock');
-const amount = (s: string) => {
-  const n = parseFloat(s.replace(',', '.'));
-  return Number.isFinite(n) && n >= 0 && n <= 100_000 ? Math.round(n * 1000) / 1000 : null;
-};
+const amount = (s: string) => amountOf(s) ?? null;
 
 /** One item of someone else's stock: how much is left, who changed it, and for an editor what they may change. */
 export function SharedItem({ owner, id, me }: { owner: string; id: string; me?: string }) {
@@ -116,8 +115,8 @@ function Signed({ owner, id, me }: { owner: string; id: string; me: string }) {
           </Row>
           <Card style={{ gap: space.md }}>
             <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-              <Field label={`${thh.count} (${item.unit})`} value={count} onChangeText={(v) => (setCount(v), setSaved(false))} keyboardType="decimal-pad" inputMode="decimal" />
-              <Field label={thh.threshold} value={min} onChangeText={(v) => (setMin(v), setSaved(false))} keyboardType="decimal-pad" inputMode="decimal" />
+              <AmountField label={`${thh.count} (${item.unit})`} value={count} onChangeText={(v) => (setCount(v), setSaved(false))} rule={RULES.stock} />
+              <AmountField label={thh.threshold} value={min} onChangeText={(v) => (setMin(v), setSaved(false))} rule={RULES.stock} />
             </Row>
             <Muted style={{ fontSize: 13 }}>{thh.thresholdHint}</Muted>
             <Row>

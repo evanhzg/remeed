@@ -1,3 +1,5 @@
+import { AmountField } from '@/components/AmountField';
+import { amountOf, RULES } from '@/lib/input';
 import { type Href, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -127,7 +129,7 @@ function Result({ code, expiresAt, target, onAgain, onClose }: Scan & { target: 
     toast(tscan.added(text), () => id && useLists.getState().removeEntry(id));
   };
 
-  const count = parseInt(qty, 10) || 0;
+  const count = amountOf(qty, RULES.stock) ?? 0;
   const unit = product?.pack ? tscan.units[product.pack.unit] : product && product.from !== 'open' ? tscan.boxes : undefined;
   const addNow = () => {
     const text = name.trim();
@@ -157,7 +159,9 @@ function Result({ code, expiresAt, target, onAgain, onClose }: Scan & { target: 
           <Row>
             <Field label={tscan.name} value={name} onChangeText={setName} autoFocus={!name} />
           </Row>
-          {target.kind !== 'list' && <Field label={unit ? `${tscan.qty} (${unit})` : tscan.qty} value={qty} onChangeText={(v) => setQty(v.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" inputMode="numeric" style={{ maxWidth: 220 }} />}
+          {target.kind !== 'list' && <Row>
+              <AmountField label={unit ? `${tscan.qty} (${unit})` : tscan.qty} value={qty} onChangeText={setQty} rule={RULES.stock} style={{ maxWidth: 220 }} />
+            </Row>}
         </View>
       )}
       {expiresAt && target.kind !== 'list' ? <Muted style={{ fontSize: 13 }}>{tscan.expires(longDay(expiresAt))}</Muted> : null}
