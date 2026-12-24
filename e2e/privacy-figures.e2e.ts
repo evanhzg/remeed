@@ -109,3 +109,11 @@ test('F-3: "Erase all data" still erases the rest when the photo database fails,
   expect(said.join(' ')).toContain('Tout n’a pas pu être effacé');
   expect(await page.evaluate(() => localStorage.getItem('remeed-diabetes') ?? '')).not.toContain('"value":120');
 });
+
+test('F-9: two readings make no bar and no percentage on the week page', async ({ page }) => {
+  await seed(page, [{ value: 100, min: 60 }, { value: 110, min: 1500 }]);
+  await page.goto('week');
+  const glucose = page.getByTestId('week-glucose');
+  await expect(glucose).toContainText('2 mesures sur 2 dans la cible');
+  await expect(glucose.locator('[aria-label*="%"]')).toHaveCount(0);
+});

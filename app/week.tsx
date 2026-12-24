@@ -98,7 +98,8 @@ function Week() {
           title={tx.glucoseTitle}
           value={<Display>{w.glucose.count < MIN_SHARE_READINGS ? `${Math.round((w.glucose.tir.cur * w.glucose.count) / 100)} / ${w.glucose.count}` : `${w.glucose.tir.cur} %`}</Display>}
           sentence={w.glucose.count < MIN_SHARE_READINGS ? tsafety.inRangeOf(Math.round((w.glucose.tir.cur * w.glucose.count) / 100), w.glucose.count) : tx.tirWeek(w.glucose.tir.cur, w.glucose.tir.prev)}>
-          <WeekBars days={w.days} values={w.glucose.perDay} label={tx.tirWeek(w.glucose.tir.cur, w.glucose.tir.prev)} />
+          {/* Bars are percentages too, on screen and read aloud. */}
+          {w.glucose.count < MIN_SHARE_READINGS ? null : <WeekBars days={w.days} values={w.glucose.perDay} label={tx.tirWeek(w.glucose.tir.cur, w.glucose.tir.prev)} />}
           <Muted>{tx.avgWeek(num(formatGlucose(w.glucose.avg.cur!, unit)), unit, w.glucose.avg.prev === null ? null : num(formatGlucose(w.glucose.avg.prev, unit)))}</Muted>
         </Section>
       ) : null}
