@@ -4,6 +4,7 @@
 // to the phone's wall clock first, so the shared reminder logic, which reads
 // local hours, sees the phone's local time.
 
+import type { StockMove } from './predict';
 import { classify, DEFAULT_SETTINGS, type Entry, formatGlucose, type Settings } from './diabetes';
 import type { Item } from './predict';
 import { dayKey } from './diabetes';
@@ -32,8 +33,8 @@ export type PushInput = {
   reminders: Reminder[];
   entries: Entry[];
   items: Item[];
-  /** Stock moves; only the restocks matter (a new one starts a new low-stock episode). */
-  moves?: { itemId: string; reason: string; at: number }[];
+  /** Stock moves: what is left is estimated from them, and a restock starts a new low-stock episode. */
+  moves?: StockMove[];
   settings?: Partial<Settings>;
   /** The sensor/pump status record (settings/carelink). */
   carelink?: { provider?: string } | null;
@@ -220,7 +221,10 @@ export function planPushes(input: PushInput): Push[] {
     ...i,
     lastChangedAt: i.lastChangedAt === undefined ? undefined : shift(i.lastChangedAt),
     expiresAt: i.expiresAt === undefined ? undefined : shift(i.expiresAt),
+    createdAt: i.createdAt === undefined ? i.createdAt : shift(i.createdAt),
+    countedAt: i.countedAt === undefined ? undefined : shift(i.countedAt),
   }));
+  const moves = (input.moves ?? []).map((m) => ({ ...m, at: shift(m.at) }));
   const reminders = input.reminders
     .filter((r) => r.kind !== 'change' || items.some((i) => i.id === r.itemId))
     .map(reminder);
@@ -291,15 +295,15 @@ export function planPushes(input: PushInput): Push[] {
   // Stock, prescriptions and open insulin: daytime only, one push per episode.
   if (hour >= 9 && hour < 21 && !calm) {
     for (const raw of input.items) {
-      const item = { ...raw, details: raw.details?.openedAt ? { ...raw.details, openedAt: shift(raw.details.openedAt) } : raw.details };
+      const item = { ...raw, createdAt: raw.createdAt === undefined ? raw.createdAt : shift(raw.createdAt), countedAt: raw.countedAt === undefined ? undefined : shift(raw.countedAt), details: raw.details?.openedAt ? { ...raw.details, openedAt: shift(raw.details.openedAt) } : raw.details };
       const name = tx.name(item.name);
       const url = `${BASE}item/${item.id}`;
 
-      const low = lowStock(item, entries, now);
+      const low = lowStock(item, entries, moves, now);
       if (low) {
         const restocked = Math.max(0, ...(input.moves ?? []).filter((m) => m.itemId === item.id && m.reason === 'restock').map((m) => m.at));
         const n = low.daysLeft === null ? 0 : Math.floor(low.daysLeft);
-        const left = item.qty <= 0 ? tx.stockOut(name) : n >= 1 ? tx.stockDays(name, n) : tx.stockQty(name, item.qty, item.unit);
+        const left = low.qty <= 0 ? tx.stockOut(name) : n >= 1 ? tx.stockDays(name, n) : tx.stockQty(name, low.qty, item.unit);
         out.push({ key: `${item.id}:low:${restocked}`, title: tx.stock(name), body: `${left} ${tx.stockAction}`, url: listKindFor(typeOf(item)) === 'pharmacy' ? `${BASE}lists/pharmacy` : url, category: 'stock' });
       }
 

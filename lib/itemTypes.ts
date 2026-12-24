@@ -3,7 +3,7 @@
 // Reminders and arithmetic only, never dosing advice.
 
 import type { Entry, InsulinType } from './diabetes';
-import { DAY_MS, type Item } from './predict';
+import { countedAt, DAY_MS, effectiveUsage, estimateQty, isCycle, type Item, type StockMove } from './predict';
 import type { Reminder } from './reminders';
 
 export type ItemType = 'sensor' | 'pumpSite' | 'insulin' | 'medication' | 'supply' | 'other';
@@ -167,31 +167,31 @@ export function pushSite(history: string[] | undefined, site: string | undefined
 
 /* ---------- Insulin ---------- */
 
-/** Units per day over the last `windowDays` of the log, or null with no dose of that kind. */
-export function insulinDailyUnits(
+/**
+ * Units per day from the log: the doses of the last `windowDays`, divided by the days that have
+ * one, so a day with nothing noted doesn't count as a day without insulin. Today, still under
+ * way, only counts when it is the only day. Null with no dose of that kind.
+ */
+export function insulinBasis(
   entries: Entry[],
   kind: InsulinType,
   now: number,
   windowDays = INSULIN_WINDOW_DAYS,
-): number | null {
+): { daily: number; days: number } | null {
   const from = now - windowDays * DAY_MS;
-  let sum = 0;
-  let any = false;
-  let first = Infinity;
+  const byDay = new Map<string, number>();
   for (const e of entries) {
     const at = Date.parse(e.at);
-    if (Number.isNaN(at)) continue;
-    first = Math.min(first, at);
-    if (e.kind === 'insulin' && e.insulin === kind && at >= from && at <= now) {
-      sum += e.value;
-      any = true;
-    }
+    if (e.kind !== 'insulin' || e.insulin !== kind || !(at >= from && at <= now)) continue;
+    byDay.set(dayOf(at), (byDay.get(dayOf(at)) ?? 0) + e.value);
   }
-  if (!any) return null;
-  // A log that started 3 days ago is averaged over 3 days, not 14.
-  const span = Math.min(windowDays, Math.floor((now - Math.max(from, first)) / DAY_MS) + 1);
-  return sum / span;
+  if (byDay.size > 1) byDay.delete(dayOf(now));
+  if (!byDay.size) return null;
+  return { daily: [...byDay.values()].reduce((a, b) => a + b, 0) / byDay.size, days: byDay.size };
 }
+
+export const insulinDailyUnits = (entries: Entry[], kind: InsulinType, now: number, windowDays?: number): number | null =>
+  insulinBasis(entries, kind, now, windowDays)?.daily ?? null;
 
 /** Stock units used per day, from the logged doses ÷ units per container. */
 export function insulinUsage(d: Details, entries: Entry[], now: number): number | null {
@@ -386,9 +386,12 @@ export function intakeReminders(
 
 /**
  * The item as the predictor should see it: insulin use from the log, medication use
- * from the posologie, an opened container's expiry. Stored fields are never touched.
+ * from the posologie, an opened container's expiry, and what is probably left of what is used
+ * every day. Stored fields are never touched: what comes back is only to be judged, not saved.
+ * Every ranking and warning goes through here.
  */
-export function resolveItem(item: Item, entries: Entry[] = [], now: number = Date.now()): Item {
+export function resolveItem(item: Item, entries: Entry[], moves: StockMove[], now: number): Item {
+  if (item.estimate) return item;
   const d = item.details ?? {};
   const type = typeOf(item);
   let usagePerDay = item.usagePerDay;
@@ -400,7 +403,25 @@ export function resolveItem(item: Item, entries: Entry[] = [], now: number = Dat
   } else if (type === 'medication') {
     usagePerDay = posologyUsage(d, item.unit, now) ?? usagePerDay;
   }
-  return usagePerDay === item.usagePerDay && expiresAt === item.expiresAt ? item : { ...item, usagePerDay, expiresAt };
+  const out = usagePerDay === item.usagePerDay && expiresAt === item.expiresAt ? item : { ...item, usagePerDay, expiresAt };
+  // Spares of what is changed every N days go down one "changed" at a time, their dates say the rest.
+  const usage = effectiveUsage(out);
+  const since = countedAt(item, moves);
+  // Without any date to count from (very old data), nothing is guessed.
+  if (!usage || isCycle(out) || since === undefined) return out;
+  // A finished treatment takes nothing more.
+  const until = Math.min(now, (type === 'medication' ? endOfDay(d.endDate) : null) ?? now);
+  return { ...out, qty: estimateQty(item, usage, moves, until), estimate: { stored: item.qty, countedAt: since } };
+}
+
+/** `resolveItem` for a whole stock, each item once. */
+export function seeing(entries: Entry[], moves: StockMove[], now: number): (item: Item) => Item {
+  const seen = new Map<Item, Item>();
+  return (item) => {
+    let out = seen.get(item);
+    if (!out) seen.set(item, (out = resolveItem(item, entries, moves, now)));
+    return out;
+  };
 }
 
 /** Defaults for the add flow. */

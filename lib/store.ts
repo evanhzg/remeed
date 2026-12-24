@@ -89,6 +89,8 @@ type State = {
   bump: (id: string, delta: number, reason?: MoveReason) => string;
   /** Replace a sensor/site/container: stock −1, change time (default now), site and opening date. */
   markChanged: (id: string, opts?: { at?: number; site?: string }) => string;
+  /** The real number, counted now: the estimate starts again from it. Returns the move's id, for `undoMoves`. */
+  recount: (id: string, qty: number) => string;
 };
 
 export const useStore = create<State>()(
@@ -177,6 +179,16 @@ export const useStore = create<State>()(
             if (short) move.short = short;
             return { ...i, qty, lastChangedAt: now, details };
           }),
+          moves: [move, ...get().moves].slice(0, 2000),
+        });
+        return move.id;
+      },
+      recount: (id, qty) => {
+        const at = Date.now();
+        const item = get().items.find((i) => i.id === id);
+        const move: Move = { id: uid(), itemId: id, delta: Math.round((qty - (item?.qty ?? 0)) * 1000) / 1000, reason: 'correct', at, was: { countedAt: item?.countedAt } };
+        set({
+          items: get().items.map((i) => (i.id === id ? { ...i, qty, countedAt: at } : i)),
           moves: [move, ...get().moves].slice(0, 2000),
         });
         return move.id;

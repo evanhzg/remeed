@@ -39,6 +39,14 @@ export function stepStock(id: string, delta: number, reason?: MoveReason) {
   undoable((total) => tun.stock(tName(item.name), total, item.unit), () => useStore.getState().undoMoves([move]), { group: `stock:${id}`, amount });
 }
 
+/** The number counted on the shelf, said again even when it is the same. */
+export function recountStock(id: string, qty: number) {
+  const item = useStore.getState().items.find((i) => i.id === id);
+  if (!item) return;
+  const move = useStore.getState().recount(id, qty);
+  undoable(tun.counted(tName(item.name), qty, item.unit), () => useStore.getState().undoMoves([move]));
+}
+
 /** "Changed" (or a new pen opened), now; the toast can say it was yesterday, or take it back. */
 export function changeItem(id: string, opts?: { site?: string }) {
   const item = useStore.getState().items.find((i) => i.id === id);

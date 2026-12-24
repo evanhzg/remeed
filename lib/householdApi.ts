@@ -91,8 +91,8 @@ export function useNames(ids: (string | undefined)[]): Record<string, string> {
   return Object.fromEntries(key.split(',').flatMap((i) => (known.has(i) ? [[i, known.get(i)!]] : [])));
 }
 
-type State = { status: 'loading' | 'ready' | 'offline' | 'failed' | 'none'; share: Share | null; items: Item[]; lists: List[]; entries: ListItem[]; name: string };
-const EMPTY: State = { status: 'loading', share: null, items: [], lists: [], entries: [], name: '' };
+type State = { status: 'loading' | 'ready' | 'offline' | 'failed' | 'none'; share: Share | null; items: Item[]; /** Recent history, for what is probably left. */ moves: Move[]; lists: List[]; entries: ListItem[]; name: string };
+const EMPTY: State = { status: 'loading', share: null, items: [], moves: [], lists: [], entries: [], name: '' };
 
 /** Someone's stock while a screen shows it: up to date, or nothing at all. */
 export function useSharedStock(owner: string, me: string) {
@@ -115,14 +115,15 @@ export function useSharedStock(owner: string, me: string) {
           const share = await myShareIn(owner, me);
           if (!share?.scopes.includes('stock')) return { ...EMPTY, status: 'none' };
           const lists = share.scopes.includes('lists') && share.role === 'editor';
-          const [items, who, l, e] = await Promise.all([
+          const [items, moves, who, l, e] = await Promise.all([
             rows<Item>(recs(owner, 'item')),
+            rows<Move>(recs(owner, 'move').order('data->>at', { ascending: false }).limit(1000)),
             names([owner]),
             lists ? rows<List>(recs(owner, 'list')) : [],
             // Only what is still to get, and stands for a stock item.
             lists ? rows<ListItem>(recs(owner, 'listItem').eq('data->>done', 'false').not('data->>itemId', 'is', null)) : [],
           ]);
-          return { status: 'ready', share, items, lists: l, entries: e, name: who[owner] ?? '' };
+          return { status: 'ready', share, items, moves, lists: l, entries: e, name: who[owner] ?? '' };
         })(),
       );
       if (mine !== turn.current) return load();
@@ -200,7 +201,7 @@ export function useSharedStock(owner: string, me: string) {
     // Never more than was there.
     const amount = Math.max(delta, -(item?.qty ?? 0));
     if (ok && item && amount) {
-      undoable((total) => tun.stock(tName(item.name), total, item.unit), () => void apply(itemId, -amount, { reason: 'correct' }), { group: `shared:${owner}/${itemId}`, amount });
+      undoable((total) => tun.stock(tName(item.name), total, item.unit), () => void apply(itemId, -amount), { group: `shared:${owner}/${itemId}`, amount });
     }
     return ok;
   };

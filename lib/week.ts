@@ -1,6 +1,7 @@
 // The weekly review: the last 7 days beside the 7 before. Pure, descriptive
 // only: what happened and what is coming, never what to do about it.
 
+import type { See } from './predict';
 import type { Check } from './care';
 import { type Days, glucoseOn, moodOn } from './days';
 import type { Entry, Settings } from './diabetes';
@@ -40,6 +41,8 @@ export type WeekInput = {
   diabetes: boolean;
   checks: Check[];
   items: Item[];
+  /** How each item is looked at (`resolveItem`). */
+  see?: See;
   reminders: Reminder[];
   goals: Goal[];
   steps: Step[];
@@ -109,7 +112,7 @@ export function weekReview(input: WeekInput): Week {
 
   const horizon = now + 7 * DAY_MS;
   const runout = input.items
-    .map((i) => ({ id: i.id, name: i.name, at: status(i, now).runOutAt }))
+    .map((i) => ({ id: i.id, name: i.name, at: status(input.see?.(i) ?? i, now).runOutAt }))
     .filter((x): x is { id: string; name: string; at: number } => x.at !== null && x.at <= horizon)
     .sort((a, b) => a.at - b.at);
 

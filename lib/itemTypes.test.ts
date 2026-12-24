@@ -3,6 +3,7 @@ import type { Entry } from './diabetes';
 import {
   type Details,
   inferType,
+  insulinBasis,
   insulinDailyUnits,
   insulinUsage,
   intakeReminders,
@@ -27,7 +28,7 @@ import { DAY_MS, type Item, status } from './predict';
 
 const NOW = new Date(2026, 11, 12, 12, 0).getTime();
 const base = (o: Partial<Item> = {}): Item => ({
-  id: 'x', name: 'x', icon: 'cube', unit: 'u', qty: 10, minQty: 0, leadDays: 3, createdAt: NOW - 30 * DAY_MS, ...o,
+  id: 'x', name: 'x', icon: 'cube', unit: 'u', qty: 10, minQty: 0, leadDays: 3, createdAt: NOW, ...o,
 });
 const dose = (daysAgo: number, value: number, insulin: 'rapid' | 'basal' = 'rapid'): Entry => ({
   id: String(daysAgo) + insulin, at: new Date(NOW - daysAgo * DAY_MS).toISOString(), kind: 'insulin', value, insulin,
@@ -116,7 +117,7 @@ describe('posologie → usage', () => {
     expect(posologyUsage({ ...d, endDate: '2026-12-12' }, 'comprimés', NOW)).toBe(2);
   });
   it('feeds run-out prediction', () => {
-    const it = resolveItem(base({ type: 'medication', unit: 'comprimés', qty: 20, details: d }), [], NOW);
+    const it = resolveItem(base({ type: 'medication', unit: 'comprimés', qty: 20, details: d }), [], [], NOW);
     expect(status(it, NOW).daysLeft).toBe(10);
   });
 });
@@ -172,7 +173,15 @@ describe('insulin usage from the log', () => {
   it('averages the last 14 days of the matching kind', () => {
     const entries = Array.from({ length: 14 }, (_, i) => dose(i, 20)).concat([dose(1, 10, 'basal'), dose(20, 500)]);
     expect(insulinDailyUnits(entries, 'rapid', NOW)).toBeCloseTo(20, 5);
-    expect(insulinDailyUnits(entries, 'basal', NOW)).toBeCloseTo(10 / 14 * (14 / 14), 1);
+    expect(insulinDailyUnits(entries, 'basal', NOW)).toBe(10); // one day noted, so that day's dose
+  });
+  it('averages over the days with a dose, not over unlogged ones (R029)', () => {
+    // 12 days of glucose only, insulin noted on 3 of them.
+    const glucose = Array.from({ length: 12 }, (_, i) => ({ ...dose(i + 1, 6), kind: 'glucose' as const }));
+    const entries = [...glucose, dose(2, 30), dose(5, 30), dose(9, 30)];
+    expect(insulinBasis(entries, 'rapid', NOW)).toEqual({ daily: 30, days: 3 });
+    // Today, still under way, does not pull the figure down.
+    expect(insulinBasis([...entries, dose(0, 4)], 'rapid', NOW)).toEqual({ daily: 30, days: 3 });
   });
   it('uses the log length when it is shorter than 14 days', () => {
     const entries = [dose(0.1, 10), dose(1, 10), dose(2, 10)];
@@ -186,11 +195,11 @@ describe('insulin usage from the log', () => {
     const entries = Array.from({ length: 14 }, (_, i) => dose(i, 30)); // 30 U/day
     const d: Details = { kind: 'rapid', unitsPerContainer: 300 };
     expect(insulinUsage(d, entries, NOW)).toBeCloseTo(0.1, 5);
-    const it = resolveItem(base({ type: 'insulin', unit: 'pens', qty: 3, details: d }), entries, NOW);
+    const it = resolveItem(base({ type: 'insulin', unit: 'pens', qty: 3, details: d }), entries, [], NOW);
     expect(status(it, NOW).daysLeft).toBeCloseTo(30, 3);
   });
   it('falls back to the typed usage with no log', () => {
-    const it = resolveItem(base({ type: 'insulin', usagePerDay: 0.2, details: { unitsPerContainer: 300 } }), [], NOW);
+    const it = resolveItem(base({ type: 'insulin', usagePerDay: 0.2, details: { unitsPerContainer: 300 } }), [], [], NOW);
     expect(it.usagePerDay).toBe(0.2);
     expect(insulinUsage({}, [dose(0, 10)], NOW)).toBeNull();
   });
@@ -203,13 +212,13 @@ describe('open container', () => {
     expect(openExpiry({})).toBeNull();
   });
   it('turns the item to "soon" then "now" through the predictor', () => {
-    const mk = (days: number) => resolveItem(base({ type: 'insulin', qty: 5, usagePerDay: 0.01, leadDays: 3, details: { openedAt: NOW - days * DAY_MS } }), [], NOW);
+    const mk = (days: number) => resolveItem(base({ type: 'insulin', qty: 5, usagePerDay: 0.01, leadDays: 3, details: { openedAt: NOW - days * DAY_MS } }), [], [], NOW);
     expect(status(mk(10), NOW).level).toBe('ok');
     expect(status(mk(26), NOW)).toMatchObject({ level: 'soon', reason: 'expiry' });
     expect(status(mk(29), NOW)).toMatchObject({ level: 'now', reason: 'expiry' });
   });
   it('keeps the earlier of two expiries', () => {
-    const it = resolveItem(base({ type: 'insulin', expiresAt: NOW + 5 * DAY_MS, details: { openedAt: NOW } }), [], NOW);
+    const it = resolveItem(base({ type: 'insulin', expiresAt: NOW + 5 * DAY_MS, details: { openedAt: NOW } }), [], [], NOW);
     expect(it.expiresAt).toBe(NOW + 5 * DAY_MS);
   });
 });

@@ -1,6 +1,7 @@
 // The pharmacy trip's push: on its day, between 9:00 and 21:00, once. Pure: the push function
 // (supabase/functions/push) runs it every minute, in UTC, after moving "now" to the phone's clock.
 
+import type { StockMove } from './predict';
 import type { Entry } from './diabetes';
 import type { Item } from './predict';
 import { type Rx, tripToday } from './prescriptions';
@@ -22,14 +23,14 @@ const TEXT = {
   },
 };
 
-export type RxPushInput = { now: number; tz: string; lang: 'fr' | 'en'; list: Rx[] | null; items: Item[]; entries: Entry[]; alerts?: AlertPrefs | null };
+export type RxPushInput = { now: number; tz: string; lang: 'fr' | 'en'; list: Rx[] | null; items: Item[]; entries: Entry[]; moves?: StockMove[]; alerts?: AlertPrefs | null };
 
-export function planRxPushes({ now: utc, tz, lang, list, items, entries, alerts }: RxPushInput): Push[] {
+export function planRxPushes({ now: utc, tz, lang, list, items, entries, moves = [], alerts }: RxPushInput): Push[] {
   if (!list?.length) return [];
   const now = utc + offsetMs(tz, utc);
   const hour = new Date(now).getHours();
   if (hour < 9 || hour >= 21 || quietAt(alerts, now)?.on) return [];
-  const due = tripToday(list, items, entries, now);
+  const due = tripToday(list, items, entries, moves.map((m) => ({ ...m, at: m.at + offsetMs(tz, m.at) })), now);
   if (!due) return [];
   const tx = TEXT[lang] ?? TEXT.fr;
   const { fills } = due.trip;

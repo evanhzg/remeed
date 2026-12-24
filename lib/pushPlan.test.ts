@@ -143,9 +143,10 @@ describe('appointments', () => {
 
 describe('stock, prescription and open insulin', () => {
   const at = (iso: string, p: Partial<PushInput>) => planPushes(input({ now: paris(iso), ...p }));
-  const base = { icon: 'cube', unit: 'pcs', minQty: 1, leadDays: 7, createdAt: 0 };
+  // Counted on the morning of the first push below.
+  const base = { icon: 'cube', unit: 'pcs', minQty: 1, leadDays: 7, createdAt: Date.parse('2026-12-15T08:00:00+01:00') };
   const strips: Item = { ...base, id: 's', name: 'Test strips', type: 'supply', qty: 20, usagePerDay: 4 };
-  const restock = (iso: string) => ({ itemId: 's', reason: 'restock', at: paris(iso) });
+  const restock = (iso: string) => ({ itemId: 's', reason: 'restock', delta: 10, at: paris(iso) });
 
   it('announces low stock by day, never at night, with one key per episode', () => {
     expect(at('2026-12-15T08:55:00', { items: [strips] })).toEqual([]);
@@ -158,7 +159,7 @@ describe('stock, prescription and open insulin', () => {
   });
 
   it('starts a new episode only after a restock', () => {
-    const moves = [restock('2026-12-10T10:00:00'), { itemId: 's', reason: 'use', at: paris('2026-12-14T10:00:00') }];
+    const moves = [restock('2026-12-10T10:00:00'), { itemId: 's', reason: 'use', delta: -1, at: paris('2026-12-14T10:00:00') }];
     expect(at('2026-12-15T10:00:00', { items: [strips], moves })[0].key).toBe(`s:low:${moves[0].at}`);
   });
 

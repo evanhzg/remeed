@@ -78,7 +78,7 @@ widget_tokens   id, user_id, scope, hash           -- signed read/act tokens for
 
 RLS rule: a row is visible if you own it, or if you are a member of its `group_id`, or if you are listed in `members[]`. All sharing goes through groups and threads.
 
-**Run-out math:** `days_left = qty / usage_per_day` and `next_change = last_changed_at + change_every_days`. An alert is set for `min(run_out, next_change, expires_at) − lead_days`. When a prescription is linked, a "renew prescription" task is added before the stock runs out.
+**Run-out math:** `days_left = estimated_qty / usage_per_day`, where the estimate is the last count less the daily use since then (plus restocks, never under 0; recorded uses are part of the daily use, not on top), and `next_change = last_changed_at + change_every_days`. Spares of a change cycle run out after the one in place: `next_change + qty × change_every_days` (`lib/predict.ts`). An alert is set for `min(run_out, next_change, expires_at) − lead_days`. When a prescription is linked, a "renew prescription" task is added before the stock runs out.
 
 **Suggestions engine:** for each condition, compare `care_rules` against the last appointment of that specialty and suggest anything overdue or missing. Example for type 1 diabetes: endocrinologist every 3 months, HbA1c every 3 months, ophthalmologist yearly, dentist yearly, podiatrist yearly. Every rule is editable and labelled "reminder, not medical advice". Generic templates (dentist, GP check-up) apply to anyone.
 

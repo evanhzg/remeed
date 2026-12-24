@@ -71,6 +71,8 @@ export function mergeItem(base: Obj, mine: Obj, theirs: Obj): Obj {
   }
   const [b, m, t] = [base.qty, mine.qty, theirs.qty];
   if (typeof b === 'number' && typeof m === 'number' && typeof t === 'number') out.qty = Math.max(0, Math.round((t + m - b) * 1000) / 1000);
+  // Counted on both sides: the later count stands.
+  if (typeof mine.countedAt === 'number' && typeof theirs.countedAt === 'number') out.countedAt = Math.max(mine.countedAt, theirs.countedAt);
   return out;
 }
 

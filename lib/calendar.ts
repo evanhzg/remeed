@@ -3,6 +3,7 @@
 // Past days show what had a date; repeating reminders are shown from today on, since what was
 // done on a past day isn't known.
 
+import type { See } from './predict';
 import { dayKey } from './diabetes';
 import { type Accent, type Goal, isStepDone, type Step } from './goals';
 import { DAY_MS, type Item, status } from './predict';
@@ -36,6 +37,8 @@ export type CalInput = {
   now: number;
   reminders: Reminder[];
   items?: Item[];
+  /** How each item is looked at (`resolveItem`). */
+  see?: See;
   goals?: Goal[];
   steps?: Step[];
   pump?: boolean;
@@ -134,7 +137,7 @@ export function calendar(input: CalInput, from: string, to: string): Map<string,
 
   // The day a stock item is expected to run out, from today on.
   for (const item of input.items ?? []) {
-    const out = status(item, now).runOutAt;
+    const out = status(input.see?.(item) ?? item, now).runOutAt;
     if (out === null || !Number.isFinite(out)) continue;
     const day = dayKey(new Date(Math.max(out, now)));
     put({ key: `o:${item.id}`, day, kind: 'runout', title: item.name, itemId: item.id });
