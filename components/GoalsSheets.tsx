@@ -13,6 +13,7 @@ import {
   type Step, type StepKind, STEP_KINDS, stepsOf,
 } from '@/lib/goals';
 import { useGoals } from '@/lib/goalsStore';
+import { useConfirm } from '@/lib/useConfirm';
 
 /* ---------- Postpone ---------- */
 
@@ -121,7 +122,7 @@ export function StepSheet({ step, siblings, open, onClose, onPostpone }: { step:
 function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; siblings: Step[]; onClose: () => void; onPostpone: () => void }) {
   const c = usePalette();
   const [f, setF] = useState<Form>(() => formOf(step));
-  const [armed, setArmed] = useState(false);
+  const [armed, press] = useConfirm();
   const chapters = useGoals((g) => g.goals.find((x) => x.id === step.goalId)?.chapters);
   const all = useGoals((g) => g.steps);
   const names = chapterList(chapters, stepsOf(all, step.goalId)).map((x) => x.name);
@@ -250,11 +251,12 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
           variant="danger"
           icon="trash-outline"
           label={armed ? tg.confirmDelete : tg.delete}
-          onPress={() => {
-            if (!armed) return setArmed(true);
-            onClose();
-            removeStep(step.id);
-          }}
+          onPress={() =>
+            press(() => {
+              onClose();
+              removeStep(step.id);
+            })
+          }
         />
       </Row>
       <SaveBar inline icon="checkmark" onSave={save} disabled={!valid || !dirty} />

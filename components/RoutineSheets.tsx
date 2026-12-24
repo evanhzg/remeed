@@ -15,6 +15,7 @@ import { kgInc, secInc } from '@/lib/steps';
 import { formatClock, MAX_TIMER_SEC, parseDuration } from '@/lib/timers';
 import { DEFAULT_EXERCISE, type Exercise, exerciseOf, MEASURES, withMeasure } from '@/lib/workout';
 import { exerciseText } from '@/lib/workoutText';
+import { useConfirm } from '@/lib/useConfirm';
 
 /* ---------- Choosing exercises ---------- */
 
@@ -112,7 +113,7 @@ function ExerciseForm({ item, blocks, onClose }: { item: ListItem; blocks: strin
   const [name, setName] = useState(item.text);
   const [note, setNote] = useState(item.note ?? '');
   const [x, setX] = useState<Exercise>(exerciseOf(item));
-  const [armed, setArmed] = useState(false);
+  const [armed, press] = useConfirm();
   const put = (p: Partial<Exercise>) => setX((old) => ({ ...old, ...p }));
   const dirty = name !== item.text || note !== (item.note ?? '') || JSON.stringify(x) !== JSON.stringify(exerciseOf(item));
   const { edit, duplicateEntry, removeEntry } = useLists.getState();
@@ -172,11 +173,12 @@ function ExerciseForm({ item, blocks, onClose }: { item: ListItem; blocks: strin
         variant="danger"
         icon="trash-outline"
         label={armed ? t.confirmDelete : two.deleteExercise}
-        onPress={() => {
-          if (!armed) return setArmed(true);
-          onClose();
-          removeEntry(item.id);
-        }}
+        onPress={() =>
+          press(() => {
+            onClose();
+            removeEntry(item.id);
+          })
+        }
         style={{ alignSelf: 'flex-start' }}
       />
       <SaveBar inline icon="checkmark" onSave={save} disabled={!name.trim() || !dirty} />
@@ -199,7 +201,7 @@ function BlockForm({ list, name, blocks, onClose }: { list: List; name: string |
   const was = list.chapters?.find((x) => x.name === name)?.rounds ?? 1;
   const [title, setTitle] = useState(name ?? '');
   const [rounds, setRounds] = useState(was);
-  const [armed, setArmed] = useState(false);
+  const [armed, press] = useConfirm();
   const clean = title.trim();
   const taken = clean !== name && blocks.includes(clean);
   const ok = !!clean && !taken && (clean !== name || rounds !== was);
@@ -225,7 +227,7 @@ function BlockForm({ list, name, blocks, onClose }: { list: List; name: string |
       {name && (
         <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
           <Button compact variant="soft" icon="copy-outline" label={two.duplicateBlock} onPress={leave(() => duplicateBlock(list.id, name))} />
-          <Button compact variant="danger" icon="trash-outline" label={armed ? t.confirmDelete : two.deleteBlock} onPress={armed ? leave(() => deleteBlock(list.id, name)) : () => setArmed(true)} />
+          <Button compact variant="danger" icon="trash-outline" label={armed ? t.confirmDelete : two.deleteBlock} onPress={() => press(leave(() => deleteBlock(list.id, name)))} />
         </Row>
       )}
       <SaveBar inline icon="checkmark" onSave={save} disabled={!ok} />

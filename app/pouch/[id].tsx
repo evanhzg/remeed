@@ -19,6 +19,7 @@ import { usePouches, useShownPouches } from '@/lib/pouchesStore';
 import { tpo } from '@/lib/pouchesText';
 import { useReminders } from '@/lib/remindersStore';
 import { useToast } from '@/lib/toast';
+import { useConfirm } from '@/lib/useConfirm';
 
 const back = () => goBack('/stock?tab=pouches' as Href);
 
@@ -48,7 +49,7 @@ function PouchScreen() {
 function PouchPage({ pouch, all }: { pouch: Pouch; all: NonNullable<ReturnType<typeof useShownPouches>> }) {
   const [editing, setEditing] = useState(false);
   const [options, setOptions] = useState(false);
-  const [armed, setArmed] = useState(false);
+  const [armed, press, disarm] = useConfirm();
   if (editing) return <PouchEditor pouch={pouch} pouches={all.pouches} items={all.items} onDone={() => setEditing(false)} />;
 
   const rows = linesOf(all.pouches, all.items, pouch.id);
@@ -74,7 +75,7 @@ function PouchPage({ pouch, all }: { pouch: Pouch; all: NonNullable<ReturnType<t
             aria-expanded={options}
             onPress={() => {
               setOptions(!options);
-              setArmed(false);
+              disarm();
             }}
           />
         }
@@ -91,7 +92,7 @@ function PouchPage({ pouch, all }: { pouch: Pouch; all: NonNullable<ReturnType<t
               setEditing(true);
             }}
           />
-          <Button compact variant="danger" icon="trash-outline" label={armed ? tpo.removeSure : tpo.remove} onPress={() => (armed ? remove() : setArmed(true))} />
+          <Button compact variant="danger" icon="trash-outline" label={armed ? tpo.removeSure : tpo.remove} onPress={() => press(remove)} />
         </Row>
       ) : null}
 
