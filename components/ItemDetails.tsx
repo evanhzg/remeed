@@ -1,10 +1,12 @@
 import { Pressable, Text, View } from 'react-native';
-import { DateField } from '@/components/Reminders';
+import { AmountField } from '@/components/AmountField';
+import { DateField, TimeField } from '@/components/Reminders';
 import { Chip } from '@/components/diabetes';
 import { Body, Button, Field, Mono, Muted, usePalette } from '@/components/ui';
 import { font, radius, space } from '@/constants/theme';
 import type { Entry } from '@/lib/diabetes';
-import { dateLocale, isFr, num, t, tcs, tit } from '@/lib/i18n';
+import { dateLocale, isFr, num, t, tcs, tit, tval } from '@/lib/i18n';
+import { amountOf, anyInvalid, type Rule, RULES } from '@/lib/input';
 import { useBasalWords } from '@/lib/usePump';
 import {
   DEFAULT_OPEN_DAYS,
@@ -63,10 +65,6 @@ export function posologyText(d: Details): string | null {
 
 export type Form = Record<string, string>;
 
-const toNum = (s: string | undefined) => {
-  const n = parseFloat((s ?? '').replace(',', '.'));
-  return Number.isFinite(n) && n > 0 ? n : undefined;
-};
 const txt = (s: string | undefined) => s?.trim() || undefined;
 
 export function initDetailsForm(item: Item): Form {
@@ -97,31 +95,52 @@ export function initDetailsForm(item: Item): Form {
   };
 }
 
+/** The times to save: those listed, and one typed but not yet added. */
+export function formTimes(f: Form, times: string[]): string[] {
+  const pending = normTime(f.newTime ?? '');
+  return pending ? [...new Set([...times, pending])].sort() : times;
+}
+
+/** Can this type's fields be saved as typed? Each shows its own reason. */
+export function detailsValid(type: ItemType, f: Form): boolean {
+  const bad = (time: string | undefined) => !!time?.trim() && !normTime(time);
+  const timed = type === 'sensor' || type === 'pumpSite';
+  const numbers: [string | undefined, Rule][] =
+    type === 'sensor'
+      ? [[f.warmupHours, RULES.hours]]
+      : type === 'insulin'
+        ? [[f.unitsPerContainer, RULES.container], [f.openDays, RULES.days]]
+        : type === 'medication'
+          ? [[f.dose, RULES.dose], [f.strength, RULES.dose], [f.everyDays, RULES.days], [f.rxLeadDays, RULES.lead]]
+          : [];
+  return !anyInvalid(...numbers) && !(timed && bad(f.lastTime)) && !(type === 'medication' && bad(f.newTime));
+}
+
 /** Details from the form, keeping what the form doesn't edit (site history, …). */
 export function buildDetails(type: ItemType, prev: Details | undefined, f: Form, times: string[]): Details {
   const d: Details = { ...prev };
   if (type === 'sensor' || type === 'pumpSite') {
     d.model = txt(f.model);
-    d.warmupHours = type === 'sensor' ? toNum(f.warmupHours) : undefined;
+    d.warmupHours = type === 'sensor' ? amountOf(f.warmupHours) : undefined;
     const sites = d.sites ?? [];
     if (f.site && f.site !== sites[sites.length - 1]) d.sites = pushSite(sites.slice(0, sites.length ? -1 : 0), f.site);
   } else if (type === 'insulin') {
     d.brand = txt(f.brand);
     d.kind = f.kind === 'basal' ? 'basal' : 'rapid';
     d.format = (f.format as InsulinFormat) || undefined;
-    d.unitsPerContainer = toNum(f.unitsPerContainer);
+    d.unitsPerContainer = amountOf(f.unitsPerContainer);
     d.openedAt = parseDay(f.openedDay) ?? undefined;
-    d.openDays = toNum(f.openDays);
+    d.openDays = amountOf(f.openDays);
   } else if (type === 'medication') {
-    d.dose = toNum(f.dose);
+    d.dose = amountOf(f.dose);
     d.doseUnit = txt(f.doseUnit);
-    d.strength = toNum(f.strength);
-    d.times = times;
-    d.everyDays = toNum(f.everyDays);
+    d.strength = amountOf(f.strength);
+    d.times = formTimes(f, times);
+    d.everyDays = amountOf(f.everyDays);
     d.endDate = txt(f.endDate);
     d.prescriber = txt(f.prescriber);
     d.rxEnd = txt(f.rxEnd);
-    d.rxLeadDays = toNum(f.rxLeadDays);
+    d.rxLeadDays = amountOf(f.rxLeadDays);
     d.notes = txt(f.notes);
   }
   return d;
@@ -160,7 +179,7 @@ export function TypeSummary({ item, type, resolved, entries, now }: { item: Item
     const daily = insulinDailyUnits(entries, d.kind ?? 'rapid', now);
     if (daily !== null && resolved.usagePerDay) {
       lines.push({ text: tit.usageFromLog(num(Math.round(daily * 10) / 10), num(Math.round(resolved.usagePerDay * 100) / 100), INSULIN_WINDOW_DAYS) });
-    } else lines.push({ text: tit.usageManual });
+    } else if (!item.usagePerDay) lines.push({ text: tval.usageManualInsulin });
     const open = openExpiry(d);
     if (open !== null && d.openedAt) {
       lines.push({ text: `${tit.openSince(Math.max(0, Math.floor((now - d.openedAt) / DAY_MS)))} · ${tit.discardIn(daysUntil(open, now))}` });
@@ -169,6 +188,7 @@ export function TypeSummary({ item, type, resolved, entries, now }: { item: Item
   } else if (type === 'medication') {
     const p = posologyText(d);
     if (p) lines.push({ text: p, strong: true });
+    if (d.everyDays && !Number.isInteger(d.everyDays)) lines.push({ text: tval.fraction(num(d.everyDays), Math.max(1, Math.round(d.everyDays))) });
     const next = nextIntakes(d, now, item.createdAt, 3);
     if (next.length) lines.push({ text: tit.nextIntakes(next.map(fmtDateTime).join(' · ')) });
     const rx = rxState(d, now);
@@ -217,7 +237,7 @@ function ChangeFields({ form, set }: { form: Form; set: (k: string) => (v: strin
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, alignItems: 'flex-end' }}>
       <DateField label={tit.placedOn} value={form.lastDay ?? ''} onChange={set('lastDay')} />
-      <Field label={tit.time} value={form.lastTime} onChangeText={set('lastTime')} placeholder="08:30" keyboardType="numbers-and-punctuation" style={{ maxWidth: 140 }} />
+      <TimeField label={tit.time} value={form.lastTime ?? ''} onChange={set('lastTime')} />
     </View>
   );
 }
@@ -261,8 +281,8 @@ export function TypeEditor({
           ))}
         </Chips>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, alignItems: 'flex-end' }}>
-          <Field label={sensor ? tit.wearDays : t.changeEvery} value={form.changeEveryDays} onChangeText={set('changeEveryDays')} keyboardType="number-pad" />
-          {sensor ? <Field label={tit.warmup} value={form.warmupHours} onChangeText={set('warmupHours')} keyboardType="decimal-pad" placeholder="2" /> : null}
+          <AmountField label={sensor ? tit.wearDays : t.changeEvery} value={form.changeEveryDays} onChangeText={set('changeEveryDays')} rule={RULES.cycle} />
+          {sensor ? <AmountField label={tit.warmup} value={form.warmupHours} onChangeText={set('warmupHours')} rule={RULES.hours} placeholder="2" /> : null}
         </View>
         <ChangeFields form={form} set={set} />
         <SiteChips type={type} form={form} set={set} />
@@ -304,7 +324,7 @@ export function TypeEditor({
                 on={form.format === f}
                 onPress={() => {
                   set('format')(f);
-                  const cur = toNum(form.unitsPerContainer);
+                  const cur = amountOf(form.unitsPerContainer);
                   if (!cur || Object.values(FORMAT_UNITS).includes(cur)) set('unitsPerContainer')(String(FORMAT_UNITS[f]));
                 }}
               />
@@ -312,8 +332,8 @@ export function TypeEditor({
           </Chips>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, alignItems: 'flex-end' }}>
-          <Field label={tit.perContainer} value={form.unitsPerContainer} onChangeText={set('unitsPerContainer')} keyboardType="number-pad" placeholder="300" />
-          <Field label={tit.openDays} value={form.openDays} onChangeText={set('openDays')} keyboardType="number-pad" placeholder={String(DEFAULT_OPEN_DAYS)} />
+          <AmountField label={tit.perContainer} value={form.unitsPerContainer} onChangeText={set('unitsPerContainer')} rule={RULES.container} placeholder="300" />
+          <AmountField label={tit.openDays} value={form.openDays} onChangeText={set('openDays')} rule={RULES.days} placeholder={String(DEFAULT_OPEN_DAYS)} />
         </View>
         <DateField label={tit.openedOn} value={form.openedDay ?? ''} onChange={set('openedDay')} />
         <Muted>{tit.disclaimer}</Muted>
@@ -323,15 +343,14 @@ export function TypeEditor({
 
   if (type === 'medication') {
     const addTime = () => {
-      const hm = normTime(form.newTime ?? '');
-      if (!hm) return;
-      setTimes([...new Set([...times, hm])].sort());
+      if (!normTime(form.newTime ?? '')) return;
+      setTimes(formTimes(form, times));
       set('newTime')('');
     };
     return (
       <View style={{ gap: space.lg }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, alignItems: 'flex-end' }}>
-          <Field label={tit.dose} value={form.dose} onChangeText={set('dose')} keyboardType="decimal-pad" placeholder="1" style={{ maxWidth: 140 }} />
+          <AmountField label={tit.dose} value={form.dose} onChangeText={set('dose')} rule={RULES.dose} placeholder="1" style={{ maxWidth: 140 }} />
           <Field label={tit.doseUnit} value={form.doseUnit} onChangeText={set('doseUnit')} />
         </View>
         <Chips>
@@ -341,7 +360,9 @@ export function TypeEditor({
         </Chips>
         {form.doseUnit && !sameUnit(form.doseUnit, form.unit ?? '') ? (
           <View style={{ gap: 4 }}>
-            <Field label={tcs.strength(form.doseUnit)} value={form.strength} onChangeText={set('strength')} keyboardType="decimal-pad" placeholder="1000" style={{ maxWidth: 220 }} />
+            <View style={{ flexDirection: 'row' }}>
+              <AmountField label={tcs.strength(form.doseUnit)} value={form.strength} onChangeText={set('strength')} rule={RULES.dose} placeholder="1000" style={{ maxWidth: 220 }} />
+            </View>
             <Muted style={{ fontSize: 13 }}>{tcs.strengthHint}</Muted>
           </View>
         ) : null}
@@ -360,22 +381,22 @@ export function TypeEditor({
             ))}
           </Chips>
           <View style={{ flexDirection: 'row', gap: space.md, alignItems: 'flex-end' }}>
-            <Field label={tit.time} value={form.newTime} onChangeText={set('newTime')} placeholder="08:00" keyboardType="numbers-and-punctuation" onSubmitEditing={addTime} style={{ maxWidth: 140 }} />
+            <TimeField label={tit.time} value={form.newTime ?? ''} onChange={set('newTime')} onSubmitEditing={addTime} />
             <Button compact variant="soft" icon="add" label={tit.addTime} onPress={addTime} disabled={!normTime(form.newTime ?? '')} />
           </View>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, alignItems: 'flex-end' }}>
-          <Field label={tit.everyN} value={form.everyDays} onChangeText={set('everyDays')} keyboardType="number-pad" placeholder="1" />
+          <AmountField label={tit.everyN} value={form.everyDays} onChangeText={set('everyDays')} rule={RULES.days} whyWhole={tval.wholeDays} placeholder="1" />
           <DateField label={tit.endDate} value={form.endDate ?? ''} onChange={set('endDate')} />
         </View>
         <Field label={tit.prescriber} value={form.prescriber} onChangeText={set('prescriber')} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, alignItems: 'flex-end' }}>
           <DateField label={tit.rxEnd} value={form.rxEnd ?? ''} onChange={set('rxEnd')} />
-          <Field label={tit.rxLead} value={form.rxLeadDays} onChangeText={set('rxLeadDays')} keyboardType="number-pad" placeholder={String(DEFAULT_RX_LEAD_DAYS)} />
+          <AmountField label={tit.rxLead} value={form.rxLeadDays} onChangeText={set('rxLeadDays')} rule={RULES.lead} placeholder={String(DEFAULT_RX_LEAD_DAYS)} />
         </View>
         <Field label={tit.notes} value={form.notes} onChangeText={set('notes')} multiline />
-        <Button variant="soft" icon="notifications-outline" label={tit.createReminders} onPress={onReminders} disabled={!times.length} />
-        {remindersMsg ? <Muted>{remindersMsg}</Muted> : !times.length ? <Muted>{tit.noTimes}</Muted> : null}
+        <Button variant="soft" icon="notifications-outline" label={tit.createReminders} onPress={onReminders} disabled={!formTimes(form, times).length || !detailsValid(type, form)} />
+        {remindersMsg ? <Muted>{remindersMsg}</Muted> : !formTimes(form, times).length ? <Muted>{tit.noTimes}</Muted> : null}
         <Muted>{tit.disclaimer}</Muted>
       </View>
     );

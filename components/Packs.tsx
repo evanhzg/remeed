@@ -1,3 +1,5 @@
+import { AmountField } from '@/components/AmountField';
+import { amountOf, anyInvalid, RULES } from '@/lib/input';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,7 +13,9 @@ import { useStore } from '@/lib/store';
 
 type View_ = { at: 'list' } | { at: 'edit'; pack?: Pack } | { at: 'apply'; pack: Pack };
 
-const count = (s: string) => Math.max(0, parseInt(s, 10) || 0);
+/** A line's quantity; 0 (left out) when empty or not a whole number, which blocks Save. */
+const count = (s: string) => amountOf(s, RULES.box) ?? 0;
+const badQty = (lines: Draft[]) => anyInvalid(...lines.map((l) => [l.qty, RULES.box] as [string, typeof RULES.box]));
 
 /** The packs sheet: the list, one pack's editor, and the confirmation before adding it. */
 export function PacksSheet({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: (name: string, moveIds: string[]) => void }) {
@@ -121,7 +125,7 @@ function PackEditor({ pack, onDone, onDirty, bottom }: { pack?: Pack; onDone: ()
   const rows = resolvePack(lines.map(toLine), items);
   const others = items.filter((i) => !lines.some((l) => l.itemId === i.id));
   const patch = (itemId: string, p: Partial<Draft>) => setLines((ls) => ls.map((l) => (l.itemId === itemId ? { ...l, ...p } : l)));
-  const valid = !!name.trim() && lines.some((l) => count(l.qty) > 0);
+  const valid = !!name.trim() && lines.some((l) => count(l.qty) > 0) && !badQty(lines);
   const [start] = useState(() => ({ name, lines }));
   const dirty = useDirty(start, { name, lines });
   useEffect(() => {
@@ -146,7 +150,7 @@ function PackEditor({ pack, onDone, onDirty, bottom }: { pack?: Pack; onDone: ()
                     <Skipped row={row} />
                   </View>
                 ) : (
-                  <Field label={tpk.qtyOf(label, unitWord(draft, row.item))} value={draft.qty} onChangeText={(qty) => patch(draft.itemId, { qty })} keyboardType="number-pad" inputMode="numeric" />
+                  <AmountField label={tpk.qtyOf(label, unitWord(draft, row.item))} value={draft.qty} onChangeText={(qty) => patch(draft.itemId, { qty })} rule={RULES.box} />
                 )}
                 <IconButton icon="trash-outline" label={tpk.removeLine(label)} onPress={() => setLines(lines.filter((l) => l.itemId !== draft.itemId))} />
               </Row>
@@ -210,18 +214,17 @@ function PackConfirm({ pack, onAdded }: { pack: Pack; onAdded: (moveIds: string[
         if (!item || problem) return <Skipped key={line.itemId} row={row} />;
         return (
           <Row key={line.itemId} style={{ alignItems: 'flex-end' }}>
-            <Field
+            <AmountField
               label={tpk.qtyOf(tName(item.name), unitWord(line, item))}
               value={lines[i].qty}
               onChangeText={(qty) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, qty } : l)))}
-              keyboardType="number-pad"
-              inputMode="numeric"
+              rule={RULES.box}
             />
             <Mono style={{ minWidth: 84, paddingBottom: space.md }}>{tpk.total(lineUnits(line.qty, line.unit, item), item.unit)}</Mono>
           </Row>
         );
       })}
-      <Button icon="checkmark" label={tpk.confirm(restocks.length)} disabled={!restocks.length} onPress={() => onAdded(useStore.getState().restock(restocks.map((r) => ({ ...r, pack: true }))))} />
+      <Button icon="checkmark" label={tpk.confirm(restocks.length)} disabled={!restocks.length || badQty(lines)} onPress={() => onAdded(useStore.getState().restock(restocks.map((r) => ({ ...r, pack: true }))))} />
       <Button variant="ghost" label={tpk.cancel} onPress={() => onAdded([])} />
     </>
   );

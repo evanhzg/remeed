@@ -1,3 +1,5 @@
+import { AmountField } from '@/components/AmountField';
+import { amountOf, anyInvalid, RULES } from '@/lib/input';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { DiscussionButton } from '@/components/CircleDiscussion';
@@ -11,7 +13,7 @@ import { Button, Eyebrow, Field, Muted, PageHeader, Row, SaveBar, Screen, useDir
 import { space } from '@/constants/theme';
 import { dayKey } from '@/lib/diabetes';
 import { intakeUses } from '@/lib/consume';
-import { num as fmtNum, t, tappt, tcs, tName, tpush } from '@/lib/i18n';
+import { num as fmtNum, t, tappt, tcs, tName, tpush, tval } from '@/lib/i18n';
 import { ALERT_AFTER, alertAfter, canAlert } from '@/lib/insist';
 import { addDays, CHECK_IN, cycleDays, DEFAULT_DURATION_MIN, DOCTOLIB_BOOK_URL, DOCTOLIB_URL, hasAt, isOnce, isRoutine, parseTime, type Reminder } from '@/lib/reminders';
 import { tin } from '@/lib/insistText';
@@ -37,7 +39,6 @@ const clockOf = (iso: string) => {
   const d = new Date(iso);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
-const toInt = (s: string) => Math.round(parseFloat(s.replace(',', '.'))) || undefined;
 
 /** An appointment: kind of visit, who, when (date + time), how long, where, and a way to Doctolib. */
 function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
@@ -71,7 +72,7 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
 
   const timed = isDay(day) && parseTime(time) !== null;
   const timeOk = time.trim() === '' || parseTime(time) !== null;
-  const canSave = timeOk && !!title.trim();
+  const canSave = timeOk && !!title.trim() && !anyInvalid([duration, RULES.lead], [weeks, RULES.lead]);
 
   const save = () => {
     if (!canSave) return;
@@ -83,8 +84,8 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
       place: place.trim() || undefined,
       notes: notes.trim() || undefined,
       link: link.trim() || undefined,
-      durationMin: toInt(duration),
-      everyWeeks: toInt(weeks),
+      durationMin: amountOf(duration, RULES.lead) || undefined,
+      everyWeeks: amountOf(weeks, RULES.lead) || undefined,
       icon,
       at,
       nextDue: isDay(day) ? day : undefined,
@@ -113,8 +114,8 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
         <TimeField label={tappt.time} value={time} onChange={setTime} />
       </Row>
       <Row style={{ flexWrap: 'wrap', gap: space.md }}>
-        <Field label={tappt.duration} value={duration} onChangeText={setDuration} inputMode="numeric" placeholder={String(DEFAULT_DURATION_MIN)} />
-        <Field label={tappt.everyWeeks} value={weeks} onChangeText={setWeeks} inputMode="numeric" placeholder="—" />
+        <AmountField label={tappt.duration} value={duration} onChangeText={setDuration} rule={RULES.lead} placeholder={String(DEFAULT_DURATION_MIN)} />
+        <AmountField label={tappt.everyWeeks} value={weeks} onChangeText={setWeeks} rule={RULES.lead} placeholder="—" />
       </Row>
       <Muted style={{ fontSize: 13 }}>{tappt.everyWeeksHint}</Muted>
       <Field label={tappt.place} value={place} onChangeText={setPlace} />
@@ -185,7 +186,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
   const dirty = useDirty(start, { title, repeat, time, every, next, done, stock, uses, insist, alert, after, icon });
   const { leave, dialog } = useLeaveGuard(dirty);
   const linked = items.find((i) => i.id === stock);
-  const usesN = parseFloat(uses.replace(',', '.'));
+  const usesN = amountOf(uses, RULES.dose);
   const pick = (id: string) => {
     setStock(id);
     const item = items.find((i) => i.id === id);
@@ -195,9 +196,11 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
   };
   const approx = !!linked && typeOf(linked) === 'medication' && !intakeUses(linked.details ?? {}, linked.unit).exact;
 
-  const everyDays = Math.round(parseFloat(every.replace(',', '.'))) || undefined;
+  // Only what is on screen can hold Save back.
+  const everyDays = amountOf(every, RULES.days);
   const timed = parseTime(time) !== null;
   const timeOk = (time.trim() === '' ? !needsTime : timed) && (repeat || isDay(next));
+  const numbersOk = !anyInvalid([repeat ? every : '', RULES.days], [kind === 'custom' && linked ? uses : '', RULES.dose]);
   const [h, m] = parseTime(time) ?? [0, 0];
   const at = !repeat && timed && isDay(next) ? new Date(`${next}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`).toISOString() : undefined;
 
@@ -208,7 +211,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
   };
 
   const save = () => {
-    if (!timeOk || (!title.trim() && kind !== 'change')) return;
+    if (!timeOk || !numbersOk || (!title.trim() && kind !== 'change')) return;
     const patch: Partial<Reminder> = repeat
       ? {
           title: title.trim(),
@@ -227,7 +230,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
     if (isDay(done)) patch.lastDone = new Date(`${done}T12:00:00`).toISOString();
     if (kind !== 'change') {
       patch.itemId = linked ? linked.id : undefined;
-      patch.uses = linked ? (usesN > 0 ? usesN : 1) : undefined;
+      patch.uses = linked ? (usesN ?? 1) : undefined;
     }
     if (r) update(r.id, patch);
     else add({ kind, enabled: true, ...patch } as Omit<Reminder, 'id'>);
@@ -255,7 +258,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
         <>
           <Row style={{ flexWrap: 'wrap', gap: space.md }}>
             <TimeField label={t.timeLabel} value={time} onChange={setTime} onSubmitEditing={save} />
-            <Field label={t.everyDaysLabel} value={every} onChangeText={(v) => setEvery(v.replace(/\D/g, ''))} inputMode="numeric" keyboardType="number-pad" placeholder={timed ? '1' : '—'} onSubmitEditing={save} />
+            <AmountField label={t.everyDaysLabel} value={every} onChangeText={setEvery} rule={RULES.days} whyWhole={tval.wholeDays} placeholder={timed ? '1' : '—'} onSubmitEditing={save} />
           </Row>
           {!needsTime && <Muted style={{ fontSize: 13 }}>{t.timeHint}</Muted>}
         </>
@@ -284,7 +287,9 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
           </Row>
           {linked && (
             <>
-              <Field label={tcs.usesEach(linked.unit)} value={uses} onChangeText={setUses} inputMode="decimal" keyboardType="decimal-pad" placeholder="1" />
+              <Row>
+                <AmountField label={tcs.usesEach(linked.unit)} value={uses} onChangeText={setUses} rule={RULES.dose} placeholder="1" />
+              </Row>
               <Muted style={{ fontSize: 13 }}>{approx ? tcs.approx : tcs.stockHint}</Muted>
             </>
           )}
@@ -306,7 +311,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
           }}
         />
       )}
-      <SaveBar onSave={save} disabled={!timeOk || (!title.trim() && kind !== 'change') || (!!r && !dirty)} />
+      <SaveBar onSave={save} disabled={!timeOk || !numbersOk || (!title.trim() && kind !== 'change') || (!!r && !dirty)} />
       {dialog}
     </Screen>
   );
