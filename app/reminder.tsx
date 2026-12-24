@@ -228,7 +228,8 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
 
   // "Done on" sets the next date from the cycle; the next date stays editable.
   const today = dayKey(new Date());
-  const doneAhead = isDay(done) && done > today;
+  // Only while the field is on screen: a hidden date holds nothing back, and is not stored.
+  const doneAhead = repeat && !timed && !!everyDays && isDay(done) && !badDay(done) && done > today;
   const onDone = (day: string) => {
     setDone(day);
     // A date that doesn't exist, or one to come, gives no next one.
@@ -252,7 +253,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
     patch.insist = insists || undefined;
     patch.alert = insists && alert.length ? alert : undefined;
     patch.alertAfter = patch.alert && after !== ALERT_AFTER ? after : undefined;
-    if (isDay(done) && !badDay(done)) patch.lastDone = new Date(`${done}T12:00:00`).toISOString();
+    if (isDay(done) && !badDay(done) && done <= today) patch.lastDone = new Date(`${done}T12:00:00`).toISOString();
     if (kind !== 'change') {
       patch.itemId = linked ? linked.id : undefined;
       patch.uses = linked ? (usesN ?? 1) : undefined;
