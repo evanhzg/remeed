@@ -1,19 +1,17 @@
 // The safety limits around insulin and glucose, in one place for review. Pure.
 // Glucose in mg/dL, insulin in units. See lib/safetyText.ts for what is said.
 
-import { classify, type Entry, isPlausible, type Range, type Settings } from './diabetes';
+import { classify, type Entry, isPlausible, type Range, SEVERE_LOW, type Settings } from './diabetes';
 import type { BolusSettings } from './bolus';
 
 /** No dose is suggested for this long after a low reading, even if a later one is higher. */
 export const RECENT_LOW_MS = 60 * 60_000;
 /** A rapid dose above this asks to be confirmed when no maximum bolus was ever set. */
 export const CONFIRM_ABOVE_U = 25;
-/** Under this, a low is severe whatever the person's own thresholds say. */
-export const SEVERE_LOW = 54;
 
-/** Low by the person's own limit, or under SEVERE_LOW whatever that limit says. */
+/** Low by the person's own limit, or under SEVERE_LOW whatever that limit says (see classify). */
 export function isLow(mgdl: number, s: Settings): boolean {
-  const range = classify(mgdl, { ...s, low: Math.max(s.low, SEVERE_LOW) });
+  const range = classify(mgdl, s);
   return range === 'low' || range === 'veryLow';
 }
 

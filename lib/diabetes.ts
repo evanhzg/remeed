@@ -100,13 +100,16 @@ export function isPlausible(kind: Kind, value: number): boolean {
 
 /* ---------- Classification ---------- */
 
+/** Under this, a reading is low (and a low is severe) whatever the person's own thresholds say. */
+export const SEVERE_LOW = 54;
+
 export type Range = 'veryLow' | 'low' | 'in' | 'high' | 'veryHigh';
 
 export function classify(mgdl: number, s: Settings): Range {
   // Compare what the user sees, so a reading typed as exactly the target is in range.
   const v = toUnit(mgdl, s.unit);
   if (v < toUnit(s.veryLow, s.unit)) return 'veryLow';
-  if (v < toUnit(s.low, s.unit)) return 'low';
+  if (v < toUnit(Math.max(s.low, SEVERE_LOW), s.unit)) return 'low';
   if (v > toUnit(s.veryHigh, s.unit)) return 'veryHigh';
   if (v > toUnit(s.high, s.unit)) return 'high';
   return 'in';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type BolusSettings, computeBolus, DEFAULT_BOLUS } from './bolus';
-import { DEFAULT_SETTINGS, type Entry, fromUnit } from './diabetes';
+import { classify, DEFAULT_SETTINGS, type Entry, fromUnit } from './diabetes';
 import { doseLimit, doseToConfirm, escalation, isLow, recentLow } from './medSafety';
 
 const now = new Date(2027, 0, 12, 10, 0);
@@ -67,5 +67,12 @@ describe('in mmol/L', () => {
     expect([2.9, 3.8, 3.9].map((v) => isLow(fromUnit(v, 'mmol/L'), mmol))).toEqual([true, true, false]);
     expect([2.9, 3.0, 13.9, 14.0].map((v) => escalation(fromUnit(v, 'mmol/L'), mmol))).toEqual(['veryLow', undefined, undefined, 'veryHigh']);
     expect(recentLow([reading(fromUnit(2.6, 'mmol/L'), 5)], mmol, now)).toBeDefined();
+  });
+});
+
+describe('screens and counts agree with the advice (F-20)', () => {
+  it('calls 52 low with a low limit of 50', () => {
+    const own = { ...DEFAULT_SETTINGS, low: 50, veryLow: 40 };
+    expect([39, 52, 54].map((v) => classify(v, own))).toEqual(['veryLow', 'low', 'in']);
   });
 });
