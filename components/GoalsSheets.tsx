@@ -211,8 +211,7 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
         <Row style={{ justifyContent: 'space-between', minHeight: size.tap }}>
           <View style={{ flex: 1, gap: 2 }}>
             <Body>{tg.remind}</Body>
-            {/* Switched on without an account, the card below says it. */}
-            {guest && f.remind && isDay(f.due) ? null : <Muted style={{ fontSize: 13 }}>{!isDay(f.due) ? tg.remindNeedsDate : guest ? tpush.guestOne : tg.remindHint}</Muted>}
+            <Muted style={{ fontSize: 13 }}>{!isDay(f.due) ? tg.remindNeedsDate : guest ? tpush.guestOne : tg.remindHint}</Muted>
           </View>
           <Switch
             accessibilityLabel={tg.remind}
@@ -224,7 +223,8 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
             {...({ activeThumbColor: c.surface } as object)}
           />
         </Row>
-        {f.remind && isDay(f.due) ? <NoRing step /> : null}
+        {/* There before it has anything to say, so that what appears in it is read out. */}
+        <View role="status">{f.remind && isDay(f.due) ? <NoRing step /> : null}</View>
         {step.due && !isStepDone(step) ? (
           <Button compact variant="soft" icon="arrow-redo-outline" label={tg.postpone} onPress={onPostpone} style={{ alignSelf: 'flex-start' }} />
         ) : null}

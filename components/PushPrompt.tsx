@@ -1,13 +1,14 @@
 import { type Href, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Body, Button, Card, Muted, Row } from '@/components/ui';
 import { runExport } from '@/components/Reminders';
 import { space } from '@/constants/theme';
 import { useSignedIn } from '@/lib/account';
 import { t, tmenu, tpush } from '@/lib/i18n';
 import { usePushState } from '@/lib/pushState';
-import { hasAt, isRoutine, type Resolved } from '@/lib/reminders';
+import { noRingWays } from '@/lib/noRing';
+import { exportable, hasAt, isRoutine, type Resolved } from '@/lib/reminders';
 import { useReminders } from '@/lib/remindersStore';
 import { ConsentFirst } from '@/components/Consent';
 import { tco } from '@/lib/consentText';
@@ -15,19 +16,22 @@ import { useOnline } from '@/lib/sync';
 
 /**
  * Without an account nothing rings (notifications go through the server): said
- * wherever a reminder is made or listed, with the two ways out. Nothing when signed in.
- * `list`: saved reminders, offered to the phone's calendar. `step`: a goal step,
- * which the calendar file doesn't carry.
+ * wherever a reminder is made or listed, with the ways out. Nothing when signed in.
+ * `list`: saved reminders, offered to the phone's calendar if it can take any.
+ * `step`: a goal step, which the calendar file doesn't carry; the line under its
+ * switch already says it will not ring.
  */
 export function NoRing({ list, many, step }: { list?: Resolved[]; many?: boolean; step?: boolean }) {
   if (useSignedIn()) return null;
+  const ways = noRingWays({ native: Platform.OS !== 'web', saved: !!list, many, step });
+  const forCalendar = exportable(list ?? []);
   return (
     <Card testID="no-ring" style={{ gap: space.sm }}>
-      <Body>{many ? tpush.guestMany : tpush.guestOne}</Body>
-      <Muted>{step ? tpush.guestStep : many ? tpush.guestManyWhy : tpush.guestWhy}</Muted>
+      {step ? null : <Body>{many ? tpush.guestMany : tpush.guestOne}</Body>}
+      <Muted>{tpush[ways.why]}</Muted>
       <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-        <Button compact icon="log-in-outline" label={tmenu.signIn} onPress={() => router.push('/settings/account' as Href)} />
-        {list?.length ? <Button compact variant="soft" icon="calendar-outline" label={t.addToCalendar} onPress={() => runExport(list)} /> : null}
+        {ways.signIn ? <Button compact icon="log-in-outline" label={tmenu.signIn} onPress={() => router.push('/settings/account' as Href)} /> : null}
+        {forCalendar.length ? <Button compact variant="soft" icon="calendar-outline" label={t.addToCalendar} onPress={() => runExport(forCalendar)} /> : null}
       </Row>
     </Card>
   );
@@ -42,7 +46,7 @@ export function NoRing({ list, many, step }: { list?: Resolved[]; many?: boolean
  * Their own reminders only ring once stored online: without that agreement, the way to it comes first,
  * even with notifications on (for the people they follow).
  */
-export function PushPrompt({ text, later, bare }: { text: string; later?: boolean; bare?: boolean }) {
+export function PushPrompt({ text, later, bare, list, many }: { text: string; later?: boolean; bare?: boolean; list?: Resolved[]; many?: boolean }) {
   const { push, until, refresh, turnOn, snooze } = usePushState();
   const online = useOnline();
   const guest = !useSignedIn();
@@ -56,7 +60,7 @@ export function PushPrompt({ text, later, bare }: { text: string; later?: boolea
     document.addEventListener('visibilitychange', seen);
     return () => document.removeEventListener('visibilitychange', seen);
   }, [refresh]);
-  if (guest && !bare && !later) return <NoRing />;
+  if (guest && !bare && !later) return <NoRing list={list} many={many} />;
   const local = !bare && online === 'local';
   if ((!bare && online === 'off') || push === 'unknown' || (push === 'on' && !local)) return null;
   if (later && (until === undefined || until > Date.now())) return null;

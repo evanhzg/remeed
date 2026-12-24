@@ -784,6 +784,10 @@ const pushEn = {
   guestWhy: 'Sign in and turn on notifications, or add it to your phone’s calendar once saved.',
   guestManyWhy: 'Sign in and turn on notifications, or add them to your phone’s calendar (again after each change).',
   guestStep: 'Sign in and turn on notifications to be reminded.',
+  guestSavedWhy: 'Sign in and turn on notifications, or add it to your phone’s calendar.',
+  guestNative: 'To be reminded, add it to your phone’s calendar once saved.',
+  guestNativeMany: 'To be reminded, add them to your phone’s calendar (again after each change).',
+  guestNativeStep: 'This app cannot send that notification yet.',
 };
 
 const pushFr: typeof pushEn = {
@@ -810,6 +814,10 @@ const pushFr: typeof pushEn = {
   guestWhy: 'Connectez-vous et activez les notifications, ou, une fois enregistré, ajoutez-le au calendrier du téléphone.',
   guestManyWhy: 'Connectez-vous et activez les notifications, ou ajoutez-les au calendrier du téléphone (à refaire après chaque changement).',
   guestStep: 'Connectez-vous et activez les notifications pour être prévenu.',
+  guestSavedWhy: 'Connectez-vous et activez les notifications, ou ajoutez-le au calendrier du téléphone.',
+  guestNative: 'Pour être prévenu, ajoutez-le au calendrier du téléphone une fois enregistré.',
+  guestNativeMany: 'Pour être prévenu, ajoutez-les au calendrier du téléphone (à refaire après chaque changement).',
+  guestNativeStep: 'Cette application ne sait pas encore envoyer cette notification.',
 };
 
 export const tpush = isFr ? pushFr : pushEn;

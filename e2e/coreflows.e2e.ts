@@ -43,7 +43,45 @@ test.describe('without an account, nothing rings, and it is said', () => {
     await expect(page.getByTestId('rx-card')).toBeVisible();
     await expect(page.getByTestId('no-ring')).toHaveCount(0);
     await button(page, 'Me rappeler de prendre rendez-vous').tap();
-    await expect(page.getByTestId('rx-card').getByTestId('no-ring')).toContainText('ne sonnera pas');
+    const booked = page.getByTestId('rx-card').getByTestId('no-ring');
+    await expect(booked).toContainText('ne sonnera pas');
+    await expect(booked).not.toContainText('une fois enregistré');
+    await expect(booked.getByRole('button', { name: 'Ajouter au calendrier' })).toBeVisible();
+  });
+
+  test('after turning on the evening check-in in Settings', async ({ page }) => {
+    await page.goto('settings/care');
+    await page.getByTestId('measures').getByRole('button').first().tap();
+    await expect(page.getByTestId('no-ring')).toHaveCount(0);
+    await button(page, /rappel/i).tap();
+    const card = page.getByTestId('care-settings').getByTestId('no-ring');
+    await expect(card).toContainText('ne sonnera pas');
+    await expect(card.getByRole('button', { name: 'Ajouter au calendrier' })).toBeVisible();
+  });
+
+  test('an appointment still to be booked offers no empty calendar', async ({ page }) => {
+    await page.goto('reminder?kind=appointment');
+    await button(page, 'Psychiatre').tap();
+    await button(page, 'Enregistrer').tap();
+    await page.goto('plan');
+    await expect(page.getByTestId('no-ring')).toContainText('vos rappels ne sonneront pas');
+    await expect(page.getByTestId('no-ring').getByRole('button', { name: 'Ajouter au calendrier' })).toHaveCount(0);
+  });
+
+  test('a sick day offers its checks to the calendar, and the due screen says it once', async ({ page }) => {
+    await page.addInitScript(() => {
+      if (localStorage.getItem('remeed-reminders')) return;
+      const r = { id: 'd', kind: 'custom', title: 'Metformine', time: '09:00', everyDays: 1, nextDue: '2027-01-12', enabled: true };
+      localStorage.setItem('remeed-reminders', JSON.stringify({ state: { reminders: [r], dismissed: [] }, version: 0 }));
+    });
+    await page.goto('due?id=d');
+    await expect(page.getByTestId('no-ring')).toHaveCount(1);
+    await expect(page.getByText('Les notifications sont coupées')).toHaveCount(0);
+    await page.goto('sick');
+    await button(page, 'Je suis malade : commencer').tap();
+    const card = page.getByTestId('no-ring');
+    await expect(card).toContainText('vos rappels ne sonneront pas');
+    await expect(card.getByRole('button', { name: 'Ajouter au calendrier' })).toBeVisible();
   });
 
   test('on an appointment', async ({ page }) => {
@@ -64,7 +102,9 @@ test.describe('without an account, nothing rings, and it is said', () => {
     await sheet.getByLabel('Pour le', { exact: true }).fill('2027-01-14');
     await expect(sheet).not.toContainText('Une notification à 9:00');
     await sheet.getByRole('switch', { name: 'Me le rappeler' }).tap();
-    await expect(sheet.getByTestId('no-ring')).toContainText('pour être prévenu');
+    // Read out as it appears, and the line under the switch stays.
+    await expect(sheet.getByRole('status').getByTestId('no-ring')).toContainText('pour être prévenu');
+    await expect(sheet).toContainText('Sans compte, ce rappel ne sonnera pas');
   });
 });
 
@@ -114,4 +154,15 @@ test('a first launch whose fonts never come still opens, in the system font', as
   expect(held.length).toBeGreaterThan(0);
   await Promise.all(held.map((go) => go()));
   await page.waitForFunction(() => document.fonts.check('16px Inter_400Regular'));
+});
+
+test('an icon font that failed is asked for again when the network comes back', async ({ page }) => {
+  // The browser logs each refused file: that is the point here, so no guard on the console for them.
+  await page.route(/\.ttf($|\?)/, (route) => route.fulfill({ status: 200, contentType: 'font/ttf', body: 'not a font' }));
+  await page.goto('plan');
+  const status = () => page.evaluate(() => document.fonts.load('16px ionicons').then((faces) => (faces.length ? 'loaded' : 'none'), () => 'error'));
+  await expect.poll(status, { timeout: 30_000 }).toBe('error');
+  await page.unroute(/\.ttf($|\?)/);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect.poll(status, { timeout: 30_000 }).toBe('loaded');
 });

@@ -2,7 +2,7 @@ import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-goog
 import { JetBrainsMono_400Regular, JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
 import { Outfit_700Bold, Outfit_800ExtraBold } from '@expo-google-fonts/outfit';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useFonts } from 'expo-font';
+import { loadAsync, unloadAsync, useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -17,6 +17,7 @@ import { useColorScheme } from '@/components/useColorScheme';
 import { usePalette } from '@/components/ui';
 import { startDayTally } from '@/lib/daysStore';
 import { enterOpensLinks } from '@/lib/enterLinks';
+import { retryFailedFont } from '@/lib/iconRetry';
 import { useDrop } from '@/lib/dropStore';
 import { startOutbox } from '@/lib/outboxStore';
 import { keepPushZone } from '@/lib/push';
@@ -29,7 +30,13 @@ SplashScreen.preventAutoHideAsync();
 /** The longest the first screen waits for the fonts before showing in the phone's own. */
 const FONT_WAIT_MS = 3000;
 
-if (Platform.OS === 'web' && typeof document !== 'undefined') enterOpensLinks(document);
+if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  enterOpensLinks(document);
+  retryFailedFont(window, () => document.fonts.load('16px ionicons'), async () => {
+    await unloadAsync('ionicons');
+    await loadAsync(Ionicons.font);
+  });
+}
 
 // Background sync with the account, when signed in (Réglages), and today's dose count for the weekly review.
 if (typeof window !== 'undefined') {
