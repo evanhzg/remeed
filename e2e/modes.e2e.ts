@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     if (localStorage.getItem('seeded')) return;
     localStorage.setItem('seeded', '1');
-    localStorage.setItem('remeed-v1', JSON.stringify({ state: { items: [{ id: 'strips', name: 'Bandelettes', icon: 'cube', unit: 'u', qty: 50, minQty: 10, leadDays: 7, createdAt: 1, type: 'other', usagePerDay: 4 }, { id: 'cream', name: 'Crème', icon: 'cube', unit: 'u', qty: 2, minQty: 1, leadDays: 7, createdAt: 1, type: 'other' }], moves: [] }, version: 2 }));
+    localStorage.setItem('remeed-v1', JSON.stringify({ state: { items: [{ id: 'strips', name: 'Bandelettes', icon: 'cube', unit: 'u', qty: 50, minQty: 10, leadDays: 7, createdAt: Date.now(), type: 'other', usagePerDay: 4 }, { id: 'cream', name: 'Crème', icon: 'cube', unit: 'u', qty: 2, minQty: 1, leadDays: 7, createdAt: 1, type: 'other' }], moves: [] }, version: 2 }));
     localStorage.setItem('remeed-reminders', JSON.stringify({ state: { reminders: [{ id: 'r1', kind: 'basal', title: 'Insuline lente', time: '22:00', everyDays: 1, enabled: true }] }, version: 0 }));
   });
 });
