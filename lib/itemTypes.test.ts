@@ -12,6 +12,7 @@ import {
   nextIntakes,
   nextSite,
   medicationUsage,
+  parseDay,
   normTime,
   openExpiry,
   posologyUsage,
@@ -255,4 +256,14 @@ describe('a dose in mg keeps a stock of pieces (R005)', () => {
   it('keeps one typed since', () => expect(medicationUsage(before, after, 2, true)).toBe(2));
   it('keeps one that was typed by hand before', () => expect(medicationUsage({ ...before, usagePerDay: 3 }, after, 3, false)).toBe(3));
   it('counts pills once the strength is known', () => expect(medicationUsage(before, { details: { ...before.details, strength: 500 }, unit: 'comprimés' }, 1000, false)).toBe(2));
+});
+
+describe('a date that does not exist is not another one', () => {
+  it.each(['2026-02-31', '2027-02-29', '2026-13-01', '31/12/2027'])('refuses %s', (day) => expect(parseDay(day)).toBeNull());
+  it('reads a leap day', () => expect(parseDay('2028-02-29')).not.toBeNull());
+});
+
+describe('a time with a point', () => {
+  it('is read', () => expect([normTime('9.30'), normTime('8.30 pm')]).toEqual(['09:30', '20:30']));
+  it('needs its minutes', () => expect(normTime('9.')).toBeNull());
 });

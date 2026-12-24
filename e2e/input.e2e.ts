@@ -53,7 +53,7 @@ test('an evening reminder typed "8:30 PM" rings at 20:30, and 25:99 is refused (
 
   await time.fill('');
   await time.pressSequentially('8:30 PM');
-  await expect(page.getByText('Enregistré : 20:30')).toBeVisible();
+  await expect(page.getByText('Compris : 20:30')).toBeVisible();
   await button(page, 'Enregistrer').tap();
   await expect(page.getByText("Aujourd'hui 20:30").first()).toBeVisible();
 });
@@ -136,4 +136,78 @@ test('fixing a stock saved in mg drops the 1000 a day it was given (R005, B4-04)
   await field(page, /^Dosage par unité/).fill('500');
   await button(page, 'Enregistrer').tap();
   await expect.poll(async () => (await stored(page))[0].usagePerDay).toBe(2);
+});
+
+/** The message a refused field points to. */
+async function reason(page: Page, input: ReturnType<typeof field>) {
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  const id = await input.getAttribute('aria-describedby');
+  return page.locator(`[id="${id}"]`);
+}
+
+test('a refused field carries its reason, for a screen reader coming back to it', async ({ page }) => {
+  await open(page, /Autre Tout le reste/, 'Compresses');
+  const qty = field(page, /^Quantité/);
+  await qty.fill('abc');
+  await expect(await reason(page, qty)).toContainText('Entrez un nombre');
+  await qty.fill('2');
+  await expect(qty).not.toHaveAttribute('aria-invalid', 'true');
+
+  await page.goto('reminder');
+  const time = field(page, 'Heure');
+  await time.fill('25:99');
+  await expect(await reason(page, time)).toContainText('Heure non comprise');
+});
+
+const seed = (page: Page, item: Record<string, unknown>) =>
+  page.addInitScript((it) => {
+    if (!localStorage.getItem('remeed-v1')) localStorage.setItem('remeed-v1', JSON.stringify({ state: { items: [{ qty: 5, minQty: 1, leadDays: 7, createdAt: Date.now(), ...it }], moves: [] }, version: 2 }));
+  }, item);
+
+test('giving an insulin its size keeps the use it had', async ({ page }) => {
+  await seed(page, { id: 'pen', type: 'insulin', name: 'Stylo', icon: 'eyedrop', unit: 'stylos', usagePerDay: 0.5, details: {} });
+  await page.goto('item/pen');
+  await button(page, 'Détails').tap();
+  await field(page, 'Unités par contenant').fill('300');
+  await expect(field(page, 'Unités par jour (U)')).toHaveValue('150');
+  await button(page, 'Enregistrer').tap();
+  await expect(button(page, 'Enregistrer')).toBeDisabled();
+  expect((await stored(page))[0].usagePerDay).toBe(0.5);
+});
+
+test('a date that cannot be read holds Save back instead of being dropped', async ({ page }) => {
+  await open(page, /Médicament/, 'EpiPen');
+  await button(page, 'Seulement au besoin').tap();
+  const expiry = page.getByLabel('Date de péremption', { exact: true });
+  // As typed on a phone, where this is a plain text field.
+  await expiry.evaluate((e: HTMLInputElement) => (e.type = 'text'));
+  await expiry.fill('31/12/2027');
+  await expect(page.getByRole('alert')).toContainText('Date non comprise');
+  await expect(button(page, 'Enregistrer')).toBeDisabled();
+});
+
+test('a stored date that cannot be read is shown, and blocks Save until corrected', async ({ page }) => {
+  await seed(page, { id: 'med', type: 'medication', name: 'Cortisone', icon: 'medical', unit: 'comprimés', details: { dose: 1, doseUnit: 'comprimé', times: ['08:00'], rxEnd: '31/12/2027' } });
+  await page.goto('item/med');
+  await button(page, 'Détails').tap();
+  await expect(page.getByRole('alert')).toContainText('Date non comprise');
+  await field(page, 'Prescripteur').fill('Dr Martin');
+  await expect(button(page, 'Enregistrer')).toBeDisabled();
+});
+
+test('an item already stored "every 3.5 days" says how it is counted (R025)', async ({ page }) => {
+  await seed(page, { id: 'patch', type: 'medication', name: 'Estradot', icon: 'medical', unit: 'comprimés', details: { dose: 1, doseUnit: 'comprimé', times: ['08:00'], everyDays: 3.5 } });
+  await page.goto('item/patch');
+  await expect(page.getByText('compté tous les 4 jours')).toBeVisible();
+});
+
+test('a reminder "every 3.5 days" is refused, not read as 35 (R025)', async ({ page }) => {
+  await page.goto('reminder');
+  await field(page, 'Titre').fill('Patch');
+  await button(page, 'Répéter').or(page.getByRole('tab', { name: 'Répéter' })).first().tap();
+  const every = field(page, 'Tous les (jours)');
+  await every.pressSequentially('3.5');
+  await expect(every).toHaveValue('3.5');
+  await expect(await reason(page, every)).toContainText('Jours entiers seulement');
+  await expect(button(page, 'Enregistrer')).toBeDisabled();
 });
