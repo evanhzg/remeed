@@ -13,6 +13,8 @@ import { useGoals } from '@/lib/goalsStore';
 import { addDays } from '@/lib/reminders';
 import { useReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
+import { useDiabetes } from '@/lib/diabetesStore';
+import { seeing } from '@/lib/itemTypes';
 import { usePump } from '@/lib/usePump';
 
 const AHEAD_DAYS = 90;
@@ -24,6 +26,8 @@ export function CalendarPanel() {
   const desk = useIsDesktop();
   const reminders = useReminders((s) => s.reminders);
   const items = useStore((s) => s.items);
+  const moves = useStore((s) => s.moves);
+  const entries = useDiabetes((s) => s.entries);
   const goals = useGoals((s) => s.goals);
   const steps = useGoals((s) => s.steps);
   const pump = usePump();
@@ -36,7 +40,7 @@ export function CalendarPanel() {
   const week = useMemo(() => weekOf(day), [day]);
   const [from, to] = view === 'month' ? [grid[0], grid[grid.length - 1]] : view === 'week' ? [week[0], week[6]] : [today, addDays(today, AHEAD_DAYS)];
   // Today's state (done) and the hour matter: worked out again when the data or the page changes.
-  const events = useMemo(() => calendar({ now: Date.now(), reminders, items, goals, steps, pump }, from, to), [reminders, items, goals, steps, pump, from, to]);
+  const events = useMemo(() => calendar({ now: Date.now(), reminders, items, see: seeing(entries, moves, Date.now()), goals, steps, pump }, from, to), [reminders, items, entries, moves, goals, steps, pump, from, to]);
   const on = (d: string) => events.get(d) ?? [];
 
   const pick = (d: string) => {

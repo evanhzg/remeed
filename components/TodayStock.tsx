@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { useMemo } from 'react';
 import { View } from 'react-native';
 import { ItemCard } from '@/components/ItemCard';
 import { Prop3D } from '@/components/Prop3D';
@@ -10,21 +9,20 @@ import { useDiabetes } from '@/lib/diabetesStore';
 import { t } from '@/lib/i18n';
 import { sortByUrgency, status } from '@/lib/predict';
 import { useStore } from '@/lib/store';
+import { useSee } from '@/lib/useSee';
 
 /** Aujourd'hui: what to change or buy, now, soon and later. */
 export function TodayStock() {
   const c = usePalette();
   const items = useStore((s) => s.items);
-  const { now, soon } = useMemo(() => {
-    const sorted = sortByUrgency(items);
-    return {
-      now: sorted.filter((i) => status(i).level === 'now'),
-      soon: sorted.filter((i) => status(i).level === 'soon'),
-    };
-  }, [items]);
+  const moves = useStore((s) => s.moves);
+  const see = useSee();
+  const sorted = sortByUrgency(items, Date.now(), see);
+  const now = sorted.filter((i) => status(see(i)).level === 'now');
+  const soon = sorted.filter((i) => status(see(i)).level === 'soon');
   const entries = useDiabetes((s) => s.entries);
   const listed = new Set([...now, ...soon].map((i) => i.id));
-  const upcoming = upcomingLines(items, entries, listed);
+  const upcoming = upcomingLines(items, entries, moves, listed);
   const count = new Set([...listed, ...upcoming.map((l) => l.item.id)]).size;
   const allGood = count === 0 && items.length > 0;
 

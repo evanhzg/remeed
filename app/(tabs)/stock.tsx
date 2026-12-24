@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { cardInfo, ItemCard } from '@/components/ItemCard';
 import { PageTabs } from '@/components/PageTabs';
@@ -18,6 +18,7 @@ import { useDiabetes } from '@/lib/diabetesStore';
 import { sortByUrgency } from '@/lib/predict';
 import { useNavPrefs } from '@/lib/navPrefsStore';
 import { useStore } from '@/lib/store';
+import { useSee } from '@/lib/useSee';
 import { useMe } from '@/lib/circleApi';
 import { sideOf } from '@/lib/household';
 import { useHosts } from '@/lib/householdApi';
@@ -44,7 +45,9 @@ function MyStock({ sides }: { sides: ReactNode }) {
   const c = usePalette();
   const items = useStore((s) => s.items);
   const entries = useDiabetes((s) => s.entries);
-  const sorted = useMemo(() => sortByUrgency(items), [items]);
+  const moves = useStore((s) => s.moves);
+  const see = useSee();
+  const sorted = sortByUrgency(items, Date.now(), see);
   const desk = useIsDesktop();
   const list = useNavPrefs((p) => p.stockList);
   const sort = useNavPrefs((p) => p.stockSort);
@@ -60,12 +63,12 @@ function MyStock({ sides }: { sides: ReactNode }) {
     router.setParams({ pack: undefined });
   }, [pack]);
   // What needs buying or changing first, then the rest.
-  const attention = sorted.filter((i) => cardInfo(i, entries).level !== 'ok');
+  const attention = sorted.filter((i) => cardInfo(i, entries, moves).level !== 'ok');
   const groups = [
     { key: 'due', label: tsv.toDo, items: attention },
     { key: 'ok', label: tsv.fine, items: sorted.filter((i) => !attention.includes(i)) },
   ].filter((g) => g.items.length > 0);
-  const count = list ? tsv.summary(stockSummary(items).total, stockSummary(items).low) : tnav.items(sorted.length);
+  const count = list ? tsv.summary(items.length, stockSummary(items, Date.now(), see).low) : tnav.items(sorted.length);
 
   return (
     <View style={{ flex: 1 }}>

@@ -26,9 +26,10 @@ export default function Prescriptions() {
   const list = useRx((s) => s.list) ?? [];
   const items = useStore((s) => s.items);
   const entries = useDiabetes((s) => s.entries);
+  const moves = useStore((s) => s.moves);
   const now = Date.now();
   const today = dayOf(now);
-  const trip = planTrip(list, items, entries, now);
+  const trip = planTrip(list, items, entries, moves, now);
   const order = [...list].sort((a, b) => (nextFill(a) ?? '9').localeCompare(nextFill(b) ?? '9'));
   return (
     <Screen>

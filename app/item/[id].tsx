@@ -36,8 +36,9 @@ import { boxWord } from '@/lib/packs';
 import { fill, type Item } from '@/lib/predict';
 import { useReminders } from '@/lib/remindersStore';
 import { TEMPLATES, useStore } from '@/lib/store';
-import { changeItem, deleteItem, stepStock } from '@/lib/undo';
+import { changeItem, deleteItem, recountStock, stepStock } from '@/lib/undo';
 import { tun } from '@/lib/undoText';
+import { tes } from '@/lib/estimateText';
 import { useConfirm } from '@/lib/useConfirm';
 import { MoveRow } from '@/components/MoveRow';
 
@@ -68,6 +69,9 @@ function MyItem({ id }: { id: string }) {
   const [part, setPart] = useState<'stock' | 'details'>('stock');
   const [taps, setTaps] = useState(0);
   const [counting, setCounting] = useState<string | null>(null);
+  // "Recompter" on a card opens the page with the count field ready.
+  const { count: asked } = useLocalSearchParams<{ count?: string }>();
+  const askedCount = useRef(false);
   const { update } = useStore.getState();
 
   const [form, setForm] = useState<Record<string, string>>({});
@@ -116,6 +120,12 @@ function MyItem({ id }: { id: string }) {
   const close = () => (router.canGoBack() ? router.back() : router.replace('/stock'));
   const dirty = useDirty(base, { form, times }) && !!base;
   const { leave, dialog } = useLeaveGuard(dirty);
+  useEffect(() => {
+    if (!asked || askedCount.current || !item) return;
+    askedCount.current = true;
+    const seen = resolveItem(item, useDiabetes.getState().entries, useStore.getState().moves, Date.now());
+    setCounting(String(Math.round(seen.qty * 10) / 10));
+  }, [asked, item]);
   if (!item) {
     return (
       <Screen>
@@ -127,8 +137,10 @@ function MyItem({ id }: { id: string }) {
   const categories = categoriesOf(allItems);
   const type = typeOf(item);
   const now = Date.now();
-  const resolved = resolveItem(item, entries, now);
-  const info = cardInfo(item, entries, now);
+  const resolved = resolveItem(item, entries, allMoves, now);
+  const info = cardInfo(item, entries, allMoves, now);
+  // What the count field starts from: the estimate when there is one.
+  const likely = String(Math.round((info.estimate ? resolved.qty : item.qty) * 10) / 10);
   const intakes = todaysIntakes(reminders, allMoves, item.id, now);
   const stale = staleIntakeDays(item, reminders, allMoves, now);
   const listName = (lid: string) => lists.find((l) => l.id === lid)?.name;
@@ -272,7 +284,7 @@ function MyItem({ id }: { id: string }) {
           <TypeSummary item={item} type={type} resolved={resolved} entries={entries} now={now} />
 
           <Row style={{ flexWrap: 'wrap' }}>
-            <Stepper value={item.qty} unit={item.unit} onMinus={() => tap(-1)} onPlus={() => tap(1)} />
+            <Stepper value={item.qty} unit={item.unit} onMinus={() => tap(-1)} onPlus={() => tap(1)} onSet={(n) => recountStock(item.id, n)} />
             <Button compact variant="soft" label="+10" onPress={() => stepStock(item.id, 10)} />
             {item.changeEveryDays || type === 'insulin' ? (
               <Button
@@ -314,10 +326,11 @@ function MyItem({ id }: { id: string }) {
           )}
 
           <CountBox style={{ gap: space.sm }}>
+            {info.estimate ? <Muted testID="estimate">{info.estimate}</Muted> : null}
             {stale !== null ? <Muted>{tcs.stale(stale)}</Muted> : null}
             {counting === null ? (
               <Row>
-                <Button compact variant="soft" icon="create-outline" label={stale !== null ? tcs.fix : tun.setCount} onPress={() => setCounting(String(item.qty))} />
+                <Button compact variant="soft" icon="create-outline" label={stale !== null ? tcs.fix : info.estimate ? tes.recount : tun.setCount} onPress={() => setCounting(likely)} />
               </Row>
             ) : (
               <Row style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
@@ -329,7 +342,7 @@ function MyItem({ id }: { id: string }) {
                   disabled={amountOf(counting) === undefined}
                   onPress={() => {
                     const n = amountOf(counting)!;
-                    if (n !== item.qty) stepStock(item.id, Math.round((n - item.qty) * 1000) / 1000, 'correct');
+                    recountStock(item.id, n);
                     setCounting(null);
                   }}
                 />
