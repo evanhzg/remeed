@@ -9,8 +9,11 @@ export function PhoneTaps() {
     const url = tap?.notification.request.content.data?.url;
     if (typeof url !== 'string' || !url.startsWith('/')) return;
     Notifications.clearLastNotificationResponse();
+    // "Done, or later?" straight away: Today, which opens it on the web, isn't there for someone signed out.
+    const due = /^\/\?due=([^&]+)/.exec(url)?.[1];
+    if (due) router.push(`/due?id=${due}` as Href);
     // Today is under every page already: nothing on top of it for a plain reminder.
-    if (url === '/') router.navigate('/');
+    else if (url === '/') router.navigate('/');
     else router.push(url as Href);
   }, [tap]);
   return null;
