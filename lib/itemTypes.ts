@@ -93,11 +93,11 @@ export const splitDateTime = (ts: number) => ({ day: dayOf(ts), time: timeOf(ts)
  * Never clamps or guesses: an impossible time is null.
  */
 export function normTime(text: string): string | null {
-  const m = /^\s*(\d{1,2})\s*(?:([:h])\s*(\d{2})?)?\s*(?:([ap])\.?\s*(?:m\.?)?)?\s*$/i.exec(text);
+  const m = /^\s*(\d{1,2})\s*(?:([:h.])\s*(\d{2})?)?\s*(?:([ap])\.?\s*(?:m\.?)?)?\s*$/i.exec(text);
   if (!m) return null;
   const [, hour, separator, minutes, half] = m;
   // Without am/pm: 24 h, with its separator, and minutes after a colon.
-  if (!half && (!separator || (separator === ':' && !minutes))) return null;
+  if (!half && (!separator || (separator.toLowerCase() !== 'h' && !minutes))) return null;
   let h = Number(hour);
   const min = Number(minutes ?? 0);
   if (half) {
@@ -111,9 +111,13 @@ export function normTime(text: string): string | null {
 export function parseDay(day: string | undefined): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '');
   if (!m) return null;
-  const ts = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
-  return Number.isNaN(ts) ? null : ts;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  // 31 February is not 3 March.
+  return d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3]) ? d.getTime() : null;
 }
+
+/** Something was typed as a date and it isn't one. */
+export const badDay = (day: string | undefined) => !!day && parseDay(day) === null;
 
 /** 'YYYY-MM-DD' + 'HH:mm' → epoch ms (local), or undefined when either is invalid. */
 export function joinDateTime(day: string, time: string): number | undefined {

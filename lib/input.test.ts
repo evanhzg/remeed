@@ -19,4 +19,11 @@ describe('a typed amount is kept or refused, never rewritten (R023)', () => {
     expect(anyInvalid(['1', RULES.stock], ['', RULES.days])).toBe(false);
     expect(anyInvalid(['1', RULES.stock], ['x', RULES.days])).toBe(true);
   });
+  it('does not read a thousands comma as a decimal point outside French', () => {
+    expect(readAmount('1,000', {}, false)).toEqual({ error: 'number' });
+    expect(readAmount('12,500', {}, false)).toEqual({ error: 'number' });
+    expect(readAmount('2,5', {}, false)).toEqual({ value: 2.5 });
+    expect(readAmount('0,125', {}, false)).toEqual({ value: 0.125 });
+    expect(readAmount('1,000', {}, true)).toEqual({ value: 1 });
+  });
 });

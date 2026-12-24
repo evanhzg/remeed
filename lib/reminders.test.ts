@@ -206,6 +206,13 @@ describe('typing a time', () => {
     expect(typed('8pm')).toBe('08:pm');
     expect(typeTime('8:30 PM')).toBe('8:30 PM');
   });
+  it('reads "130pm" and "9.30" typed key by key', () => {
+    expect(typed('130pm')).toBe('01:30pm');
+    expect(typed('230pm')).toBe('02:30pm');
+    expect(typed('9.30')).toBe('09:30');
+    // A time that 12 h could mean is left as typed.
+    expect(typed('12:3p')).toBe('12:3p');
+  });
   it('deleting never brings the colon back', () => {
     expect(typeTime('12', '12:')).toBe('12');
     expect(typeTime('12:', '12:3')).toBe('12:');

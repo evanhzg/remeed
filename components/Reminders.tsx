@@ -14,7 +14,7 @@ import { basalWords, dateLocale, num, t, tappt, tcs, tl, tName, tval } from '@/l
 import { tfl } from '@/lib/flowText';
 import { tin } from '@/lib/insistText';
 import { CHECK_IN, consumes, cycleDays, hasAt, isRoutine, type Reminder, type Resolved, isOnce, typeTime } from '@/lib/reminders';
-import { normTime, parseDay, typeOf } from '@/lib/itemTypes';
+import { badDay, normTime, typeOf } from '@/lib/itemTypes';
 import { ErrorUnder } from '@/components/AmountField';
 import { listKindFor } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
@@ -278,34 +278,40 @@ export function ReminderMore({ id }: { id: string }) {
 /** A day picker: the browser's date input on web, YYYY-MM-DD text on native. */
 export function DateField({ label, value, onChange }: { label: string; value: string; onChange: (day: string) => void }) {
   const c = usePalette();
-  // Typed by hand off the web: a date that can't be read says so instead of being dropped.
+  // A date that can't be read says so instead of being dropped.
+  const error = badDay(value) ? tval.date : null;
   if (Platform.OS !== 'web')
     return (
-      <ErrorUnder error={value && parseDay(value) === null ? tval.date : null}>
-        <Field label={label} value={value} onChangeText={onChange} keyboardType="numbers-and-punctuation" placeholder="2026-12-31" />
+      <ErrorUnder error={error}>
+        {(tied) => <Field label={label} value={value} onChangeText={onChange} keyboardType="numbers-and-punctuation" placeholder="2026-12-31" {...tied} />}
       </ErrorUnder>
     );
   return (
-    <View style={{ gap: 6, flex: 1, minWidth: 140 }}>
-      <Mono style={{ fontSize: 11, color: c.muted, textTransform: 'uppercase', letterSpacing: 1 }}>{label}</Mono>
-      {createElement('input', {
-        type: 'date',
-        'aria-label': label,
-        value,
-        onChange: (e: { target: { value: string } }) => onChange(e.target.value),
-        style: {
-          minHeight: size.tap,
-          padding: `0 ${space.md}px`,
-          borderRadius: radius.md,
-          border: `1px solid ${c.lineDefault}`,
-          background: c.surface,
-          color: c.ink,
-          fontSize: 16,
-          fontFamily: font.text,
-          colorScheme: 'light dark',
-        },
-      })}
-    </View>
+    <ErrorUnder error={error}>
+      {(tied) => (
+        <View style={{ gap: 6, flex: 1, minWidth: 140 }}>
+          <Mono style={{ fontSize: 11, color: c.muted, textTransform: 'uppercase', letterSpacing: 1 }}>{label}</Mono>
+          {createElement('input', {
+            type: 'date',
+            'aria-label': label,
+            ...tied,
+            value,
+            onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+            style: {
+              minHeight: size.tap,
+              padding: `0 ${space.md}px`,
+              borderRadius: radius.md,
+              border: `1px solid ${c.lineDefault}`,
+              background: c.surface,
+              color: c.ink,
+              fontSize: 16,
+              fontFamily: font.text,
+              colorScheme: 'light dark',
+            },
+          })}
+        </View>
+      )}
+    </ErrorUnder>
   );
 }
 
@@ -322,6 +328,7 @@ export function TimeField({ label, value, onChange, onSubmitEditing }: { label: 
   const refused = !!text.trim() && !read && (!focused || text.length >= 5);
   return (
     <ErrorUnder error={refused ? tval.time : null}>
+      {(tied) => (
       <View style={{ flex: 1, gap: 4 }}>
         <View style={{ flexDirection: 'row' }}>
           <Field
@@ -343,10 +350,12 @@ export function TimeField({ label, value, onChange, onSubmitEditing }: { label: 
             maxLength={10}
             placeholder={tin.hhmm}
             onSubmitEditing={onSubmitEditing}
+            {...tied}
           />
         </View>
         {read && /[ap]/i.test(text) ? <Muted style={{ fontSize: 13 }}>{tval.readAs(read)}</Muted> : null}
       </View>
+      )}
     </ErrorUnder>
   );
 }

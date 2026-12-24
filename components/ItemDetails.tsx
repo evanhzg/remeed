@@ -16,6 +16,7 @@ import {
   INSULINS,
   type InsulinFormat,
   INSULIN_WINDOW_DAYS,
+  badDay,
   type ItemType,
   PUMP_SETS,
   SENSOR_MODELS,
@@ -113,7 +114,8 @@ export function detailsValid(type: ItemType, f: Form): boolean {
         : type === 'medication'
           ? [[f.dose, RULES.dose], [f.strength, RULES.dose], [f.everyDays, RULES.days], [f.rxLeadDays, RULES.lead]]
           : [];
-  return !anyInvalid(...numbers) && !(timed && bad(f.lastTime)) && !(type === 'medication' && bad(f.newTime));
+  const dates = timed ? [f.lastDay] : type === 'insulin' ? [f.openedDay] : type === 'medication' ? [f.endDate, f.rxEnd] : [];
+  return !anyInvalid(...numbers) && !dates.some(badDay) && !(timed && bad(f.lastTime)) && !(type === 'medication' && bad(f.newTime));
 }
 
 /** Details from the form, keeping what the form doesn't edit (site history, …). */

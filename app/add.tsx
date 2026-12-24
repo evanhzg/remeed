@@ -20,6 +20,7 @@ import {
   type ItemType,
   PUMP_SETS,
   SENSOR_MODELS,
+  badDay,
   normTime,
   normUnit,
   parseDay,
@@ -108,7 +109,7 @@ export default function Add() {
         ...(type === 'medication' ? ([[f.dose, RULES.dose], ...(needsStrength ? [[f.strength, RULES.dose]] : []), ...(asNeeded ? [[f.minQty, RULES.stock]] : [])] as [string | undefined, Rule][]) : []),
         ...(type === 'supply' ? [[f.perDay, RULES.perDay] as [string | undefined, Rule]] : []),
       ];
-  const valid = !anyInvalid(...numbers) && !badTime;
+  const valid = !anyInvalid(...numbers) && !badTime && !(asNeeded && badDay(f.expiry));
 
   const save = async () => {
     if (!type || sending || !canSave) return;

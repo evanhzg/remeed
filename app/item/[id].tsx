@@ -80,7 +80,8 @@ function MyItem({ id }: { id: string }) {
       unit: item.unit,
       usagePerDay: item.usagePerDay?.toString() ?? '',
       // Insulin is thought of in units, not in pens.
-      unitsPerDay: item.usagePerDay && item.details?.unitsPerContainer ? shown(item.usagePerDay * item.details.unitsPerContainer) : '',
+      // No size yet: left out, so that it follows the stored use once the size is typed.
+      ...(item.details?.unitsPerContainer ? { unitsPerDay: item.usagePerDay ? shown(item.usagePerDay * item.details.unitsPerContainer) : '' } : {}),
       changeEveryDays: item.changeEveryDays?.toString() ?? '',
       minQty: item.minQty.toString(),
       leadDays: item.leadDays.toString(),
@@ -123,11 +124,13 @@ function MyItem({ id }: { id: string }) {
   const showPerDay = !timed && !(type === 'medication' && derivedUsage);
   // Insulin with a size per pen is typed in units a day; without one, in pens.
   const perContainer = type === 'insulin' ? amountOf(form.unitsPerContainer, RULES.container) : undefined;
+  const pens = amountOf(form.usagePerDay, RULES.perDay);
+  const unitsPerDay = form.unitsPerDay ?? (perContainer && pens !== undefined ? shown(pens * perContainer) : (form.usagePerDay ?? ''));
   // A figure the posologie gave, and no longer can, isn't shown as if someone had typed it.
   const outdated = type === 'medication' && !derivedUsage && form.usagePerDay === base?.form.usagePerDay && derivedBefore(item);
   // What is on screen and can't be saved as typed: Save waits.
   const numbers: [string | undefined, Rule][] = [
-    ...(showPerDay ? [(perContainer ? [form.unitsPerDay, RULES.unitsPerDay] : [outdated ? '' : form.usagePerDay, RULES.perDay]) as [string | undefined, Rule]] : []),
+    ...(showPerDay ? [(perContainer ? [unitsPerDay, RULES.unitsPerDay] : [outdated ? '' : form.usagePerDay, RULES.perDay]) as [string | undefined, Rule]] : []),
     ...(showChangeEvery ? [[form.changeEveryDays, RULES.cycle] as [string | undefined, Rule]] : []),
     [form.minQty, RULES.stock],
     [form.leadDays, RULES.lead],
@@ -145,7 +148,7 @@ function MyItem({ id }: { id: string }) {
       return medicationUsage(item, { details, unit }, typed, form.usagePerDay !== base?.form.usagePerDay, now);
     }
     if (!showPerDay) return item.usagePerDay;
-    const units = amountOf(form.unitsPerDay, RULES.unitsPerDay);
+    const units = amountOf(unitsPerDay, RULES.unitsPerDay);
     const typed = perContainer ? (units === undefined ? undefined : units / perContainer) : amountOf(form.usagePerDay, RULES.perDay);
     return typed || undefined;
   };
@@ -375,7 +378,7 @@ function MyItem({ id }: { id: string }) {
             {(showPerDay || (showChangeEvery && !timed)) && (
               <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
                 {showPerDay && (perContainer ? (
-                  <AmountField label={tval.unitsPerDay} value={form.unitsPerDay} onChangeText={set('unitsPerDay')} rule={RULES.unitsPerDay} placeholder="—" />
+                  <AmountField label={tval.unitsPerDay} value={unitsPerDay} onChangeText={set('unitsPerDay')} rule={RULES.unitsPerDay} placeholder="—" />
                 ) : (
                   <AmountField label={`${t.perDay} (${form.unit || item.unit})`} value={outdated ? '' : form.usagePerDay} onChangeText={set('usagePerDay')} rule={RULES.perDay} placeholder="—" />
                 ))}
