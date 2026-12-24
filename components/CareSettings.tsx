@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 import { ConditionPicker } from '@/components/ConditionPicker';
 import { useChosenFirst } from '@/components/Flow';
 import { Chip } from '@/components/diabetes';
+import { NoRing } from '@/components/PushPrompt';
 import { Body, Button, Card, Eyebrow, Field, Icon, IconButton, Muted, pressedState, Row, usePalette } from '@/components/ui';
 import { size, space } from '@/constants/theme';
 import { forMind, MEASURE_IDS } from '@/lib/care';
@@ -11,7 +12,7 @@ import { useCare, useCareReady, useHasDiabetes } from '@/lib/careStore';
 import { measureName, tca } from '@/lib/careText';
 import { tfl } from '@/lib/flowText';
 import { CHECK_IN, PRESETS } from '@/lib/reminders';
-import { useReminders } from '@/lib/remindersStore';
+import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
 
 /** Réglages → Ma santé: what the person lives with, and what the check-in asks. Every tap is kept at once. */
 export function CareSettings() {
@@ -24,6 +25,7 @@ function Choices() {
   const { setConditions, setMeasures, setOther, addCustom, removeCustom } = useCare.getState();
   const diabetes = useHasDiabetes();
   const reminded = useReminders((s) => s.reminders.some((r) => r.preset === CHECK_IN && r.enabled));
+  const checkIn = useResolvedReminders().filter((r) => r.preset === CHECK_IN);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [kind, setKind] = useState<'level' | 'number'>('level');
@@ -109,6 +111,7 @@ function Choices() {
           ) : (
             <Button variant="soft" icon="notifications-outline" label={tca.remind} onPress={remind} style={{ alignSelf: 'flex-start' }} />
           )}
+          {reminded ? <NoRing list={checkIn} /> : null}
           {forMind(care) ? <Button variant="soft" icon="heart-outline" label={tca.support} onPress={() => router.push('/support' as Href)} style={{ alignSelf: 'flex-start' }} /> : null}
         </Card>
       ) : null}

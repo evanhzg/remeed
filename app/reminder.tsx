@@ -5,10 +5,11 @@ import { Chip } from '@/components/diabetes';
 import { DateField, openUrl, reminderIcon, ReminderMore, TimeField } from '@/components/Reminders';
 import { View } from 'react-native';
 import { InsistFields } from '@/components/InsistFields';
-import { PushPrompt } from '@/components/PushPrompt';
+import { NoRing, PushPrompt } from '@/components/PushPrompt';
 import { IconField } from '@/components/ItemIcon';
 import { Button, Eyebrow, Field, Muted, PageHeader, Row, SaveBar, Screen, useDirty, useLeaveGuard } from '@/components/ui';
 import { space } from '@/constants/theme';
+import { useSignedIn } from '@/lib/account';
 import { dayKey } from '@/lib/diabetes';
 import { intakeUses } from '@/lib/consume';
 import { num as fmtNum, t, tappt, tcs, tName, tpush } from '@/lib/i18n';
@@ -42,6 +43,7 @@ const toInt = (s: string) => Math.round(parseFloat(s.replace(',', '.'))) || unde
 
 /** An appointment: kind of visit, who, when (date + time), how long, where, and a way to Doctolib. */
 function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
+  const guest = !useSignedIn();
   const { add, update, remove } = useReminders.getState();
   const timedAt = r && hasAt(r) ? r.at! : undefined;
   const [start] = useState(() => ({
@@ -118,6 +120,7 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
         <Field label={tappt.everyWeeks} value={weeks} onChangeText={setWeeks} inputMode="numeric" placeholder="—" />
       </Row>
       <Muted style={{ fontSize: 13 }}>{tappt.everyWeeksHint}</Muted>
+      {guest ? <NoRing /> : null}
       <Field label={tappt.place} value={place} onChangeText={setPlace} />
       <Field label={tappt.notes} value={notes} onChangeText={setNotes} multiline />
       <Field label={tappt.link} value={link} onChangeText={setLink} autoCapitalize="none" keyboardType="url" placeholder="https://" />
@@ -150,6 +153,7 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
 }
 
 function Form({ r, day }: { r?: Reminder; day?: string }) {
+  const guest = !useSignedIn();
   const { add, update, remove } = useReminders.getState();
   const kind = r?.kind ?? 'custom';
   const needsTime = kind === 'basal' || kind === 'check';
@@ -270,7 +274,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
         </Row>
       )}
       {repeat && timed && <DateField label={t.nextDueLabel} value={next} onChange={setNext} />}
-      {timed ? <PushPrompt text={tpush.offReminder} /> : null}
+      {timed || guest ? <PushPrompt text={tpush.offReminder} /> : null}
       {timed && kind !== 'change' && r?.preset !== CHECK_IN && (
         <InsistFields kind={kind} canTell={canAlert({ kind, time: repeat ? time : undefined, at, preset: r?.preset })} insist={insist} onInsist={setInsist} alert={alert} onAlert={setAlert} after={after} onAfter={setAfter} />
       )}
