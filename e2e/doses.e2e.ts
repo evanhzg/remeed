@@ -89,7 +89,7 @@ test('a late basal dose counts for last night, not tonight', async ({ page }) =>
 test('the last visit date gives the next check-up a year later, and a future "done on" is refused', async ({ page }) => {
   await clockAt(page, '2026-12-24T09:00:00Z');
   await page.goto('plan');
-  await button(page, /Médecin traitant/).first().tap();
+  await button(page, 'Activer · Médecin traitant').tap();
   await page.getByLabel('Date de votre dernière visite').fill('2026-12-31');
   await expect(page.getByText('ne peut pas être une date à venir')).toBeVisible();
   await expect(button(page, 'Enregistrer')).toBeDisabled();
@@ -110,7 +110,10 @@ test('a changed dose and time change the reminders, not add to them', async ({ p
   await page.goto('item/m');
   await button(page, 'Détails').or(page.getByRole('tab', { name: 'Détails' })).first().tap();
   await field(page, /^Dose/).first().fill('2');
-  await page.getByRole('textbox', { name: /Heure|Prise/ }).first().fill('09:00');
+  // 08:00 goes, 09:00 comes.
+  await button(page, '08:00 ✕').tap();
+  await page.getByPlaceholder('08:00').fill('09:00');
+  await button(page, 'Ajouter').tap();
   await button(page, 'Enregistrer').tap();
   await expect(page.getByTestId('undo-toast')).toContainText('Rappels mis à jour : 09:00, 20:00');
   expect((await saved(page)).map((r) => [r.time, r.title, r.uses]).sort()).toEqual([
