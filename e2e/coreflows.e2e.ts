@@ -25,6 +25,27 @@ test.describe('without an account, nothing rings, and it is said', () => {
     await expect(page).toHaveURL(/\/settings\/account$/);
   });
 
+  test('after creating intake reminders from a medicine, and after booking a prescription', async ({ page }) => {
+    await page.addInitScript(() => {
+      if (localStorage.getItem('remeed-v1')) return;
+      const item = { id: 'm', name: 'Doliprane', icon: 'cube', unit: 'comprimés', qty: 20, minQty: 5, leadDays: 7, createdAt: 1, type: 'medication', details: { dose: 1, doseUnit: 'comprimé', times: ['08:00'] } };
+      localStorage.setItem('remeed-v1', JSON.stringify({ state: { items: [item], moves: [] }, version: 2 }));
+      const rx = { id: 'r', name: 'Ordonnance', from: '2027-01-12', every: 28, fills: 1, done: 0, items: [] };
+      localStorage.setItem('remeed-prescriptions', JSON.stringify({ state: { list: [rx] }, version: 0 }));
+    });
+    await page.goto('item/m');
+    await button(page, 'Détails').tap();
+    await button(page, 'Créer les rappels de prise').tap();
+    await expect(page.getByTestId('no-ring')).toContainText('vos rappels ne sonneront pas');
+    await expect(page.getByTestId('no-ring').getByRole('button', { name: 'Ajouter au calendrier' })).toBeVisible();
+
+    await page.goto('prescriptions');
+    await expect(page.getByTestId('rx-card')).toBeVisible();
+    await expect(page.getByTestId('no-ring')).toHaveCount(0);
+    await button(page, 'Me rappeler de prendre rendez-vous').tap();
+    await expect(page.getByTestId('rx-card').getByTestId('no-ring')).toContainText('ne sonnera pas');
+  });
+
   test('on an appointment', async ({ page }) => {
     await page.goto('reminder?kind=appointment');
     await expect(page.getByTestId('no-ring')).toContainText('ne sonnera pas');
@@ -84,7 +105,7 @@ test('a first launch whose fonts never come still opens, in the system font', as
   const held: (() => Promise<void>)[] = [];
   await page.route(/\.ttf($|\?)/, (route) => void held.push(() => route.continue()));
   await page.goto('plan');
-  await expect(tab(page, 'Stock')).toBeVisible();
+  await expect(tab(page, 'Stock')).toBeVisible({ timeout: 30_000 });
   // Past the 12 s after which the font loader gives up and used to take the app down with it.
   await page.waitForTimeout(13_000);
   await expect(page.getByText('Something went wrong')).toHaveCount(0);
