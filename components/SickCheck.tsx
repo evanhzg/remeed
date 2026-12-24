@@ -3,7 +3,9 @@ import { View } from 'react-native';
 import { Faces } from '@/components/CareInputs';
 import { Chip } from '@/components/diabetes';
 import { Fold } from '@/components/Flow';
+import { EscalationCard } from '@/components/Escalation';
 import { saveEntries } from '@/components/QuickLog';
+import type { Escalation } from '@/lib/medSafety';
 import { Body, Button, Card, Eyebrow, Field, IconButton, Mono, Muted, Row, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { useHasDiabetes } from '@/lib/careStore';
@@ -42,6 +44,7 @@ export function CheckForm() {
   const [note, setNote] = useState('');
   const [noting, setNoting] = useState(false);
   const [bad, setBad] = useState<string[]>([]);
+  const [level, setLevel] = useState<Escalation>();
   const [saved, setSaved] = useState(false);
   const sugar = diabetes && ready;
   const filled = !!((sugar && (glucose.trim() || ketones.trim())) || temp.trim() || drank || vomit || feel || note.trim());
@@ -64,8 +67,9 @@ export function CheckForm() {
     if (!useModes.getState().modes?.sick) return;
     const at = Date.now();
     let entryId: string | undefined;
+    setLevel(undefined);
     if (g !== undefined) {
-      saveEntries([{ kind: 'glucose', value: g }], undefined, new Date(at));
+      setLevel(saveEntries([{ kind: 'glucose', value: g }], undefined, new Date(at)).level);
       entryId = useDiabetes.getState().entries[0]?.id;
     }
     useModes.getState().addCheck({
@@ -118,6 +122,7 @@ export function CheckForm() {
       )}
       {bad.length ? <Body role="alert">{tmo.bad(bad.join(', '))}</Body> : null}
       <Button label={tmo.saveCheck} disabled={!filled} onPress={save} />
+      {level ? <EscalationCard level={level} sickDay={false} /> : null}
       {saved ? <Muted role="status">{tmo.saved}</Muted> : null}
       <Muted style={{ fontSize: 13 }}>{tmo.neutral}</Muted>
     </Card>

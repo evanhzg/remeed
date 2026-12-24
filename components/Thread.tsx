@@ -4,6 +4,7 @@ import { FloatMenu, type FloatItem, type Rect } from '@/components/FloatMenu';
 import { Sheet } from '@/components/GoalsBits';
 import { PhotoViewer } from '@/components/PhotoViewer';
 import { popStyle, usePop } from '@/components/Pop';
+import { EscalationCard } from '@/components/Escalation';
 import { QuickChips, type QuickSaved } from '@/components/QuickLog';
 import { DateField, TimeField } from '@/components/Reminders';
 import { Body, Button, Card, Field, Icon, IconButton, type IconName, Muted, PageHeader, Row, SaveBar, Screen, usePalette } from '@/components/ui';
@@ -277,6 +278,7 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [low, setLow] = useState(false);
+  const [level, setLevel] = useState<QuickSaved['level']>();
   // In one's own space, writing needs one's own agreement; in someone else's, theirs.
   const local = useOnline() === 'local' && owner === me;
 
@@ -350,12 +352,14 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
     const back = text;
     setText('');
     setLow(s.low);
+    setLevel(s.level);
     setDone({
       key: Date.now(),
       text: s.text,
       undo: () => {
         s.undo();
         setLow(false);
+        setLevel(undefined);
         setDone(null);
         setText(back);
       },
@@ -531,12 +535,14 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
           ) : null}
         </Row>
       )}
+      {level ? <EscalationCard level={level} /> : null}
+      {level && !low ? <Button compact variant="soft" icon="checkmark" label="OK" onPress={() => setLevel(undefined)} /> : null}
       {low ? (
         <Card style={{ borderColor: c.danger, backgroundColor: c.dangerSoft, gap: space.sm }}>
           <Body color={c.danger}>{t.hypoTitle}</Body>
           <Body>{t.hypoText}</Body>
           <Muted>{t.disclaimer}</Muted>
-          <Button compact icon="checkmark" label="OK" onPress={() => setLow(false)} />
+          <Button compact icon="checkmark" label="OK" onPress={() => { setLow(false); setLevel(undefined); }} />
         </Card>
       ) : null}
       {editing || !text.trim() ? null : <QuickChips text={text} onSaved={noted} />}
