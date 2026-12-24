@@ -2,6 +2,8 @@
 // suggests, the daily check-in, two questionnaires (PHQ-9, GAD-7) and the
 // support plan. Pure and unit-tested; words are in careText.ts, storage in careStore.ts.
 
+import { byAt } from './diabetes';
+
 export const CONDITIONS = {
   diabetes: { icon: 'water-outline', measures: [] },
   depression: { icon: 'partly-sunny-outline', measures: ['mood', 'energy', 'sleep'] },
@@ -185,7 +187,7 @@ export const complete = (kind: TestKind, answers: (number | undefined)[]): answe
 /** PHQ-9's ninth question, thoughts of death or self-harm: any answer but "never" puts help first, whatever the total. */
 export const needsHelp = (r: Pick<TestResult, 'kind' | 'answers'>) => r.kind === 'phq9' && (r.answers[8] ?? 0) > 0;
 
-export const resultsOf = (tracks: Track[], kind: TestKind): TestResult[] => tracks.filter((t): t is TestResult => t.kind === kind).sort((a, b) => b.at.localeCompare(a.at));
+export const resultsOf = (tracks: Track[], kind: TestKind): TestResult[] => tracks.filter((t): t is TestResult => t.kind === kind).sort((a, b) => byAt(b, a));
 
 /** Days until the questionnaire makes sense again (it asks about two weeks); 0 when it can be filled in. */
 export function testWait(tracks: Track[], kind: TestKind, now: number): number {

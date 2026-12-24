@@ -49,7 +49,7 @@ export function usualMeals(entries: readonly Entry[], options: readonly Option[]
     .slice(0, limits.usual);
   const recent = list
     .filter((m) => !usual.includes(m))
-    .sort((a, b) => b.last.localeCompare(a.last))
+    .sort((a, b) => (a.last < b.last ? 1 : a.last > b.last ? -1 : 0))
     .slice(0, limits.recent);
   return { usual, recent };
 }
