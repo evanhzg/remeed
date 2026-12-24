@@ -1,12 +1,13 @@
 import { type Href, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
 import { Button, Eyebrow, Muted, Row } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { myCircle, type Person, useMe } from '@/lib/circleApi';
 import { ALERT_CHOICES, scopeOf } from '@/lib/insist';
 import { tin } from '@/lib/insistText';
+import { tna } from '@/lib/nativeText';
 import type { ReminderKind } from '@/lib/reminders';
 
 type Props = {
@@ -43,7 +44,7 @@ export function InsistFields({ kind, canTell, insist, onInsist, alert, onAlert, 
       <View style={{ alignItems: 'flex-start' }}>
         <Chip label={tin.insist} on={insist} onPress={() => onInsist(!insist)} />
       </View>
-      <Muted style={{ fontSize: 13 }}>{me === null ? tin.signIn : tin.insistHint}</Muted>
+      <Muted style={{ fontSize: 13 }}>{me === null ? (Platform.OS === 'web' ? tin.signIn : tna.tellSignIn) : tin.insistHint}</Muted>
       {insist && canTell && people ? (
         <View style={{ gap: space.sm, marginTop: space.sm }}>
           <Eyebrow>{tin.tell}</Eyebrow>

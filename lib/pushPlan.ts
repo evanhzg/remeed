@@ -53,6 +53,8 @@ export const ringButtons = (lang: 'fr' | 'en') => (lang === 'en' ? { done: 'Done
 
 /** How far the wall clock in `tz` is ahead of UTC at `at` (ms). */
 export function offsetMs(tz: string, at: number): number {
+  // Asked for thousands of times when a phone plans its own rings (phonePlan.ts).
+  if (tz === 'UTC') return 0;
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: tz,
     hourCycle: 'h23',

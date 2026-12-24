@@ -9,6 +9,7 @@ import { DesignLink } from '@/components/DesignLink';
 import { NavPicker, TopicsPicker } from '@/components/NavPicker';
 import { NAV_META } from '@/components/navMeta';
 import { ColorSwatches } from '@/components/PersonColors';
+import { PhoneRingsCard } from '@/components/PhoneRingsCard';
 import { PushCard } from '@/components/PushCard';
 import { QuietHours } from '@/components/QuietHours';
 import { SensorCard } from '@/components/SensorCard';
@@ -59,16 +60,13 @@ export const SECTION: Record<Section, () => ReactNode> = {
   shortcuts: () => (web ? <Shortcuts /> : <Elsewhere text={tna.onWeb} />),
   today: () => <TodaySettings />,
   nav: () => <Navigation />,
-  push: () =>
-    web ? (
-      <>
-        <PushCard />
-        <QuietHours />
-        <DayPushCard />
-      </>
-    ) : (
-      <Elsewhere text={tna.noRing} />
-    ),
+  push: () => (
+    <>
+      {web ? <PushCard /> : <PhoneRingsCard />}
+      <QuietHours />
+      <DayPushCard />
+    </>
+  ),
   widget: () => (web ? <WidgetCard /> : <Elsewhere text={tna.onWeb} />),
   install: () => (web ? <Install /> : <Elsewhere text={tna.onWeb} />),
   circle: () => (

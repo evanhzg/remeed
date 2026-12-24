@@ -21,6 +21,7 @@ import { useMyColor } from '@/lib/myColor';
 import { useNavPrefs } from '@/lib/navPrefsStore';
 import { usePrefs } from '@/lib/prefs';
 import { isSubscribed } from '@/lib/push';
+import { usePushState } from '@/lib/pushState';
 import { DIABETES_ROWS, hrefOf, MENU, type RowKey } from '@/lib/settingsMenu';
 import { tco } from '@/lib/consentText';
 import { useOnline, useSync } from '@/lib/sync';
@@ -51,9 +52,11 @@ function useValues(): Partial<Record<RowKey, Value>> {
   const updated = Math.max(Date.parse(useSync((s) => s.lastSync) ?? '') || 0, Date.parse(sensor?.lastFetch ?? '') || 0) || null;
   const [push, setPush] = useState<boolean | undefined>(undefined);
   const [last] = useLastExport();
+  // Read again when it is turned on or off in the page over this one.
+  const pushNow = usePushState((s) => s.push);
   useEffect(() => {
     isSubscribed().then(setPush, () => setPush(false));
-  }, []);
+  }, [pushNow]);
   return {
     // How many, not which: this list is easily seen over a shoulder.
     care: { text: follows ? tca.measuresN(follows) : tca.rowNone },

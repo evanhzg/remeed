@@ -58,7 +58,7 @@ Always through `npm run native`, never `eas build` alone. The free plan counts t
 
 | | In the app |
 |---|---|
-| Reminders that ring, and every notification | Not yet: the app says so |
+| News of the circle, messages, shared timers: what only the server knows | Not received: the settings say so. One's own reminders ring, see below |
 | Passkeys | Hidden. E-mail, Google and codes work |
 | Exporting and importing a backup, the CSV of readings, the PDF of the glucose report, the pictures of the emergency card and of the look back | Hidden, or "on remeed.fr" |
 | Adding a photo to a message or a prescription | Hidden or "on remeed.fr"; photos received show |
@@ -74,6 +74,18 @@ Dates and times are typed (2026-12-24, 08:30). When a screen gets a feature the 
 How it is done: `Platform.OS === 'web'` around a button, or a file with a twin ending in `.native.ts` (`lib/device.ts`, `lib/lifecycle.ts`, `components/useKeyboardInset.ts`). React Native has a `window` but no `document`, `location` or `localStorage`: guard with `Platform.OS`, not with `typeof window`.
 
 On the phone, data is kept by AsyncStorage, in the app's private folder. On Android it is left out of the phone's backup to Google (`allowBackup`), and its limit goes from 6 MB to 100 (`plugins/storageSize.js`): a full year of notes takes more than 1.
+
+## Reminders
+
+The phone rings them itself: no server, no account, no connection, app closed. `lib/phonePlan.ts` asks the planners of the push function what they would send at each coming moment, so the words, the times and the quiet hours are the same. `lib/push.native.ts` gives the result to the phone, again after each change, each opening and each return to the app.
+
+- **At most 60 at a time, two weeks ahead.** An iPhone keeps 64 and drops the rest without a word. When there are too many, the repeats of the far days go first. The last ring of a repeating reminder asks to open remeed.
+- **A change made on another device** counts here once remeed has been opened here.
+- **Android rings up to an hour late** until it is allowed to be exact (Android 14 and later). The app asks, on Today too. A reminder that rings until it is done is set as an alarm clock, which saving battery doesn't delay; Android then shows a small clock at the top.
+- **"Force stop"** in Android's settings erases every ring until remeed is opened.
+- **Signing out** turns them off on this phone, as on the web.
+- With remeed.fr installed on the same phone and its notifications on, each reminder rings twice.
+- In Expo Go they ring under the name Expo Go.
 
 ## Sign-in addresses
 
@@ -95,6 +107,6 @@ Nothing here is started. `eas.json` only says that a first Google Play version w
 - [ ] **Sign in with Apple.** Asked by Apple when an app offers Google sign-in, unless another choice protects as much.
 - [ ] **remeed design.** Sold in an iPhone app, it goes through Apple's purchases. Until then the app doesn't mention a price.
 - [ ] **Signing `fr.remeed.app` on Android.** The app of [`ANDROID.md`](ANDROID.md) already has this ID and its own key. Android replaces an app only with one signed by the same key. Decide before the first production build: give that key to EAS and to Play, or start with a new key and ask everyone to uninstall first.
-- [ ] **Moving the people of the Android app.** Without an account, what they noted is in their browser and won't follow: they must sign in, or export and import, before. Reminders must ring in the new app first.
+- [ ] **Moving the people of the Android app.** Without an account, what they noted is in their browser and won't follow: they must sign in, or export and import, before. Their reminders ring in the new app only once turned on there.
 - [ ] **Links to remeed.fr that open the app**, invitations above all.
 - [ ] **Store pictures and texts**, in French and English.

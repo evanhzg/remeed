@@ -1,6 +1,6 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { ItemIcon } from '@/components/ItemIcon';
 import { PushPrompt } from '@/components/PushPrompt';
 import { markDone, reminderIcon, reminderTitle } from '@/components/Reminders';
@@ -118,7 +118,7 @@ export default function Due() {
             />
           ))}
         </Row>
-        {!signedIn ? (
+        {!signedIn && Platform.OS === 'web' ? (
           <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
             <Muted style={{ fontSize: 13, flexShrink: 1 }}>{tin.noPush}</Muted>
             <Button compact variant="ghost" label={tin.turnOn} onPress={() => router.push('/settings/push' as Href)} />

@@ -3,7 +3,9 @@ import { View } from 'react-native';
 import { Body, Button, Card, Muted, Row } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { tpush } from '@/lib/i18n';
+import { pushSupport } from '@/lib/push';
 import { usePushState } from '@/lib/pushState';
+import { tna } from '@/lib/nativeText';
 import { hasAt, isRoutine } from '@/lib/reminders';
 import { useReminders } from '@/lib/remindersStore';
 import { ConsentFirst } from '@/components/Consent';
@@ -20,7 +22,7 @@ import { onReturn } from '@/lib/lifecycle';
  * even with notifications on (for the people they follow).
  */
 export function PushPrompt({ text, later, bare }: { text: string; later?: boolean; bare?: boolean }) {
-  const { push, until, refresh, turnOn, snooze } = usePushState();
+  const { push, late, until, refresh, turnOn, beOnTime, viaSettings, snooze } = usePushState();
   const online = useOnline();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -29,8 +31,11 @@ export function PushPrompt({ text, later, bare }: { text: string; later?: boolea
     // Back from the phone's settings, where they may have been allowed.
     return onReturn(() => void refresh());
   }, [refresh]);
-  const local = !bare && online === 'local';
-  if ((!bare && online === 'off') || push === 'unknown' || (push === 'on' && !local)) return null;
+  // The app rings one's own reminders by itself, with no account; about other people it gets nothing (lib/push.native.ts).
+  const phone = pushSupport() === 'phone';
+  if (phone && bare) return null;
+  const local = !phone && !bare && online === 'local';
+  if ((!phone && !bare && online === 'off') || push === 'unknown' || (push === 'on' && !local && !late)) return null;
   if (later && (until === undefined || until > Date.now())) return null;
   if (local)
     return (
@@ -39,11 +44,21 @@ export function PushPrompt({ text, later, bare }: { text: string; later?: boolea
         {later ? <Button compact variant="ghost" label={tpush.notNow} onPress={snooze} style={{ alignSelf: 'flex-start' }} /> : null}
       </Card>
     );
+  if (push === 'on')
+    return (
+      <Card testID="push-late" style={{ gap: space.sm }}>
+        <Muted>{tna.late}</Muted>
+        <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+          <Button compact icon="alarm-outline" label={tna.onTime} onPress={() => void beOnTime().catch(() => undefined)} />
+          {later ? <Button compact variant="ghost" label={tpush.notNow} onPress={snooze} /> : null}
+        </Row>
+      </Card>
+    );
   const Box = bare ? View : Card;
   return (
     <Box testID="push-prompt" style={{ gap: space.sm }}>
       <Body>{tpush.offHere}</Body>
-      <Muted>{push === 'blocked' ? tpush.denied : text}</Muted>
+      <Muted>{push === 'blocked' ? (phone ? tna.blocked : tpush.denied) : text}</Muted>
       {failed ? <Muted role="alert">{tpush.error}</Muted> : null}
       <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
         {push === 'off' ? (
@@ -61,6 +76,7 @@ export function PushPrompt({ text, later, bare }: { text: string; later?: boolea
             }}
           />
         ) : null}
+        {phone && push === 'blocked' ? <Button compact icon="settings-outline" label={tna.openSettings} onPress={viaSettings} /> : null}
         {later ? <Button compact variant="ghost" label={tpush.notNow} onPress={snooze} /> : null}
       </Row>
     </Box>
