@@ -1,3 +1,5 @@
+import { AmountField } from '@/components/AmountField';
+import { amountOf, anyInvalid, RULES } from '@/lib/input';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -270,15 +272,15 @@ function Stock({ name: who, owner, share, items, write, count }: { name: string;
         <View style={{ gap: space.sm }}>
           <Field label={tcircle.addItem} value={name} onChangeText={setName} maxLength={80} />
           <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-            <Field label={tcircle.qty} value={qty} onChangeText={setQty} inputMode="numeric" style={{ minWidth: 80 }} />
+            <AmountField label={tcircle.qty} value={qty} onChangeText={setQty} rule={RULES.stock} style={{ minWidth: 80 }} />
             <Field label={tcircle.unit} value={unit} onChangeText={setUnit} maxLength={20} style={{ minWidth: 80 }} />
             <Button
               icon="add"
               label={tcircle.add}
-              disabled={!name.trim()}
+              disabled={!name.trim() || anyInvalid([qty, RULES.stock])}
               onPress={() => {
                 const id = uid();
-                const item: Item = { id, name: name.trim(), icon: 'cube-outline', unit: unit.trim() || 'u', qty: Math.max(0, parseInt(qty, 10) || 0), minQty: 0, leadDays: 3, createdAt: Date.now() };
+                const item: Item = { id, name: name.trim(), icon: 'cube-outline', unit: unit.trim() || 'u', qty: amountOf(qty) ?? 0, minQty: 0, leadDays: 3, createdAt: Date.now() };
                 void write('item', id, item as unknown as Record<string, unknown>);
                 setName('');
                 setQty('');

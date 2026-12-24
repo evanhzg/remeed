@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { DateField } from '@/components/Reminders';
 import { Button, Icon, Row, usePalette } from '@/components/ui';
 import { radius, size, space } from '@/constants/theme';
-import { dayOf } from '@/lib/itemTypes';
+import { badDay, dayOf } from '@/lib/itemTypes';
 import { type Move, useStore } from '@/lib/store';
 import { tun } from '@/lib/undoText';
 
@@ -29,7 +29,7 @@ export function MoveRow({ move, label, children }: { move: Move; label: string; 
   };
   const redate = (typed: string) => {
     setDay(typed);
-    if (!/^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(typed)) return;
+    if (!/^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(typed) || badDay(typed)) return;
     const [y, m, d] = typed.split('-').map(Number);
     const at = new Date(move.at);
     at.setFullYear(y, m - 1, d);

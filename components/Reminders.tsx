@@ -1,21 +1,22 @@
 import { changeItem } from '@/lib/undo';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Href, router } from 'expo-router';
-import { createElement } from 'react';
+import { createElement, useState } from 'react';
 import { Linking, Platform, Pressable, Switch, View } from 'react-native';
 import { Fold, FoldCard } from '@/components/Flow';
 import { ItemIcon } from '@/components/ItemIcon';
 import { LearnOffer } from '@/components/LearnOffer';
-import { Body, Button, Card, Field, Mono, Pill, Row, usePalette, type IconName } from '@/components/ui';
+import { Body, Button, Card, Field, Mono, Muted, Pill, Row, usePalette, type IconName } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import type { Level } from '@/lib/predict';
 import { clock } from '@/components/diabetes';
 import { completeReminder, uncompleteReminder } from '@/lib/consumeActions';
-import { basalWords, dateLocale, num, t, tappt, tcs, tl, tName } from '@/lib/i18n';
+import { basalWords, dateLocale, num, t, tappt, tcs, tl, tName, tval } from '@/lib/i18n';
 import { tfl } from '@/lib/flowText';
 import { tin } from '@/lib/insistText';
 import { CHECK_IN, consumes, cycleDays, hasAt, isRoutine, type Reminder, type Resolved, isOnce, typeTime } from '@/lib/reminders';
-import { typeOf } from '@/lib/itemTypes';
+import { badDay, normTime, typeOf } from '@/lib/itemTypes';
+import { ErrorUnder } from '@/components/AmountField';
 import { listKindFor } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
 import type { Item } from '@/lib/predict';
@@ -278,45 +279,86 @@ export function ReminderMore({ id }: { id: string }) {
 /** A day picker: the browser's date input on web, YYYY-MM-DD text on native. */
 export function DateField({ label, value, onChange, onFocus, onBlur }: { label: string; value: string; onChange: (day: string) => void; onFocus?: () => void; onBlur?: () => void }) {
   const c = usePalette();
-  if (Platform.OS !== 'web') return <Field label={label} value={value} onChangeText={onChange} onFocus={onFocus} onBlur={onBlur} keyboardType="numbers-and-punctuation" placeholder="2026-12-31" />;
+  // A date that can't be read says so instead of being dropped.
+  const error = badDay(value) ? tval.date : null;
+  if (Platform.OS !== 'web')
+    return (
+      <ErrorUnder error={error}>
+        {(tied) => <Field label={label} value={value} onChangeText={onChange} onFocus={onFocus} onBlur={onBlur} keyboardType="numbers-and-punctuation" placeholder="2026-12-31" {...tied} />}
+      </ErrorUnder>
+    );
   return (
-    <View style={{ gap: 6, flex: 1, minWidth: 140 }}>
-      <Mono style={{ fontSize: 11, color: c.muted, textTransform: 'uppercase', letterSpacing: 1 }}>{label}</Mono>
-      {createElement('input', {
-        type: 'date',
-        'aria-label': label,
-        value,
-        onChange: (e: { target: { value: string } }) => onChange(e.target.value),
-        onFocus,
-        onBlur,
-        style: {
-          minHeight: size.tap,
-          padding: `0 ${space.md}px`,
-          borderRadius: radius.md,
-          border: `1px solid ${c.lineDefault}`,
-          background: c.surface,
-          color: c.ink,
-          fontSize: 16,
-          fontFamily: font.text,
-          colorScheme: 'light dark',
-        },
-      })}
-    </View>
+    <ErrorUnder error={error}>
+      {(tied) => (
+        <View style={{ gap: 6, flex: 1, minWidth: 140 }}>
+          <Mono style={{ fontSize: 11, color: c.muted, textTransform: 'uppercase', letterSpacing: 1 }}>{label}</Mono>
+          {createElement('input', {
+            type: 'date',
+            'aria-label': label,
+            ...tied,
+            value,
+            onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+            onFocus,
+            onBlur,
+            style: {
+              minHeight: size.tap,
+              padding: `0 ${space.md}px`,
+              borderRadius: radius.md,
+              border: `1px solid ${c.lineDefault}`,
+              background: c.surface,
+              color: c.ink,
+              fontSize: 16,
+              fontFamily: font.text,
+              colorScheme: 'light dark',
+            },
+          })}
+        </View>
+      )}
+    </ErrorUnder>
   );
 }
 
-/** A time-of-day input (HH:mm): the browser's time input on web, text on native. */
+/**
+ * A time, typed: "HH:MM" goes to `onChange` once it can be read ("8:30 pm" → "20:30"),
+ * else the text as typed, so the form can refuse it. The field keeps what was typed until it is left.
+ */
 export function TimeField({ label, value, onChange, onSubmitEditing }: { label: string; value: string; onChange: (time: string) => void; onSubmitEditing?: () => void }) {
+  const [typed, setTyped] = useState<{ text: string; out: string } | null>(null);
+  const [focused, setFocused] = useState(false);
+  // A value set from elsewhere wins over what was typed.
+  const text = typed && typed.out === value ? typed.text : value;
+  const read = normTime(text);
+  const refused = !!text.trim() && !read && (!focused || text.length >= 5);
   return (
-    <Field
-      label={label}
-      value={value}
-      onChangeText={(next) => onChange(typeTime(next, value))}
-      inputMode="numeric"
-      keyboardType="number-pad"
-      maxLength={5}
-      placeholder={tin.hhmm}
-      onSubmitEditing={onSubmitEditing}
-    />
+    <ErrorUnder error={refused ? tval.time : null}>
+      {(tied) => (
+      <View style={{ flex: 1, gap: 4 }}>
+        <View style={{ flexDirection: 'row' }}>
+          <Field
+            label={label}
+            value={text}
+            onChangeText={(next) => {
+              const t = typeTime(next, text);
+              const out = normTime(t) ?? t;
+              setTyped({ text: t, out });
+              onChange(out);
+            }}
+            onFocus={() => setFocused(true)}
+            onBlur={() => {
+              setFocused(false);
+              if (read) setTyped(null);
+            }}
+            inputMode="numeric"
+            keyboardType="number-pad"
+            maxLength={10}
+            placeholder={tin.hhmm}
+            onSubmitEditing={onSubmitEditing}
+            {...tied}
+          />
+        </View>
+        {read && /[ap]/i.test(text) ? <Muted style={{ fontSize: 13 }}>{tval.readAs(read)}</Muted> : null}
+      </View>
+      )}
+    </ErrorUnder>
   );
 }

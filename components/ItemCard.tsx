@@ -18,7 +18,8 @@ export function statusLabel(item: Item, now = Date.now()): string {
   if (s.reason === 'change' && s.nextChangeAt) return t.changeIn(daysUntil(s.nextChangeAt, now));
   if (s.reason === 'expiry' && item.expiresAt) return t.expiresIn(daysUntil(item.expiresAt, now));
   if (s.reason === 'low') return s.level === 'now' ? t.daysLeft(0) : t.low;
-  if (s.daysLeft !== null) return t.daysLeft(Math.floor(s.daysLeft));
+  // Never "out" while some is left.
+  if (s.daysLeft !== null) return s.daysLeft < 1 && item.qty > 0 ? t.lessThanDay : t.daysLeft(Math.floor(s.daysLeft));
   if (s.nextChangeAt) return t.changeIn(daysUntil(s.nextChangeAt, now));
   return `${item.qty} ${item.unit}`;
 }
@@ -52,7 +53,7 @@ export function cardInfo(raw: Item, entries: Parameters<typeof resolveItem>[1], 
     sub = parts.filter(Boolean).join(' · ') || null;
   }
   // Below the minimum kept in stock: the pill says it's low, the line how long it lasts.
-  if (s.reason === 'low' && s.level === 'soon' && s.daysLeft !== null) sub = [t.daysLeft(Math.floor(s.daysLeft)), sub].filter(Boolean).join(' · ');
+  if (s.reason === 'low' && s.level === 'soon' && s.daysLeft !== null) sub = [s.daysLeft < 1 ? t.lessThanDay : t.daysLeft(Math.floor(s.daysLeft)), sub].filter(Boolean).join(' · ');
   return { pill, level, sub };
 }
 

@@ -88,12 +88,22 @@ export const timeOf = (ts: number) => {
 };
 export const splitDateTime = (ts: number) => ({ day: dayOf(ts), time: timeOf(ts) });
 
-/** 'HH:mm' (or 'H:mm', '8h30') → 'HH:mm', or null. */
+/**
+ * A time as people type it → 'HH:mm', or null: 20:30, 8h30, 8h, 8pm, 8:30 p.m.
+ * Never clamps or guesses: an impossible time is null.
+ */
 export function normTime(text: string): string | null {
-  const m = /^\s*(\d{1,2})\s*[:h]\s*(\d{2})?\s*$/i.exec(text);
+  const m = /^\s*(\d{1,2})\s*(?:([:h.])\s*(\d{2})?)?\s*(?:([ap])\.?\s*(?:m\.?)?)?\s*$/i.exec(text);
   if (!m) return null;
-  const h = Number(m[1]);
-  const min = Number(m[2] ?? 0);
+  const [, hour, separator, minutes, half] = m;
+  // Without am/pm: 24 h, with its separator, and minutes after a colon.
+  if (!half && (!separator || (separator.toLowerCase() !== 'h' && !minutes))) return null;
+  let h = Number(hour);
+  const min = Number(minutes ?? 0);
+  if (half) {
+    if (h < 1 || h > 12) return null;
+    h = (h % 12) + (half.toLowerCase() === 'p' ? 12 : 0);
+  }
   return h > 23 || min > 59 ? null : `${pad(h)}:${pad(min)}`;
 }
 
@@ -101,9 +111,13 @@ export function normTime(text: string): string | null {
 export function parseDay(day: string | undefined): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '');
   if (!m) return null;
-  const ts = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
-  return Number.isNaN(ts) ? null : ts;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  // 31 February is not 3 March.
+  return d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3]) ? d.getTime() : null;
 }
+
+/** Something was typed as a date and it isn't one. */
+export const badDay = (day: string | undefined) => !!day && parseDay(day) === null;
 
 /** 'YYYY-MM-DD' + 'HH:mm' → epoch ms (local), or undefined when either is invalid. */
 export function joinDateTime(day: string, time: string): number | undefined {
@@ -263,6 +277,18 @@ export function doseToUnits(d: Pick<Details, 'dose' | 'doseUnit' | 'strength'>, 
 
 export const intakesPerDay = (d: Details) => (d.times?.length ?? 0) * (1 / Math.max(1, Math.round(d.everyDays ?? 1)));
 
+/** A weight doesn't count stock: a dose in mg is taken from a box of tablets. */
+export const isWeightUnit = (u: string | undefined) => /^(mg|g|µg|μg|mcg|ng|ui|iu)$/.test(normUnit(u));
+
+/** The stock unit that goes with a dose unit: the same one, except for a weight (`current` if it counts pieces, else `piece`). */
+export function stockUnitFor(doseUnit: string, current: string | undefined, piece: string): string {
+  if (!isWeightUnit(doseUnit)) return plural(doseUnit);
+  return ['comprime', 'gelule'].includes(normUnit(current)) ? current!.trim() : piece;
+}
+
+/** "comprimé" → "comprimés"; measures (mg, ml) stay as they are. */
+const plural = (u: string) => (/^(mg|ml|g|µg|mcg)$/i.test(u.trim()) || u.trim().endsWith('s') ? u.trim() : `${u.trim()}s`);
+
 /**
  * Stock units used per day from the posologie, when the dose unit is the stock unit
  * (1 comprimé at 08:00 and 20:00 → 2 a day). Undefined otherwise (a dose in mg of a
@@ -275,6 +301,29 @@ export function posologyUsage(d: Details, stockUnit: string, now: number = Date.
   const end = endOfDay(d.endDate);
   if (end !== null && end < now) return undefined;
   return units * intakesPerDay(d);
+}
+
+/**
+ * The use per day to save for a medication: the posologie's when it gives one, else the typed one.
+ * A figure the posologie gave before, and no longer can (other unit, no strength, no times,
+ * treatment over), is dropped rather than kept as if someone had typed it.
+ */
+export function medicationUsage(
+  before: { details?: Details; unit: string; usagePerDay?: number },
+  after: { details: Details; unit: string },
+  typed: number | undefined,
+  retyped: boolean,
+  now: number = Date.now(),
+): number | undefined {
+  const posology = posologyUsage(after.details, after.unit, now);
+  if (posology !== undefined) return posology;
+  return !retyped && derivedBefore(before) ? undefined : typed;
+}
+
+/** Was the stored use per day the posologie's own figure? */
+export function derivedBefore(item: { details?: Details; unit: string; usagePerDay?: number }): boolean {
+  const was = posologyUsage({ ...item.details, endDate: undefined }, item.unit);
+  return was !== undefined && was === item.usagePerDay;
 }
 
 /** The next intake times after `now`, from the day the item was added (for every N days). */
