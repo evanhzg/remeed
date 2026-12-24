@@ -31,7 +31,7 @@ import { listKindFor } from '@/lib/lists';
 import { isFr, num as fmtNum, t, tcs, tit, tName, tpk, ts, tsv, tval } from '@/lib/i18n';
 import { amountOf, anyInvalid, type Rule, RULES } from '@/lib/input';
 import { categoriesOf, cleanCategory, MAX_CATEGORY } from '@/lib/stockView';
-import { boxSuggestion, derivedBefore, intakeReminders, medicationUsage, nextSite, posologyUsage, resolveItem, sitesFor, typeOf } from '@/lib/itemTypes';
+import { boxSuggestion, derivedBefore, intakeReminders, medicationUsage, nextSite, posologyUsage, resolveItem, sitesFor, typeOf, usageFromNow } from '@/lib/itemTypes';
 import { boxWord } from '@/lib/packs';
 import { fill, type Item } from '@/lib/predict';
 import { useReminders } from '@/lib/remindersStore';
@@ -215,14 +215,14 @@ function MyItem({ id }: { id: string }) {
     const typed = timed ? formChangedAt(form, item.lastChangedAt) : undefined;
     if (typed) patch.lastChangedAt = typed;
     else if (patch.changeEveryDays && !item.lastChangedAt) patch.lastChangedAt = Date.now();
-    update(item.id, patch);
+    update(item.id, usageFromNow(item, patch, entries, useStore.getState().moves, Date.now()));
     // Stay on the item: the form is now what is saved, so Save greys out again.
     setBase(saved(details, usage));
   };
   const createReminders = () => {
     const details = buildDetails(type, item.details, form, times);
     const usage = usageFor(details, form.unit?.trim() || item.unit);
-    update(item.id, { details, usagePerDay: usage });
+    update(item.id, usageFromNow(item, { details, usagePerDay: usage }, entries, useStore.getState().moves, Date.now()));
     const { form: next } = saved(details, usage);
     // Saved, not typed: a later change of unit may still drop it.
     setBase((b) => (b ? { ...b, form: { ...b.form, usagePerDay: next.usagePerDay } } : b));
@@ -287,7 +287,7 @@ function MyItem({ id }: { id: string }) {
           <TypeSummary item={item} type={type} resolved={resolved} entries={entries} now={now} />
 
           <Row style={{ flexWrap: 'wrap' }}>
-            <Stepper value={item.qty} unit={item.unit} onMinus={() => tap(-1)} onPlus={() => tap(1)} onSet={(n) => recountStock(item.id, n)} />
+            <Stepper value={item.qty} unit={item.unit} onMinus={() => tap(-1)} onPlus={() => tap(1)} onSet={(n) => recountStock(item.id, n)} lastCount={!!info.estimate} />
             <Button compact variant="soft" label="+10" onPress={() => stepStock(item.id, 10)} />
             {item.changeEveryDays || type === 'insulin' ? (
               <Button

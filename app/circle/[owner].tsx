@@ -263,7 +263,7 @@ function Stock({ name: who, owner, share, items, moves, write, count }: { name: 
           {estimateLine(see(i), now) ? <Muted testID="estimate" style={{ fontSize: 13 }}>{estimateLine(see(i), now)}</Muted> : null}
           {i.box ? <Muted>{tpk.boxOf(boxWord(i.box.label, 1, tpk.words), i.box.size, i.unit)}</Muted> : null}
           {editor ? (
-            <Stepper value={i.qty} unit={i.unit} onMinus={() => count(i.id, -1)} onPlus={() => count(i.id, 1)} onSet={(n) => n !== i.qty && count(i.id, Math.round((n - i.qty) * 1000) / 1000, { reason: 'correct' })} />
+            <Stepper value={i.qty} unit={i.unit} onMinus={() => count(i.id, -1)} onPlus={() => count(i.id, 1)} onSet={(n) => n !== i.qty && count(i.id, Math.round((n - i.qty) * 1000) / 1000, { reason: 'correct' })} lastCount={!!estimateLine(see(i), now)} />
           ) : (
             <Mono>
               {i.qty} {i.unit}

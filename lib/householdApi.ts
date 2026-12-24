@@ -1,4 +1,5 @@
 import { useFocusEffect } from 'expo-router';
+import { MOVES_READ } from './predict';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Share } from './circle';
 import { circlesIBelong, myShareIn, names, watchOwner, writeRecord } from './circleApi';
@@ -115,7 +116,7 @@ export function useSharedStock(owner: string, me: string) {
           const lists = share.scopes.includes('lists') && share.role === 'editor';
           const [items, moves, who, l, e] = await Promise.all([
             rows<Item>(recs(owner, 'item')),
-            rows<Move>(recs(owner, 'move').order('data->>at', { ascending: false }).limit(1000)),
+            rows<Move>(recs(owner, 'move').order('data->>at', { ascending: false }).limit(MOVES_READ)),
             names([owner]),
             lists ? rows<List>(recs(owner, 'list')) : [],
             // Only what is still to get, and stands for a stock item.

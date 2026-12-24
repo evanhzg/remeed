@@ -552,7 +552,7 @@ export function IconButton({ icon, label, onPress, tone = 'surface', on, disable
 }
 
 /** Big −/+ stepper with the quantity in mono, the core gesture of remeed. */
-export function Stepper({ value, unit, onMinus, onPlus, onSet }: { value: number | string; unit?: string; onMinus: () => void; onPlus: () => void; /** Tapping the number types it instead. */ onSet?: (n: number) => void }) {
+export function Stepper({ value, unit, onMinus, onPlus, onSet, lastCount }: { value: number | string; unit?: string; onMinus: () => void; onPlus: () => void; /** Tapping the number types it instead. */ onSet?: (n: number) => void; /** The number is the last count, what is left is estimated beside it: said under it. */ lastCount?: boolean }) {
   const c = usePalette();
   // The text being typed, or null while the number is only shown.
   const [typed, setTyped] = useState<string | null>(null);
@@ -570,9 +570,10 @@ export function Stepper({ value, unit, onMinus, onPlus, onSet }: { value: number
       </Pressable>
       <View style={{ minWidth: 44, alignItems: 'center' }}>
         {typed === null ? (
-          <Pressable disabled={!onSet} accessibilityRole={onSet ? 'button' : undefined} accessibilityLabel={onSet ? tes.typeCount(unit ?? '') : undefined} onPress={() => setTyped(String(value))} hitSlop={6} style={{ alignItems: 'center', minWidth: 44 }}>
+          <Pressable disabled={!onSet} accessibilityRole={onSet ? 'button' : undefined} accessibilityLabel={onSet ? tes.countButton(String(value), unit ?? '', !!lastCount) : undefined} onPress={() => setTyped(String(value))} hitSlop={6} style={{ alignItems: 'center', minWidth: 44 }}>
             <Mono style={{ fontSize: 18, fontFamily: font.monoMedium, textDecorationLine: onSet ? 'underline' : 'none', textDecorationColor: c.muted }}>{value}</Mono>
             {unit ? <Mono style={{ fontSize: 10, color: c.muted }}>{unit}</Mono> : null}
+            {lastCount ? <Mono style={{ fontSize: 10, color: c.muted, textAlign: 'center', maxWidth: 72 }}>{tes.lastCount}</Mono> : null}
           </Pressable>
         ) : (
           <TextInput

@@ -86,6 +86,14 @@ export function calendarDays(from: number, to: number): number {
   return Math.max(0, Math.round((day(to) - day(from)) / DAY_MS));
 }
 
+/** The longest move history read from the server, and kept on a device: a list that long is missing older ones. */
+export const MOVES_READ = 1000;
+export const MOVES_KEPT = 2000;
+
+/** Where a cut history starts: before it, restocks may be missing, so no daily use is taken. */
+const historyStart = (moves: StockMove[]): number =>
+  moves.length === MOVES_READ || moves.length >= MOVES_KEPT ? moves.reduce((at, m) => Math.min(at, m.at), Infinity) : -Infinity;
+
 const thousandths = (n: number) => Math.round(n * 1000) / 1000;
 
 /** The last time the quantity was said to be right: the item's date, or a later correction. */
@@ -102,8 +110,8 @@ export function countedAt(item: Pick<Item, 'id' | 'countedAt' | 'createdAt'>, mo
 export function estimateQty(item: Pick<Item, 'id' | 'qty' | 'countedAt' | 'createdAt'>, usage: number, moves: StockMove[], until: number): number {
   const start = countedAt(item, moves);
   if (start === undefined) return item.qty;
-  let from: number = start;
-  const since = moves.filter((m) => m.itemId === item.id && m.reason !== 'correct' && m.at > start).sort((a, b) => a.at - b.at);
+  let from = Math.max(start, historyStart(moves));
+  const since = moves.filter((m) => m.itemId === item.id && m.reason !== 'correct' && m.at > from).sort((a, b) => a.at - b.at);
   // What a move really changed: one that asked for more than there was says by how much.
   const change = (m: StockMove) => m.delta + (m.delta < 0 ? (m.short ?? 0) : 0);
   let qty = Math.max(0, item.qty - since.reduce((n, m) => n + change(m), 0));

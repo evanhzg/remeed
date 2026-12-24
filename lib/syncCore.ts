@@ -71,8 +71,13 @@ export function mergeItem(base: Obj, mine: Obj, theirs: Obj): Obj {
   }
   const [b, m, t] = [base.qty, mine.qty, theirs.qty];
   if (typeof b === 'number' && typeof m === 'number' && typeof t === 'number') out.qty = Math.max(0, Math.round((t + m - b) * 1000) / 1000);
-  // Counted on both sides: the later count stands.
-  if (typeof mine.countedAt === 'number' && typeof theirs.countedAt === 'number') out.countedAt = Math.max(mine.countedAt, theirs.countedAt);
+  // Counted on both sides: two counts don't add up, the later one stands with its number.
+  // Counted on one side only, or taken back: the rules above.
+  if (mine.countedAt !== base.countedAt && theirs.countedAt !== base.countedAt && typeof mine.countedAt === 'number' && typeof theirs.countedAt === 'number') {
+    const later = theirs.countedAt > mine.countedAt ? theirs : mine;
+    out.countedAt = later.countedAt;
+    out.qty = later.qty;
+  }
   return out;
 }
 

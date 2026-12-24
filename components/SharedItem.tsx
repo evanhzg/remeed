@@ -109,7 +109,7 @@ function Signed({ owner, id, me }: { owner: string; id: string; me: string }) {
       {editor ? (
         <>
           <Row style={{ flexWrap: 'wrap' }}>
-            <Stepper value={num(item.qty)} unit={item.unit} onMinus={() => void stock.change(id, -1)} onPlus={() => void stock.change(id, 1)} onSet={(n) => n !== item.qty && void stock.change(id, Math.round((n - item.qty) * 1000) / 1000, { reason: 'correct' })} />
+            <Stepper value={num(item.qty)} unit={item.unit} onMinus={() => void stock.change(id, -1)} onPlus={() => void stock.change(id, 1)} onSet={(n) => n !== item.qty && void stock.change(id, Math.round((n - item.qty) * 1000) / 1000, { reason: 'correct' })} lastCount={!!info.estimate} />
           </Row>
           <BoxRestock item={item} onAdd={(delta, boxes) => void stock.change(id, delta, { boxes })} />
           <Row>

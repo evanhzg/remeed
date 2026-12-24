@@ -123,7 +123,7 @@ export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCa
               <Muted numberOfLines={2} style={{ fontSize: 13, lineHeight: 18 }}>{[info.pill, info.estimate, info.sub ?? (item.brand || item.variant)].filter(Boolean).join(' · ')}</Muted>
             </View>
           </Pressable>
-          <Stepper value={item.qty} unit={item.unit} onMinus={() => stepStock(item.id, -1)} onPlus={() => stepStock(item.id, 1)} onSet={onSet} />
+          <Stepper value={item.qty} unit={item.unit} onMinus={() => stepStock(item.id, -1)} onPlus={() => stepStock(item.id, 1)} onSet={onSet} lastCount={!!info.estimate} />
         </Row>
       </Card>
     );
@@ -156,11 +156,11 @@ export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCa
       </Pressable>
       <View style={[st.bottom, { borderTopColor: c.line }]}>
         <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
-          {item.box?.size && (!shared || shared.change) ? <BoxRestock item={item} simple onAdd={shared?.change} /> : (replace ?? <Muted>{tit.inStock}</Muted>)}
+          {item.box?.size && (!shared || shared.change) ? <BoxRestock item={item} simple onAdd={shared?.change} /> : (replace ?? (info.estimate ? <View /> : <Muted>{tit.inStock}</Muted>))}
           {shared && !shared.change ? (
             <Mono style={{ fontSize: 17 }}>{`${num(item.qty)} ${item.unit}`}</Mono>
           ) : (
-            <Stepper value={item.qty} unit={item.unit} onMinus={() => (shared?.change ?? ((d) => stepStock(item.id, d)))(-1)} onPlus={() => (shared?.change ?? ((d) => stepStock(item.id, d)))(1)} onSet={onSet} />
+            <Stepper value={item.qty} unit={item.unit} onMinus={() => (shared?.change ?? ((d) => stepStock(item.id, d)))(-1)} onPlus={() => (shared?.change ?? ((d) => stepStock(item.id, d)))(1)} onSet={onSet} lastCount={!!info.estimate} />
           )}
         </Row>
         {below || (info.estimate && !shared) || (shared ? shared.send : info.level !== 'ok') ? (

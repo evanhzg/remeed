@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { dropChanges } from './changes';
-import { resolveItem, seeing } from './itemTypes';
+import { resolveItem, seeing, usageFromNow } from './itemTypes';
 import { DAY_MS, estimateQty, type Item, sortByUrgency, status, type StockMove } from './predict';
 import { mergeItem } from './syncCore';
 import type { Move } from './store';
@@ -70,14 +70,42 @@ describe('days left counts down from the last count (R007)', () => {
     expect(dropChanges([counted], [m], ['c']).items[0]).toMatchObject({ qty: 30, countedAt: ago(9) });
   });
 
+  it('a recount taken back is not restored by the server echo of it', () => {
+    const counted = { qty: 30, countedAt: 9 };
+    expect(mergeItem(counted, { qty: 12, countedAt: 1 }, counted)).toMatchObject({ qty: 12, countedAt: 1 });
+    expect(mergeItem(counted, { qty: 12 }, counted)).toEqual({ qty: 12 });
+  });
+
+  it('two counts are not added up: the later one stands', () => {
+    const base = { qty: 30, countedAt: 1 };
+    expect(mergeItem(base, { qty: 20, countedAt: 5 }, { qty: 22, countedAt: 9 })).toMatchObject({ qty: 22, countedAt: 9 });
+    expect(mergeItem(base, { qty: 22, countedAt: 9 }, { qty: 20, countedAt: 5 })).toMatchObject({ qty: 22, countedAt: 9 });
+  });
+
+  it('a daily use added long after the count applies from now', () => {
+    const old = item({ qty: 50, createdAt: ago(180) });
+    const added = usageFromNow(old, { usagePerDay: 4 }, [], [], NOW);
+    expect(resolveItem({ ...old, ...added }, [], [], NOW).qty).toBe(50);
+    // Changed: what was probably left is the count the new use starts from.
+    const used = item({ qty: 50, countedAt: ago(10), usagePerDay: 1 });
+    expect(usageFromNow(used, { usagePerDay: 4 }, [], [], NOW)).toMatchObject({ qty: 40, countedAt: NOW });
+    expect(usageFromNow(used, { name: 'y' }, [], [], NOW)).toEqual({ name: 'y' });
+  });
+
+  it('takes no daily use before the start of a history cut at its cap', () => {
+    const cut = Array.from({ length: 1000 }, (_, i) => ({ itemId: 'other', reason: 'use', delta: -1, at: ago(100) + i }));
+    expect(left(item({ qty: 200, createdAt: ago(300) }), cut)).toBe(100);
+    expect(left(item({ qty: 400, createdAt: ago(300) }), cut.slice(1))).toBe(100);
+  });
+
   it('two counts of the same item keep the later date', () => {
     const base = { qty: 30, countedAt: 1 };
-    expect(mergeItem(base, { qty: 20, countedAt: 5 }, { qty: 30, countedAt: 9 })).toMatchObject({ qty: 20, countedAt: 9 });
+    expect(mergeItem(base, { qty: 20, countedAt: 5 }, { qty: 30, countedAt: 9 })).toMatchObject({ qty: 30, countedAt: 9 });
   });
 });
 
 describe('what is expired or nearly out comes first (R016)', () => {
-  it('an insulin past its days and 3 days of tablets rank above a sensor due tomorrow', () => {
+  it('an insulin past its days ranks above a sensor due tomorrow, then 3 days of tablets', () => {
     const items = [
       item({ id: 'sensor', type: 'sensor', qty: 3, changeEveryDays: 10, lastChangedAt: ago(9) }),
       item({ id: 'med', type: 'medication', unit: 'comprimé', qty: 6, details: { dose: 1, doseUnit: 'comprimé', times: ['08:00', '20:00'] } }),

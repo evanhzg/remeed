@@ -63,7 +63,7 @@ test('insulin use is averaged over the days with a dose, and says how many (R029
 test('the real count is typed on the number itself, and can be undone (R031)', async ({ page }) => {
   await seed(page, [item('water', 'Eau', { qty: 36, unit: 'flacons' })]);
   await page.goto('item/water');
-  await page.getByRole('button', { name: 'Saisir le nombre (flacons)' }).tap();
+  await page.getByRole('button', { name: /flacons, saisir le nombre/ }).tap();
   const input = field(page, 'Saisir le nombre (flacons)');
   await input.fill('12');
   await input.press('Enter');
@@ -72,7 +72,7 @@ test('the real count is typed on the number itself, and can be undone (R031)', a
   await expect.poll(() => qtyOf(page, 'water')).toBe(36);
 
   await page.goto('stock');
-  await card(page, 'Eau').getByRole('button', { name: 'Saisir le nombre (flacons)' }).tap();
+  await card(page, 'Eau').getByRole('button', { name: /flacons, saisir le nombre/ }).tap();
   await field(page, 'Saisir le nombre (flacons)').fill('5');
   await field(page, 'Saisir le nombre (flacons)').press('Enter');
   await expect.poll(() => qtyOf(page, 'water')).toBe(5);
@@ -85,4 +85,30 @@ test('spare sensors say how long they last and when to order (R102)', async ({ p
   await expect(card(page, 'Libre 3')).toContainText('à commander avant le');
   await page.goto('item/libre');
   await expect(page.getByText(/réserve : 42 jours · à commander avant le/)).toBeVisible();
+});
+
+test('a daily use added long after the count applies from now, not to all that time', async ({ page }) => {
+  await seed(page, [item('strips', 'Bandelettes', { qty: 50, createdAt: Date.now() - 180 * DAY })]);
+  await page.goto('item/strips');
+  await page.getByText('Détails', { exact: true }).tap();
+  await field(page, /^Utilisé par jour/).fill('4');
+  await button(page, 'Enregistrer').tap();
+  await page.goto('stock');
+  await expect(card(page, 'Bandelettes')).toContainText('≈ 13 jours');
+  expect(await qtyOf(page, 'strips')).toBe(50);
+});
+
+test('an estimated item says its number is the last count, to the eye and to a screen reader', async ({ page }) => {
+  await seed(page, [
+    item('statin', 'Atorvastatine', { qty: 16, usagePerDay: 1, unit: 'cp', createdAt: Date.now() - 12 * DAY }),
+    item('water', 'Eau', { qty: 36, unit: 'flacons' }),
+    item('pen', 'NovoRapid', { type: 'insulin', unit: 'stylos', qty: 3, usagePerDay: 0.1, createdAt: Date.now() - 20 * DAY, details: { unitsPerContainer: 300 } }),
+  ]);
+  await page.goto('stock');
+  await expect(card(page, 'Atorvastatine')).toContainText('dernier comptage');
+  await expect(card(page, 'Atorvastatine').getByRole('button', { name: '16 cp, dernier comptage, saisir le nombre' })).toBeVisible();
+  await expect(card(page, 'Eau').getByRole('button', { name: '36 flacons, saisir le nombre' })).toBeVisible();
+  // The units left are those of the estimate, not of the three pens counted.
+  await page.goto('item/pen');
+  await expect(page.getByText('≈ 300 U restantes')).toBeVisible();
 });

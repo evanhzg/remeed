@@ -14,6 +14,8 @@ const en = {
   orderBy: (ts: number) => `order by ${day(ts)}`,
   orderNow: 'order now',
   typeCount: (unit: string) => `Type the count (${unit})`,
+  lastCount: 'last count',
+  countButton: (value: string, unit: string, last: boolean) => `${value} ${unit}, ${last ? 'last count, ' : ''}type the count`,
 };
 
 const fr: typeof en = {
@@ -25,6 +27,8 @@ const fr: typeof en = {
   orderBy: (ts) => `à commander avant le ${day(ts)}`,
   orderNow: 'à commander maintenant',
   typeCount: (unit) => `Saisir le nombre (${unit})`,
+  lastCount: 'dernier comptage',
+  countButton: (value, unit, last) => `${value} ${unit}, ${last ? 'dernier comptage, ' : ''}saisir le nombre`,
 };
 
 export const tes = isFr ? fr : en;

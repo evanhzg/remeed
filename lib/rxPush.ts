@@ -29,7 +29,10 @@ export function planRxPushes({ now: utc, tz, lang, list, items, entries, moves =
   const now = utc + offsetMs(tz, utc);
   const hour = new Date(now).getHours();
   if (hour < 9 || hour >= 21 || quietAt(alerts, now)?.on) return [];
-  const due = tripToday(list, items, entries, moves.map((m) => ({ ...m, at: m.at + offsetMs(tz, m.at) })), now);
+  // Everything on the phone's clock, the counts as the moves.
+  const shift = (at: number) => at + offsetMs(tz, at);
+  const local = items.map((i) => ({ ...i, createdAt: i.createdAt === undefined ? i.createdAt : shift(i.createdAt), countedAt: i.countedAt === undefined ? undefined : shift(i.countedAt) }));
+  const due = tripToday(list, local, entries, moves.map((m) => ({ ...m, at: shift(m.at) })), now);
   if (!due) return [];
   const tx = TEXT[lang] ?? TEXT.fr;
   const { fills } = due.trip;

@@ -34,6 +34,8 @@ export type PushInput = {
   items: Item[];
   /** Stock moves: what is left is estimated from them, and a restock starts a new low-stock episode. */
   moves?: StockMove[];
+  /** Restocks only, read apart where `moves` is capped: they reach further back. */
+  restocks?: StockMove[];
   settings?: Partial<Settings>;
   /** The sensor/pump status record (settings/carelink). */
   carelink?: { provider?: string } | null;
@@ -300,10 +302,12 @@ export function planPushes(input: PushInput): Push[] {
 
       const low = lowStock(item, entries, moves, now);
       if (low) {
-        const restocked = Math.max(0, ...(input.moves ?? []).filter((m) => m.itemId === item.id && m.reason === 'restock').map((m) => m.at));
+        // A new episode once bought or counted again.
+        const again = [...(input.restocks ?? input.moves ?? []).filter((m) => m.reason === 'restock'), ...(input.moves ?? []).filter((m) => m.reason === 'correct')];
+        const since = Math.max(0, raw.countedAt ?? 0, ...again.filter((m) => m.itemId === item.id).map((m) => m.at));
         const n = low.daysLeft === null ? 0 : Math.floor(low.daysLeft);
         const left = low.qty <= 0 ? tx.stockOut(name) : n >= 1 ? tx.stockDays(name, n) : tx.stockQty(name, low.qty, item.unit);
-        out.push({ key: `${item.id}:low:${restocked}`, title: tx.stock(name), body: `${left} ${tx.stockAction}`, url: listKindFor(typeOf(item)) === 'pharmacy' ? `${BASE}lists/pharmacy` : url, category: 'stock' });
+        out.push({ key: `${item.id}:low:${since}`, title: tx.stock(name), body: `${left} ${tx.stockAction}`, url: listKindFor(typeOf(item)) === 'pharmacy' ? `${BASE}lists/pharmacy` : url, category: 'stock' });
       }
 
       // An already-ended prescription is not announced: the window is what matters.

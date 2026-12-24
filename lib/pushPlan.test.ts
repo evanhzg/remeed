@@ -163,6 +163,15 @@ describe('stock, prescription and open insulin', () => {
     expect(at('2026-12-15T10:00:00', { items: [strips], moves })[0].key).toBe(`s:low:${moves[0].at}`);
   });
 
+  it('starts a new episode after a recount, and after a restock older than the moves read', () => {
+    const countedAt = paris('2026-12-14T09:00:00');
+    expect(at('2026-12-15T10:00:00', { items: [{ ...strips, countedAt }] })[0].key).toBe(`s:low:${countedAt}`);
+    const correct = { itemId: 's', reason: 'correct', delta: 5, at: paris('2026-12-15T09:00:00') };
+    expect(at('2026-12-15T10:00:00', { items: [strips], moves: [correct] })[0].key).toBe(`s:low:${correct.at}`);
+    const old = restock('2026-10-01T10:00:00');
+    expect(at('2026-12-15T10:00:00', { items: [strips], moves: [], restocks: [old] })[0].key).toBe(`s:low:${old.at}`);
+  });
+
   it('stays quiet with enough stock or once the treatment is over', () => {
     expect(at('2026-12-15T10:00:00', { items: [{ ...strips, qty: 100 }] })).toEqual([]);
     const done: Item = { ...base, id: 'm', name: 'X', type: 'medication', qty: 0, details: { endDate: '2026-12-01' } };

@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { migrateItems, pushSite, typeOf } from './itemTypes';
 import type { Pack, Restock } from './packs';
-import type { Item } from './predict';
+import { type Item, MOVES_KEPT } from './predict';
 import { applyUse, planUndo, planUse, type Planned } from './consume';
 import { dropChanges, redateChange, type Replaced } from './changes';
 
@@ -123,7 +123,7 @@ export const useStore = create<State>()(
             const plus = added.reduce((n, m) => (m.itemId === i.id ? n + m.delta : n), 0);
             return plus ? { ...i, qty: i.qty + plus } : i;
           }),
-          moves: [...added, ...get().moves].slice(0, 2000),
+          moves: [...added, ...get().moves].slice(0, MOVES_KEPT),
         });
         return added.map((m) => m.id);
       },
@@ -160,7 +160,7 @@ export const useStore = create<State>()(
         const move: Move = { id: uid(), itemId: id, delta, reason: r, at: Date.now(), ...(short ? { short } : {}) };
         set({
           items: get().items.map((i) => (i.id === id ? { ...i, qty } : i)),
-          moves: [move, ...get().moves].slice(0, 2000),
+          moves: [move, ...get().moves].slice(0, MOVES_KEPT),
         });
         return move.id;
       },
@@ -179,7 +179,7 @@ export const useStore = create<State>()(
             if (short) move.short = short;
             return { ...i, qty, lastChangedAt: now, details };
           }),
-          moves: [move, ...get().moves].slice(0, 2000),
+          moves: [move, ...get().moves].slice(0, MOVES_KEPT),
         });
         return move.id;
       },
@@ -189,7 +189,7 @@ export const useStore = create<State>()(
         const move: Move = { id: uid(), itemId: id, delta: Math.round((qty - (item?.qty ?? 0)) * 1000) / 1000, reason: 'correct', at, was: { countedAt: item?.countedAt } };
         set({
           items: get().items.map((i) => (i.id === id ? { ...i, qty, countedAt: at } : i)),
-          moves: [move, ...get().moves].slice(0, 2000),
+          moves: [move, ...get().moves].slice(0, MOVES_KEPT),
         });
         return move.id;
       },

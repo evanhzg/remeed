@@ -183,7 +183,7 @@ export function TypeSummary({ item, type, resolved, entries, now }: { item: Item
     if (next) lines.push({ text: tit.nextSite(siteLabel(next)) });
     if (type === 'sensor' && d.warmupHours) lines.push({ text: tit.warmupInfo(num(d.warmupHours)) });
   } else if (type === 'insulin') {
-    const left = unitsLeft(item.qty, d);
+    const left = unitsLeft(resolved.qty, d);
     if (left !== null) lines.push({ text: tit.unitsLeft(left), strong: true });
     const basis = insulinBasis(entries, d.kind ?? 'rapid', now);
     if (basis && resolved.usagePerDay) {

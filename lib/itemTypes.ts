@@ -418,6 +418,18 @@ export function resolveItem(item: Item, entries: Entry[], moves: StockMove[], no
   return { ...out, qty: estimateQty(item, usage, moves, until), estimate: { stored: item.qty, countedAt: since } };
 }
 
+/**
+ * An edit as it is saved. A daily use that is added or changed applies from now on, not to
+ * the days since the last count: what was probably left becomes the count.
+ */
+export function usageFromNow(item: Item, patch: Partial<Item>, entries: Entry[], moves: StockMove[], now: number): Partial<Item> {
+  const daily = (i: Item) => (isCycle(i) ? null : effectiveUsage(i));
+  const before = resolveItem(item, entries, moves, now);
+  const after = resolveItem({ ...item, ...patch }, entries, moves, now);
+  if (daily(before) === daily(after)) return patch;
+  return { ...patch, countedAt: now, ...(before.estimate ? { qty: before.qty } : {}) };
+}
+
 /** `resolveItem` for a whole stock, each item once. */
 export function seeing(entries: Entry[], moves: StockMove[], now: number): (item: Item) => Item {
   const seen = new Map<Item, Item>();

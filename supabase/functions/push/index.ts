@@ -104,13 +104,15 @@ async function send(sub: Sub, p: CheckinPush, own = false): Promise<boolean> {
 async function load(userId: string) {
   const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
   const since = ago(2);
-  const [rest, entries, insulin, moves, steps] = await Promise.all([
+  const [rest, entries, insulin, moves, restocks, steps] = await Promise.all([
     db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).in('store', ['reminder', 'item', 'settings', 'goal']),
     db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).eq('store', 'entry').gte('data->>at', since),
     // Older insulin doses only: stock usage is averaged over 14 days of the log.
     db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).eq('store', 'entry').eq('data->>kind', 'insulin').gte('data->>at', ago(15)).lt('data->>at', since),
     // Newest first (a move's `at` is epoch ms, always 13 digits, so text order works).
     db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).eq('store', 'move').order('data->>at', { ascending: false }).limit(1000),
+    // Restocks further back than that: they start a low-stock episode.
+    db.from('records').select('data').eq('user_id', userId).eq('deleted', false).eq('store', 'move').eq('data->>reason', 'restock').order('data->>at', { ascending: false }).limit(1000),
     // Goal steps with their reminder on, due from yesterday (any time zone) on.
     db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).eq('store', 'step').eq('data->>remind', 'true').gte('data->>due', ago(2).slice(0, 10)),
   ]);
@@ -118,6 +120,7 @@ async function load(userId: string) {
   if (entries.error) throw entries.error;
   if (insulin.error) throw insulin.error;
   if (moves.error) throw moves.error;
+  if (restocks.error) throw restocks.error;
   if (steps.error) throw steps.error;
   const all = [rest, entries, insulin, moves, steps].flatMap((r) => r.data as Rec[]);
   const of = (store: string) => all.filter((r) => r.store === store).map((r) => r.data);
@@ -126,6 +129,7 @@ async function load(userId: string) {
     items: of('item'),
     entries: of('entry'),
     moves: of('move'),
+    restocks: restocks.data.map((r) => r.data),
     goals: of('goal'),
     steps: of('step'),
     settings: all.find((r) => r.store === 'settings' && r.id === 'diabetes')?.data,
