@@ -17,7 +17,7 @@ import { dayOf } from '@/lib/itemTypes';
 import { dayNumber, EVERY_HOURS, nextCheck, type PastSick, sickPlan, sickTimes } from '@/lib/modes';
 import { useModes } from '@/lib/modesStore';
 import { pastRange, sickSummary, sinceName, tmo } from '@/lib/modesText';
-import { useReminders } from '@/lib/remindersStore';
+import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
 import { useToast } from '@/lib/toast';
 
 const PRESET = 'sick:';
@@ -141,6 +141,7 @@ export default dropped(Sick);
 /** Sick-day mode: more checks while ill, what was noted, and the person's own plan. Never a dose. */
 function Sick() {
   const sick = useModes((s) => s.modes?.sick);
+  const checkReminders = useResolvedReminders().filter((r) => r.preset?.startsWith(PRESET));
   const [pick, setPick] = useState(3);
   const now = useNow(30_000).getTime();
   const start = (every: number) => {
@@ -175,7 +176,7 @@ function Sick() {
         <Body>{tmo.next(next.time, next.tomorrow)}</Body>
         <Every value={sick.every} onChange={start} />
       </View>
-      <PushPrompt text={tpush.offSick} />
+      <PushPrompt text={tpush.offSick} list={checkReminders} many />
       <CheckForm />
       <CheckList checks={sick.checks ?? []} />
       <Plan />

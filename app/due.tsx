@@ -6,6 +6,7 @@ import { PushPrompt } from '@/components/PushPrompt';
 import { markDone, reminderIcon, reminderTitle } from '@/components/Reminders';
 import { Body, Button, Card, Display, Eyebrow, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
+import { useSignedIn } from '@/lib/account';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { dayKey } from '@/lib/diabetes';
 import { t, tpush } from '@/lib/i18n';
@@ -30,6 +31,8 @@ export default function Due() {
   const entries = useDiabetes((s) => s.entries);
   const pump = usePump();
   const signedIn = useSync((s) => s.status !== 'off');
+  // Without an account, `PushPrompt` below says it, with its own way out.
+  const account = useSignedIn();
 
   // The names of those told if it stays undone (only the ones still in the circle).
   const me = useMe();
@@ -118,7 +121,7 @@ export default function Due() {
             />
           ))}
         </Row>
-        {!signedIn ? (
+        {!signedIn && account ? (
           <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
             <Muted style={{ fontSize: 13, flexShrink: 1 }}>{tin.noPush}</Muted>
             <Button compact variant="ghost" label={tin.turnOn} onPress={() => router.push('/settings/push' as Href)} />

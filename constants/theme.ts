@@ -229,13 +229,18 @@ export const TITLE_FONTS: Record<Look['titles'], { display: string; displayHeavy
   machine: { display: 'JetBrainsMono_500Medium', displayHeavy: 'JetBrainsMono_500Medium' },
 };
 
+// On the web, what to draw with until ours has arrived (or if it never does): not the browser's serif.
+const or = (name: string, then = 'system-ui, -apple-system, sans-serif') => (typeof document === 'undefined' ? name : `${name}, ${then}`);
+const titles = TITLE_FONTS[launch.titles];
+
 export const font = {
-  ...TITLE_FONTS[launch.titles],
-  text: 'Inter_400Regular',
-  textMedium: 'Inter_500Medium',
-  textSemi: 'Inter_600SemiBold',
-  mono: 'JetBrainsMono_400Regular',
-  monoMedium: 'JetBrainsMono_500Medium',
+  display: or(titles.display),
+  displayHeavy: or(titles.displayHeavy),
+  text: or('Inter_400Regular'),
+  textMedium: or('Inter_500Medium'),
+  textSemi: or('Inter_600SemiBold'),
+  mono: or('JetBrainsMono_400Regular', 'ui-monospace, monospace'),
+  monoMedium: or('JetBrainsMono_500Medium', 'ui-monospace, monospace'),
 };
 
 /**
