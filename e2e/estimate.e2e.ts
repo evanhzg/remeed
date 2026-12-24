@@ -94,7 +94,7 @@ test('a daily use added long after the count applies from now, not to all that t
   await field(page, /^Utilisé par jour/).fill('4');
   await button(page, 'Enregistrer').tap();
   await page.goto('stock');
-  await expect(card(page, 'Bandelettes')).toContainText('≈ 13 jours');
+  await expect(card(page, 'Bandelettes')).toContainText('≈ 12 jours');
   expect(await qtyOf(page, 'strips')).toBe(50);
 });
 

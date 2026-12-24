@@ -43,6 +43,8 @@ test('a dose time typed as "8pm" is saved as 20:00, even if not added first (R00
 });
 
 test('an evening reminder typed "8:30 PM" rings at 20:30, and 25:99 is refused (R003)', async ({ page }) => {
+  // At noon: past 20:30 the next ring is tomorrow's.
+  await page.clock.setFixedTime(new Date().setHours(12, 0, 0, 0));
   await page.goto('reminder');
   await field(page, 'Titre').fill('Insuline du soir');
   const time = field(page, 'Heure');
