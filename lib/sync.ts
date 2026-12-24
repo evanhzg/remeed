@@ -651,6 +651,9 @@ export async function unsentChanges(): Promise<number> {
   return planPush(readLocal(), known, '').rows.length + unsentMessages(data.session.user.id);
 }
 
+/** Everything else was erased, but the prescription photos could not be. */
+export class PhotosNotErased extends Error {}
+
 /** Removes the person's data from this device, keeping its theme, language and bar. Reload right after: the stores still hold it in memory. */
 export async function clearPersonalData() {
   closed = true;
@@ -665,7 +668,7 @@ export async function clearPersonalData() {
   for (const k of personalKeys(await AsyncStorage.getAllKeys())) await AsyncStorage.removeItem(k);
   await forgetConsent();
   await forgetTutors();
-  if (photos) throw photos.error;
+  if (photos) throw new PhotosNotErased('prescription photos not erased', { cause: photos.error });
 }
 
 /* ---------- "Garder sur cet appareil", "Ne plus stocker en ligne" ---------- */

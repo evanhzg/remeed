@@ -49,7 +49,14 @@ export const useDiabetes = create<State>()(
           recheckAt: next,
         });
       },
-      update: (id, patch) => set({ entries: get().entries.map((e) => (e.id === id ? { ...e, ...patch } : e)) }),
+      update: (id, patch) => {
+        const entries = get().entries.map((e) => (e.id === id ? { ...e, ...patch } : e));
+        // A recent reading corrected to a low starts the countdown, as a new one does.
+        const fixed = entries.find((e) => e.id === id);
+        const due = fixed?.kind === 'glucose' ? Date.parse(fixed.at) + RECHECK_MINUTES * 60_000 : 0;
+        const low = Date.now() < due && isLow(fixed!.value, get().settings);
+        set({ entries, ...(low ? { recheckAt: new Date(due).toISOString() } : {}) });
+      },
       remove: (id) => set({ entries: get().entries.filter((e) => e.id !== id) }),
       setSettings: (patch) => set({ settings: { ...get().settings, ...patch } }),
       setBolus: (patch) => set({ bolus: { ...get().bolus, ...patch } }),

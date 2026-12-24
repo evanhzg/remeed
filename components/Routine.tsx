@@ -14,6 +14,7 @@ import { font, radius, size, space } from '@/constants/theme';
 import { unlockAudio } from '@/lib/alarm';
 import { useGlucoseEntries } from '@/lib/cgmStore';
 import { classify, formatGlucose, latest } from '@/lib/diabetes';
+import { isLow } from '@/lib/medSafety';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { num, t, tl, tst, two } from '@/lib/i18n';
 import type { List, ListItem } from '@/lib/lists';
@@ -188,7 +189,7 @@ function GlucoseNote() {
   if (!last) return null;
   const min = Math.max(0, Math.floor((now - Date.parse(last.at)) / 60_000));
   const range = classify(last.value, settings);
-  const low = min <= 30 && (range === 'low' || range === 'veryLow');
+  const low = min <= 30 && isLow(last.value, settings);
   return (
     <Card testID="glucose-note" style={[{ padding: space.md, gap: space.xs }, low && { backgroundColor: c.dangerSoft, borderColor: c.danger }]}>
       <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 0 }}>

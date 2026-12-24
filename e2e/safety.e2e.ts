@@ -148,6 +148,8 @@ test('F-10: editing a reading down to a very low value says what to do', async (
   await button(page, 'Enregistrer').tap();
   await expect(page.getByTestId('escalation')).toContainText('glucagon');
   await expect(page.getByText('15 g de sucre rapide', { exact: false })).toBeVisible();
+  // The countdown starts from the reading's time, 10 minutes ago (F-15).
+  expect(await page.evaluate(() => localStorage.getItem('remeed-diabetes'))).toContain('"recheckAt":"2027-01-12T09:05:00.000Z"');
 });
 
 test('F-7: the sick-day check escalates a very high reading', async ({ page }) => {
@@ -156,4 +158,19 @@ test('F-7: the sick-day check escalates a very high reading', async ({ page }) =
   await field(page, 'Glycémie (mg/dL)').fill('480');
   await button(page, 'Enregistrer').tap();
   await expect(page.getByTestId('escalation')).toContainText('cétones');
+});
+
+test('F-14: a sensor low arriving after "Utiliser" is asked about on save', async ({ page }) => {
+  await seed(page);
+  // Dated 6 minutes ahead: not counted yet, it "arrives" when the clock is within 5 minutes of it.
+  await page.addInitScript(() => {
+    const at = '2027-01-12T09:06:00.000Z';
+    localStorage.setItem('remeed-cgm', JSON.stringify({ state: { cursor: null, readings: [{ id: `cl-${Date.parse(at)}`, at, value: 58 }], status: null }, version: 0 }));
+  });
+  await page.goto('log');
+  await field(page, 'Glucides (g)').fill('60');
+  await button(page, 'Utiliser').tap();
+  await page.clock.fastForward('02:00');
+  await button(page, 'Enregistrer').tap();
+  await expect(page.getByTestId('confirm-dose')).toContainText('calculée avant une glycémie basse');
 });

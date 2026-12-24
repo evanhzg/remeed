@@ -4,9 +4,10 @@
 // to the phone's wall clock first, so the shared reminder logic, which reads
 // local hours, sees the phone's local time.
 
-import { classify, DEFAULT_SETTINGS, type Entry, formatGlucose, type Settings } from './diabetes';
+import { DEFAULT_SETTINGS, type Entry, formatGlucose, type Settings } from './diabetes';
 import type { Item } from './predict';
 import { dayKey } from './diabetes';
+import { isLow } from './medSafety';
 import { type Goal, type Step, stepsToRemind } from './goals';
 import { typeOf } from './itemTypes';
 import { listKindFor } from './lists';
@@ -334,8 +335,7 @@ export function planPushes(input: PushInput): Push[] {
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
   if (glucose) {
     const age = input.now - Date.parse(glucose.at);
-    const range = classify(glucose.value, settings);
-    if ((range === 'low' || range === 'veryLow') && age >= 15 * 60_000 && age <= HOUR) {
+    if (isLow(glucose.value, settings) && age >= 15 * 60_000 && age <= HOUR) {
       const value = `${formatGlucose(glucose.value, settings.unit)} ${settings.unit}`;
       out.push({ key: `recheck:${glucose.id}`, title: tx.low, body: tx.lowBody(Math.round(age / 60_000), value), url: `${BASE}log`, category: 'diabetes' });
     }
