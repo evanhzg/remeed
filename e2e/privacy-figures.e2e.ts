@@ -91,10 +91,11 @@ test('B9-01: "Erase all data" takes the prescription photos with it', async ({ p
 test('F-3: "Erase all data" still erases the rest when the photo database fails, and says so', async ({ page }) => {
   await seed(page, [{ value: 120, min: 30 }]);
   await page.addInitScript(() => {
-    const open = indexedDB.open.bind(indexedDB);
-    indexedDB.open = (name: string, version?: number) => {
+    // On the prototype: WebKit ignores a replacement set on the indexedDB object itself.
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (name: string, version?: number) {
       if (name === 'remeed-photos') throw new Error('broken');
-      return open(name, version);
+      return open.call(this, name, version);
     };
   });
   await page.goto('settings/data');
