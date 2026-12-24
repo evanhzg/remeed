@@ -1,18 +1,42 @@
+import { type Href, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Body, Button, Card, Muted, Row } from '@/components/ui';
+import { runExport } from '@/components/Reminders';
 import { space } from '@/constants/theme';
-import { tpush } from '@/lib/i18n';
+import { useSignedIn } from '@/lib/account';
+import { t, tmenu, tpush } from '@/lib/i18n';
 import { usePushState } from '@/lib/pushState';
-import { hasAt, isRoutine } from '@/lib/reminders';
+import { hasAt, isRoutine, type Resolved } from '@/lib/reminders';
 import { useReminders } from '@/lib/remindersStore';
 import { ConsentFirst } from '@/components/Consent';
 import { tco } from '@/lib/consentText';
 import { useOnline } from '@/lib/sync';
 
 /**
+ * Without an account nothing rings (notifications go through the server): said
+ * wherever a reminder is made or listed, with the two ways out. Nothing when signed in.
+ * `list`: saved reminders, offered to the phone's calendar. `step`: a goal step,
+ * which the calendar file doesn't carry.
+ */
+export function NoRing({ list, many, step }: { list?: Resolved[]; many?: boolean; step?: boolean }) {
+  if (useSignedIn()) return null;
+  return (
+    <Card testID="no-ring" style={{ gap: space.sm }}>
+      <Body>{many ? tpush.guestMany : tpush.guestOne}</Body>
+      <Muted>{step ? tpush.guestStep : many ? tpush.guestManyWhy : tpush.guestWhy}</Muted>
+      <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+        <Button compact icon="log-in-outline" label={tmenu.signIn} onPress={() => router.push('/settings/account' as Href)} />
+        {list?.length ? <Button compact variant="soft" icon="calendar-outline" label={t.addToCalendar} onPress={() => runExport(list)} /> : null}
+      </Row>
+    </Card>
+  );
+}
+
+/**
  * Notifications are off on this device (new phone, app added again to the home screen) while
- * something here needs them: turn them on in one tap. Nothing when they are on, can't be, or signed out.
+ * something here needs them: turn them on in one tap. Nothing when they are on or can't be;
+ * without an account, `NoRing` instead (never where it may be put off).
  * `later`: may be put off ("Not now"), for a place seen every day.
  * `bare`: inside another card, for someone known to be signed in, about the reminders of someone else.
  * Their own reminders only ring once stored online: without that agreement, the way to it comes first,
@@ -21,6 +45,7 @@ import { useOnline } from '@/lib/sync';
 export function PushPrompt({ text, later, bare }: { text: string; later?: boolean; bare?: boolean }) {
   const { push, until, refresh, turnOn, snooze } = usePushState();
   const online = useOnline();
+  const guest = !useSignedIn();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -31,6 +56,7 @@ export function PushPrompt({ text, later, bare }: { text: string; later?: boolea
     document.addEventListener('visibilitychange', seen);
     return () => document.removeEventListener('visibilitychange', seen);
   }, [refresh]);
+  if (guest && !bare && !later) return <NoRing />;
   const local = !bare && online === 'local';
   if ((!bare && online === 'off') || push === 'unknown' || (push === 'on' && !local)) return null;
   if (later && (until === undefined || until > Date.now())) return null;

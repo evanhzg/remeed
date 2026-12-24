@@ -2,6 +2,7 @@ import { type Href, Link, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { PhotoViewer } from '@/components/PhotoViewer';
+import { NoRing } from '@/components/PushPrompt';
 import { Body, Button, Card, Display, Empty, Eyebrow, goBack, H2, IconButton, Muted, PageHeader, Row, Screen } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
@@ -87,6 +88,7 @@ function RxCard({ rx, today, onPhoto }: { rx: Rx; today: string; onPhoto: (p: Ph
       {asking ? <AddBoxes rx={rx} onDone={() => setAsking(false)} /> : null}
       {due && rx.done + 1 === rx.fills ? <Muted>{trx.lastFill}</Muted> : null}
       {book && planned ? <Muted>{trx.booked(planned)}</Muted> : null}
+      {book && planned ? <NoRing /> : null}
       {items.length ? (
         <Row style={{ flexWrap: 'wrap', columnGap: space.md, rowGap: 0 }}>
           {items.map((i) => (

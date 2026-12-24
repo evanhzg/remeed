@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 import { fmtDay, Label, PriorityPicker, Segments, Sheet } from '@/components/GoalsBits';
+import { NoRing } from '@/components/PushPrompt';
 import { DateField } from '@/components/Reminders';
 import { StepperField } from '@/components/StepperField';
 import { Body, Button, Field, Icon, Mono, Muted, Row, SaveBar, usePalette } from '@/components/ui';
 import { radius, size, space } from '@/constants/theme';
-import { num, tg, tgc, tgd, tgt, tst } from '@/lib/i18n';
+import { useSignedIn } from '@/lib/account';
+import { num, tg, tgc, tgd, tgt, tpush, tst } from '@/lib/i18n';
 import { amountInc, secInc, targetInc } from '@/lib/steps';
 import { durationText, formatClock, MAX_TIMER_SEC, parseDuration } from '@/lib/timers';
 import {
@@ -120,6 +122,7 @@ export function StepSheet({ step, siblings, open, onClose, onPostpone }: { step:
 
 function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; siblings: Step[]; onClose: () => void; onPostpone: () => void }) {
   const c = usePalette();
+  const guest = !useSignedIn();
   const [f, setF] = useState<Form>(() => formOf(step));
   const [armed, setArmed] = useState(false);
   const chapters = useGoals((g) => g.goals.find((x) => x.id === step.goalId)?.chapters);
@@ -207,7 +210,8 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
         <Row style={{ justifyContent: 'space-between', minHeight: size.tap }}>
           <View style={{ flex: 1, gap: 2 }}>
             <Body>{tg.remind}</Body>
-            <Muted style={{ fontSize: 13 }}>{isDay(f.due) ? tg.remindHint : tg.remindNeedsDate}</Muted>
+            {/* Switched on without an account, the card below says it. */}
+            {guest && f.remind && isDay(f.due) ? null : <Muted style={{ fontSize: 13 }}>{!isDay(f.due) ? tg.remindNeedsDate : guest ? tpush.guestOne : tg.remindHint}</Muted>}
           </View>
           <Switch
             accessibilityLabel={tg.remind}
@@ -219,6 +223,7 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
             {...({ activeThumbColor: c.surface } as object)}
           />
         </Row>
+        {f.remind && isDay(f.due) ? <NoRing step /> : null}
         {step.due && !isStepDone(step) ? (
           <Button compact variant="soft" icon="arrow-redo-outline" label={tg.postpone} onPress={onPostpone} style={{ alignSelf: 'flex-start' }} />
         ) : null}
