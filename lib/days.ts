@@ -113,7 +113,7 @@ export function dosesToday(resolved: Resolved[], now: number, entries: Entry[] =
   const day = dayKey(new Date(now));
   const out: DosesToday = { planned: 0, taken: 0, onTime: 0, skipped: 0, open: 0, pending: 0 };
   for (const r of resolved) {
-    if (!isDose(r) || r.dueAt === null || startOfDay(r.dueAt) !== today) continue;
+    if (!isDose(r) || r.missed || r.dueAt === null || startOfDay(r.dueAt) !== today) continue;
     out.planned++;
     if (r.state === 'done' && r.skipped) out.skipped++;
     else if (r.state === 'done') {
