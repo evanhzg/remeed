@@ -210,8 +210,17 @@ describe('typing a time', () => {
     expect(typed('130pm')).toBe('01:30pm');
     expect(typed('230pm')).toBe('02:30pm');
     expect(typed('9.30')).toBe('09:30');
-    // A time that 12 h could mean is left as typed.
-    expect(typed('12:3p')).toBe('12:3p');
+    expect(typed('115pm')).toBe('01:15pm');
+    expect(typed('100am')).toBe('01:00am');
+    expect(typed('12:3p')).toBe('01:23p');
+    expect(typeTime('130pm')).toBe('01:30pm');
+    expect(typeTime('930 PM')).toBe('09:30 PM');
+    // Four digits and a plain am/pm time are left alone.
+    expect(typed('1230pm')).toBe('12:30pm');
+    expect(typed('12pm')).toBe('12:pm');
+  });
+  it('deleting never moves a digit', () => {
+    expect(typeTime('13:0 pm', '13:00 pm')).toBe('13:0 pm');
   });
   it('deleting never brings the colon back', () => {
     expect(typeTime('12', '12:')).toBe('12');

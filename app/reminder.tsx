@@ -21,7 +21,7 @@ import { tvi } from '@/lib/visitText';
 import { Segments } from '@/components/GoalsBits';
 import { useReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
-import { typeOf } from '@/lib/itemTypes';
+import { badDay, typeOf } from '@/lib/itemTypes';
 import { useConfirm } from '@/lib/useConfirm';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/plan' as Href));
@@ -73,7 +73,7 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
 
   const timed = isDay(day) && parseTime(time) !== null;
   const timeOk = time.trim() === '' || parseTime(time) !== null;
-  const canSave = timeOk && !!title.trim() && !anyInvalid([duration, RULES.lead], [weeks, RULES.lead]);
+  const canSave = timeOk && !badDay(day) && !!title.trim() && !anyInvalid([duration, RULES.lead], [weeks, RULES.lead]);
 
   const save = () => {
     if (!canSave) return;
@@ -202,6 +202,8 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
   const everyDays = amountOf(every, RULES.days);
   const timed = parseTime(time) !== null;
   const timeOk = (time.trim() === '' ? !needsTime : timed) && (repeat || isDay(next));
+  // A date on screen that is refused holds Save back: the next one, and "done on" where it shows.
+  const datesOk = !badDay(next) && !(repeat && !timed && everyDays && badDay(done));
   const numbersOk = !anyInvalid([repeat ? every : '', RULES.days], [kind === 'custom' && linked ? uses : '', RULES.dose]);
   const [h, m] = parseTime(time) ?? [0, 0];
   const at = !repeat && timed && isDay(next) ? new Date(`${next}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`).toISOString() : undefined;
@@ -213,7 +215,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
   };
 
   const save = () => {
-    if (!timeOk || !numbersOk || (!title.trim() && kind !== 'change')) return;
+    if (!timeOk || !datesOk || !numbersOk || (!title.trim() && kind !== 'change')) return;
     const patch: Partial<Reminder> = repeat
       ? {
           title: title.trim(),
@@ -314,7 +316,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
           }
         />
       )}
-      <SaveBar onSave={save} disabled={!timeOk || !numbersOk || (!title.trim() && kind !== 'change') || (!!r && !dirty)} />
+      <SaveBar onSave={save} disabled={!timeOk || !datesOk || !numbersOk || (!title.trim() && kind !== 'change') || (!!r && !dirty)} />
       {dialog}
     </Screen>
   );
