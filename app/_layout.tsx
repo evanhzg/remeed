@@ -1,11 +1,12 @@
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { JetBrainsMono_400Regular, JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
 import { Outfit_700Bold, Outfit_800ExtraBold } from '@expo-google-fonts/outfit';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { AppNav } from '@/components/AppNav';
 import { ConsumeHost } from '@/components/ConsumeHost';
@@ -14,7 +15,6 @@ import { AlarmBanner, TimerWatcher } from '@/components/GoalsTimer';
 import { PersonSync } from '@/components/PersonColors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { usePalette } from '@/components/ui';
-import { dismissBoot } from '@/lib/boot';
 import { startDayTally } from '@/lib/daysStore';
 import { enterOpensLinks } from '@/lib/enterLinks';
 import { useDrop } from '@/lib/dropStore';
@@ -25,6 +25,9 @@ import { startSync } from '@/lib/sync';
 export { ErrorBoundary } from 'expo-router';
 
 SplashScreen.preventAutoHideAsync();
+
+/** The longest the first screen waits for the fonts before showing in the phone's own. */
+const FONT_WAIT_MS = 3000;
 
 if (Platform.OS === 'web' && typeof document !== 'undefined') enterOpensLinks(document);
 
@@ -41,6 +44,8 @@ if (typeof window !== 'undefined') {
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({
+    // With the rest, so an icon drawn before its file is there fills in when it arrives.
+    ...Ionicons.font,
     Outfit_700Bold,
     Outfit_800ExtraBold,
     Inter_400Regular,
@@ -50,14 +55,17 @@ export default function RootLayout() {
     JetBrainsMono_500Medium,
   });
 
+  // A slow or failed font download never stops the app: it opens in the system
+  // font, and the browser swaps ours in when they land.
+  const [waited, setWaited] = useState(false);
   useEffect(() => {
-    if (!error) return;
-    dismissBoot();
-    throw error;
-  }, [error]);
+    const id = setTimeout(() => setWaited(true), FONT_WAIT_MS);
+    return () => clearTimeout(id);
+  }, []);
+  const ready = loaded || !!error || waited;
   useEffect(() => {
-    if (loaded) SplashScreen.hideAsync();
-  }, [loaded]);
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
 
   const scheme = useColorScheme();
   const p = usePalette();
@@ -73,7 +81,7 @@ export default function RootLayout() {
   }, [p.bg]);
   // The page that opens from a bubble of Today lets it show while it moves; still, it is a page like the others.
   const moving = useDrop((s) => (s.phase !== 'open' ? s.at?.route : undefined));
-  if (!loaded) return null;
+  if (!ready) return null;
   const panel = (name: string, presentation?: 'modal') =>
     name === moving ? { presentation: 'transparentModal' as const, contentStyle: { backgroundColor: 'transparent' } } : { ...(presentation ? { presentation } : {}), contentStyle: { backgroundColor: p.bg } };
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
