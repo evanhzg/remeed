@@ -34,6 +34,7 @@ import { type LogFocus, logPreset } from '@/lib/quickAdd';
 import { type QuickLink, readQuickLink } from '@/lib/quickLink';
 import type { Draft } from '@/lib/quickLog';
 import type { UsualMeal } from '@/lib/usualMeals';
+import { useConfirm } from '@/lib/useConfirm';
 
 const close = () => goBack('/' as Href);
 const OFFSETS = [
@@ -76,7 +77,7 @@ function LogForm({ entry, preset, focus, link }: { entry?: Entry; preset?: Insul
   const [note, setNote] = useState(entry?.note ?? (entry ? '' : link.note));
   const [offset, setOffset] = useState(0);
   const [custom, setCustom] = useState<Date | null>(() => (entry ? new Date(entry.at) : null));
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, press] = useConfirm();
   // Said after saving a reading that is low, very low or very high.
   const [alert, setAlert] = useState<{ low: boolean; level?: Escalation } | null>(null);
   // A rapid dose above the maximum, waiting for a yes.
@@ -328,11 +329,12 @@ function LogForm({ entry, preset, focus, link }: { entry?: Entry; preset?: Insul
             variant="danger"
             icon="trash-outline"
             label={confirm ? t.confirmDelete : t.delete}
-            onPress={() => {
-              if (!confirm) return setConfirm(true);
-              remove(entry.id);
-              close();
-            }}
+            onPress={() =>
+              press(() => {
+                remove(entry.id);
+                close();
+              })
+            }
           />
         )}
         <SaveBar icon="checkmark" onSave={() => save()} disabled={!canSave} />

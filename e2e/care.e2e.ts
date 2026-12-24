@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { button, expect, field, tab, test } from './fixtures';
+import { button, expect, field, tab, test, CONFIRM_MS } from './fixtures';
 
 type Care = { conditions: string[]; measures: string[]; custom: object[]; plan?: object } | null;
 const seed = (page: Page, care: Care, tracks: object[] = []) =>
@@ -82,6 +82,7 @@ test('one tap on a face notes the mood; details, editing and deleting', async ({
   await expect(card).toContainText('Énergie 7 / 10');
   await card.getByRole('button', { name: 'Détails' }).tap();
   await button(page, 'Supprimer').tap();
+  await page.waitForTimeout(CONFIRM_MS);
   await button(page, 'Supprimer ?').tap();
   await expect(card).toContainText('Comment allez-vous aujourd’hui ?');
 });

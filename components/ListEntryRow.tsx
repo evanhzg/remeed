@@ -10,7 +10,6 @@ import { Body, Button, Eyebrow, Field, Icon, Mono, Muted, pressedState, Row, Sav
 import { radius, size, space } from '@/constants/theme';
 import { parseEuros, typedEuros } from '@/lib/costs';
 import { euros } from '@/lib/costsText';
-import { isFr, num, t, th, tk, tl, tst } from '@/lib/i18n';
 import { tlx } from '@/lib/listsText';
 import type { Item } from '@/lib/predict';
 import { IconField, ItemIcon } from '@/components/ItemIcon';
@@ -20,6 +19,9 @@ import { linePrice, type ListItem, qtyLabel, restockBoxes, restockQty, subFor, t
 import { useLists } from '@/lib/listsStore';
 import { qtyInc } from '@/lib/steps';
 import { useStore } from '@/lib/store';
+import { tun } from '@/lib/undoText';
+import { deleteEntry, undoable } from '@/lib/undo';
+import { isFr, num, t, th, tk, tl, tst, tName } from '@/lib/i18n';
 
 type Props = { entry: ListItem; siblings?: ListItem[]; /** Its number, in a list with an order of its own. */ n?: string; /** The product's icon before its name. */ icons?: boolean; /** The last of its card: no line under it. */ last?: boolean };
 
@@ -215,8 +217,12 @@ function Restock({ entry, stock }: { entry: ListItem; stock: Item }) {
         variant="soft"
         label={tl.restock(n)}
         onPress={() => {
-          useStore.getState().restock([{ itemId: stock.id, delta: n, listId: entry.listId, ...(boxes ? { boxes: Math.max(1, Math.round(n / step)) } : {}) }]);
+          const ids = useStore.getState().restock([{ itemId: stock.id, delta: n, listId: entry.listId, ...(boxes ? { boxes: Math.max(1, Math.round(n / step)) } : {}) }]);
           useLists.getState().restocked(entry.id);
+          undoable(tun.stock(tName(stock.name), n, stock.unit), () => {
+            useStore.getState().undoMoves(ids);
+            useLists.setState({ entries: useLists.getState().entries.map((e) => (e.id === entry.id ? { ...e, restockedAt: undefined, updatedAt: Date.now() } : e)) });
+          });
         }}
       />
       <Button compact variant="ghost" icon="add" accessibilityLabel={tl.more} onPress={() => setN(n + step)} />
@@ -325,7 +331,7 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
         />
       </Row>
       <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-        <Button compact variant="danger" icon="trash-outline" label={t.delete} onPress={() => useLists.getState().removeEntry(entry.id)} />
+        <Button compact variant="danger" icon="trash-outline" label={t.delete} onPress={() => deleteEntry(entry.id)} />
         <Button
           compact
           variant="soft"

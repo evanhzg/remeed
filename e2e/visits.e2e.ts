@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { button, expect, test } from './fixtures';
+import { button, expect, test, CONFIRM_MS } from './fixtures';
 
 const appt = (at: string) => ({ id: 'r', kind: 'appointment', title: 'Diabétologue', practitioner: 'Dr Exemple', at, enabled: true });
 const seed = (page: Page, at: string, visits: object[] | null = null) =>
@@ -48,6 +48,7 @@ test('afterwards: a note, then Today stops asking; the visit stays in the list',
   await page.getByTestId('visit-row').filter({ hasText: 'Revenir dans trois mois' }).tap();
   await expect(page.getByLabel('Après la visite')).toHaveValue('Revenir dans trois mois');
   await button(page, 'Supprimer ces notes').tap();
+  await page.waitForTimeout(CONFIRM_MS);
   await button(page, 'Supprimer ces notes ?').tap();
   await expect(page.getByText('Rien de noté pour le moment')).toBeVisible();
 });

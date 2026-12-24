@@ -9,6 +9,8 @@ import { isFr, tl } from '@/lib/i18n';
 import { type Cat, type List, normalize } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
 import { catAccent, tintOf } from '@/lib/tint';
+import { useConfirm } from '@/lib/useConfirm';
+import { removeSub } from '@/lib/undo';
 
 /** Which category a list shows, kept while the app is open. */
 const scopes = new Map<string, string>();
@@ -80,7 +82,7 @@ function CatEditor({ list, cat, first, last, open, onToggle, onRenamed }: { list
   const subs = cat.subs ?? [];
   const [title, setTitle] = useState(cat.name);
   const [sub, setSub] = useState('');
-  const [armed, setArmed] = useState(false);
+  const [armed, press] = useConfirm();
   useEffect(() => setTitle(cat.name), [cat.name]);
   const s = useLists.getState();
   const rename = () => {
@@ -127,7 +129,7 @@ function CatEditor({ list, cat, first, last, open, onToggle, onRenamed }: { list
               {subs.map((x) => (
                 <View key={x} style={{ flexDirection: 'row', alignItems: 'center', borderRadius: radius.pill, backgroundColor: c.bgMuted, paddingLeft: space.md }}>
                   <Text style={{ fontFamily: font.text, fontSize: 14, color: c.ink }}>{x}</Text>
-                  <Button compact variant="ghost" icon="close" accessibilityLabel={tl.removeSub(x)} onPress={() => s.removeSub(list.id, cat.name, x)} />
+                  <Button compact variant="ghost" icon="close" accessibilityLabel={tl.removeSub(x)} onPress={() => removeSub(list.id, cat.name, x)} />
                 </View>
               ))}
             </Row>
@@ -153,7 +155,7 @@ function CatEditor({ list, cat, first, last, open, onToggle, onRenamed }: { list
             variant="danger"
             icon="trash-outline"
             label={armed ? tl.confirmRemoveCat : tl.removeCat(cat.name)}
-            onPress={() => (armed ? s.removeCat(list.id, cat.name) : setArmed(true))}
+            onPress={() => press(() => s.removeCat(list.id, cat.name))}
             style={{ alignSelf: 'flex-start' }}
           />
           {armed && <Muted style={{ fontSize: 13 }}>{tl.removeCatHint}</Muted>}

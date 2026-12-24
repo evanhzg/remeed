@@ -9,6 +9,7 @@ import { type List, type ListItem, listKindFor, nextOrder, pendingFor, sortLists
 import type { Item } from './predict';
 import type { Move, MoveReason } from './store';
 import { supabase } from './supabase';
+import { offerBack } from './sharedUndo';
 
 // Someone else's stock, online: read when shown, changed by the server (public.stock_change),
 // and never copied into this phone's own stores.
@@ -184,11 +185,27 @@ export function useSharedStock(owner: string, me: string) {
   };
 
   /** Shown at once; the server counts it, whatever others do meanwhile. */
-  const change = (itemId: string, delta: number, extra?: Change): Promise<boolean> => {
+  const apply = (itemId: string, delta: number, extra?: Change, then?: (after: Item, move: string) => void): Promise<boolean> => {
     const move = uid();
     setPending((p) => [...p, { move, itemId, delta }]);
-    return send(async () => put(await stockChange(owner, itemId, delta, extra, move))).finally(() => setPending((p) => p.filter((x) => x.move !== move)));
+    return send(async () => {
+      const after = await stockChange(owner, itemId, delta, extra, move);
+      put(after);
+      then?.(after, move);
+    }).finally(() => setPending((p) => p.filter((x) => x.move !== move)));
   };
+
+  /** The same, then offered back: a member's move stays in the history, so "undo" is the opposite change. */
+  const change = (itemId: string, delta: number, extra?: Change): Promise<boolean> =>
+    apply(itemId, delta, extra, (after, move) =>
+      void offerBack({
+        group: `shared:${owner}/${itemId}`,
+        delta,
+        after,
+        shortOf: async () => (await rows<Move>(recs(owner, 'move').eq('id', move)))[0]?.short ?? 0,
+        giveBack: (amount) => void apply(itemId, amount, { reason: 'correct' }),
+      }),
+    );
 
   const edit = (itemId: string, patch: { minQty?: number; expiresAt?: number }) =>
     send(async () => {

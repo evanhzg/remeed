@@ -1,4 +1,4 @@
-import { button, expect, test } from './fixtures';
+import { button, expect, test, CONFIRM_MS } from './fixtures';
 
 const rx = (id: string, o: object) => ({ id, name: id, from: '2027-01-12', fills: 6, done: 0, every: 28, items: [], ...o });
 const seed = (list: object[]) =>
@@ -63,6 +63,7 @@ test('edit, and delete after a second tap', async ({ page }) => {
   await expect(page.getByTestId('rx-card')).toContainText('dès le lundi 5 avril');
   await button(page, 'Modifier Asthme').tap();
   await button(page, 'Supprimer cette ordonnance').tap();
+  await page.waitForTimeout(CONFIRM_MS);
   await button(page, 'Supprimer cette ordonnance ?').tap();
   await expect(page.getByText('Aucune ordonnance')).toBeVisible();
 });

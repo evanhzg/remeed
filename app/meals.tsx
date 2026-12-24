@@ -6,6 +6,7 @@ import { space } from '@/constants/theme';
 import { num, t, tm } from '@/lib/i18n';
 import { byUse, type Food, type Meal, totalCarbs } from '@/lib/meals';
 import { useMeals } from '@/lib/mealsStore';
+import { useConfirm } from '@/lib/useConfirm';
 
 /** Id of the item being edited, or a new food / meal. */
 type Editing = string | 'new-food' | 'new-meal' | null;
@@ -127,14 +128,14 @@ function Line({ name, detail, onPress }: { name: string; detail: string; onPress
 }
 
 function Actions({ onDelete }: { onDelete?: () => void }) {
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, press] = useConfirm();
   if (!onDelete) return null;
   return (
     <Button
       variant="danger"
       icon="trash-outline"
       label={confirm ? tm.confirm : t.delete}
-      onPress={() => (confirm ? onDelete() : setConfirm(true))}
+      onPress={() => press(onDelete)}
     />
   );
 }

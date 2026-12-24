@@ -18,6 +18,7 @@ import { deviceZone } from '@/lib/push';
 import { useReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
 import { useToast } from '@/lib/toast';
+import { deleteTrip } from '@/lib/undo';
 
 const close = () => goBack('/' as Href);
 
@@ -31,7 +32,7 @@ function Travel() {
   return (
     <Screen>
       <PageHeader title={tmo.trip} onClose={close} />
-      {!trip || editing ? <TripForm trip={trip} onDone={() => setEditing(false)} /> : <TripView trip={trip} onEdit={() => setEditing(true)} />}
+      {!trip || editing ? <TripForm key={trip?.id ?? 'new'} trip={trip} onDone={() => setEditing(false)} /> : <TripView trip={trip} onEdit={() => setEditing(true)} />}
     </Screen>
   );
 }
@@ -79,7 +80,10 @@ function TripForm({ trip, onDone }: { trip?: Trip; onDone: () => void }) {
           onDone();
         }}
       />
-      {trip ? <Button variant="danger" icon="trash-outline" label={tmo.remove} onPress={() => useModes.getState().removeTrip(trip.id)} /> : null}
+      {trip ? <Button variant="danger" icon="trash-outline" label={tmo.remove} onPress={() => {
+        deleteTrip(trip.id);
+        onDone();
+      }} /> : null}
     </>
   );
 }
