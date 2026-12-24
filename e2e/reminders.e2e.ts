@@ -36,8 +36,8 @@ test('a daily reminder and a timed appointment are grouped and can be done', asy
   await expect(row(page, 'Boire de l’eau')).toHaveCount(0);
 
   await row(page, 'Psychiatre').getByRole('button', { name: 'Fait', exact: true }).tap();
-  // A one-off appointment is switched off once done.
-  await expect(page.getByText(/Désactivés/)).toBeVisible();
+  // A one-off appointment is switched off once done, and filed with what is done.
+  await expect(page.getByText(/\d+\s+Faits/)).toBeVisible();
 
   await page.reload();
   await expect(page.getByTestId('done-today')).toContainText('Boire de l’eau');

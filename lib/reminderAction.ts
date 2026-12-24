@@ -11,7 +11,7 @@ import { dayKey, type Entry } from './diabetes';
 import { ringLater, waiting } from './insist';
 import type { Item } from './predict';
 import { offsetMs } from './pushPlan';
-import { CHECK_IN, consumes, type Reminder } from './reminders';
+import { CHECK_IN, consumes, type Reminder, shiftReminder } from './reminders';
 import type { Move } from './store';
 
 /** "Plus tard" from a notification: rings again in 30 min (the middle of the app's 10, 30, 60). */
@@ -59,7 +59,7 @@ export function planAction(i: ActionInput): ActionResult {
 
   const shift = (t: number) => t + offsetMs(i.tz, t);
   const shiftIso = (iso?: string) => (iso && !Number.isNaN(Date.parse(iso)) ? new Date(shift(Date.parse(iso))).toISOString() : iso);
-  const wall: Reminder = { ...r, lastDone: shiftIso(r.lastDone), at: shiftIso(r.at), ...(r.later ? { later: { ...r.later, until: shiftIso(r.later.until) } } : {}) };
+  const wall = shiftReminder(r, shiftIso);
   const now = shift(i.now);
   const entries = (i.entries ?? []).map((e) => ({ ...e, at: shiftIso(e.at)! }));
 
@@ -73,7 +73,7 @@ export function planAction(i: ActionInput): ActionResult {
   const late = o.day !== dayKey(new Date(now));
   const when = late ? i.claims.t : i.now;
   // The app's own patch (lastDone, the habit's log); the occurrence is the ring's, read on the phone's clock.
-  const { patch } = planDone(r, when, i.now);
+  const { patch } = planDone(r, when, i.now, { day: o.day, off: -offsetMs(i.tz, when) / 60_000 });
   const writes: Write[] = [{ store: 'reminder', id: r.id, data: { ...r, ...patch } }];
   if (consumes(r)) {
     const plan = planUse(i.items, i.moves, { id: i.moveId, itemId: r.itemId!, uses: r.uses!, reminderId: r.id, occurrence: i.claims.o, at: when });
