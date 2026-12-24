@@ -104,22 +104,22 @@ async function send(sub: Sub, p: CheckinPush, own = false): Promise<boolean> {
 async function load(userId: string) {
   const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
   const since = ago(2);
-  const [rest, entries, insulin, restocks, steps] = await Promise.all([
+  const [rest, entries, insulin, moves, steps] = await Promise.all([
     db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).in('store', ['reminder', 'item', 'settings', 'goal']),
     db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).eq('store', 'entry').gte('data->>at', since),
     // Older insulin doses only: stock usage is averaged over 14 days of the log.
     db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).eq('store', 'entry').eq('data->>kind', 'insulin').gte('data->>at', ago(15)).lt('data->>at', since),
     // Newest first (a move's `at` is epoch ms, always 13 digits, so text order works).
-    db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).eq('store', 'move').eq('data->>reason', 'restock').order('data->>at', { ascending: false }).limit(1000),
+    db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).eq('store', 'move').order('data->>at', { ascending: false }).limit(1000),
     // Goal steps with their reminder on, due from yesterday (any time zone) on.
     db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false).eq('store', 'step').eq('data->>remind', 'true').gte('data->>due', ago(2).slice(0, 10)),
   ]);
   if (rest.error) throw rest.error;
   if (entries.error) throw entries.error;
   if (insulin.error) throw insulin.error;
-  if (restocks.error) throw restocks.error;
+  if (moves.error) throw moves.error;
   if (steps.error) throw steps.error;
-  const all = [rest, entries, insulin, restocks, steps].flatMap((r) => r.data as Rec[]);
+  const all = [rest, entries, insulin, moves, steps].flatMap((r) => r.data as Rec[]);
   const of = (store: string) => all.filter((r) => r.store === store).map((r) => r.data);
   return {
     reminders: of('reminder'),
@@ -236,7 +236,7 @@ async function scan() {
     // The pharmacy trip: the person's own too.
     try {
       // deno-lint-ignore no-explicit-any
-      const rx = planRxPushes({ now: Date.now(), tz: subs[0].tz, lang: subs[0].lang, list: d.prescriptions, items: d.items as any, entries: d.entries as any, alerts: d.alerts });
+      const rx = planRxPushes({ now: Date.now(), tz: subs[0].tz, lang: subs[0].lang, list: d.prescriptions, items: d.items as any, entries: d.entries as any, moves: d.moves as any, alerts: d.alerts });
       for (const p of rx) sent += await sendOnce(userId, subs, p);
     } catch (e) {
       console.error('prescription pushes failed', e);
