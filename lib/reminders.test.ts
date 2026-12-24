@@ -192,13 +192,19 @@ describe('typing a time', () => {
     expect(typed('0930')).toBe('09:30');
     expect(typed('930')).toBe('09:30');
     expect(typed('2145')).toBe('21:45');
-    expect(typed('27')).toBe('02:');
     expect(typed('1')).toBe('1');
     expect(typed('12')).toBe('12:');
-    expect(typed('1290')).toBe('12:0'); // 9 can't start the minutes
-    expect(typed('12:3a0x')).toBe('12:30');
     expect(typeTime('21:00')).toBe('21:00');
     expect(typeTime('9h30')).toBe('09:30');
+    expect(typed('2:30')).toBe('02:30');
+  });
+  it('never drops or moves what was typed (B7-15)', () => {
+    expect(typed('25:99')).toBe('25:99');
+    expect(typed('27')).toBe('27');
+    expect(typed('1290')).toBe('12:90');
+    expect(typed('8:30 PM')).toBe('08:30 PM');
+    expect(typed('8pm')).toBe('08:pm');
+    expect(typeTime('8:30 PM')).toBe('8:30 PM');
   });
   it('deleting never brings the colon back', () => {
     expect(typeTime('12', '12:')).toBe('12');

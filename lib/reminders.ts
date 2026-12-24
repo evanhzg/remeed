@@ -102,15 +102,22 @@ export const isRoutine = (r: Pick<Reminder, 'time' | 'kind' | 'at'>) => r.kind !
 /** Once, at a set moment ("call Marc on Friday at 9:00"): rings then, and stays late until done. */
 export const isOnce = (r: Pick<Reminder, 'kind' | 'at'>) => r.kind === 'custom' && hasAt(r);
 
-/** "HH:MM" as it is typed, digits only: 9 → "09:", 930 → "09:30". Deleting never adds the colon back. */
+/**
+ * "HH:MM" as it is typed: 9 → "09:", 930 → "09:30". It only adds the colon and the leading zero:
+ * anything it can't place without dropping or moving a character ("25", "8 pm") is left as typed,
+ * for normTime to read or refuse. Deleting never adds the colon back.
+ */
 export function typeTime(next: string, prev = ''): string {
-  let d = next.replace(/\D/g, '').slice(0, 4);
-  // A first digit above 2, or 24 to 29, is an hour on its own.
-  if (d && (+d[0] > 2 || (d.length >= 2 && +d.slice(0, 2) > 23))) d = `0${d}`.slice(0, 4);
-  // Minutes start with 0 to 5.
-  if (d.length >= 3 && +d[2] > 5) d = d.slice(0, 2);
-  if (d.length < 2) return d;
-  if (d.length === 2) return next.length < prev.length && !next.endsWith(':') ? d : `${d}:`;
+  if (!/^[\d:h]*$/i.test(next)) return next;
+  const s = next.replace(/h/gi, ':').replace(/:+/g, ':');
+  // Typed with its own colon: "2:30".
+  const own = /^(\d):(\d*)$/.exec(s);
+  if (own) return `0${own[1]}:${own[2]}`;
+  if (s.includes(':')) return s;
+  // A first digit above 2 is an hour on its own.
+  const d = s && +s[0] > 2 ? `0${s}` : s;
+  if (d.length < 2 || d.length > 4 || +d.slice(0, 2) > 23) return s;
+  if (d.length === 2) return next.length < prev.length ? d : `${d}:`;
   return `${d.slice(0, 2)}:${d.slice(2)}`;
 }
 

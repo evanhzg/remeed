@@ -10,6 +10,7 @@ import {
   migrateItems,
   nextIntakes,
   nextSite,
+  medicationUsage,
   normTime,
   openExpiry,
   posologyUsage,
@@ -19,6 +20,7 @@ import {
   rxState,
   SENSOR_SITES,
   splitDateTime,
+  stockUnitFor,
   typeOf,
 } from './itemTypes';
 import { DAY_MS, type Item, status } from './predict';
@@ -210,4 +212,38 @@ describe('open container', () => {
     const it = resolveItem(base({ type: 'insulin', expiresAt: NOW + 5 * DAY_MS, details: { openedAt: NOW } }), [], NOW);
     expect(it.expiresAt).toBe(NOW + 5 * DAY_MS);
   });
+});
+
+describe('a typed time is read, never guessed (R003)', () => {
+  it.each([
+    ['8pm', '20:00'],
+    ['8:30 PM', '20:30'],
+    ['8:30 p.m.', '20:30'],
+    ['08:30P', '20:30'],
+    ['08:pm', '20:00'],
+    ['12am', '00:00'],
+    ['12:15 pm', '12:15'],
+    ['8h', '08:00'],
+    ['20:30', '20:30'],
+  ])('%s → %s', (typed, read) => expect(normTime(typed)).toBe(read));
+  it.each(['25:99', '24:00', '12:60', '13pm', '0am', '8', '08:', '830', 'pm', '8:30 xx'])('refuses %s', (typed) => expect(normTime(typed)).toBeNull());
+});
+
+describe('a dose in mg keeps a stock of pieces (R005)', () => {
+  it('stays in tablets or capsules', () => {
+    expect(stockUnitFor('mg', 'comprimés', 'comprimés')).toBe('comprimés');
+    expect(stockUnitFor('mg', 'gélules', 'comprimés')).toBe('gélules');
+    expect(stockUnitFor('g', 'ml', 'comprimés')).toBe('comprimés');
+  });
+  it('follows the other dose units', () => {
+    expect(stockUnitFor('gélule', 'comprimés', 'comprimés')).toBe('gélules');
+    expect(stockUnitFor('ml', 'comprimés', 'comprimés')).toBe('ml');
+  });
+
+  const before = { details: { dose: 500, doseUnit: 'mg', times: ['08:00', '20:00'] }, unit: 'mg', usagePerDay: 1000 };
+  const after = { details: before.details, unit: 'comprimés' };
+  it('drops a use the posologie can no longer give (B4-04)', () => expect(medicationUsage(before, after, 1000, false)).toBeUndefined());
+  it('keeps one typed since', () => expect(medicationUsage(before, after, 2, true)).toBe(2));
+  it('keeps one that was typed by hand before', () => expect(medicationUsage({ ...before, usagePerDay: 3 }, after, 3, false)).toBe(3));
+  it('counts pills once the strength is known', () => expect(medicationUsage(before, { details: { ...before.details, strength: 500 }, unit: 'comprimés' }, 1000, false)).toBe(2));
 });

@@ -85,6 +85,7 @@ const en = {
   qty: 'Quantity',
   unit: 'Unit',
   perDay: 'Used per day',
+  lessThanDay: 'under 1 day',
   changeEvery: 'Change every (days)',
   minQty: 'Alert below',
   lead: 'Warn days before',
@@ -364,6 +365,7 @@ const fr: typeof en = {
   qty: 'Quantité',
   unit: 'Unité',
   perDay: 'Utilisé par jour',
+  lessThanDay: 'moins d’1 jour',
   changeEvery: 'Changer tous les (jours)',
   minQty: 'Alerte sous',
   lead: 'Prévenir (jours avant)',
@@ -2515,6 +2517,50 @@ const consumeFr: typeof consumeEn = {
 };
 
 export const tcs = isFr ? consumeFr : consumeEn;
+
+/* ---------- What can't be saved as typed, and why ---------- */
+
+const valEn = {
+  required: 'Fill in this field.',
+  number: 'Enter a number, 0 or more (2.5 or 2,5).',
+  whole: 'Enter a whole number.',
+  zero: 'Enter a number above 0.',
+  max: (n: string): string => `Too big: ${n} at most.`,
+  time: 'Not a time. Write 20:30 or 8:30 pm.',
+  date: 'Not a date. Write 2026-12-31.',
+  readAs: (hm: string): string => `Saved as ${hm}`,
+  wholeDays: 'Whole days only: 3.5 is not possible. For twice a week, make two reminders, each every 7 days.',
+  fraction: (d: string, n: number): string => `“Every ${d} days” is not possible: counted as every ${n} days. Correct it in Details.`,
+  atTimes: 'At set times',
+  asNeeded: 'Only when needed',
+  whenHint: 'Add a time, or choose “Only when needed”.',
+  asNeededHint: 'No reminder and no run-out date: only the count and the expiry date.',
+  expiry: 'Expiry date',
+  unitsPerDay: 'Units per day (U)',
+  usageManualInsulin: 'No dose logged: enter your units per day in Details.',
+  noStrength: 'Without the strength, no run-out date can be worked out.',
+};
+const valFr: typeof valEn = {
+  required: 'Remplissez ce champ.',
+  number: 'Entrez un nombre, 0 ou plus (2,5 ou 2.5).',
+  whole: 'Entrez un nombre entier.',
+  zero: 'Entrez un nombre au-dessus de 0.',
+  max: (n) => `Trop grand : ${n} au plus.`,
+  time: 'Heure non comprise. Écrivez 20:30 ou 8:30 pm.',
+  date: 'Date non comprise. Écrivez 2026-12-31.',
+  readAs: (hm) => `Enregistré : ${hm}`,
+  wholeDays: 'Jours entiers seulement : 3,5 est impossible. Pour deux fois par semaine, créez deux rappels, chacun tous les 7 jours.',
+  fraction: (d, n) => `« Tous les ${d} jours » est impossible : compté tous les ${n} jours. Corrigez-le dans Détails.`,
+  atTimes: 'À heures fixes',
+  asNeeded: 'Seulement au besoin',
+  whenHint: 'Ajoutez une heure, ou choisissez « Seulement au besoin ».',
+  asNeededHint: 'Ni rappel ni date de fin de stock : seulement le compte et la péremption.',
+  expiry: 'Date de péremption',
+  unitsPerDay: 'Unités par jour (U)',
+  usageManualInsulin: 'Aucune dose notée : saisissez vos unités par jour dans Détails.',
+  noStrength: 'Sans le dosage, pas de date de fin de stock.',
+};
+export const tval = isFr ? valFr : valEn;
 
 /* ---------- The welcome tour, the app icon ---------- */
 
