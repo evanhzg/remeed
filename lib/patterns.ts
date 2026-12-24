@@ -7,7 +7,7 @@
 import { REF } from './agp';
 import type { Check } from './care';
 import { isSensorId } from './cgm';
-import { dayKey, type Entry } from './diabetes';
+import { byAt, dayKey, type Entry } from './diabetes';
 
 export const WINDOW_DAYS = 90;
 /** Days with both measures before anything is said, and in each group. */
@@ -108,7 +108,7 @@ export function dailyValues(checks: Check[], entries: Entry[], now: number): Day
     byDay.set(day, [...(byDay.get(day) ?? []), v]);
     per.set(m, byDay);
   };
-  for (const c of [...checks].sort((a, b) => a.at.localeCompare(b.at))) {
+  for (const c of [...checks].sort(byAt)) {
     const t = Date.parse(c.at);
     if (!(t >= since && t <= now)) continue;
     const day = dayKey(new Date(t));

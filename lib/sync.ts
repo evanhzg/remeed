@@ -5,6 +5,7 @@ import { applyPrefs, readPrefs } from './accountPrefsStore';
 import { cleanCare, type Track } from './care';
 import { useCare } from './careStore';
 import { cleanDayPush } from './dayPush';
+import { byAt } from './diabetes';
 import { cleanDays, mergeDays } from './days';
 import { useDays } from './daysStore';
 import { refreshDesign, saveExtra, saveLook, useDesignStore } from './designStore';
@@ -210,7 +211,7 @@ function applyChanges(changes: Change[]) {
     if (of('track').length || care) {
       const ca = useCare.getState();
       useCare.setState({
-        tracks: (applyToList(ca.tracks, of('track'), true) as Track[]).sort((a, b) => b.at.localeCompare(a.at)),
+        tracks: (applyToList(ca.tracks, of('track'), true) as Track[]).sort((a, b) => byAt(b, a)),
         ...(care ? { care } : {}),
       });
     }

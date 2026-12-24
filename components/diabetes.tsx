@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { Icon, Mono, Muted, pressedState, Row, usePalette, type IconName } from '@/components/ui';
 import { font, radius, space, type Palette } from '@/constants/theme';
-import { classify, type Entry, formatGlucose, type Range, type Settings, type Trend } from '@/lib/diabetes';
+import { byAt, classify, type Entry, formatGlucose, type Range, type Settings, type Trend } from '@/lib/diabetes';
 import { dateLocale, num, t, tpump } from '@/lib/i18n';
 import { useBasalWords } from '@/lib/usePump';
 
@@ -101,7 +101,7 @@ export function GlucoseChart({ entries, settings, now, bare }: { entries: Entry[
   const start = end - 24 * HOUR;
   const points = entries
     .filter((e) => e.kind === 'glucose' && Date.parse(e.at) >= start && Date.parse(e.at) <= end + 60_000)
-    .sort((a, b) => a.at.localeCompare(b.at));
+    .sort(byAt);
   // Small, it keeps close to the target band, or the curve would be flat.
   const top = Math.max(bare ? settings.high + 15 : 300, ...points.map((p) => p.value + (bare ? 8 : 20)));
   const bottom = Math.min(bare ? settings.low - 15 : 40, ...points.map((p) => p.value - (bare ? 8 : 10)));
