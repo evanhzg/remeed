@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { type BolusSettings, DEFAULT_BOLUS } from './bolus';
-import { classify, DEFAULT_SETTINGS, type Entry, type InsulinType, RECHECK_MINUTES, type Settings } from './diabetes';
+import { DEFAULT_SETTINGS, type Entry, type InsulinType, RECHECK_MINUTES, type Settings } from './diabetes';
+import { isLow } from './medSafety';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
@@ -38,9 +39,7 @@ export const useDiabetes = create<State>()(
         let next = recheckAt;
         // A back-dated old reading neither starts nor ends a countdown.
         if (glucose && Date.now() - Date.parse(glucose.at) < RECHECK_MINUTES * 60_000) {
-          const range = classify(glucose.value, settings);
-          next =
-            range === 'low' || range === 'veryLow'
+          next = isLow(glucose.value, settings)
               ? new Date(Date.parse(glucose.at) + RECHECK_MINUTES * 60_000).toISOString()
               : null;
         }

@@ -1,7 +1,7 @@
 // Bolus calculator: pure maths on the owner's own parameters. Opt-in, a suggestion only:
 // nothing here logs a dose. Glucose, target and ISF are in mg/dL (see lib/diabetes.ts).
-import { classify, type Entry, isPlausible, type Settings } from './diabetes';
-import { recentLow } from './medSafety';
+import { type Entry, isPlausible, type Settings } from './diabetes';
+import { isLow, recentLow } from './medSafety';
 
 export const BLOCKS = ['morning', 'noon', 'evening', 'night'] as const;
 export type Block = (typeof BLOCKS)[number];
@@ -123,8 +123,7 @@ export function computeBolus(input: {
 
   // Checked first: a hypo must be flagged even when nothing else can be computed.
   if (glucose !== undefined && isPlausible('glucose', glucose)) {
-    const range = classify(glucose, diabetes);
-    if (range === 'low' || range === 'veryLow') return { ...none, warnings: ['hypo'] };
+    if (isLow(glucose, diabetes)) return { ...none, warnings: ['hypo'] };
   }
   const low = recentLow(entries, diabetes, now);
   if (low) return { ...none, low, warnings: ['recentHypo'] };

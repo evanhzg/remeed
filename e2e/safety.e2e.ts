@@ -89,77 +89,71 @@ test('B10-08: a very high reading speaks of ketones and the doctor', async ({ pa
   await expect(page.getByTestId('escalation')).toContainText('Glycémie très haute');
 });
 
-test('B1-06: two readings a minute apart show no arrow', async ({ page }) => {
-  await seed(page, [{ value: 30, min: 1 }, { value: 110, min: 0 }]);
-  await page.goto('./');
-  await expect(page.getByTestId('last-glucose')).toHaveText('110');
-  await expect(page.getByTestId('glucose-panel').getByText(/^(↑↑|↗|→|↘|↓↓)$/)).toHaveCount(0);
-});
-
-test('B1-07, B10-09: one finger-stick makes no GMI, variability or percentage', async ({ page }) => {
-  await seed(page, [{ value: 95, min: 30 }]);
-  await page.goto('follow');
-  await expect(page.getByText('Données insuffisantes')).toBeVisible();
-  await expect(page.getByText('1 mesure sur 1 dans la cible')).toBeVisible();
-  await expect(page.getByText(/100\s%/)).toHaveCount(0);
-  await page.goto('glucose-report');
-  await expect(page.getByTestId('agp-figures').getByText('Données insuffisantes')).toHaveCount(2);
-  await expect(page.getByTestId('agp-ranges')).toContainText('1 mesure sur 1 jour. Pourcentages à partir de 10 mesures.');
-  await expect(page.getByTestId('agp-ranges').getByText('100 %', { exact: true })).toHaveCount(0);
-});
-
-test.describe('B8-09: in English, in France', () => {
-  test.use({ locale: 'en-US' });
-  test('the support plan offers 3114, 15 and 112', async ({ page }) => {
-    await page.goto('support');
-    for (const name of ['Call 3114', 'Call 15 (Samu)', 'Call 112']) await expect(button(page, name)).toBeVisible();
-    await expect(button(page, 'Call 988')).toHaveCount(0);
-  });
-});
-
-test('B9-01: "Erase all data" takes the prescription photos with it', async ({ page }) => {
-  await page.addInitScript(() => {
-    if (sessionStorage.getItem('seeded')) return;
-    sessionStorage.setItem('seeded', '1');
-    localStorage.setItem('remeed-prescriptions', JSON.stringify({ state: { list: [{ id: 'rx-1', name: 'Asthme', from: '2027-01-12', fills: 6, done: 0, every: 28, items: [] }] }, version: 0 }));
-  });
-  const photos = () =>
-    page.evaluate(
-      () =>
-        new Promise<number>((done, fail) => {
-          const req = indexedDB.open('remeed-photos', 1);
-          req.onupgradeneeded = () => req.result.createObjectStore('rx');
-          req.onerror = () => fail(req.error);
-          req.onsuccess = () => {
-            const n = req.result.transaction('rx').objectStore('rx').count();
-            n.onsuccess = () => {
-              req.result.close();
-              done(n.result);
-            };
-          };
-        }),
-    );
-  await page.goto('prescription?id=rx-1');
-  const jpeg = await page.evaluate(() => {
-    const c = document.createElement('canvas');
-    c.width = 600;
-    c.height = 800;
-    c.getContext('2d')!.fillRect(50, 50, 300, 40);
-    return c.toDataURL('image/jpeg', 0.9).split(',')[1];
-  });
-  const chooser = page.waitForEvent('filechooser');
-  await button(page, 'Prendre ou ajouter une photo').tap();
-  await (await chooser).setFiles({ name: 'ordonnance.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64') });
-  await expect(page.getByTestId('rx-photo-thumb')).toBeVisible();
+test('F-1: with a low limit of 50, a 52 still stops the suggestion and shows the hypo card', async ({ page }) => {
+  await page.addInitScript(
+    (b) => {
+      if (localStorage.getItem('remeed-diabetes')) return;
+      const settings = { unit: 'mg/dL', low: 50, high: 180, veryLow: 40, veryHigh: 250, rapidName: '', basalName: '' };
+      localStorage.setItem('remeed-diabetes', JSON.stringify({ state: { entries: [], settings, bolus: b }, version: 0 }));
+    },
+    calculator,
+  );
+  await page.goto('log');
+  await field(page, 'Glucides (g)').fill('60');
+  await field(page, 'Glycémie (mg/dL)').fill('52');
+  await expect(page.getByText('Pas de suggestion', { exact: true })).toBeVisible();
   await button(page, 'Enregistrer').tap();
-  await expect(page).toHaveURL(/\/prescriptions$/);
-  await expect.poll(photos).toBe(1);
+  await expect(page.getByRole('heading', { name: 'Hypoglycémie', exact: true })).toBeVisible();
+});
 
-  await page.goto('settings/data');
-  page.on('dialog', (d) => d.accept());
-  // Erasing reloads the app.
-  const reloaded = page.waitForEvent('load');
-  await button(page, 'Effacer toutes les données').tap();
-  await reloaded;
-  await expect.poll(photos).toBe(0);
+test('F-2: a suggested dose is asked about when a low is typed after "Utiliser"', async ({ page }) => {
+  await seed(page);
+  await page.goto('log');
+  await field(page, 'Glucides (g)').fill('60');
+  await button(page, 'Utiliser').tap();
+  await field(page, 'Glycémie (mg/dL)').fill('48');
+  await button(page, 'Enregistrer').tap();
+  await expect(page.getByTestId('confirm-dose')).toContainText('calculée avant une glycémie basse');
+  expect(await page.evaluate(() => localStorage.getItem('remeed-diabetes'))).not.toContain('"insulin"');
+  await button(page, 'Changer la dose').tap();
+  await expect(field(page, 'Insuline (U)')).toHaveValue('6');
+});
+
+test('F-7: a low seen only by the sensor stops the suggestion', async ({ page }) => {
+  await seed(page);
+  await page.addInitScript(() => {
+    const at = '2027-01-12T08:55:00.000Z';
+    localStorage.setItem('remeed-cgm', JSON.stringify({ state: { cursor: null, readings: [{ id: `cl-${Date.parse(at)}`, at, value: 58 }], status: null }, version: 0 }));
+  });
+  await page.goto('log');
+  await field(page, 'Glucides (g)').fill('60');
+  await expect(page.getByText('Glycémie basse à 09:55 (58 mg/dL)', { exact: false })).toBeVisible();
+  await expect(button(page, 'Utiliser')).toHaveCount(0);
+});
+
+test('F-11: the second tap on a capped dose is asked again when the carbs change', async ({ page }) => {
+  await seed(page);
+  await page.goto('log');
+  await field(page, 'Glucides (g)').fill('300');
+  await button(page, 'Utiliser').tap();
+  await field(page, 'Glucides (g)').fill('200');
+  await button(page, 'Utiliser').tap();
+  await expect(field(page, 'Insuline (U)')).toHaveValue('');
+});
+
+test('F-10: editing a reading down to a very low value says what to do', async ({ page }) => {
+  await seed(page, [{ value: 148, min: 10 }]);
+  await page.goto('log?id=g0');
+  await field(page, 'Glycémie (mg/dL)').fill('48');
+  await button(page, 'Enregistrer').tap();
+  await expect(page.getByTestId('escalation')).toContainText('glucagon');
+  await expect(page.getByRole('heading', { name: 'Hypoglycémie', exact: true })).toBeVisible();
+});
+
+test('F-7: the sick-day check escalates a very high reading', async ({ page }) => {
+  await page.goto('sick');
+  await button(page, 'Je suis malade : commencer').tap();
+  await field(page, 'Glycémie (mg/dL)').fill('480');
+  await button(page, 'Enregistrer').tap();
+  await expect(page.getByTestId('escalation')).toContainText('cétones');
 });

@@ -24,10 +24,12 @@ export function BolusSuggestion({ carbs, glucose, onUse }: { carbs?: number; glu
   const now = useNow();
   const [open, setOpen] = useState(false);
   // The capped dose asked for once: the second tap fills it in.
-  const [asked, setAsked] = useState<number>();
+  const [asked, setAsked] = useState<string>();
   const r = computeBolus({ carbs, glucose, entries, bolus, diabetes, now });
   const hypo = r.warnings.includes('hypo') || !!r.low;
   const capped = r.warnings.includes('capped');
+  // What the first tap was about: other numbers ask again.
+  const about = `${carbs}|${glucose}|${r.rounded}`;
   const blocked = hypo || r.warnings.includes('invalid') || r.warnings.includes('missingParams');
   const g = (v: number) => num(formatGlucose(v, diabetes.unit));
 
@@ -49,8 +51,8 @@ export function BolusSuggestion({ carbs, glucose, onUse }: { carbs?: number; glu
           {r.rounded > 0 && (
             <Button
               variant="soft"
-              label={capped && asked === r.rounded ? tsafety.useMax(u(r.rounded)) : t.bolus.use}
-              onPress={() => (capped && asked !== r.rounded ? setAsked(r.rounded) : onUse(r.rounded))}
+              label={capped && asked === about ? tsafety.useMax(u(r.rounded)) : t.bolus.use}
+              onPress={() => (capped && asked !== about ? setAsked(about) : onUse(r.rounded))}
             />
           )}
         </Row>

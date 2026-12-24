@@ -11,6 +11,12 @@ export const CONFIRM_ABOVE_U = 25;
 /** Under this, a low is severe whatever the person's own thresholds say. */
 export const SEVERE_LOW = 54;
 
+/** Low by the person's own limit, or under SEVERE_LOW whatever that limit says. */
+export function isLow(mgdl: number, s: Settings): boolean {
+  const range = classify(mgdl, { ...s, low: Math.max(s.low, SEVERE_LOW) });
+  return range === 'low' || range === 'veryLow';
+}
+
 /** The newest low reading (typed, pump or sensor) of the last hour. */
 export function recentLow(entries: Entry[], s: Settings, now: Date): Entry | undefined {
   let found: Entry | undefined;
@@ -19,8 +25,7 @@ export function recentLow(entries: Entry[], s: Settings, now: Date): Entry | und
     const age = now.getTime() - Date.parse(e.at);
     // The form allows a time a few minutes ahead.
     if (!(age < RECENT_LOW_MS && age >= -5 * 60_000)) continue;
-    const range = classify(e.value, s);
-    if ((range === 'low' || range === 'veryLow') && (!found || e.at > found.at)) found = e;
+    if (isLow(e.value, s) && (!found || e.at > found.at)) found = e;
   }
   return found;
 }
