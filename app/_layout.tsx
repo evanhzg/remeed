@@ -6,6 +6,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 import { AppNav } from '@/components/AppNav';
 import { ConsumeHost } from '@/components/ConsumeHost';
 import { MeedsPop } from '@/components/MeedsPop';
@@ -15,6 +16,7 @@ import { useColorScheme } from '@/components/useColorScheme';
 import { usePalette } from '@/components/ui';
 import { dismissBoot } from '@/lib/boot';
 import { startDayTally } from '@/lib/daysStore';
+import { enterOpensLinks } from '@/lib/enterLinks';
 import { useDrop } from '@/lib/dropStore';
 import { startOutbox } from '@/lib/outboxStore';
 import { keepPushZone } from '@/lib/push';
@@ -23,6 +25,8 @@ import { startSync } from '@/lib/sync';
 export { ErrorBoundary } from 'expo-router';
 
 SplashScreen.preventAutoHideAsync();
+
+if (Platform.OS === 'web' && typeof document !== 'undefined') enterOpensLinks(document);
 
 // Background sync with the account, when signed in (Réglages), and today's dose count for the weekly review.
 if (typeof window !== 'undefined') {
