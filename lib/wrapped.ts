@@ -4,6 +4,7 @@
 // pruned or removed. A day belongs to a period by its own calendar day
 // ('YYYY-MM-DD' in the person's time zone), so no clock change moves it.
 
+import { MIN_SHARE_READINGS } from './diabetes';
 import { dayOf, isCheck, series, type Track } from './care';
 import { dayKey, type Entry, type Settings } from './diabetes';
 import { type Goal, isStepDone, type Step } from './goals';
@@ -373,7 +374,7 @@ export function health(input: HealthInput, period: Period): Health | null {
   for (let d = from; d <= to && d <= today; d = plusDays(d, 1)) days.push(d);
 
   const g = input.diabetes ? glucoseOver(input.entries, days, input.settings) : null;
-  const glucose = g && g.tir !== null && g.avg !== null ? { tir: g.tir, avg: g.avg, count: g.count } : null;
+  const glucose = g && g.count >= MIN_SHARE_READINGS && g.tir !== null && g.avg !== null ? { tir: g.tir, avg: g.avg, count: g.count } : null;
   const insulin = input.diabetes ? input.entries.filter((e) => e.kind === 'insulin' && typed(e) && dayKey(e.at).startsWith(prefix)).length : 0;
   const tracks = input.tracks.filter((t) => dayOf(t.at).startsWith(prefix));
   const checks = tracks.filter(isCheck);

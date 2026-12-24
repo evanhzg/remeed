@@ -40,7 +40,7 @@ describe('the figures', () => {
   });
   it('spread: 100 and 200 in turn', () => {
     let i = 0;
-    expect(agp(sensor(2, () => (i++ % 2 ? 100 : 200)), 2, 'mg/dL', now)!.cv).toBeCloseTo(33.4, 1);
+    expect(agp(sensor(14, () => (i++ % 2 ? 100 : 200)), 14, 'mg/dL', now)!.cv).toBeCloseTo(33.3, 1);
   });
   it('typed readings alone: no curve, no coverage; next to a sensor they are left out', () => {
     const typed: Entry = { id: 'x', at: new Date(now - 60_000).toISOString(), kind: 'glucose', value: 300 };
@@ -83,4 +83,13 @@ it('whole percentages add up to 100', () => {
   const r = wholePercents({ veryLow: 0.4, low: 3.3, in: 70.4, high: 20.5, veryHigh: 5.4 });
   expect(Object.values(r).reduce((a, b) => a + b)).toBe(100);
   expect(r.high).toBe(21);
+});
+
+describe('GMI and variability need enough sensor data', () => {
+  it('has none from a few typed readings, or a few days of sensor', () => {
+    const typed: Entry[] = [{ id: 'a', kind: 'glucose', value: 95, at: new Date(now - 3_600_000).toISOString() }];
+    expect(agp(typed, 14, 'mg/dL', now)).toMatchObject({ gmi: null, cv: null, count: 1 });
+    expect(agp(sensor(7, () => 120), 14, 'mg/dL', now)).toMatchObject({ gmi: null, cv: null });
+    expect(agp(sensor(11, () => 120), 14, 'mg/dL', now)!.gmi).not.toBeNull();
+  });
 });

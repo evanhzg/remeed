@@ -24,6 +24,8 @@ const stores = {
         { id: 'c2', kind: 'carbs', value: 45, note: 'Repas Zed', at: `${day(14)}T11:00:00Z` },
         { id: 'g1', kind: 'glucose', value: 110, at: `${day(12)}T07:00:00Z` },
         { id: 'g2', kind: 'glucose', value: 240, at: `${day(13)}T07:00:00Z` },
+        // Ten readings, half in range: fewer make no percentage.
+        ...Array.from({ length: 8 }, (_, i) => ({ id: `g${i + 3}`, kind: 'glucose', value: i % 2 ? 240 : 110, at: `${day(15 + i)}T07:00:00Z` })),
       ],
     },
     version: 0,

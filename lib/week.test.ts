@@ -49,7 +49,7 @@ describe('the weekly review', () => {
   it('compares time in range and average glucose, only for someone who follows it', () => {
     const entries = [glucose('2026-12-13T08:00', 100), glucose('2026-12-12T08:00', 200), glucose('2026-12-03T08:00', 150), glucose('2026-11-20T08:00', 40)];
     const w = weekReview({ ...base, entries });
-    expect(w.glucose).toEqual({ tir: { cur: 50, prev: 100 }, avg: { cur: 150, prev: 150 }, count: 2, perDay: [null, null, null, null, null, 0, 100] });
+    expect(w.glucose).toEqual({ tir: { cur: 50, prev: null }, avg: { cur: 150, prev: 150 }, count: 2, perDay: [null, null, null, null, null, 0, 100] });
     expect(weekReview({ ...base, entries, diabetes: false }).glucose).toBeNull();
   });
 

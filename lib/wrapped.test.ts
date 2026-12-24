@@ -263,12 +263,15 @@ describe('the measures', () => {
 
   it('describes what was noted, and never a dose', () => {
     const h = health(base, NOVEMBER)!;
-    expect(h).toMatchObject({ glucose: { tir: 50, avg: 180, count: 2 }, insulin: 1, mood: { avg: 3, days: 2 }, pain: { avg: 6, days: 1 }, tests: 1, sensorPartial: false });
+    // Two readings make no percentage (B1-07).
+    expect(h).toMatchObject({ glucose: null, insulin: 1, mood: { avg: 3, days: 2 }, pain: { avg: 6, days: 1 }, tests: 1, sensorPartial: false });
     const page = healthPage(h, 'mg/dL', wrappedFr, String);
-    expect(page.big).toBe('50%');
+    const many = Array.from({ length: 10 }, (_, i): Entry => ({ ...entries[i % 2], id: `m${i}` }));
+    expect(health({ ...base, entries: many }, NOVEMBER)!.glucose).toEqual({ tir: 50, avg: 180, count: 10 });
+    expect(page.big).toBe('3');
     expect(page.picture).toBeUndefined();
     expect(JSON.stringify(page)).not.toContain('7 U');
-    expect(page.lines).toEqual(['Moyenne 180 mg/dL. 2 mesures.', 'Humeur : 3 sur 5 en moyenne, notée 2 jours.', 'Douleur : 6 sur 10 en moyenne, notée 1 jour.', '1 saisie d’insuline.', '1 questionnaire rempli.']);
+    expect(page.lines).toEqual(['Humeur : 3 sur 5 en moyenne, notée 2 jours.', 'Douleur : 6 sur 10 en moyenne, notée 1 jour.', '1 saisie d’insuline.', '1 questionnaire rempli.']);
   });
   it('leaves glucose and insulin out without diabetes, and the page out with nothing', () => {
     const h = health({ ...base, diabetes: false }, NOVEMBER)!;
