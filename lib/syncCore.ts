@@ -83,14 +83,16 @@ export function mergeItem(base: Obj, mine: Obj, theirs: Obj): Obj {
 
 /** `theirs`, counted at the latest recount of it among the rows that this device has never had: a member's count is only a move. */
 function withCount(theirs: Obj, id: string, since: unknown, rows: Row[], local: LocalMap, known: Known): Obj {
-  let at = typeof since === 'number' ? since : 0;
+  // Never back: not before what they already say, nor before the count we started from.
+  const counted = Math.max(typeof since === 'number' ? since : 0, typeof theirs.countedAt === 'number' ? theirs.countedAt : 0);
+  let at = counted;
   for (const r of rows) {
     const key = keyOf(r.store, r.id);
     const m = r.data;
     if (r.store !== 'move' || r.deleted || key in local || key in known || !isObj(m)) continue;
     if (m.itemId === id && m.reason === 'correct' && typeof m.at === 'number' && m.at > at) at = m.at;
   }
-  return at > (typeof since === 'number' ? since : 0) ? { ...theirs, countedAt: at } : theirs;
+  return at > counted ? { ...theirs, countedAt: at } : theirs;
 }
 
 /** The version our own change started from: the one last seen, or the one we sent if it did arrive. */

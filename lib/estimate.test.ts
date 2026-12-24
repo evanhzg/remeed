@@ -111,6 +111,10 @@ describe('days left counts down from the last count (R007)', () => {
     ];
     const { changes } = planPull({ 'item/x': mine }, { 'item/x': hash(was) }, rows, { 'item/x': { data: was, at: 'a' } });
     expect(changes.find((c) => c.store === 'item')?.value).toMatchObject({ qty: 22, countedAt: 9 });
+    // The item already says a later count than that move: it is not moved back.
+    const later = [{ ...rows[0], data: { ...was, qty: 25, countedAt: 12 } }, rows[1]];
+    const again = planPull({ 'item/x': mine }, { 'item/x': hash(was) }, later, { 'item/x': { data: was, at: 'a' } });
+    expect(again.changes.find((c) => c.store === 'item')?.value).toMatchObject({ qty: 25, countedAt: 12 });
   });
 
   it('takes no daily use before the start of a history cut at its cap', () => {
