@@ -19,6 +19,7 @@ async function seed(page: Page) {
       {
         items: [
           { ...base, id: 'cgm', type: 'sensor', name: 'Dexcom G7', icon: 'pulse', unit: 'pcs', qty: 3, changeEveryDays: 10, lastChangedAt: changed, details: {} },
+          { ...base, id: 'pen', type: 'insulin', name: 'NovoRapid', icon: 'eyedrop', unit: 'pens', qty: 4, details: { openedAt: changed + 1234 } },
           { ...base, id: 'pills', type: 'medication', name: 'Metformine', icon: 'medical', unit: 'cp', qty: 40, usagePerDay: 2 },
         ],
         moves: [],
@@ -39,7 +40,7 @@ async function seed(page: Page) {
   }, sensorChanged);
 }
 
-type Stock = { items: { id: string; qty: number; lastChangedAt?: number }[]; moves: { reason: string; at: number }[] };
+type Stock = { items: { id: string; qty: number; lastChangedAt?: number; details?: { openedAt?: number } }[]; moves: { reason: string; at: number }[] };
 const itemOf = async (page: Page, id: string) => (await stored<Stock>(page, 'remeed-v1')).items.find((i) => i.id === id);
 
 test.beforeEach(async ({ page }) => seed(page));
@@ -65,11 +66,13 @@ test('quick −1 taps and "Changé" are undone from the stock, with the date of 
 test('a change can be said to be of yesterday, re-dated or taken back from the history', async ({ page }) => {
   await page.goto('item/cgm');
   await button(page, 'Changé').tap();
-  await toast(page).getByRole('button', { name: 'C’était hier' }).tap();
-  await expect.poll(async () => Date.now() - (await itemOf(page, 'cgm'))!.lastChangedAt!).toBeGreaterThan(DAY - 60_000);
-
   const line = page.getByTestId('move');
   await line.getByRole('button', { name: /Ligne d’historique/ }).tap();
+  await toast(page).getByRole('button', { name: 'C’était hier' }).tap();
+  // The open line's day follows.
+  await expect(line.getByLabel('Changé le')).toHaveValue(new Date(Date.now() - DAY).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }));
+  await expect.poll(async () => Date.now() - (await itemOf(page, 'cgm'))!.lastChangedAt!).toBeGreaterThan(DAY - 60_000);
+
   const day = new Date(Date.now() - 2 * DAY).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
   await line.getByLabel('Changé le').fill(day);
   await expect.poll(async () => new Date((await itemOf(page, 'cgm'))!.lastChangedAt!).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' })).toBe(day);
@@ -146,4 +149,64 @@ test('a deleted trip and questionnaire result are undone', async ({ page }) => {
   await expect(page.getByTestId('question-1')).toBeVisible();
   await undo(page);
   await expect(page.getByTestId('test-result')).toBeVisible();
+});
+
+test('"Fait" on a change reminder is undone like "Changé"', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('seeded-change')) return;
+    localStorage.setItem('seeded-change', '1');
+    localStorage.setItem('remeed-reminders', JSON.stringify({ state: { reminders: [{ id: 'c', kind: 'change', title: 'Changer le capteur', itemId: 'cgm', enabled: true }], dismissed: [] }, version: 1 }));
+  });
+  await page.goto('plan?tab=reminders');
+  await page.getByTestId('reminder-row').filter({ hasText: 'Changer le capteur' }).getByRole('button', { name: 'Fait' }).tap();
+  await expect.poll(async () => (await itemOf(page, 'cgm'))!.qty).toBe(2);
+  await undo(page);
+  await expect.poll(async () => itemOf(page, 'cgm')).toMatchObject({ qty: 3, lastChangedAt: sensorChanged });
+});
+
+for (const [id, change] of [['cgm', 'Changé'], ['pen', /^(En ouvrir|Ouvrir)/]] as const) {
+  test(`a change still gives its date back after the details of ${id} are saved`, async ({ page }) => {
+    await page.goto(`item/${id}`);
+    const before = (await itemOf(page, id))!;
+    await button(page, change).tap();
+    await expect.poll(async () => (await itemOf(page, id))!.qty).toBe(before.qty - 1);
+    await button(page, 'Détails').tap();
+    await field(page, 'Unité').fill('boîtes');
+    await button(page, 'Enregistrer').tap();
+    await button(page, 'Stock').tap();
+    await page.getByTestId('move').getByRole('button', { name: /Ligne d’historique/ }).tap();
+    await button(page, 'Annuler cette ligne').tap();
+    await expect.poll(async () => itemOf(page, id)).toMatchObject({ qty: before.qty, ...(id === 'pen' ? { details: { openedAt: before.details!.openedAt } } : { lastChangedAt: sensorChanged }) });
+  });
+}
+
+test('the live region is there before the message and only its content changes', async ({ page }) => {
+  await page.goto('stock');
+  await expect(card(page, 'Metformine')).toBeVisible();
+  const region = page.getByTestId('toast-live');
+  await expect(region).toHaveAttribute('aria-live', 'polite');
+  await expect(region).toBeEmpty();
+  const same = (await region.elementHandle())!;
+  await card(page, 'Metformine').getByRole('button', { name: '−1' }).tap();
+  await expect(toast(page)).toBeVisible();
+  expect(await same.evaluate((el) => el.isConnected && el.textContent)).toContain('Metformine');
+});
+
+test('a sub-category removed in the sheet is undone from inside the dialog', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('seeded-cats')) return;
+    localStorage.setItem('seeded-cats', '1');
+    const saved = JSON.parse(localStorage.getItem('remeed-lists')!);
+    saved.state.lists[0].cats = [{ name: 'Frais', subs: ['Yaourts'] }];
+    localStorage.setItem('remeed-lists', JSON.stringify(saved));
+  });
+  await page.goto('lists/l');
+  await button(page, 'Options de Courses').tap();
+  await button(page, 'Catégories').tap();
+  const dialog = page.getByRole('dialog', { name: 'Catégories' });
+  const remove = button(page, 'Retirer Yaourts');
+  if (!(await remove.isVisible())) await dialog.getByRole('button', { name: /^Frais/ }).tap();
+  await remove.tap();
+  await dialog.getByTestId('undo-toast').getByRole('button', { name: 'Annuler', exact: true }).tap();
+  await expect(remove).toBeVisible();
 });

@@ -9,7 +9,9 @@ const { useLists } = await import('./listsStore');
 const { useModes } = await import('./modesStore');
 const { useCare } = await import('./careStore');
 const { useToast } = await import('./toast');
-const { changeItem, clearTicked, deleteEntry, deleteItem, deleteResult, deleteTrip, removeSub, stepStock } = await import('./undo');
+const { useVisits } = await import('./visitsStore');
+const { MAX_QUESTIONS } = await import('./visits');
+const { changeItem, removeQuestion, clearTicked, deleteEntry, deleteItem, deleteResult, deleteTrip, removeSub, stepStock } = await import('./undo');
 
 const DAY = 86_400_000;
 const item = (id: string, qty: number, extra: Partial<Item> = {}): Item => ({ id, name: id, icon: 'cube', unit: 'u', qty, minQty: 1, leadDays: 7, createdAt: 1, type: 'supply', ...extra });
@@ -90,6 +92,27 @@ describe('a change', () => {
     expect([one().qty, one().lastChangedAt]).toEqual([3, 1000]);
   });
 
+  it('keeps its own undo apart from the steps around it', () => {
+    useStore.setState({ items: [sensor()] });
+    stepStock('a', -1);
+    changeItem('a');
+    expect(toast().extra).toBeDefined();
+    stepStock('a', 1);
+    expect(toast().text).toContain('+1');
+    undo();
+    expect([one().qty, one().lastChangedAt !== 1000, moves().length]).toEqual([1, true, 2]);
+  });
+
+  it('can’t be moved past the change before or after it', () => {
+    useStore.setState({ items: [sensor()] });
+    const first = useStore.getState().markChanged('a', { at: 2000 });
+    const second = useStore.getState().markChanged('a', { at: 5000 });
+    useStore.getState().redate(second, 1500);
+    expect([one().lastChangedAt, moves()[0].id]).toEqual([2001, second]);
+    useStore.getState().redate(first, 9000);
+    expect([one().lastChangedAt, moves()[1].at]).toEqual([2001, 2000]);
+  });
+
   it('recorded before this can still be re-dated, and only gives the quantity back when undone', () => {
     useStore.setState({ items: [item('a', 2, { type: 'sensor', lastChangedAt: 2000 })], moves: [{ id: 'm', itemId: 'a', delta: -1, reason: 'change', at: 2000 }] });
     useStore.getState().redate('m', 1500);
@@ -135,6 +158,28 @@ describe('deletes', () => {
     expect(texts()).toEqual([]);
     undo();
     expect(texts()).toEqual(['Bread', 'Milk']);
+  });
+
+  it('put only the removed sub-category back, beside one added since', () => {
+    useLists.setState({ lists: [{ id: 'l', name: 'L', kind: 'groceries', createdAt: 1, updatedAt: 1, cats: [{ name: 'C', subs: ['S', 'T'] }] }], entries: [] });
+    removeSub('l', 'C', 'S');
+    useLists.getState().addSub('l', 'C', 'U');
+    undo();
+    expect(useLists.getState().lists[0].cats).toEqual([{ name: 'C', subs: ['S', 'T', 'U'] }]);
+  });
+
+  it('put a visit question back in its place, never over the limit', () => {
+    const ask = Array.from({ length: MAX_QUESTIONS }, (_, i) => ({ id: `q${i}`, text: `${i}` }));
+    const visit = { id: 'v', reminderId: 'r', title: 'Dr', day: '2027-01-02', ask };
+    const saved = () => useVisits.getState().visits!.find((v) => v.id === 'v')!;
+    useVisits.getState().save(visit);
+    removeQuestion(saved(), 'q1');
+    undo();
+    expect(saved().ask.map((q) => q.id)).toEqual(ask.map((q) => q.id));
+    removeQuestion(saved(), 'q1');
+    useVisits.getState().save({ ...saved(), ask: [...saved().ask, { id: 'new', text: 'n' }] });
+    undo();
+    expect(saved().ask).toHaveLength(MAX_QUESTIONS);
   });
 
   it('bring back a trip and a result', () => {

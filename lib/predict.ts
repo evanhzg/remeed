@@ -100,9 +100,10 @@ export function countedAt(item: Pick<Item, 'id' | 'countedAt' | 'createdAt'>, mo
  * running out is counted whole.
  */
 export function estimateQty(item: Pick<Item, 'id' | 'qty' | 'countedAt' | 'createdAt'>, usage: number, moves: StockMove[], until: number): number {
-  let from = countedAt(item, moves);
-  if (from === undefined) return item.qty;
-  const since = moves.filter((m) => m.itemId === item.id && m.reason !== 'correct' && m.at > from!).sort((a, b) => a.at - b.at);
+  const start = countedAt(item, moves);
+  if (start === undefined) return item.qty;
+  let from: number = start;
+  const since = moves.filter((m) => m.itemId === item.id && m.reason !== 'correct' && m.at > start).sort((a, b) => a.at - b.at);
   // What a move really changed: one that asked for more than there was says by how much.
   const change = (m: StockMove) => m.delta + (m.delta < 0 ? (m.short ?? 0) : 0);
   let qty = Math.max(0, item.qty - since.reduce((n, m) => n + change(m), 0));

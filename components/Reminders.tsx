@@ -1,3 +1,4 @@
+import { changeItem } from '@/lib/undo';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Href, router } from 'expo-router';
 import { createElement, useState } from 'react';
@@ -90,7 +91,7 @@ export function markDone(r: Reminder, at?: number) {
   if (r.kind === 'check') return router.push('/log' as Href);
   // Done once the check-in is saved (careStore.ts).
   if (r.preset === CHECK_IN) return router.push('/check' as Href);
-  if (r.kind === 'change' && r.itemId) return useStore.getState().markChanged(r.itemId);
+  if (r.kind === 'change' && r.itemId) return changeItem(r.itemId);
   const done = completeReminder(r, at);
   const item = done.move && useStore.getState().items.find((i) => i.id === done.move!.itemId);
   if (done.move && item) {

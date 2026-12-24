@@ -21,8 +21,7 @@ import { before, leftOver, MAX_AFTER, MAX_QUESTION, MAX_QUESTIONS, type Visit, v
 import { useVisits, visitId } from '@/lib/visitsStore';
 import { tvi } from '@/lib/visitText';
 import { useConfirm } from '@/lib/useConfirm';
-import { tun } from '@/lib/undoText';
-import { putBack, undoable } from '@/lib/undo';
+import { removeQuestion } from '@/lib/undo';
 
 const DAY = 86_400_000;
 const close = () => goBack('/plan' as Href);
@@ -82,7 +81,7 @@ function Page({ visit, visits, now, onDelete }: { visit: Visit; visits: Visit[];
   const left = leftOver(visits, visit);
   const past = before(visits, visit);
   const ideas = tvi.ideas.filter((x) => !visit.ask.some((q) => q.text === x));
-  const stored = visits.some((x) => x.id === visit!.id);
+  const stored = visits.some((x) => x.id === visit.id);
   return (
     <Screen>
       <PageHeader title={tvi.title} onClose={close} />
@@ -108,13 +107,7 @@ function Page({ visit, visits, now, onDelete }: { visit: Visit; visits: Visit[];
             <IconButton
               icon="close"
               label={tvi.drop(q.text)}
-              onPress={() => {
-                save({ ask: visit.ask.filter((x) => x.id !== q.id) });
-                undoable(tun.question, () => {
-                  const now = useVisits.getState().visits?.find((v) => v.id === visit.id);
-                  if (now) useVisits.getState().save({ ...now, ask: putBack(now.ask, [q]) });
-                });
-              }}
+              onPress={() => removeQuestion(visit, q.id)}
             />
           </Row>
         ))}

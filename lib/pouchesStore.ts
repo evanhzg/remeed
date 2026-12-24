@@ -46,24 +46,8 @@ function giveReminder(id: string, had: Reminder | undefined) {
 
 /** Put on or opened, as on the item's page; the undo gives back its last change too. */
 function changeItem(item: Item): () => void {
-  const at = Date.now();
-  useStore.getState().markChanged(item.id, { at, site: nextSite(item.details?.sites, sitesFor(typeOf(item))) });
-  const { items, moves } = useStore.getState();
-  const move = moves[0].id;
-  const took = item.qty - (items.find((i) => i.id === item.id)?.qty ?? 0);
-  return () => {
-    const s = useStore.getState();
-    if (!s.moves.some((m) => m.id === move)) return;
-    // It gives back a whole one: less when there was less to take.
-    s.undoMoves([move]);
-    const now = useStore.getState().items.find((i) => i.id === item.id);
-    if (!now) return;
-    s.update(item.id, {
-      ...(took < 1 ? { qty: Math.max(0, Math.round((now.qty - 1 + took) * 1000) / 1000) } : {}),
-      // Changed again since: that one stays.
-      ...(now.lastChangedAt === at ? { lastChangedAt: item.lastChangedAt, details: { ...now.details, openedAt: item.details?.openedAt, sites: item.details?.sites } } : {}),
-    });
-  };
+  const move = useStore.getState().markChanged(item.id, { site: nextSite(item.details?.sites, sitesFor(typeOf(item))) });
+  return () => useStore.getState().undoMoves([move]);
 }
 
 /** Pouches: synced as settings/pouches (lib/sync.ts). */

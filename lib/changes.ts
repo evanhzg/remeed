@@ -48,6 +48,10 @@ export function dropChanges(items: Item[], moves: Move[], ids: string[]): Stock 
 export function redateChange(items: Item[], moves: Move[], id: string, at: number): Stock {
   const move = moves.find((m) => m.id === id);
   if (!move || move.reason !== 'change') return { items, moves };
+  // It stays between the changes made before and after it.
+  const order = moves.filter((m) => m.itemId === move.itemId && m.reason === 'change').sort((a, b) => a.at - b.at);
+  const i = order.findIndex((m) => m.id === id);
+  at = Math.max((order[i - 1]?.at ?? -Infinity) + 1, Math.min(at, (order[i + 1]?.at ?? Infinity) - 1));
   const next = retime({ items, moves }, move, at);
   return { items: next.items, moves: next.moves.map((m) => (m.id === id ? { ...m, at } : m)).sort((a, b) => b.at - a.at) };
 }

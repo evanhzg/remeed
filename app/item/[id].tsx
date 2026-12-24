@@ -209,7 +209,7 @@ function MyItem({ id }: { id: string }) {
       variant: form.variant?.trim() || undefined,
       icon: form.icon || item.icon,
     };
-    const typed = timed ? formChangedAt(form) : undefined;
+    const typed = timed ? formChangedAt(form, item.lastChangedAt) : undefined;
     if (typed) patch.lastChangedAt = typed;
     else if (patch.changeEveryDays && !item.lastChangedAt) patch.lastChangedAt = Date.now();
     update(item.id, patch);
