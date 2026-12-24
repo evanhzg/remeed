@@ -298,8 +298,8 @@ export function DateField({ label, value, onChange, onFocus, onBlur }: { label: 
             ...tied,
             value,
             onChange: (e: { target: { value: string } }) => onChange(e.target.value),
-             onFocus,
-             onBlur,
+            onFocus,
+            onBlur,
             style: {
               minHeight: size.tap,
               padding: `0 ${space.md}px`,

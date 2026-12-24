@@ -211,3 +211,36 @@ test('a reminder "every 3.5 days" is refused, not read as 35 (R025)', async ({ p
   await expect(await reason(page, every)).toContainText('Jours entiers seulement');
   await expect(button(page, 'Enregistrer')).toBeDisabled();
 });
+
+test('the reminder form does not save a date it says is not one', async ({ page }) => {
+  // As typed on a phone, where a date is a plain text field.
+  const typeDate = async (label: string, value: string) => {
+    const input = page.getByLabel(label, { exact: true });
+    await input.evaluate((e: HTMLInputElement) => (e.type = 'text'));
+    await input.fill(value);
+    await expect(page.getByRole('alert')).toContainText('Date non comprise');
+    await expect(button(page, 'Enregistrer')).toBeDisabled();
+  };
+  await page.goto('reminder');
+  await field(page, 'Titre').fill('Pharmacie');
+  await typeDate('Jour', '2026-02-31');
+
+  await page.goto('reminder');
+  await field(page, 'Titre').fill('Pharmacie');
+  await button(page, 'Répéter').or(page.getByRole('tab', { name: 'Répéter' })).first().tap();
+  await typeDate('Prochaine date', '31/12/2027');
+
+  await page.goto('reminder');
+  await field(page, 'Titre').fill('Pharmacie');
+  await button(page, 'Répéter').or(page.getByRole('tab', { name: 'Répéter' })).first().tap();
+  await field(page, 'Tous les (jours)').fill('7');
+  const next = page.getByLabel('Prochaine date', { exact: true });
+  const before = await next.inputValue();
+  await typeDate('Fait le', '2027-02-29');
+  // Nothing is worked out from a date that doesn't exist.
+  await expect(next).toHaveValue(before);
+
+  await page.goto('reminder?kind=appointment');
+  await field(page, 'Consultation').fill('Dentiste');
+  await typeDate('Date', '2026-02-31');
+});

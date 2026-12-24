@@ -108,9 +108,10 @@ export const isOnce = (r: Pick<Reminder, 'kind' | 'at'>) => r.kind === 'custom' 
  * for normTime to read or refuse. Deleting never adds the colon back.
  */
 export function typeTime(next: string, prev = ''): string {
-  // "130pm" typed key by key has become "13:0p": no 13 o'clock takes am/pm, so it is 1:30.
-  const late = /^([12])(\d):(\d)(\s*[ap].*)$/i.exec(next);
-  if (late && +`${late[1]}${late[2]}` > 12) return `0${late[1]}:${late[2]}${late[3]}${late[4]}`;
+  // Three digits then am/pm are h:mm: "130pm", typed (where it has become "13:0p") or pasted.
+  // Only as the text grows: deleting a character never moves the others.
+  const three = next.length > prev.length ? /^([1-9])(\d):?(\d)(\s*[ap].*)$/i.exec(next) : null;
+  if (three) return `0${three[1]}:${three[2]}${three[3]}${three[4]}`;
   if (!/^[\d:h.]*$/i.test(next)) return next;
   const s = next.replace(/[h.]/gi, ':').replace(/:+/g, ':');
   // Typed with its own colon: "2:30".
