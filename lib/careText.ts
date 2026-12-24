@@ -1,6 +1,8 @@
 // Words for the conditions, the check-in, the questionnaires and the support plan.
 import type { ConditionId, MeasureId, TestKind } from './care';
 import { isFr } from './i18n';
+import { type Country, deviceCountry } from './crisis';
+import { tsafety } from './safetyText';
 
 /**
  * PHQ-9 and GAD-7, word for word from the published forms (developed by Drs Spitzer, Williams, Kroenke and
@@ -74,16 +76,18 @@ export const forms = isFr ? formsFr : formsEn;
 
 /** Who to call. `tel` as dialled. */
 export type Line = { tel: string; name: string; hint: string; urgent?: boolean };
-export const LINES: Line[] = isFr
-  ? [
-      { tel: '3114', name: '3114', hint: 'Prévention du suicide. Gratuit, jour et nuit, confidentiel.' },
-      { tel: '15', name: '15 (Samu)', hint: 'En cas de danger immédiat. Le 112 marche aussi, partout en Europe.', urgent: true },
-    ]
-  : [
-      { tel: '988', name: '988', hint: 'Suicide and crisis line, US and Canada. Free, day and night.' },
-      { tel: '116123', name: '116 123', hint: 'Samaritans, UK and Ireland. Free, day and night.' },
-      { tel: '112', name: '112', hint: 'Immediate danger. In the US and Canada, 911.', urgent: true },
-    ];
+export function crisisLines(country: Country): Line[] {
+  const h = tsafety.lines;
+  const samu: Line = { tel: '15', name: '15 (Samu)', hint: h.samu, urgent: true };
+  if (country === 'FR') return [{ tel: '3114', name: '3114', hint: h.suicide }, samu, { tel: '112', name: '112', hint: h.europe, urgent: true }];
+  if (country === 'US') return [{ tel: '988', name: '988', hint: h.crisisUs }, { tel: '911', name: '911', hint: h.danger, urgent: true }];
+  const samaritans: Line = { tel: '116123', name: '116 123', hint: h.samaritans };
+  if (country === 'GB') return [samaritans, { tel: '999', name: '999', hint: h.danger, urgent: true }];
+  const europe: Line = { tel: '112', name: '112', hint: h.danger, urgent: true };
+  return country === 'IE' ? [samaritans, europe] : [europe];
+}
+/** For where this device is (lib/crisis.ts). */
+export const LINES: Line[] = crisisLines(deviceCountry());
 export const ELSEWHERE_URL = 'https://findahelpline.com';
 
 type MeasureText = { name: string; ask: string; low?: string; high?: string };
