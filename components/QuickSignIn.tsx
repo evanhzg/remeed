@@ -1,6 +1,6 @@
 import type { UserIdentity } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Body, Button, Eyebrow, Muted, Row, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import {
@@ -62,7 +62,10 @@ export function SignInOptions({ back }: { back?: string }) {
 /** Réglages → Compte, signed in: passkeys (Face ID, a security key) and the Google or Facebook accounts that sign in to this one. */
 export function QuickSignIn() {
   const c = usePalette();
-  const { providers, passkeys: keysOn } = useAuthOptions();
+  const { providers, passkeys: offered } = useAuthOptions();
+  // The iPhone and Android app can't use them (docs/NATIVE.md).
+  const web = Platform.OS === 'web';
+  const keysOn = offered && web;
   const [keys, setKeys] = useState<Passkey[] | null>(null);
   const [ids, setIds] = useState<UserIdentity[]>([]);
   const [busy, setBusy] = useState(false);
@@ -94,7 +97,7 @@ export function QuickSignIn() {
 
   return (
     <View testID="quick-sign-in" style={{ gap: space.sm }}>
-      <Eyebrow>{tauth.quickTitle}</Eyebrow>
+      {web ? <Eyebrow>{tauth.quickTitle}</Eyebrow> : null}
       {keysOn ? (
         <>
           <Muted style={{ fontSize: 13 }}>{tauth.quickIntro}</Muted>
