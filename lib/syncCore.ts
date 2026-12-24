@@ -129,6 +129,15 @@ export function planPull(local: LocalMap, known: Known, rows: Row[], base: Base 
   return { changes, known: next, base: seen };
 }
 
+/**
+ * The device holds none of the records it says it synced: they were lost here (storage erased while
+ * a sync was writing), not deleted one by one. Lists are left out: an empty device makes its own.
+ */
+export function lostHere(local: LocalMap, known: Known): boolean {
+  const records = Object.keys(known).filter((k) => !['settings', 'list', 'listItem'].includes(splitKey(k)[0]));
+  return records.length > 0 && !records.some((k) => k in local);
+}
+
 /** Rows to upsert for every local change since the last sync, deletions as tombstones. */
 export function planPush(local: LocalMap, known: Known, now: string): { rows: Row[]; known: Known } {
   const next = { ...known };

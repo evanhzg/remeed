@@ -54,7 +54,7 @@ import { disablePush, dropPushIfGone } from './push';
 import { SUPABASE_URL, supabase } from './supabase';
 import { followDisk, oneTab } from './tabs';
 import { forgetTutors } from './tutorStore';
-import { applyToList, type Base, type Change, type ItemPush, missingHere, type Known, keyOf, type LocalMap, planItems, planPull, planPush, type Row, settleItems, type Store } from './syncCore';
+import { applyToList, type Base, type Change, type ItemPush, missingHere, type Known, keyOf, type LocalMap, planItems, planPull, lostHere, planPush, type Row, settleItems, type Store } from './syncCore';
 import { onReturn } from './lifecycle';
 
 // Two-way sync of the local stores with public.records. Runs after a change,
@@ -299,6 +299,13 @@ const hydrated = () => SAVED.every((s) => s.persist.hasHydrated());
 
 /** Set once this device's data is being removed: the stores still hold it in memory, and must not send it anywhere before the reload. */
 let closed = false;
+/** Thrown inside a sync once `closed`: whatever it still wrote would outlive the erase, and an empty device that believes it holds everything deletes it all online. */
+class Closed extends Error {}
+const mustBeOpen = () => {
+  if (closed) throw new Closed();
+};
+/** Until this start's first sync has checked that the device still holds what it says it does. */
+let checked = false;
 
 /** On the web: what other tabs of the app save, read again here (lib/tabs.ts). */
 const tabs =
@@ -325,6 +332,7 @@ let erasing = false;
 
 /** Pulled rows go into the stores. Returns what both sides now agree on. */
 function takeIn(rows: Row[], known: Known, base: Base): { known: Known; base: Base } {
+  mustBeOpen();
   // Meeds are put together, not replaced: neither device's earnings are lost.
   const meeds = rows.find((r) => r.store === 'settings' && r.id === 'meeds' && !r.deleted);
   if (meeds) mergeMeeds(cleanMeeds(meeds.data));
@@ -370,6 +378,7 @@ async function run() {
     // Refused on another device: what this one believed online is gone. Taken in once; the data here stays.
     if (answerOf(consent) === 'no') {
       const was = await loadMeta(session.user.id);
+      mustBeOpen();
       if ((was.w ?? null) !== consent.withdrawn_at) {
         await AsyncStorage.setItem(META_KEY, JSON.stringify({ userId: session.user.id, known: {}, cursor: null, v: META_V, w: consent.withdrawn_at } satisfies Meta));
         await dropLinks();
@@ -379,10 +388,17 @@ async function run() {
   }
   if (local) useSync.setState({ status: 'syncing', email: session.user.email });
   const meta = afterWithdrawal(await loadMeta(session.user.id), consent);
+  mustBeOpen();
+  // Everything gone at once since the last start: lost here, not deleted by the person. Read it all again.
+  if (!checked && lostHere(readLocal(), meta.known)) Object.assign(meta, { known: {}, base: {}, cursor: null });
+  checked = true;
   let known = meta.known;
   let cursor = meta.cursor;
   let base = meta.base ?? {};
-  const save = () => AsyncStorage.setItem(META_KEY, JSON.stringify({ ...meta, known, base, cursor } satisfies Meta));
+  const save = async () => {
+    mustBeOpen();
+    await AsyncStorage.setItem(META_KEY, JSON.stringify({ ...meta, known, base, cursor } satisfies Meta));
+  };
 
   // Pull: everything stored since the cursor, page by page. Only this
   // account's rows: a member of someone's circle can also read the owner's
@@ -408,6 +424,7 @@ async function run() {
   // Push: every local change since the last sync. Stock items go with the version they were made
   // from: one that someone else changed since our pull is refused, merged here, and sent again.
   for (let turn = 1; ; turn++) {
+    mustBeOpen();
     const before = known;
     const plan = planPush(readLocal(), known, new Date().toISOString());
     const { items, rest, base: sending } = planItems(plan.rows, base);
@@ -423,12 +440,14 @@ async function run() {
     if (!settled.refused.length || turn >= ITEM_TURNS) break;
     const { data: rows, error } = await supabase.from('records').select(COLS).eq('user_id', session.user.id).eq('store', 'item').in('id', settled.refused.slice(0, 100));
     if (error) throw error;
+    mustBeOpen();
     const merged = planPull(readLocal(), known, rows as Row[], base);
     applyChanges(merged.changes);
     known = merged.known;
     base = merged.base;
   }
   await pullReadings(session.user.id);
+  mustBeOpen();
   // A cosmetic plan, and its meeds: never a reason for a sync to fail.
   void refreshDesign().then(() => syncMeeds(session.user.id, true)).catch(() => undefined);
   const lastSync = new Date().toISOString();
@@ -473,6 +492,7 @@ async function pullReadings(userId: string) {
     if (from) q = q.gt('synced_at', from);
     const { data: rows, error } = await q;
     if (error) throw error;
+    mustBeOpen();
     readings = mergeReadings(readings, rows.map((r) => r.data as Reading), Date.now());
     if (rows.length) {
       const last = rows[rows.length - 1].synced_at as string;
@@ -501,6 +521,7 @@ export function syncNow(): Promise<void> {
   }
   running = oneTab('remeed-sync', run)
     .catch((e: unknown) => {
+      if (e instanceof Closed) return;
       useSync.setState({ status: 'error', error: e instanceof Error ? e.message : String(e) });
     })
     .finally(() => {
@@ -651,13 +672,17 @@ export async function unsentChanges(): Promise<number> {
   return planPush(readLocal(), known, '').rows.length + unsentMessages(data.session.user.id);
 }
 
-/** Removes the person's data from this device, keeping its theme, language and bar. Reload right after: the stores still hold it in memory. */
-export async function clearPersonalData() {
+/** No more syncing until the app restarts. A run under way stops at its next step and writes nothing more; offline, it isn't worth the wait. */
+export async function closeSync() {
   closed = true;
   clearTimeout(timer);
-  await closeOutbox();
-  // A run under way writes its state when it ends; offline, it isn't worth the wait.
   await Promise.race([running, new Promise((r) => setTimeout(r, 3000))]);
+}
+
+/** Removes the person's data from this device, keeping its theme, language and bar. Reload right after: the stores still hold it in memory. */
+export async function clearPersonalData() {
+  await closeSync();
+  await closeOutbox();
   for (const k of personalKeys(await AsyncStorage.getAllKeys())) await AsyncStorage.removeItem(k);
   await forgetConsent();
   await forgetTutors();

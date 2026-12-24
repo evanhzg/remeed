@@ -35,7 +35,7 @@ import { hiddenTabs } from '@/lib/navPrefs';
 import { useNavPrefs } from '@/lib/navPrefsStore';
 import { LANG_KEY } from '@/lib/prefs';
 import { tco } from '@/lib/consentText';
-import { clearPersonalData, signOut, useOnline, useSync } from '@/lib/sync';
+import { clearPersonalData, closeSync, signOut, useOnline, useSync } from '@/lib/sync';
 import type { Section } from '@/lib/settingsMenu';
 
 const web = Platform.OS === 'web';
@@ -188,6 +188,8 @@ function Data() {
     const backup = parseBackup(await pickFile());
     if (!backup) return setError(ts.badFile);
     if (!(await ask(ts.confirmImport(day(backup.exportedAt))))) return;
+    // A sync ending meanwhile would take what the backup lacks for deletions, online too.
+    await closeSync();
     await restoreData(backup);
     restart();
   });
