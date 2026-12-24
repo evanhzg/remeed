@@ -43,8 +43,6 @@
     "@types/node": "^22.20.8",
     "@types/react": "~19.3.0",
     "@types/three": "^0.187.0",
-    "eslint": "^9.0.0",
-    "eslint-config-expo": "~58.0.4",
     "lucide-static": "^1.94.0",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
@@ -62,8 +60,7 @@
     "dev:db": "node scripts/dev-db.mjs",
     "medicines": "node scripts/medicines.js",
     "native": "node scripts/native.js",
-    "go": "expo start --go --tunnel",
-    "lint": "expo lint"
+    "go": "expo start --go --tunnel"
   },
   "private": true
 }
