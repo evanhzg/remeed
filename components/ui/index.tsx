@@ -34,6 +34,7 @@ import { InDrop, leaveWith } from '@/lib/dropStore';
 import { tnav, tsb } from '@/lib/i18n';
 import type { Level } from '@/lib/predict';
 import type { SceneId } from '@/lib/scene3d';
+import { useToast } from '@/lib/toast';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -160,6 +161,9 @@ const headerFade = (on: boolean) =>
     transitionTimingFunction: 'ease-out',
   }) as object;
 
+/** About the height of the undo toast (components/UndoToast.tsx). */
+const TOAST_ROOM = 72;
+
 /**
  * A screen's scaffold. A TopBar or PageHeader given as a direct child is pinned
  * above the content, which scrolls under it. The bar has a fixed height, so
@@ -184,6 +188,8 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint
   const [footerH, setFooterH] = useState(0);
   const tabBar = useContext(TabBarHeight);
   const keyboard = useKeyboardHeight();
+  // The undo toast lies over the end of the page: room under it, so the last line can be scrolled clear.
+  const toastRoom = useToast((s) => (s.toast && !s.sheets ? TOAST_ROOM : 0));
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
   const atEnd = useRef(true);
   const all = Children.toArray(children);
@@ -198,7 +204,7 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint
     paddingHorizontal: side,
     // A measured footer sits on the tab bar: room for both, so the last line clears them.
     // With the keyboard open the page doesn't shrink: room for it too, so the last field can rise above it.
-    paddingBottom: (footer ? Math.max(168, footerH + tabBar + space.lg) : desk ? space.xxl : 128) + keyboard,
+    paddingBottom: (footer ? Math.max(168, footerH + tabBar + space.lg) : desk ? space.xxl : 128) + keyboard + (scroll ? toastRoom : 0),
   };
   const column = { width: '100%', maxWidth: size.maxContent, alignSelf: 'center' } as const;
   const [page, edge, rim] = [useRef<ComponentRef<typeof View>>(null), useRef<ComponentRef<typeof View>>(null), useRef<ComponentRef<typeof View>>(null)];

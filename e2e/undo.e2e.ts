@@ -67,8 +67,11 @@ test('a change can be said to be of yesterday, re-dated or taken back from the h
   await page.goto('item/cgm');
   await button(page, 'Changé').tap();
   const line = page.getByTestId('move');
-  // Not a tap: on a short screen the toast lies over the line, and a tap would wait for the toast to go.
-  await line.getByRole('button', { name: /Ligne d’historique/ }).press('Enter');
+  // With the toast up, the line is scrolled clear of it and tapped, also on a short screen.
+  await expect(toast(page)).toBeVisible();
+  const open = line.getByRole('button', { name: /Ligne d’historique/ });
+  await open.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await open.tap();
   await toast(page).getByRole('button', { name: 'C’était hier' }).tap();
   // The open line's day follows.
   await expect(line.getByLabel('Changé le')).toHaveValue(new Date(Date.now() - DAY).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }));
