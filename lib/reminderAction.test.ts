@@ -35,7 +35,7 @@ describe('"Fait" from a notification', () => {
     expect(res.status).toBe('ok');
     if (res.status !== 'ok') return;
     const [rem, move, item] = res.writes;
-    expect(rem).toEqual({ store: 'reminder', id: 'p', data: { ...pill, lastDone: new Date(now).toISOString(), doneLog: [new Date(now).toISOString()] } });
+    expect(rem).toEqual({ store: 'reminder', id: 'p', data: { ...pill, lastDone: new Date(now).toISOString(), doneLog: [new Date(now).toISOString()], answers: [{ day: '2026-12-18', at: new Date(now).toISOString(), off: -60 }] } });
     expect(move).toEqual({ store: 'move', id: 'm1', data: { id: 'm1', itemId: 'i', delta: -2, reason: 'use', at: now, reminderId: 'p', occurrence: '2026-12-18 21:00' } });
     expect(item).toEqual({ store: 'item', id: 'i', data: { ...box, qty: 8 } });
     expect(res.open).toBeUndefined();
@@ -80,7 +80,7 @@ describe('"Fait" from a notification', () => {
     const now = paris('2026-12-18T09:10:00');
     const res = planAction(input({ now, reminder: call, claims: ringOf(call, now) }));
     if (res.status !== 'ok') throw new Error(res.status);
-    expect(res.writes).toEqual([{ store: 'reminder', id: 'c', data: { ...call, lastDone: new Date(now).toISOString(), doneLog: [new Date(now).toISOString()] } }]);
+    expect(res.writes).toEqual([{ store: 'reminder', id: 'c', data: { ...call, lastDone: new Date(now).toISOString(), doneLog: [new Date(now).toISOString()], answers: [{ day: '2026-12-18', at: new Date(now).toISOString(), off: -60 }] } }]);
   });
 
   it('past midnight it answers yesterday’s ring, at the ring’s time, as app/due.tsx does', () => {

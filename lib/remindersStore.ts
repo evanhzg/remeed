@@ -5,7 +5,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { useDiabetes } from './diabetesStore';
 import { isFr } from './i18n';
 import { linkIntakes } from './consume';
-import { type Preset, type Reminder, resolveAll } from './reminders';
+import { type Preset, type Reminder, resolveAll, withMissed } from './reminders';
 import type { Item } from './predict';
 import { useStore } from './store';
 import { usePump } from './usePump';
@@ -39,11 +39,19 @@ export const useReminders = create<State>()(
       dismissed: [],
       add: (r) => {
         const id = uid();
-        set({ reminders: [...get().reminders, { ...r, id }] });
+        set({ reminders: [...get().reminders, { since: new Date().toISOString(), ...r, id }] });
         return id;
       },
       addPreset: ({ title, only: _only, ...p }) => get().add({ ...p, title: isFr ? title.fr : title.en, enabled: true }),
-      update: (id, patch) => set({ reminders: get().reminders.map((r) => (r.id === id ? { ...r, ...patch } : r)) }),
+      update: (id, patch) =>
+        set({
+          reminders: get().reminders.map((r) => {
+            if (r.id !== id) return r;
+            // Set to ring differently, or switched back on: what it says from now on has no past.
+            const moved = (['time', 'everyDays', 'nextDue'] as const).some((k) => k in patch && patch[k] !== r[k]) || (patch.enabled === true && !r.enabled);
+            return { ...r, ...(moved ? { since: new Date().toISOString() } : {}), ...patch };
+          }),
+        }),
       remove: (id) => set({ reminders: get().reminders.filter((r) => r.id !== id) }),
       dismiss: (preset) => set({ dismissed: [...new Set([...get().dismissed, preset])] }),
     }),
@@ -80,7 +88,10 @@ export function useResolvedReminders(now?: number) {
   const pump = usePump();
   // Drop links to deleted stock items.
   return useMemo(
-    () => resolveAll(reminders.filter((r) => r.kind !== 'change' || items.some((i) => i.id === r.itemId)), { now, items, entries, pump }),
+    () => {
+      const ctx = { now, items, entries, pump };
+      return withMissed(resolveAll(reminders.filter((r) => r.kind !== 'change' || items.some((i) => i.id === r.itemId)), ctx), ctx);
+    },
     [reminders, items, entries, now, pump],
   );
 }

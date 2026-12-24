@@ -36,6 +36,10 @@ export type Reminder = {
   lastDone?: string;
   /** When it was really marked done, the last few times (ISO): what reminderLearn.ts learns the habit from. */
   doneLog?: string[];
+  /** The rings answered "done", the last few: the day each was for, when it counts, and the clock then (UTC offset, minutes). */
+  answers?: Answer[];
+  /** Since when it rings as it is now set (ISO): nothing before that can have been missed. */
+  since?: string;
   /** Which suggestion it came from, so it isn't offered twice. */
   preset?: string;
   /** A one-off timed appointment (kind 'appointment' or 'custom'): the exact moment, ISO. Not a routine. */
@@ -51,6 +55,8 @@ export type Reminder = {
   /** Where to find or book it (e.g. a Doctolib page). */
   link?: string;
 };
+
+export type Answer = { day: string; at: string; off?: number };
 
 export const DOCTOLIB_URL = 'https://www.doctolib.fr/account/appointments';
 export const DOCTOLIB_BOOK_URL = 'https://www.doctolib.fr/';
@@ -73,6 +79,10 @@ export type Resolved = Reminder & {
   laterAt?: number;
   /** A basal reminder of someone on a pump. */
   pump?: boolean;
+  /** An earlier ring still unanswered (epoch ms): a row of its own, next to the reminder's usual one. */
+  missed?: number;
+  /** Its ring is still to come while an earlier one is unanswered. */
+  behind?: boolean;
 };
 
 export type Context = { now?: number; items?: Item[]; entries?: Entry[]; /** On an insulin pump: the long-acting reminder is the "basale" one. */ pump?: boolean };
@@ -170,7 +180,8 @@ function autoDone(r: Reminder, occurrence: number, entries: Entry[]): boolean {
     before.setDate(before.getDate() - Math.max(1, Math.round(r.everyDays ?? 1)));
     // At 00:20, the dose of 23:30 must not count for tonight's too.
     const lastNights = (at: number) => at - before.getTime() <= AFTER_MIDNIGHT_MS && occurrence - at > AFTER_MIDNIGHT_MS;
-    return entries.some((e) => e.kind === 'insulin' && e.insulin === 'basal' && dayKey(e.at) === day && (e.auto || !lastNights(Date.parse(e.at))));
+    // `e.day` is the day it was logged for, where it was logged: after a flight, last evening's dose stays last evening's.
+    return entries.some((e) => e.kind === 'insulin' && e.insulin === 'basal' && (e.day ?? dayKey(e.at)) === day && (e.auto || !lastNights(Date.parse(e.at))));
   }
   if (r.kind === 'check') {
     const from = occurrence - 60 * 60_000;
@@ -185,6 +196,110 @@ export const coveredBy = (r: Reminder, occurrence: number, entries: Entry[]): bo
   autoDone(r, occurrence, entries) ||
   ((r.kind === 'basal' || r.kind === 'check') &&
     entries.some((e) => (r.kind === 'basal' ? e.kind === 'insulin' && e.insulin === 'basal' : e.kind === 'glucose') && Date.parse(e.at) >= occurrence));
+
+/* ---------- Which ring was answered ---------- */
+
+/**
+ * Done for the ring of `day`. What the app marks is tied to that day, so a dose taken before a flight
+ * doesn't count for the next one. A `lastDone` written without it (older versions, a relative, the
+ * check-in) counts by its calendar day, and with `orLater` also when it is after the ring.
+ */
+export function ringDone(r: Pick<Reminder, 'answers' | 'lastDone'>, day: string, ring: number, orLater = false): boolean {
+  if (r.answers?.some((a) => a.day === day)) return true;
+  if (!r.lastDone || r.answers?.some((a) => a.at === r.lastDone)) return false;
+  return dayKey(r.lastDone) === day || (orLater && Date.parse(r.lastDone) >= ring);
+}
+
+/** "Not this time" for that ring. */
+export const ringSkipped = (r: Pick<Reminder, 'later'>, day: string) => r.later?.day === day && !r.later.until;
+
+/** The answers with this one added: one per day, the last few. */
+export function addAnswer(list: Answer[] | undefined, answer: Answer): Answer[] {
+  return [...(list ?? []).filter((a) => a.day !== answer.day), answer].sort((a, b) => a.day.localeCompare(b.day)).slice(-6);
+}
+
+/** The ring before today's (epoch ms): on its grid, or yesterday's without a first day. */
+export function previousRing(r: Reminder, now: number): number | null {
+  const time = parseTime(r.time);
+  if (!time) return null;
+  const every = Math.max(1, Math.round(r.everyDays ?? 1));
+  const today = startOfDay(now);
+  let day = addDays(today, -1);
+  if (r.nextDue) {
+    const anchor = startOfDay(r.nextDue);
+    if (anchor >= today) return null;
+    day = addDays(anchor, Math.floor((dayDiff(anchor, today) - 1) / every) * every);
+  }
+  return at(startOfDay(day), time);
+}
+
+/**
+ * The earlier ring still unanswered: it stays on screen, late, until the next one is due, whatever
+ * midnight says. Null for a glucose check or the check-in (nothing to catch up on).
+ */
+export function missedRing(r: Reminder, ctx: Context = {}): number | null {
+  if (!r.enabled || !isRoutine(r) || r.kind === 'check' || r.preset === CHECK_IN || (r.kind === 'basal' && ctx.pump)) return null;
+  const now = ctx.now ?? Date.now();
+  const every = Math.max(1, Math.round(r.everyDays ?? 1));
+  if (every > 1 && !r.nextDue) return null;
+  const ring = previousRing(r, now);
+  if (ring === null || at(startOfDay(addDays(ring, every)), parseTime(r.time)!) <= now) return null;
+  const entries = ctx.entries ?? [];
+  // It must have existed then. One saved before `since` was kept: only if something says so.
+  const existed = r.since
+    ? ring >= Date.parse(r.since)
+    : !!r.nextDue || !!r.lastDone || (r.kind === 'basal' && entries.some((e) => e.kind === 'insulin' && e.insulin === 'basal' && Date.parse(e.at) < ring));
+  if (!existed) return null;
+  const day = dayKey(new Date(ring));
+  if (ringDone(r, day, ring, true) || ringSkipped(r, day)) return null;
+  if (r.kind === 'basal') {
+    const justAfter = (e: Entry) => e.kind === 'insulin' && e.insulin === 'basal' && Date.parse(e.at) >= ring && Date.parse(e.at) - ring <= AFTER_MIDNIGHT_MS;
+    if (autoDone(r, ring, entries) || entries.some(justAfter)) return null;
+  }
+  return ring;
+}
+
+/** The list with a late row for each ring still unanswered from before today. */
+export function withMissed(list: Resolved[], ctx: Context = {}): Resolved[] {
+  const now = ctx.now ?? Date.now();
+  const missed = list.flatMap((r): Resolved[] => {
+    const ring = missedRing(r, ctx);
+    if (ring === null) return [];
+    const { laterAt: _laterAt, skipped: _skipped, ...base } = r;
+    return [{ ...base, state: 'overdue', dueAt: ring, days: dayDiff(now, ring), missed: ring }];
+  });
+  if (!missed.length) return list;
+  const late = new Set(missed.map((r) => r.id));
+  return sortResolved([...list.map((r) => (late.has(r.id) && r.dueAt !== null && r.dueAt > now ? { ...r, behind: true } : r)), ...missed]);
+}
+
+/**
+ * Hours since the last dose ticked or logged, when the clock has changed zone since (a flight):
+ * worth saying next to what is due. Null otherwise, or after two days.
+ */
+export function zoneChange(r: Reminder, now: number, entries: Entry[] = []): number | null {
+  if (!isRoutine(r) || r.kind === 'check' || r.preset === CHECK_IN) return null;
+  const marks: { at: string; off?: number }[] = [...(r.answers ?? [])];
+  if (r.kind === 'basal') marks.push(...entries.filter((e) => e.kind === 'insulin' && e.insulin === 'basal' && !e.auto));
+  let last: { at: string; off?: number } | undefined;
+  for (const m of marks) if (!last || Date.parse(m.at) > Date.parse(last.at)) last = m;
+  if (!last || last.off === undefined) return null;
+  const then = Date.parse(last.at);
+  if (now - then > 48 * HOUR_MS || new Date(then).getTimezoneOffset() === last.off) return null;
+  return Math.max(0, Math.round((now - then) / HOUR_MS));
+}
+
+/** A reminder with all its moments moved, for the servers that compute on the phone's wall clock. */
+export function shiftReminder(r: Reminder, shiftIso: (iso?: string) => string | undefined): Reminder {
+  return {
+    ...r,
+    lastDone: shiftIso(r.lastDone),
+    at: shiftIso(r.at),
+    ...(r.since ? { since: shiftIso(r.since) } : {}),
+    ...(r.answers ? { answers: r.answers.map((a) => ({ ...a, at: shiftIso(a.at)! })) } : {}),
+    ...(r.later ? { later: { ...r.later, until: shiftIso(r.later.until) } } : {}),
+  };
+}
 
 /** Proposed next moment of a repeating appointment: same wall-clock time (DST-safe), first one after `now`. */
 export function nextAppointment(r: Reminder, now: number): number | null {
@@ -215,7 +330,7 @@ export function resolve(r: Reminder, ctx: Context = {}): Resolved {
   } else if (isRoutine(r)) {
     dueAt = nextRoutine(r, now);
     if (dueAt !== null && startOfDay(dueAt) === today) {
-      const done = (r.lastDone && startOfDay(Date.parse(r.lastDone)) === today) || autoDone(r, dueAt, ctx.entries ?? []);
+      const done = ringDone(r, dayKey(new Date(dueAt)), dueAt) || autoDone(r, dueAt, ctx.entries ?? []);
       if (done) return { ...r2, state: 'done', dueAt, days: 0 };
       const answer = r.later?.day === dayKey(new Date(dueAt)) ? r.later : undefined;
       if (answer && !answer.until) return { ...r2, state: 'done', skipped: true, dueAt, days: 0 };
@@ -254,11 +369,10 @@ export function resolve(r: Reminder, ctx: Context = {}): Resolved {
 
 const RANK: Record<State, number> = { overdue: 0, today: 1, soon: 2, later: 3, unscheduled: 4, done: 5 };
 
+const sortResolved = (list: Resolved[]) => list.sort((a, b) => RANK[a.state] - RANK[b.state] || (a.dueAt ?? Infinity) - (b.dueAt ?? Infinity));
+
 export function resolveAll(list: Reminder[], ctx: Context = {}): Resolved[] {
-  return list
-    .filter((r) => r.enabled)
-    .map((r) => resolve(r, ctx))
-    .sort((a, b) => RANK[a.state] - RANK[b.state] || (a.dueAt ?? Infinity) - (b.dueAt ?? Infinity));
+  return sortResolved(list.filter((r) => r.enabled).map((r) => resolve(r, ctx)));
 }
 
 /** What the Today card shows: late, due today, and changes due tomorrow (to prepare). */
@@ -359,7 +473,8 @@ export function toIcs(list: Resolved[], opts: { now?: number; note?: string } = 
   const now = opts.now ?? Date.now();
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//remeed//reminders//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:remeed'];
   for (const r of list) {
-    if (r.dueAt === null) continue;
+    // A missed ring is the same reminder, already in the list.
+    if (r.dueAt === null || r.missed) continue;
     if (hasAt(r)) {
       // One-off visit: past ones are over, and the next of a repeat is proposed in the app, not invented here.
       if (r.state === 'done' || r.state === 'overdue') continue;

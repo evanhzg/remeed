@@ -10,15 +10,20 @@ import { font, radius, size, space } from '@/constants/theme';
 import type { Level } from '@/lib/predict';
 import { clock } from '@/components/diabetes';
 import { completeReminder, uncompleteReminder } from '@/lib/consumeActions';
+import { dayKey } from '@/lib/diabetes';
+import { useDiabetes } from '@/lib/diabetesStore';
+import { tdose } from '@/lib/doseText';
+import { notThisTime } from '@/lib/insist';
+import { syncNow } from '@/lib/sync';
+import { changeItem, undoable } from '@/lib/undo';
 import { basalWords, dateLocale, num, t, tappt, tcs, tl, tName } from '@/lib/i18n';
 import { tfl } from '@/lib/flowText';
 import { tin } from '@/lib/insistText';
-import { CHECK_IN, consumes, cycleDays, hasAt, isRoutine, type Reminder, type Resolved, isOnce, typeTime } from '@/lib/reminders';
+import { CHECK_IN, consumes, cycleDays, dayDiff, hasAt, isRoutine, type Reminder, type Resolved, isOnce, ringDone, typeTime, zoneChange } from '@/lib/reminders';
 import { typeOf } from '@/lib/itemTypes';
 import { listKindFor } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
 import type { Item } from '@/lib/predict';
-import { useToast } from '@/lib/toast';
 import { exportIcs } from '@/lib/remindersExport';
 import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
@@ -56,6 +61,8 @@ export function appointmentWhen(r: Resolved): string {
 }
 
 export function reminderLabel(r: Resolved): string {
+  if (r.missed) return tdose.missed(missedWhen(r.missed));
+  if (r.lastDone && (isDoneOneOff(r) || (r.state === 'done' && isOnce(r) && !r.skipped))) return tdose.doneOn(Date.parse(r.lastDone));
   if (r.skipped) return tin.skipped;
   if (r.laterAt) return tin.again(clock(new Date(r.laterAt).toISOString()));
   if (hasAt(r)) return appointmentWhen(r);
@@ -85,29 +92,26 @@ export function stateLevel(r: Resolved): Level {
  * its dose out of the stock, once, with a toast to undo. `at`: the ring it answers, when that isn't today's.
  */
 export function markDone(r: Reminder, at?: number) {
-  if (r.kind === 'basal') return router.push('/log?insulin=basal' as Href);
+  // A dose logged late is for its own day, not today's.
+  if (r.kind === 'basal') return router.push(`/log?insulin=basal${at ? `&for=${dayKey(new Date(at))}` : ''}` as Href);
   if (r.kind === 'check') return router.push('/log' as Href);
   // Done once the check-in is saved (careStore.ts).
   if (r.preset === CHECK_IN) return router.push('/check' as Href);
-  if (r.kind === 'change' && r.itemId) return useStore.getState().markChanged(r.itemId);
+  if (r.kind === 'change' && r.itemId) return changeItem(r.itemId);
   const done = completeReminder(r, at);
   const item = done.move && useStore.getState().items.find((i) => i.id === done.move!.itemId);
-  if (done.move && item) {
-    const empty = item.qty <= 0;
-    useToast.getState().show({
-      text: empty ? `${tcs.taken(num(r.uses ?? 1), item.unit)} · ${tcs.emptyNow}` : tcs.taken(num(r.uses ?? 1), item.unit),
-      action: tcs.undo,
-      onUndo: done.undo,
-      extra: empty
-        ? {
-            label: tcs.toListNamed(targetListName(item)),
-            onPress: () => {
-              useLists.getState().addStockItem(item.id, tName(item.name));
-            },
-          }
-        : undefined,
-    });
-  }
+  const taken = done.move && item ? tcs.taken(num(r.uses ?? 1), item.unit) : null;
+  const empty = !!taken && item!.qty <= 0;
+  undoable(taken ? (empty ? `${taken} · ${tcs.emptyNow}` : taken) : tdose.done(r.title), done.undo, {
+    extra: empty
+      ? {
+          label: tcs.toListNamed(targetListName(item!)),
+          onPress: () => {
+            useLists.getState().addStockItem(item!.id, tName(item!.name));
+          },
+        }
+      : undefined,
+  });
   // A custom reminder with an app link (the pharmacy trip) opens it once done.
   if (r.kind === 'custom' && r.link?.startsWith('/')) router.push(r.link as Href);
 }
@@ -118,11 +122,37 @@ export function targetListName(item: Item): string {
   return useLists.getState().lists.find((l) => l.kind === kind)?.name ?? (kind === 'pharmacy' ? tcs.pharmacy : tl.kinds.groceries);
 }
 
-/** A routine done today and linked to the stock can go back to "not taken yet". */
-export const canUndo = (r: Resolved) => r.state === 'done' && isRoutine(r) && (consumes(r) || !!r.skipped);
+/** Something ticked (or set aside) can be taken back. Done by the diabetes log: that is undone in the log. */
+export const canUndo = (r: Resolved) => {
+  if (r.state !== 'done') return false;
+  if (r.skipped) return isRoutine(r) || isOnce(r);
+  if (isOnce(r)) return !!r.lastDone;
+  return isRoutine(r) && r.dueAt !== null && ringDone(r, dayKey(new Date(r.dueAt)), r.dueAt);
+};
+
+/** A one-off without a set moment, switched off because it is done. */
+export const isDoneOneOff = (r: Reminder) => !r.enabled && !!r.lastDone && !isRoutine(r) && !isOnce(r) && r.kind !== 'change' && !cycleDays(r);
+
+/** A medicine: its late tick reads "taken", not "done". */
+const isMedicine = (r: Reminder) => r.kind === 'basal' || consumes(r) || !!r.preset?.startsWith('med:');
+
+/** "Hier 23:00", or the day and time: the ring that was not answered. */
+function missedWhen(ring: number): string {
+  const time = clock(new Date(ring).toISOString());
+  return dayDiff(ring, Date.now()) === 1 ? tdose.yesterday(time) : `${new Date(ring).toLocaleDateString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short' })} ${time}`;
+}
+
+/** An earlier ring set aside, with a way back. */
+function skipMissed(r: Resolved) {
+  const { update } = useReminders.getState();
+  const before = r.later;
+  update(r.id, notThisTime({ at: r.missed!, day: dayKey(new Date(r.missed!)) }));
+  void syncNow();
+  undoable(tdose.skipped(r.title), () => update(r.id, { later: before }));
+}
 
 /** Its time has come and it waits for an answer. */
-const canLater = (r: Resolved) => (isRoutine(r) || isOnce(r)) && r.state === 'overdue' && r.preset !== CHECK_IN;
+const canLater = (r: Resolved) => (isRoutine(r) || isOnce(r)) && r.state === 'overdue' && !r.missed && r.preset !== CHECK_IN;
 const openDue = (id: string) => router.push(`/due?id=${encodeURIComponent(id)}` as Href);
 
 /** Export from a tap; a failure is said out loud instead of doing nothing. */
@@ -145,9 +175,12 @@ export function openUrl(url: string) {
 export function ReminderRow({ r, compact, offer = true, line }: { r: Resolved; compact?: boolean; offer?: boolean; line?: boolean }) {
   const c = usePalette();
   const update = useReminders((s) => s.update);
-  const canDo = r.enabled && r.state !== 'done' && r.state !== 'unscheduled';
-  // What is due waits for its answer, loud; what comes later can be done early, quietly.
-  const now = r.state === 'overdue' || r.state === 'today';
+  const canDo = r.enabled && !r.missed && r.state !== 'done' && r.state !== 'unscheduled';
+  // What is due waits for its answer, loud; what comes later can be done early, quietly. So does
+  // tonight's while last night's is still unanswered: the loud button is the one for last night.
+  const now = r.state === 'overdue' || (r.state === 'today' && !r.behind);
+  const entries = useDiabetes((s) => s.entries);
+  const travelled = !r.missed && r.enabled && (r.state === 'overdue' || r.state === 'today') ? zoneChange(r, Date.now(), entries) : null;
   const planNext = hasAt(r) && r.state === 'overdue' && !!r.next;
   const undo = canUndo(r);
   const where = hasAt(r) ? [r.practitioner, r.place].filter(Boolean).join(' · ') : '';
@@ -186,7 +219,9 @@ export function ReminderRow({ r, compact, offer = true, line }: { r: Resolved; c
             <Ionicons aria-hidden name="time-outline" size={20} color={c.ink} />
           </Pressable>
         ) : null}
-        {!r.enabled ? (
+        {isDoneOneOff(r) ? (
+          <Button compact variant="ghost" icon="arrow-undo" accessibilityLabel={tcs.notYet} onPress={() => uncompleteReminder(r)} />
+        ) : !r.enabled ? (
           <Button compact variant="soft" label={t.enable} accessibilityLabel={`${t.enable} · ${reminderTitle(r)}`} onPress={() => update(r.id, { enabled: true })} />
         ) : canDo ? (
           now ? (
@@ -200,7 +235,14 @@ export function ReminderRow({ r, compact, offer = true, line }: { r: Resolved; c
           <Button compact variant="soft" icon="calendar-outline" label={t.doneOn} onPress={() => openEditor(r.id)} />
         ) : null}
       </Row>
-      {offer ? <LearnOffer r={r} /> : null}
+      {r.missed ? (
+        <Row style={{ flexWrap: 'wrap', gap: space.sm, justifyContent: 'flex-end' }}>
+          <Button compact variant="ghost" label={isMedicine(r) ? tdose.skippedDose : tdose.skippedOther} accessibilityLabel={`${isMedicine(r) ? tdose.skippedDose : tdose.skippedOther} · ${reminderTitle(r)}`} onPress={() => skipMissed(r)} />
+          <Button compact variant="warm" icon="checkmark" label={isMedicine(r) ? tdose.takenLate : tdose.doneLate} accessibilityLabel={`${isMedicine(r) ? tdose.takenLate : tdose.doneLate} · ${reminderTitle(r)}`} onPress={() => markDone(r, r.missed)} />
+        </Row>
+      ) : null}
+      {travelled !== null ? <Mono testID="zone-changed" style={{ color: c.warn, fontSize: 12 }}>{tdose.zone(travelled)}</Mono> : null}
+      {offer && !r.missed ? <LearnOffer r={r} /> : null}
       {planNext && !compact ? (
         <Mono style={{ color: c.muted, fontSize: 12 }}>{tappt.proposed(new Date(r.next!).toLocaleDateString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + clock(new Date(r.next!).toISOString()))}</Mono>
       ) : null}
@@ -212,7 +254,7 @@ export function ReminderRow({ r, compact, offer = true, line }: { r: Resolved; c
 export function ReminderList({ list, first = list.length, compact, asks }: { list: Resolved[]; first?: number; compact?: boolean; asks?: string }) {
   return (
     <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
-      <Fold items={list} first={first}>{(r, i) => <ReminderRow key={r.id} r={r} compact={compact} offer={r.id === asks} line={i > 0} />}</Fold>
+      <Fold items={list} first={first}>{(r, i) => <ReminderRow key={r.missed ? `${r.id}:missed` : r.id} r={r} compact={compact} offer={r.id === asks} line={i > 0} />}</Fold>
     </Card>
   );
 }
@@ -253,7 +295,7 @@ export function ReminderMore({ id }: { id: string }) {
   const r = useReminders((s) => s.reminders.find((x) => x.id === id));
   const list = useResolvedReminders();
   if (!r) return null;
-  const mine = list.filter((x) => x.id === id);
+  const mine = list.filter((x) => x.id === id && !x.missed);
   return (
     <Card style={{ gap: space.xs, paddingVertical: space.sm }}>
       {/* The switch itself is small on the web: the whole line toggles it. */}
@@ -275,7 +317,7 @@ export function ReminderMore({ id }: { id: string }) {
 }
 
 /** A day picker: the browser's date input on web, YYYY-MM-DD text on native. */
-export function DateField({ label, value, onChange }: { label: string; value: string; onChange: (day: string) => void }) {
+export function DateField({ label, value, onChange, max }: { label: string; value: string; onChange: (day: string) => void; max?: string }) {
   const c = usePalette();
   if (Platform.OS !== 'web') return <Field label={label} value={value} onChangeText={onChange} keyboardType="numbers-and-punctuation" placeholder="2026-12-31" />;
   return (
@@ -285,6 +327,7 @@ export function DateField({ label, value, onChange }: { label: string; value: st
         type: 'date',
         'aria-label': label,
         value,
+        max,
         onChange: (e: { target: { value: string } }) => onChange(e.target.value),
         style: {
           minHeight: size.tap,

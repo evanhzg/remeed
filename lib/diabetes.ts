@@ -19,6 +19,9 @@ export type Entry = {
   source?: 'pump';
   /** Delivered by the pump on its own (SmartGuard): auto-correction or auto basal. */
   auto?: boolean;
+  /** Long-acting insulin: the day the dose was for, on the clock where it was logged, and that clock's UTC offset (minutes). */
+  day?: string;
+  off?: number;
 };
 
 export type Settings = {

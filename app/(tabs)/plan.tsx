@@ -6,12 +6,13 @@ import { GoalsPanel } from '@/components/GoalsPanel';
 import { useFirstOffer } from '@/components/LearnOffer';
 import { ListsPanel } from '@/components/ListsPanel';
 import { TabPages } from '@/components/PageTabs';
-import { DoneToday, openEditor, reminderIcon, ReminderList, reminderRepeat, runExport } from '@/components/Reminders';
+import { DoneToday, isDoneOneOff, openEditor, reminderIcon, ReminderList, reminderRepeat, runExport } from '@/components/Reminders';
 import { type Suggestion, Suggestions } from '@/components/Suggestions';
 import { isIos } from '@/lib/backup';
 import { Button, Empty, Eyebrow, type IconName, Muted, Row, Screen, TopBar } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { tcal } from '@/lib/calendarText';
+import { tdose } from '@/lib/doseText';
 import { dueState, dueSteps, localDay } from '@/lib/goals';
 import { useGoals } from '@/lib/goalsStore';
 import { useDiabetes } from '@/lib/diabetesStore';
@@ -27,7 +28,7 @@ const PLAN_TABS = ['reminders', 'calendar', 'lists', 'goals'] as const;
 type PlanTab = (typeof PLAN_TABS)[number];
 
 /** How many lines of each part show before "see the others". The late ones are never cut. */
-const FIRST: Record<string, number> = { today: 5, next: 4, past: 1, off: 1 };
+const FIRST: Record<string, number> = { today: 5, next: 4, past: 1, ticked: 3, off: 1 };
 
 const TAB_ICONS: Record<PlanTab, IconName> = { reminders: 'notifications-outline', calendar: 'calendar-outline', lists: 'list-outline', goals: 'flag-outline' };
 
@@ -108,7 +109,8 @@ function RemindersPanel() {
     // Under what is left to do, on one line.
     { key: 'done', label: '', list: list.filter((r) => r.state === 'done' && !(hasAt(r) && (r.days ?? 0) < 0)) },
     { key: 'past', label: tappt.past, list: list.filter((r) => r.state === 'done' && hasAt(r) && (r.days ?? 0) < 0) },
-    { key: 'off', label: t.remindersOff, list: off },
+    { key: 'ticked', label: tdose.doneGroup, list: off.filter(isDoneOneOff) },
+    { key: 'off', label: t.remindersOff, list: off.filter((r) => !isDoneOneOff(r)) },
   ].filter((g) => g.list.length > 0);
   const numbered = groups.filter((g) => g.key !== 'done');
 

@@ -9,7 +9,7 @@ import { resolveItem, typeOf } from './itemTypes';
 import { type Item, status } from './predict';
 import { usesPump } from './pump';
 import { offsetMs } from './pushPlan';
-import { CHECK_IN, hasAt, isRoutine, type Reminder, resolveAll } from './reminders';
+import { CHECK_IN, hasAt, isRoutine, type Reminder, resolveAll, shiftReminder } from './reminders';
 import { type Block, cleanPrefs, defaultPrefs, type Look } from './widgetPrefs';
 
 export type Feed = {
@@ -115,7 +115,7 @@ export function buildFeed(input: FeedInput): Feed {
     lastChangedAt: i.lastChangedAt === undefined ? undefined : shift(i.lastChangedAt),
     expiresAt: i.expiresAt === undefined ? undefined : shift(i.expiresAt),
   }));
-  const reminders = input.reminders.map((r) => ({ ...r, lastDone: shiftIso(r.lastDone), at: shiftIso(r.at) }));
+  const reminders = input.reminders.map((r) => shiftReminder(r, shiftIso));
 
   // Glucose: the newest of the sensor and the log.
   const manual = entries.filter((e) => e.kind === 'glucose').sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];

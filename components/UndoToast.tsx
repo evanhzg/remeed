@@ -7,7 +7,7 @@ import { radius, space } from '@/constants/theme';
 const SHOW_MS = 10_000;
 
 /** One message with one "undo", above the tab bar, gone after a few seconds. */
-export function UndoToast({ text, action, onUndo, onDone, extra, ms = SHOW_MS }: { text: string; action: string; onUndo: () => void; onDone: () => void; extra?: { label: string; onPress: () => void }; ms?: number }) {
+export function UndoToast({ text, action, onUndo, onDone, extra, icon = 'arrow-undo', ms = SHOW_MS }: { text: string; action: string; onUndo: () => void; onDone: () => void; extra?: { label: string; onPress: () => void }; icon?: 'arrow-undo' | 'chevron-forward'; ms?: number }) {
   const c = usePalette();
   const desk = useIsDesktop();
   const insets = useSafeAreaInsets();
@@ -39,7 +39,7 @@ export function UndoToast({ text, action, onUndo, onDone, extra, ms = SHOW_MS }:
         <Button
           compact
           variant="soft"
-          icon="arrow-undo"
+          icon={icon}
           label={action}
           onPress={() => {
             onUndo();

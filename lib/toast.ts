@@ -5,6 +5,8 @@ type Shown = {
   text: Words;
   action: string;
   onUndo: () => void;
+  /** The action's icon, when it isn't an undo. */
+  icon?: 'chevron-forward';
   extra?: { label: string; onPress: () => void };
   /** How long it stays (5 s by default). */
   ms?: number;

@@ -22,8 +22,11 @@ import { IconField } from '@/components/ItemIcon';
 import { Body, Button, Card, Eyebrow, Field, Mono, Muted, PageHeader, Pill, Ring, Row, SaveBar, Screen, Stepper, Title, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
-import { intakeUses, moveSource, staleIntakeDays, todaysIntakes } from '@/lib/consume';
+import { moveSource, staleIntakeDays, todaysIntakes } from '@/lib/consume';
 import { uncompleteReminder } from '@/lib/consumeActions';
+import { tdose } from '@/lib/doseText';
+import { reconcileIntakes, reconciles } from '@/lib/intakes';
+import { useToast } from '@/lib/toast';
 import { ListSendButton } from '@/components/ListSendButton';
 import { useLists } from '@/lib/listsStore';
 import { listKindFor } from '@/lib/lists';
@@ -166,19 +169,31 @@ function MyItem({ id }: { id: string }) {
     if (typed) patch.lastChangedAt = typed;
     else if (patch.changeEveryDays && !item.lastChangedAt) patch.lastChangedAt = Date.now();
     update(item.id, patch);
+    if (type === 'medication') followReminders(details, patch.name!, unit);
     // Stay on the item: the form is now what is saved, so Save greys out again.
     setBase({ form, times });
+  };
+  // Intake reminders follow what was just saved, and say so.
+  const followReminders = (details: NonNullable<Item['details']>, name: string, unit: string) => {
+    const store = useReminders.getState();
+    const change = reconcileIntakes(item, { name: item.name, unit: item.unit, details: item.details ?? {} }, { name, unit, details }, store.reminders, Date.now(), fmtNum);
+    if (!reconciles(change)) return 0;
+    change.remove.forEach(store.remove);
+    change.update.forEach((u) => store.update(u.id, u.patch));
+    change.add.forEach((r) => store.add(r));
+    const times = useReminders.getState().reminders.filter((r) => r.preset?.startsWith(`med:${item.id}:`)).map((r) => r.time).sort().join(', ');
+    useToast.getState().show({ text: tdose.updated(times), action: tdose.see, icon: 'chevron-forward', onUndo: () => router.push('/plan'), ms: 8000 });
+    return change.add.length;
   };
   const createReminders = () => {
     const details = buildDetails(type, item.details, form, times);
     update(item.id, { details, usagePerDay: posologyUsage(details, form.unit?.trim() || item.unit) ?? item.usagePerDay });
+    const added = followReminders(details, form.name?.trim() || item.name, form.unit?.trim() || item.unit);
     const store = useReminders.getState();
     const made = intakeReminders({ id: item.id, name: form.name?.trim() || item.name }, details, store.reminders, Date.now(), item.createdAt, fmtNum);
     made.forEach((r) => store.add(r));
-    // Existing intake reminders follow the dose (and strength) now saved.
-    const uses = intakeUses(details, form.unit?.trim() || item.unit).uses;
-    for (const r of store.reminders) if (r.preset?.startsWith(`med:${item.id}:`) && r.uses !== uses) store.update(r.id, { itemId: item.id, uses });
-    setRemindersMsg(made.length ? tit.remindersDone(made.length) : tit.remindersUpToDate);
+    const count = made.length + added;
+    setRemindersMsg(count ? tit.remindersDone(count) : tit.remindersUpToDate);
   };
   const ring = <Ring value={fill(resolved)} level={info.level} icon={item.icon} sizePx={72} />;
   // Tablets, capsules…: a blister that empties with the stock. Drops and syrups stay a ring.

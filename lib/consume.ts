@@ -9,7 +9,7 @@ import { listKindFor } from './lists';
 import type { Item } from './predict';
 import { lowStock, rxDue } from './upcoming';
 import { learnable, logDone } from './reminderLearn';
-import { consumes, doneOn, hasAt, isRoutine, nextRoutine, parseTime, type Reminder, startOfDay } from './reminders';
+import { addAnswer, consumes, doneOn, hasAt, isRoutine, nextRoutine, parseTime, type Reminder, startOfDay } from './reminders';
 import type { Move } from './store';
 
 export { doseToUnits };
@@ -35,11 +35,19 @@ export function occurrenceOf(r: Reminder, now: number): number | null {
 
 /**
  * "Fait": what changes on the reminder, and what it takes from the stock (for which occurrence).
- * `at` is the time it counts for (the ring's, when it answers yesterday's past midnight), `now` when
- * it was really done: that is what the habit is learnt from (reminderLearn.ts).
+ * `at` is the time it counts for (the ring's, when it answers an earlier day's), `now` when it was
+ * really done: that is what the habit is learnt from (reminderLearn.ts). `ring`: the day it answers
+ * and the clock there, for a server, which isn't on the phone's.
  */
-export function planDone(r: Reminder, at: number, now = at): { patch: Partial<Reminder>; use: Omit<Use, 'id'> | null } {
-  const patch: Partial<Reminder> = { ...doneOn(r, at), ...(learnable(r) ? { doneLog: logDone(r.doneLog, now) } : {}) };
+export function planDone(r: Reminder, at: number, now = at, ring?: { day: string; off: number }): { patch: Partial<Reminder>; use: Omit<Use, 'id'> | null } {
+  // A ring caught up hours later says nothing of the habit.
+  const habit = learnable(r) && now - at <= 3 * 3_600_000;
+  const patch: Partial<Reminder> = { ...doneOn(r, at), ...(habit ? { doneLog: logDone(r.doneLog, now) } : {}) };
+  if (isRoutine(r)) {
+    patch.answers = addAnswer(r.answers, { day: ring?.day ?? dayKey(new Date(at)), at: patch.lastDone!, off: ring?.off ?? new Date(at).getTimezoneOffset() });
+    // Catching up an earlier ring doesn't take back that today's is done.
+    if (r.lastDone && Date.parse(r.lastDone) > at) patch.lastDone = r.lastDone;
+  }
   const when = consumes(r) ? occurrenceOf(r, at) : null;
   const use = when === null ? null : { itemId: r.itemId!, uses: r.uses!, reminderId: r.id, occurrence: occurrenceKey(when), at };
   return { patch, use };

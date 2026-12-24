@@ -10,6 +10,7 @@ import { IconField } from '@/components/ItemIcon';
 import { Button, Eyebrow, Field, Muted, PageHeader, Row, SaveBar, Screen, useDirty, useLeaveGuard } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { dayKey } from '@/lib/diabetes';
+import { tdose } from '@/lib/doseText';
 import { intakeUses } from '@/lib/consume';
 import { num as fmtNum, t, tappt, tcs, tName, tpush } from '@/lib/i18n';
 import { ALERT_AFTER, alertAfter, canAlert } from '@/lib/insist';
@@ -67,12 +68,18 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
   const [link, setLink] = useState(start.link);
   const [weeks, setWeeks] = useState(start.weeks);
   const [armed, press] = useConfirm();
-  const dirty = useDirty(start, { title, who, day, time, duration, place, notes, link, weeks, icon });
+  const [visit, setVisit] = useState('');
+  const dirty = useDirty(start, { title, who, day, time, duration, place, notes, link, weeks, icon }) || !!visit;
   const { leave, dialog } = useLeaveGuard(dirty);
 
   const timed = isDay(day) && parseTime(time) !== null;
   const timeOk = time.trim() === '' || parseTime(time) !== null;
-  const canSave = timeOk && !!title.trim();
+  // Not booked yet: the last visit, if given, says when the next one is.
+  const unbooked = !!r && !timedAt && !r.nextDue;
+  const cycle = weeks !== start.weeks ? (toInt(weeks) ?? 0) * 7 : r ? cycleDays(r) : 0;
+  const today = dayKey(new Date());
+  const visitAhead = isDay(visit) && visit > today;
+  const canSave = timeOk && !!title.trim() && !visitAhead;
 
   const save = () => {
     if (!canSave) return;
@@ -85,11 +92,16 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
       notes: notes.trim() || undefined,
       link: link.trim() || undefined,
       durationMin: toInt(duration),
-      everyWeeks: toInt(weeks),
+      // Shown in weeks, but a year kept in days stays a year unless it is changed here.
+      everyWeeks: weeks === start.weeks ? r?.everyWeeks : toInt(weeks),
       icon,
       at,
       nextDue: isDay(day) ? day : undefined,
     };
+    if (unbooked && isDay(visit)) {
+      patch.lastDone = new Date(`${visit}T12:00:00`).toISOString();
+      if (!patch.nextDue && cycle) patch.nextDue = addDays(visit, cycle);
+    }
     if (r) update(r.id, patch);
     else add({ kind: 'appointment', enabled: true, ...patch } as Omit<Reminder, 'id'>);
     close();
@@ -109,8 +121,10 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
       <IconField value={icon} auto={reminderIcon({ kind: 'appointment' })} onChange={setIcon} />
       <Field label={tappt.practitioner} value={who} onChangeText={setWho} placeholder={tappt.practitionerPh} />
 
+      {unbooked ? <DateField label={tdose.lastVisit} value={visit} onChange={setVisit} max={today} /> : null}
+      {visitAhead ? <Muted style={{ fontSize: 13 }}>{tdose.future}</Muted> : null}
       <Row style={{ flexWrap: 'wrap', gap: space.md }}>
-        <DateField label={tappt.date} value={day} onChange={setDay} />
+        <DateField label={unbooked ? tdose.nextVisit : tappt.date} value={day} onChange={setDay} />
         <TimeField label={tappt.time} value={time} onChange={setTime} />
       </Row>
       <Row style={{ flexWrap: 'wrap', gap: space.md }}>
@@ -204,13 +218,15 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
   const at = !repeat && timed && isDay(next) ? new Date(`${next}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`).toISOString() : undefined;
 
   // "Done on" sets the next date from the cycle; the next date stays editable.
+  const today = dayKey(new Date());
+  const doneAhead = isDay(done) && done > today;
   const onDone = (day: string) => {
     setDone(day);
-    if (isDay(day) && everyDays) setNext(addDays(day, everyDays));
+    if (isDay(day) && day <= today && everyDays) setNext(addDays(day, everyDays));
   };
 
   const save = () => {
-    if (!timeOk || (!title.trim() && kind !== 'change')) return;
+    if (!timeOk || doneAhead || (!title.trim() && kind !== 'change')) return;
     const patch: Partial<Reminder> = repeat
       ? {
           title: title.trim(),
@@ -265,10 +281,11 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
 
       {repeat && !timed && (
         <Row style={{ flexWrap: 'wrap', gap: space.md }}>
-          {everyDays ? <DateField label={t.doneOn} value={done} onChange={onDone} /> : null}
+          {everyDays ? <DateField label={t.doneOn} value={done} onChange={onDone} max={today} /> : null}
           <DateField label={t.nextDueLabel} value={next} onChange={setNext} />
         </Row>
       )}
+      {doneAhead ? <Muted style={{ fontSize: 13 }}>{tdose.future}</Muted> : null}
       {repeat && timed && <DateField label={t.nextDueLabel} value={next} onChange={setNext} />}
       {timed ? <PushPrompt text={tpush.offReminder} /> : null}
       {timed && kind !== 'change' && r?.preset !== CHECK_IN && (
@@ -309,7 +326,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
           }
         />
       )}
-      <SaveBar onSave={save} disabled={!timeOk || (!title.trim() && kind !== 'change') || (!!r && !dirty)} />
+      <SaveBar onSave={save} disabled={!timeOk || doneAhead || (!title.trim() && kind !== 'change') || (!!r && !dirty)} />
       {dialog}
     </Screen>
   );
