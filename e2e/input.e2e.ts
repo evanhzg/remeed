@@ -119,3 +119,21 @@ test('insulin is used in units a day, and pens in stock are never "out" (R027)',
   await expect(card(page, 'NovoRapid')).toContainText('moins d’1 jour');
   await expect(card(page, 'NovoRapid')).not.toContainText('épuisé');
 });
+
+test('fixing a stock saved in mg drops the 1000 a day it was given (R005, B4-04)', async ({ page }) => {
+  // What the earlier version saved: tablets counted as mg.
+  await page.addInitScript(() => {
+    if (localStorage.getItem('remeed-v1')) return;
+    const item = { id: 'mg', type: 'medication', name: 'Doliprane', icon: 'medical', unit: 'mg', qty: 120, minQty: 7, usagePerDay: 1000, leadDays: 7, createdAt: Date.now(), details: { dose: 500, doseUnit: 'mg', times: ['08:00', '20:00'] } };
+    localStorage.setItem('remeed-v1', JSON.stringify({ state: { items: [item], moves: [] }, version: 2 }));
+  });
+  await page.goto('item/mg');
+  await button(page, 'Détails').tap();
+  await field(page, 'Unité').fill('comprimés');
+  await button(page, 'Enregistrer').tap();
+  await expect(button(page, 'Enregistrer')).toBeDisabled();
+  expect((await stored(page))[0].usagePerDay).toBeUndefined();
+  await field(page, /^Dosage par unité/).fill('500');
+  await button(page, 'Enregistrer').tap();
+  await expect.poll(async () => (await stored(page))[0].usagePerDay).toBe(2);
+});
