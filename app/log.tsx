@@ -42,17 +42,17 @@ const OFFSETS = [
 ];
 
 export default function Log() {
-  const params = useLocalSearchParams<{ id?: string; insulin?: string; focus?: string; glucose?: string; carbs?: string; type?: string; note?: string; save?: string }>();
+  const params = useLocalSearchParams<{ id?: string; insulin?: string; focus?: string; glucose?: string; carbs?: string; type?: string; note?: string; save?: string; for?: string }>();
   const { id } = params;
   const link = readQuickLink(params);
   const { insulin: preset, focus } = logPreset({ insulin: link.type, focus: params.focus });
   const ready = useDiabetesReady();
   const entry = useDiabetes((s) => s.entries.find((e) => e.id === id));
   if (!ready) return null;
-  return <LogForm key={entry?.id ?? `new-${JSON.stringify(link)}-${focus}`} entry={entry} preset={preset} focus={focus} link={link} />;
+  return <LogForm key={entry?.id ?? `new-${JSON.stringify(link)}-${focus}`} entry={entry} preset={preset} focus={focus} link={link} forDay={/^\d{4}-\d{2}-\d{2}$/.test(params.for ?? '') ? params.for : undefined} />;
 }
 
-function LogForm({ entry, preset, focus, link }: { entry?: Entry; preset?: InsulinType; focus: LogFocus; link: QuickLink }) {
+function LogForm({ entry, preset, focus, link, forDay }: { entry?: Entry; preset?: InsulinType; focus: LogFocus; link: QuickLink; forDay?: string }) {
   const words = useBasalWords();
   const { hide } = useHidden();
   const c = usePalette();
@@ -145,7 +145,8 @@ function LogForm({ entry, preset, focus, link }: { entry?: Entry; preset?: Insul
       update(entry.id, { ...base, value: parsed[0].value, insulin: entry.kind === 'insulin' ? insulin : undefined });
       return close();
     }
-    add(parsed.map((p) => ({ ...base, ...p, insulin: p.kind === 'insulin' ? insulin : undefined })));
+    // A dose caught up late counts for the day it was asked for (lib/reminders.ts).
+    add(parsed.map((p) => ({ ...base, ...p, insulin: p.kind === 'insulin' ? insulin : undefined, ...(forDay && p.kind === 'insulin' && insulin === 'basal' ? { day: forDay } : {}) })));
     const g = parsed.find((p) => p.kind === 'glucose');
     const range = g && classify(g.value, settings);
     if (range === 'low' || range === 'veryLow') return setHypo(true);

@@ -15,7 +15,7 @@ export function ToastHost({ inSheet }: { inSheet?: boolean }) {
   return (
     // In a sheet it takes its own room under the content; at the root it floats over the screen.
     <View testID="toast-live" role="status" aria-live={Platform.OS === 'web' ? 'polite' : undefined} pointerEvents="box-none" style={inSheet ? (shown ? null : st.none) : StyleSheet.absoluteFill}>
-      {shown ? <UndoToast key={shown.key} inline={inSheet} text={shown.text} action={shown.action} onUndo={shown.onUndo} extra={shown.extra} ms={shown.ms ?? 5000} onDone={hide} /> : null}
+      {shown ? <UndoToast key={shown.key} inline={inSheet} text={shown.text} action={shown.action} onUndo={shown.onUndo} extra={shown.extra} icon={shown.icon} ms={shown.ms ?? 5000} onDone={hide} /> : null}
     </View>
   );
 }

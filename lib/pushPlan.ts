@@ -13,7 +13,7 @@ import { listKindFor } from './lists';
 import { usesPump } from './pump';
 import { alerting, answered, canAlert, type Occurrence, ringing, scopeOf, waiting } from './insist';
 import { type AlertPrefs, quietAt } from './quiet';
-import { CHECK_IN, hasAt, isOnce, isRoutine, type Reminder, resolveAll } from './reminders';
+import { CHECK_IN, hasAt, isOnce, isRoutine, type Reminder, resolveAll, shiftReminder } from './reminders';
 import { lowStock, openDue, rxDue } from './upcoming';
 
 /** What a push is about: a member of the owner's circle gets it only if this is shared with them and chosen. */
@@ -146,12 +146,7 @@ const TEXT = {
 const wallClock = (tz: string) => {
   const shift = (t: number) => t + offsetMs(tz, t);
   const shiftIso = (iso?: string) => (iso ? new Date(shift(Date.parse(iso))).toISOString() : iso);
-  const reminder = (r: Reminder): Reminder => ({
-    ...r,
-    lastDone: shiftIso(r.lastDone),
-    at: shiftIso(r.at),
-    ...(r.later ? { later: { ...r.later, until: shiftIso(r.later.until) } } : {}),
-  });
+  const reminder = (r: Reminder): Reminder => shiftReminder(r, shiftIso);
   return { shift, shiftIso, reminder };
 };
 

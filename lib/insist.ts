@@ -4,7 +4,7 @@
 
 import type { Entry } from './diabetes';
 import { dayKey } from './diabetes';
-import { CHECK_IN, coveredBy, isOnce, isRoutine, nextRoutine, type Reminder, startOfDay } from './reminders';
+import { CHECK_IN, coveredBy, isOnce, isRoutine, nextRoutine, previousRing, type Reminder, ringDone, ringSkipped, startOfDay } from './reminders';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -33,32 +33,33 @@ export const scopeOf = (r: Pick<Reminder, 'kind'>): 'diabetes' | 'reminders' => 
 export type Occurrence = { at: number; day: string };
 
 /**
- * The ring still waiting for an answer: today's once its time has come, or yesterday's just after
- * midnight (a dose of 23:30 is still missing at 00:15). Null when done, skipped or too old.
+ * The ring with no answer, however old: today's once its time has come, else the one before. It is
+ * what the app lets you answer for as long as it shows late. Null when done or skipped.
  */
-export function waiting(r: Reminder, now: number, entries: Entry[] = []): Occurrence | null {
+export function openRing(r: Reminder, now: number, entries: Entry[] = []): Occurrence | null {
   if (!r.enabled || !canInsist(r)) return null;
   if (isOnce(r)) {
     const at = Date.parse(r.at!);
     const day = dayKey(new Date(at));
     if (at > now || (r.lastDone && Date.parse(r.lastDone) >= at - 3_600_000) || skipped(r, day)) return null;
-    return now - Math.max(at, laterUntil(r, day) ?? 0) > ALERT_LATE ? null : { at, day };
+    return { at, day };
   }
-  const today = startOfDay(now);
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-  for (const from of [today, yesterday.getTime()]) {
-    const at = nextRoutine(r, from);
-    if (at === null || startOfDay(at) !== from || at > now) continue;
-    const day = dayKey(new Date(at));
-    const done = !!r.lastDone && (dayKey(r.lastDone) === day || Date.parse(r.lastDone) >= at);
-    if (done || skipped(r, day) || coveredBy(r, at, entries)) return null;
-    return now - Math.max(at, laterUntil(r, day) ?? 0) > ALERT_LATE ? null : { at, day };
-  }
-  return null;
+  const today = nextRoutine(r, startOfDay(now));
+  const isToday = today !== null && startOfDay(today) === startOfDay(now) && today <= now;
+  const at = isToday ? today : previousRing(r, now);
+  if (at === null || (!isToday && r.since && at < Date.parse(r.since))) return null;
+  const day = dayKey(new Date(at));
+  if (ringDone(r, day, at, true) || skipped(r, day) || coveredBy(r, at, entries)) return null;
+  return { at, day };
 }
 
-export const skipped = (r: Pick<Reminder, 'later'>, day: string) => r.later?.day === day && !r.later.until;
+/** The ring still ringing: an open one, until a while after it (or after "later"). Older ones stay quiet. */
+export function waiting(r: Reminder, now: number, entries: Entry[] = []): Occurrence | null {
+  const o = openRing(r, now, entries);
+  return o && now - Math.max(o.at, laterUntil(r, o.day) ?? 0) <= ALERT_LATE ? o : null;
+}
+
+export const skipped = ringSkipped;
 
 /** "Later" chosen for that day's ring: when it rings again. */
 export function laterUntil(r: Pick<Reminder, 'later'>, day: string): number | null {
@@ -111,7 +112,7 @@ export function answered(r: Reminder, now: number, entries: Entry[] = []): Occur
     const at = nextRoutine(r, from);
     if (at === null || startOfDay(at) !== from || at > now) continue;
     const day = dayKey(new Date(at));
-    const done = (!Number.isNaN(last) && (dayKey(r.lastDone!) === day || last >= at)) || coveredBy(r, at, entries);
+    const done = ringDone(r, day, at, true) || coveredBy(r, at, entries);
     return done && !skipped(r, day) && now - at <= DONE_LATE ? { at, day } : null;
   }
   return null;
