@@ -1,0 +1,143 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Item } from './predict';
+
+vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => undefined, removeItem: async () => undefined } }));
+const { useStore } = await import('./store');
+const { useReminders } = await import('./remindersStore');
+const { useLists } = await import('./listsStore');
+const { useModes } = await import('./modesStore');
+const { useCare } = await import('./careStore');
+const { useToast } = await import('./toast');
+const { changeItem, clearTicked, deleteEntry, deleteItem, deleteResult, deleteTrip, removeSub, stepStock } = await import('./undo');
+
+const DAY = 86_400_000;
+const item = (id: string, qty: number, extra: Partial<Item> = {}): Item => ({ id, name: id, icon: 'cube', unit: 'u', qty, minQty: 1, leadDays: 7, createdAt: 1, type: 'supply', ...extra });
+const one = () => useStore.getState().items[0];
+const moves = () => useStore.getState().moves;
+const toast = () => useToast.getState().toast!;
+const undo = () => {
+  toast().onUndo();
+  useToast.getState().hide();
+};
+
+beforeEach(async () => {
+  vi.useFakeTimers({ now: Date.parse('2026-12-24T12:00:00Z') });
+  await useStore.persist.rehydrate();
+  useStore.setState({ items: [item('a', 3)], moves: [] });
+  useReminders.setState({ reminders: [] });
+  useToast.getState().hide();
+});
+afterEach(() => vi.useRealTimers());
+
+describe('stock steps', () => {
+  it('add up quick taps into one undo', () => {
+    for (let i = 0; i < 3; i++) stepStock('a', -1);
+    expect([one().qty, toast().text]).toEqual([0, 'a: −3 u']);
+    undo();
+    expect([one().qty, moves()]).toEqual([3, []]);
+  });
+
+  it('give back only what was there', () => {
+    useStore.setState({ items: [item('a', 1)] });
+    stepStock('a', -1);
+    stepStock('a', -1);
+    undo();
+    expect([one().qty, moves()]).toEqual([1, []]);
+  });
+
+  it('keep another item apart', () => {
+    useStore.setState({ items: [item('a', 3), item('b', 3)] });
+    stepStock('a', -1);
+    stepStock('b', 10);
+    undo();
+    expect(useStore.getState().items.map((i) => i.qty)).toEqual([2, 3]);
+  });
+});
+
+describe('a change', () => {
+  const sensor = () => item('a', 3, { type: 'sensor', changeEveryDays: 10, lastChangedAt: 1000, details: { sites: ['armL'] } });
+
+  it('is undone with its date and site, however many taps', () => {
+    useStore.setState({ items: [sensor()] });
+    changeItem('a', { site: 'armR' });
+    vi.advanceTimersByTime(100);
+    changeItem('a', { site: 'armL' });
+    vi.advanceTimersByTime(100);
+    changeItem('a', { site: 'armR' });
+    expect(one().qty).toBe(0);
+    undo();
+    expect([one().qty, one().lastChangedAt, one().details?.sites, moves()]).toEqual([3, 1000, ['armL'], []]);
+  });
+
+  it('can be moved to yesterday, then still undone', () => {
+    useStore.setState({ items: [sensor()] });
+    changeItem('a', { site: 'armR' });
+    const undoIt = toast().onUndo;
+    toast().extra!.onPress();
+    expect([one().lastChangedAt, moves()[0].at]).toEqual([Date.now() - DAY, Date.now() - DAY]);
+    undoIt();
+    expect([one().qty, one().lastChangedAt]).toEqual([3, 1000]);
+  });
+
+  it('removed from the history under a later one leaves the later date, which then goes back past it', () => {
+    useStore.setState({ items: [sensor()] });
+    const first = useStore.getState().markChanged('a', { at: 2000 });
+    const second = useStore.getState().markChanged('a', { at: 3000 });
+    useStore.getState().undoMoves([first]);
+    expect([one().qty, one().lastChangedAt]).toEqual([2, 3000]);
+    useStore.getState().undoMoves([second]);
+    expect([one().qty, one().lastChangedAt]).toEqual([3, 1000]);
+  });
+
+  it('gives an insulin its opening date back', () => {
+    useStore.setState({ items: [item('a', 3, { type: 'insulin', details: { openedAt: 500 } })] });
+    changeItem('a');
+    undo();
+    expect([one().details?.openedAt, one().lastChangedAt, one().qty]).toEqual([500, undefined, 3]);
+  });
+});
+
+describe('deletes', () => {
+  it('bring an item back with its history and reminders', () => {
+    useReminders.setState({ reminders: [{ id: 'r', kind: 'change', title: 'x', itemId: 'a', enabled: true }, { id: 's', kind: 'change', title: 'y', itemId: 'other', enabled: true }] });
+    stepStock('a', -1);
+    deleteItem('a');
+    expect([useStore.getState().items, moves(), useReminders.getState().reminders.map((r) => r.id)]).toEqual([[], [], ['s']]);
+    undo();
+    expect([one().qty, moves().length, useReminders.getState().reminders.map((r) => r.id)]).toEqual([2, 1, ['s', 'r']]);
+  });
+
+  it('bring back an entry, the ticked ones, and a sub-category', () => {
+    useLists.setState({ lists: [{ id: 'l', name: 'L', kind: 'groceries', createdAt: 1, updatedAt: 1, cats: [{ name: 'C', subs: ['S'] }] }], entries: [] });
+    const add = useLists.getState().add;
+    const [milk, bread] = [add('l', 'milk')!, add('l', 'bread')!];
+    const texts = () => useLists.getState().entries.map((e) => e.text).sort();
+    useLists.getState().edit(milk, { cat: 'C', sub: 'S' });
+    removeSub('l', 'C', 'S');
+    undo();
+    expect([useLists.getState().lists[0].cats, useLists.getState().entries.find((e) => e.id === milk)?.sub]).toEqual([[{ name: 'C', subs: ['S'] }], 'S']);
+    deleteEntry(milk);
+    expect(texts()).toEqual(['Bread']);
+    undo();
+    expect(texts()).toEqual(['Bread', 'Milk']);
+    useLists.getState().tick(bread);
+    useLists.getState().tick(milk);
+    clearTicked('l');
+    expect(texts()).toEqual([]);
+    undo();
+    expect(texts()).toEqual(['Bread', 'Milk']);
+  });
+
+  it('bring back a trip and a result', () => {
+    const id = useModes.getState().saveTrip({ name: 'Rome', from: '2027-01-01', to: '2027-01-03', margin: 2 });
+    deleteTrip(id);
+    undo();
+    expect(useModes.getState().modes?.trips.map((t) => t.name)).toEqual(['Rome']);
+    useCare.setState({ tracks: [] });
+    useCare.getState().addTest({ kind: 'phq9', at: '2026-12-01T10:00:00.000Z', answers: [0, 0, 0, 0, 0, 0, 0, 0, 0] });
+    const before = useCare.getState().tracks;
+    deleteResult(before[0].id);
+    undo();
+    expect(useCare.getState().tracks).toEqual(before);
+  });
+});

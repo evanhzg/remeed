@@ -9,6 +9,9 @@ import { type List, type ListItem, listKindFor, nextOrder, pendingFor, sortLists
 import type { Item } from './predict';
 import type { Move, MoveReason } from './store';
 import { supabase } from './supabase';
+import { tun } from './undoText';
+import { undoable } from './undo';
+import { tName } from './i18n';
 
 // Someone else's stock, online: read when shown, changed by the server (public.stock_change),
 // and never copied into this phone's own stores.
@@ -184,10 +187,22 @@ export function useSharedStock(owner: string, me: string) {
   };
 
   /** Shown at once; the server counts it, whatever others do meanwhile. */
-  const change = (itemId: string, delta: number, extra?: Change): Promise<boolean> => {
+  const apply = (itemId: string, delta: number, extra?: Change): Promise<boolean> => {
     const move = uid();
     setPending((p) => [...p, { move, itemId, delta }]);
     return send(async () => put(await stockChange(owner, itemId, delta, extra, move))).finally(() => setPending((p) => p.filter((x) => x.move !== move)));
+  };
+
+  /** The same, then offered back: a member's move stays in the history, so "undo" is the opposite change. */
+  const change = async (itemId: string, delta: number, extra?: Change): Promise<boolean> => {
+    const item = items.find((i) => i.id === itemId);
+    const ok = await apply(itemId, delta, extra);
+    // Never more than was there.
+    const amount = Math.max(delta, -(item?.qty ?? 0));
+    if (ok && item && amount) {
+      undoable((total) => tun.stock(tName(item.name), total, item.unit), () => void apply(itemId, -amount, { reason: 'correct' }), { group: `shared:${owner}/${itemId}`, amount });
+    }
+    return ok;
   };
 
   const edit = (itemId: string, patch: { minQty?: number; expiresAt?: number }) =>

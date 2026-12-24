@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { H2, IconButton, InSheet, Mono, pressedState, Row, useIsDesktop, usePalette } from '@/components/ui';
@@ -6,6 +6,8 @@ import { useKeyboardInset } from '@/components/useKeyboardInset';
 import { font, type Palette, radius, size, space } from '@/constants/theme';
 import { dateLocale, tg, tnav } from '@/lib/i18n';
 import { type Accent, ACCENTS, dueState, type Priority, PRIORITIES, type Step } from '@/lib/goals';
+import { useToast } from '@/lib/toast';
+import { ToastHost } from '@/components/ToastHost';
 
 export const accentOf = (c: Palette, a: Accent | undefined) => c.goal[a ?? 'blue'] ?? c.goal.blue;
 
@@ -159,6 +161,12 @@ export function Sheet({ open, title, onClose, children, testID }: { open: boolea
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
   const bottom = Platform.OS === 'web' ? (`max(env(safe-area-inset-bottom), ${space.lg}px)` as unknown as number) : Math.max(insets.bottom, space.lg);
+  // A message shown while it is open has to be in it.
+  useEffect(() => {
+    if (!open) return;
+    useToast.setState((s) => ({ sheets: s.sheets + 1 }));
+    return () => useToast.setState((s) => ({ sheets: s.sheets - 1 }));
+  }, [open]);
   return (
     <Modal visible={open} transparent animationType={desk ? 'fade' : 'slide'} onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, justifyContent: desk ? 'center' : 'flex-end', paddingBottom: keyboard }}>
@@ -186,6 +194,7 @@ export function Sheet({ open, title, onClose, children, testID }: { open: boolea
             <InSheet.Provider value>{children}</InSheet.Provider>
           </ScrollView>
         </View>
+        {open ? <ToastHost inSheet /> : null}
       </View>
     </Modal>
   );
