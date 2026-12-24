@@ -22,7 +22,10 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "allowBackup": false
+      "allowBackup": false,
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM"
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -50,6 +53,14 @@
           "cameraPermission": "remeed utilise l’appareil photo pour lire le code d’une boîte de médicament ou d’une invitation. Aucune image n’est gardée.",
           "microphonePermission": false,
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#0016d7",
+          "enableRemoteNotifications": false
         }
       ],
       "./plugins/storageSize"

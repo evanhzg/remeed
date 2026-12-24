@@ -7,7 +7,8 @@ import { supabase } from './supabase';
 // Public half of the VAPID pair; the private half is a secret of the push function.
 const VAPID_PUBLIC_KEY = process.env.EXPO_PUBLIC_VAPID_KEY || 'BJHJDBObMVRWbgOXgTEK6vnpoGcrN7G7I3YT8z1DRgRgCEV3EvGC6Gq4hc6btjP5E-Q_eaLWsuid3ZgwyZydqzo';
 
-export type PushSupport = 'ok' | 'install' | 'unsupported';
+/** 'phone': the app itself, which rings its own reminders (lib/push.native.ts). */
+export type PushSupport = 'ok' | 'install' | 'unsupported' | 'phone';
 
 /** iOS only delivers web push to the app installed on the home screen (iOS 16.4+). */
 export function pushSupport(): PushSupport {
@@ -20,6 +21,8 @@ export function pushSupport(): PushSupport {
 async function registration() {
   return navigator.serviceWorker.ready;
 }
+
+export const pushPermission = async () => Notification.permission;
 
 export async function isSubscribed(): Promise<boolean> {
   if (pushSupport() !== 'ok') return false;
@@ -100,6 +103,12 @@ export async function dropPushIfGone() {
   const { data, error } = await supabase.from('push_subscriptions').select('endpoint').eq('endpoint', sub.endpoint);
   if (!error && !data.length) await sub.unsubscribe();
 }
+
+/** For the iPhone and Android app only. */
+export const onTime = async () => true;
+export const askOnTime = onTime;
+export const openPhoneSettings = async (): Promise<void> => undefined;
+export const startPhoneRings = () => undefined;
 
 /** Sends a notification to this account's devices; resolves with how many got it. */
 export async function testPush(): Promise<number> {

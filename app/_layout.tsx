@@ -13,6 +13,7 @@ import { ConsumeHost } from '@/components/ConsumeHost';
 import { MeedsPop } from '@/components/MeedsPop';
 import { AlarmBanner, TimerWatcher } from '@/components/GoalsTimer';
 import { PersonSync } from '@/components/PersonColors';
+import { PhoneTaps } from '@/components/PhoneTaps';
 import { useColorScheme } from '@/components/useColorScheme';
 import { usePalette } from '@/components/ui';
 import { dismissBoot } from '@/lib/boot';
@@ -20,7 +21,7 @@ import { startDayTally } from '@/lib/daysStore';
 import { useDrop } from '@/lib/dropStore';
 import { startOutbox } from '@/lib/outboxStore';
 import { onLeaveApp, onReturn } from '@/lib/lifecycle';
-import { keepPushZone } from '@/lib/push';
+import { keepPushZone, startPhoneRings } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 import { startSync } from '@/lib/sync';
 
@@ -33,6 +34,7 @@ if (typeof window !== 'undefined') {
   startSync();
   startOutbox();
   startDayTally();
+  startPhoneRings();
   // Back from a trip, or just landed: reminders follow the phone's time zone.
   const zone = () => void keepPushZone().catch(() => undefined);
   setTimeout(zone, 3000);
@@ -113,6 +115,7 @@ export default function RootLayout() {
       <ConsumeHost />
       <MeedsPop />
       <PersonSync />
+      <PhoneTaps />
       <TimerWatcher />
       <AlarmBanner />
     </ThemeProvider>

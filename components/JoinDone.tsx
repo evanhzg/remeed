@@ -10,6 +10,7 @@ import { type Joined, updateShare } from '@/lib/circleApi';
 import { tcw } from '@/lib/circleWelcomeText';
 import { tcircle, tpush } from '@/lib/i18n';
 import { ONBOARDING_VERSION, useNavPrefs } from '@/lib/navPrefsStore';
+import { tna } from '@/lib/nativeText';
 import { pushSupport } from '@/lib/push';
 import { usePushState } from '@/lib/pushState';
 
@@ -63,7 +64,9 @@ export function JoinDone({ joined, me }: { joined: Joined; me?: string }) {
         )}
         {error ? <Muted style={{ color: c.danger }}>{error}</Muted> : null}
         {scopes.includes('reminders') || scopes.includes('diabetes') ? <Muted>{tcw.alerts(owner)}</Muted> : null}
-        {support === 'install' ? (
+        {support === 'phone' ? (
+          <Muted>{tna.circleWeb}</Muted>
+        ) : support === 'install' ? (
           <Body testID="join-install">{tcw.install}</Body>
         ) : support === 'unsupported' ? (
           <Muted>{tpush.unsupported}</Muted>

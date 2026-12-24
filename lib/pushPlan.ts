@@ -53,6 +53,8 @@ export const ringButtons = (lang: 'fr' | 'en') => (lang === 'en' ? { done: 'Done
 
 /** How far the wall clock in `tz` is ahead of UTC at `at` (ms). */
 export function offsetMs(tz: string, at: number): number {
+  // Asked for thousands of times when a phone plans its own rings (phonePlan.ts).
+  if (tz === 'UTC') return 0;
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: tz,
     hourCycle: 'h23',
@@ -145,7 +147,8 @@ const TEXT = {
 /** Timestamps moved to the wall clock of `tz`, where the shared reminder logic reads its hours. */
 const wallClock = (tz: string) => {
   const shift = (t: number) => t + offsetMs(tz, t);
-  const shiftIso = (iso?: string) => (iso ? new Date(shift(Date.parse(iso))).toISOString() : iso);
+  // On UTC (a phone's own plan) nothing moves: a long log isn't rewritten at each look.
+  const shiftIso = (iso?: string) => (iso && tz !== 'UTC' ? new Date(shift(Date.parse(iso))).toISOString() : iso);
   const reminder = (r: Reminder): Reminder => ({
     ...r,
     lastDone: shiftIso(r.lastDone),

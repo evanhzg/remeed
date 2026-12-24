@@ -138,7 +138,7 @@ function RemindersPanel() {
             <Button variant="soft" icon="medkit-outline" label={tappt.add} onPress={() => openEditor(undefined, 'appointment')} />
           </Row>
           <Button compact variant="ghost" icon="calendar-outline" label={t.exportIcs} onPress={() => runExport(list)} disabled={list.length === 0} style={{ alignSelf: 'flex-start' }} />
-          <Muted style={{ fontSize: 13 }}>{t.calendarHint}</Muted>
+          {Platform.OS === 'web' ? <Muted style={{ fontSize: 13 }}>{t.calendarHint}</Muted> : null}
           {Platform.OS === 'web' && isIos() && <Muted style={{ fontSize: 13 }}>{t.icsIosHint}</Muted>}
         </View>
       )}
