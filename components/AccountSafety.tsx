@@ -41,7 +41,7 @@ export function SignOut() {
   });
   const erase = run(async () => {
     await signOut();
-    await clearPersonalData();
+    await clearPersonalData().catch(() => window.alert(tsafe.notErased));
     restart();
   });
   const everywhere = run(async () => {
@@ -87,7 +87,7 @@ export function OtherAccount({ email }: { email?: string }) {
         disabled={busy}
         onPress={run(async () => {
           if (!window.confirm(tsafe.otherConfirm)) return;
-          await clearPersonalData();
+          await clearPersonalData().catch(() => window.alert(tsafe.notErased));
           restart();
         })}
       />

@@ -87,3 +87,25 @@ test('B9-01: "Erase all data" takes the prescription photos with it', async ({ p
   await reloaded;
   await expect.poll(photos).toBe(0);
 });
+
+test('F-3: "Erase all data" still erases the rest when the photo database fails, and says so', async ({ page }) => {
+  await seed(page, [{ value: 120, min: 30 }]);
+  await page.addInitScript(() => {
+    const open = indexedDB.open.bind(indexedDB);
+    indexedDB.open = (name: string, version?: number) => {
+      if (name === 'remeed-photos') throw new Error('broken');
+      return open(name, version);
+    };
+  });
+  await page.goto('settings/data');
+  const said: string[] = [];
+  page.on('dialog', (d) => {
+    said.push(d.message());
+    void d.accept();
+  });
+  const reloaded = page.waitForEvent('load');
+  await button(page, 'Effacer toutes les données').tap();
+  await reloaded;
+  expect(said.join(' ')).toContain('Tout n’a pas pu être effacé');
+  expect(await page.evaluate(() => localStorage.getItem('remeed-diabetes') ?? '')).not.toContain('"value":120');
+});

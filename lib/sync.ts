@@ -656,13 +656,16 @@ export async function clearPersonalData() {
   closed = true;
   clearTimeout(timer);
   await closeOutbox();
-  // Health documents first: kept in their own database, not among the keys below.
-  await eraseRxPhotos();
+  // Health documents first: kept in their own database, not among the keys below. If that
+  // database fails, the rest is still erased, and the failure thrown once it is.
+  let photos: { error: unknown } | undefined;
+  await eraseRxPhotos().catch((error: unknown) => (photos = { error }));
   // A run under way writes its state when it ends; offline, it isn't worth the wait.
   await Promise.race([running, new Promise((r) => setTimeout(r, 3000))]);
   for (const k of personalKeys(await AsyncStorage.getAllKeys())) await AsyncStorage.removeItem(k);
   await forgetConsent();
   await forgetTutors();
+  if (photos) throw photos.error;
 }
 
 /* ---------- "Garder sur cet appareil", "Ne plus stocker en ligne" ---------- */

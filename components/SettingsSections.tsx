@@ -187,7 +187,7 @@ function Data() {
     if (!window.confirm(ts.confirmErase)) return;
     // Signed in, the next sync would bring everything back.
     await signOut();
-    await clearPersonalData();
+    await clearPersonalData().catch(() => window.alert(tsafe.notErased));
     await eraseData();
     restart();
   });

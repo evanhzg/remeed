@@ -3035,6 +3035,7 @@ export const tmenu = isFr ? menuFr : menuEn;
 /* ---------- Compte : sécurité et confidentialité ---------- */
 
 const safeEn = {
+  notErased: 'Not everything could be erased: prescription photos may remain. Delete this site’s data in your browser’s settings.',
   signOutTitle: 'Sign out of this device?',
   signOutLocal: 'Your data is only on this device: erasing it here loses it for good. To keep it, export it first (Settings → My data).',
   signOutBody: 'Your data stays in your account. On a shared or borrowed device, erase it from here too.',
@@ -3068,6 +3069,7 @@ const safeEn = {
 };
 
 const safeFr: typeof safeEn = {
+  notErased: 'Tout n’a pas pu être effacé : des photos d’ordonnance peuvent rester. Effacez les données de ce site dans les réglages du navigateur.',
   signOutTitle: 'Se déconnecter de cet appareil ?',
   signOutLocal: "Vos données ne sont que sur cet appareil : les effacer ici les ferait perdre pour de bon. Pour les garder, exportez-les d'abord (Réglages → Mes données).",
   signOutBody: "Vos données restent dans votre compte. Sur un appareil partagé ou prêté, effacez-les aussi d'ici.",
