@@ -1,20 +1,21 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Href, router } from 'expo-router';
-import { createElement } from 'react';
+import { createElement, useState } from 'react';
 import { Linking, Platform, Pressable, Switch, View } from 'react-native';
 import { Fold, FoldCard } from '@/components/Flow';
 import { ItemIcon } from '@/components/ItemIcon';
 import { LearnOffer } from '@/components/LearnOffer';
-import { Body, Button, Card, Field, Mono, Pill, Row, usePalette, type IconName } from '@/components/ui';
+import { Body, Button, Card, Field, Mono, Muted, Pill, Row, usePalette, type IconName } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import type { Level } from '@/lib/predict';
 import { clock } from '@/components/diabetes';
 import { completeReminder, uncompleteReminder } from '@/lib/consumeActions';
-import { basalWords, dateLocale, num, t, tappt, tcs, tl, tName } from '@/lib/i18n';
+import { basalWords, dateLocale, num, t, tappt, tcs, tl, tName, tval } from '@/lib/i18n';
 import { tfl } from '@/lib/flowText';
 import { tin } from '@/lib/insistText';
 import { CHECK_IN, consumes, cycleDays, hasAt, isRoutine, type Reminder, type Resolved, isOnce, typeTime } from '@/lib/reminders';
-import { typeOf } from '@/lib/itemTypes';
+import { normTime, parseDay, typeOf } from '@/lib/itemTypes';
+import { ErrorUnder } from '@/components/AmountField';
 import { listKindFor } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
 import type { Item } from '@/lib/predict';
@@ -277,7 +278,13 @@ export function ReminderMore({ id }: { id: string }) {
 /** A day picker: the browser's date input on web, YYYY-MM-DD text on native. */
 export function DateField({ label, value, onChange }: { label: string; value: string; onChange: (day: string) => void }) {
   const c = usePalette();
-  if (Platform.OS !== 'web') return <Field label={label} value={value} onChangeText={onChange} keyboardType="numbers-and-punctuation" placeholder="2026-12-31" />;
+  // Typed by hand off the web: a date that can't be read says so instead of being dropped.
+  if (Platform.OS !== 'web')
+    return (
+      <ErrorUnder error={value && parseDay(value) === null ? tval.date : null}>
+        <Field label={label} value={value} onChangeText={onChange} keyboardType="numbers-and-punctuation" placeholder="2026-12-31" />
+      </ErrorUnder>
+    );
   return (
     <View style={{ gap: 6, flex: 1, minWidth: 140 }}>
       <Mono style={{ fontSize: 11, color: c.muted, textTransform: 'uppercase', letterSpacing: 1 }}>{label}</Mono>
@@ -302,18 +309,44 @@ export function DateField({ label, value, onChange }: { label: string; value: st
   );
 }
 
-/** A time-of-day input (HH:mm): the browser's time input on web, text on native. */
+/**
+ * A time, typed: "HH:MM" goes to `onChange` once it can be read ("8:30 pm" → "20:30"),
+ * else the text as typed, so the form can refuse it. The field keeps what was typed until it is left.
+ */
 export function TimeField({ label, value, onChange, onSubmitEditing }: { label: string; value: string; onChange: (time: string) => void; onSubmitEditing?: () => void }) {
+  const [typed, setTyped] = useState<{ text: string; out: string } | null>(null);
+  const [focused, setFocused] = useState(false);
+  // A value set from elsewhere wins over what was typed.
+  const text = typed && typed.out === value ? typed.text : value;
+  const read = normTime(text);
+  const refused = !!text.trim() && !read && (!focused || text.length >= 5);
   return (
-    <Field
-      label={label}
-      value={value}
-      onChangeText={(next) => onChange(typeTime(next, value))}
-      inputMode="numeric"
-      keyboardType="number-pad"
-      maxLength={5}
-      placeholder={tin.hhmm}
-      onSubmitEditing={onSubmitEditing}
-    />
+    <ErrorUnder error={refused ? tval.time : null}>
+      <View style={{ flex: 1, gap: 4 }}>
+        <View style={{ flexDirection: 'row' }}>
+          <Field
+            label={label}
+            value={text}
+            onChangeText={(next) => {
+              const t = typeTime(next, text);
+              const out = normTime(t) ?? t;
+              setTyped({ text: t, out });
+              onChange(out);
+            }}
+            onFocus={() => setFocused(true)}
+            onBlur={() => {
+              setFocused(false);
+              if (read) setTyped(null);
+            }}
+            inputMode="numeric"
+            keyboardType="number-pad"
+            maxLength={10}
+            placeholder={tin.hhmm}
+            onSubmitEditing={onSubmitEditing}
+          />
+        </View>
+        {read && /[ap]/i.test(text) ? <Muted style={{ fontSize: 13 }}>{tval.readAs(read)}</Muted> : null}
+      </View>
+    </ErrorUnder>
   );
 }
