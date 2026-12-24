@@ -3,10 +3,9 @@
 // Past days show what had a date; repeating reminders are shown from today on, since what was
 // done on a past day isn't known.
 
-import type { See } from './predict';
 import { dayKey } from './diabetes';
 import { type Accent, type Goal, isStepDone, type Step } from './goals';
-import { DAY_MS, type Item, status } from './predict';
+import { DAY_MS, type Item, type See, status } from './predict';
 import { addDays, changeDue, cycleDays, hasAt, isOnce, isRoutine, nextRoutine, type Reminder, resolve, startOfDay } from './reminders';
 
 export type CalKind = 'reminder' | 'appointment' | 'change' | 'runout' | 'step' | 'chapter' | 'goal';

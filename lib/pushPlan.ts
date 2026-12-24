@@ -4,9 +4,8 @@
 // to the phone's wall clock first, so the shared reminder logic, which reads
 // local hours, sees the phone's local time.
 
-import type { StockMove } from './predict';
 import { classify, DEFAULT_SETTINGS, type Entry, formatGlucose, type Settings } from './diabetes';
-import type { Item } from './predict';
+import type { Item, StockMove } from './predict';
 import { dayKey } from './diabetes';
 import { type Goal, type Step, stepsToRemind } from './goals';
 import { typeOf } from './itemTypes';

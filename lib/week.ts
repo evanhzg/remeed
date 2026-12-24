@@ -1,13 +1,12 @@
 // The weekly review: the last 7 days beside the 7 before. Pure, descriptive
 // only: what happened and what is coming, never what to do about it.
 
-import type { See } from './predict';
 import type { Check } from './care';
 import { type Days, glucoseOn, moodOn } from './days';
 import type { Entry, Settings } from './diabetes';
 import { classify, dayKey } from './diabetes';
 import type { Goal, Step } from './goals';
-import { DAY_MS, type Item, status } from './predict';
+import { DAY_MS, type Item, type See, status } from './predict';
 import { type Reminder, resolveAll, startOfDay } from './reminders';
 import { closedRhythm, onTimeRhythm, type Rhythm, windowDays } from './rhythm';
 

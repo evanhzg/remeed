@@ -1,13 +1,12 @@
 // What the iOS home-screen widget (Scriptable) shows, computed on the server
 // from the synced records. Pure and unit-tested; served by supabase/functions/widget.
 // Times are shifted to the phone's wall clock like lib/pushPlan.ts does.
-import type { StockMove } from './predict';
 import type { CarelinkStatus } from './carelinkParse';
 import { cgmTrend, type Reading } from './cgm';
 import { classify, dayKey, DEFAULT_SETTINGS, type Entry, formatGlucose, type Range, type Settings, trend } from './diabetes';
 import { dayIn, dueSteps, type Goal, type Step } from './goals';
 import { resolveItem, typeOf } from './itemTypes';
-import { type Item, status } from './predict';
+import { type Item, type StockMove, status } from './predict';
 import { usesPump } from './pump';
 import { offsetMs } from './pushPlan';
 import { CHECK_IN, hasAt, isRoutine, type Reminder, resolveAll } from './reminders';

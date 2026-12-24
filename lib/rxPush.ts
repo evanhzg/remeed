@@ -1,9 +1,8 @@
 // The pharmacy trip's push: on its day, between 9:00 and 21:00, once. Pure: the push function
 // (supabase/functions/push) runs it every minute, in UTC, after moving "now" to the phone's clock.
 
-import type { StockMove } from './predict';
 import type { Entry } from './diabetes';
-import type { Item } from './predict';
+import type { Item, StockMove } from './predict';
 import { type Rx, tripToday } from './prescriptions';
 import { offsetMs, type Push } from './pushPlan';
 import { type AlertPrefs, quietAt } from './quiet';
