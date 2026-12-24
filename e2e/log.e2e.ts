@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { button, expect, field, tab, test } from './fixtures';
+import { button, expect, field, tab, test, CONFIRM_MS } from './fixtures';
 
 // 10:00 in Paris, so "today" doesn't change in the middle of a test.
 test.beforeEach(({ page }) => page.clock.install({ time: new Date('2027-01-12T09:00:00Z') }));
@@ -59,6 +59,7 @@ test('glucose, rapid with carbs and basal show on Today and Suivi, then edit and
   // Delete the carbs: a second tap confirms.
   await rows('45 g').tap();
   await button(page, 'Supprimer').tap();
+  await page.waitForTimeout(CONFIRM_MS);
   await button(page, 'Toucher encore pour supprimer').tap();
   await expect(page.getByRole('heading', { name: 'Suivi' })).toBeVisible();
   await expect(rows('45 g')).toHaveCount(0);

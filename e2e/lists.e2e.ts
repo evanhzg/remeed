@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { button, expect, field, test } from './fixtures';
+import { button, expect, field, test, CONFIRM_MS } from './fixtures';
 
 const entries = (page: Page) => page.getByTestId('list-entry');
 const entry = (page: Page, name: string) => entries(page).filter({ hasText: name });
@@ -64,6 +64,7 @@ test('create a list, add parsed entries, tick, clear, and keep them after a relo
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await button(page, 'Options de Dimanche').tap();
   await button(page, 'Supprimer la liste').tap();
+  await page.waitForTimeout(CONFIRM_MS);
   await button(page, 'Toucher encore pour supprimer').tap();
   await expect(page.getByTestId('list-card')).toHaveCount(1);
 });

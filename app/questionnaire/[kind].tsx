@@ -9,6 +9,7 @@ import { band, complete, dayOf, ITEMS, maxScore, needsHelp, resultsOf, score, ty
 import { dayLabel } from '@/lib/careFormat';
 import { useCare, useCareReady } from '@/lib/careStore';
 import { forms, tca } from '@/lib/careText';
+import { deleteResult } from '@/lib/undo';
 
 const close = () => goBack('/follow' as Href);
 
@@ -21,7 +22,7 @@ export default function Questionnaire() {
   if (!ready) return null;
   const k: TestKind = kind === 'gad7' ? 'gad7' : 'phq9';
   const results = resultsOf(tracks, k);
-  return filling ?? !results.length ? <Form kind={k} onDone={() => setFilling(false)} /> : <Results kind={k} results={results} wait={testWait(tracks, k, Date.now())} onFill={() => setFilling(true)} />;
+  return filling || !results.length ? <Form kind={k} onDone={() => setFilling(false)} /> : <Results kind={k} results={results} wait={testWait(tracks, k, Date.now())} onFill={() => setFilling(true)} />;
 }
 
 /** Help first, before any number. */
@@ -126,7 +127,7 @@ function Results({ kind, results, wait, onFill }: { kind: TestKind; results: Tes
           <Row key={r.id} style={{ minHeight: size.tap, borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}>
             <Muted style={{ width: 110 }}>{when(r)}</Muted>
             <Body style={{ flex: 1, fontSize: 15 }}>{`${score(r.answers)} · ${tca.bands[kind][band(kind, score(r.answers))]}`}</Body>
-            <IconButton icon="trash-outline" tone="ghost" label={`${tca.deleteResult} (${when(r)})`} onPress={() => useCare.getState().remove(r.id)} />
+            <IconButton icon="trash-outline" tone="ghost" label={`${tca.deleteResult} (${when(r)})`} onPress={() => deleteResult(r.id)} />
           </Row>
         ))}
       </Card>
