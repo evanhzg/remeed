@@ -211,7 +211,8 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
   // "Done on" sets the next date from the cycle; the next date stays editable.
   const onDone = (day: string) => {
     setDone(day);
-    if (isDay(day) && everyDays) setNext(addDays(day, everyDays));
+    // A date that doesn't exist gives no next one.
+    if (isDay(day) && !badDay(day) && everyDays) setNext(addDays(day, everyDays));
   };
 
   const save = () => {

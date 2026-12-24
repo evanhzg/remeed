@@ -234,7 +234,11 @@ test('the reminder form does not save a date it says is not one', async ({ page 
   await field(page, 'Titre').fill('Pharmacie');
   await button(page, 'Répéter').or(page.getByRole('tab', { name: 'Répéter' })).first().tap();
   await field(page, 'Tous les (jours)').fill('7');
+  const next = page.getByLabel('Prochaine date', { exact: true });
+  const before = await next.inputValue();
   await typeDate('Fait le', '2027-02-29');
+  // Nothing is worked out from a date that doesn't exist.
+  await expect(next).toHaveValue(before);
 
   await page.goto('reminder?kind=appointment');
   await field(page, 'Consultation').fill('Dentiste');
