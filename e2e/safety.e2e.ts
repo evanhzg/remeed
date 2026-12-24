@@ -103,7 +103,7 @@ test('F-1: with a low limit of 50, a 52 still stops the suggestion and shows the
   await field(page, 'Glycémie (mg/dL)').fill('52');
   await expect(page.getByText('Pas de suggestion', { exact: true })).toBeVisible();
   await button(page, 'Enregistrer').tap();
-  await expect(page.getByRole('heading', { name: 'Hypoglycémie', exact: true })).toBeVisible();
+  await expect(page.getByText('15 g de sucre rapide', { exact: false })).toBeVisible();
 });
 
 test('F-2: a suggested dose is asked about when a low is typed after "Utiliser"', async ({ page }) => {
@@ -147,7 +147,7 @@ test('F-10: editing a reading down to a very low value says what to do', async (
   await field(page, 'Glycémie (mg/dL)').fill('48');
   await button(page, 'Enregistrer').tap();
   await expect(page.getByTestId('escalation')).toContainText('glucagon');
-  await expect(page.getByRole('heading', { name: 'Hypoglycémie', exact: true })).toBeVisible();
+  await expect(page.getByText('15 g de sucre rapide', { exact: false })).toBeVisible();
 });
 
 test('F-7: the sick-day check escalates a very high reading', async ({ page }) => {
