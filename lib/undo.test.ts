@@ -113,6 +113,16 @@ describe('a change', () => {
     expect([one().lastChangedAt, moves()[1].at]).toEqual([2001, 2000]);
   });
 
+  it('offers "yesterday" only when the change before is older than that', () => {
+    useStore.setState({ items: [sensor()] });
+    useStore.getState().markChanged('a', { at: Date.now() - 2 * DAY });
+    changeItem('a');
+    expect(toast().extra).toBeDefined();
+    useToast.getState().hide();
+    changeItem('a');
+    expect(toast().extra).toBeUndefined();
+  });
+
   it('recorded before this can still be re-dated, and only gives the quantity back when undone', () => {
     useStore.setState({ items: [item('a', 2, { type: 'sensor', lastChangedAt: 2000 })], moves: [{ id: 'm', itemId: 'a', delta: -1, reason: 'change', at: 2000 }] });
     useStore.getState().redate('m', 1500);

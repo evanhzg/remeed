@@ -65,12 +65,14 @@ export function stepStock(id: string, delta: number, reason?: MoveReason) {
 export function changeItem(id: string, opts?: { site?: string }) {
   const item = useStore.getState().items.find((i) => i.id === id);
   if (!item) return;
+  // With a change already made within a day, "yesterday" would be held after it: not offered.
+  const recent = useStore.getState().moves.some((m) => m.itemId === id && m.reason === 'change' && m.at >= Date.now() - DAY);
   const move = useStore.getState().markChanged(id, opts);
   undoable(tun.changed(tName(item.name)), () => useStore.getState().undoMoves([move]), {
     // Its own: a −1 or +1 must not take the change back with it.
     group: `change:${id}`,
     amount: qtyOf(id) - item.qty,
-    extra: { label: tun.yesterday, onPress: () => useStore.getState().redate(move, Date.now() - DAY) },
+    extra: recent ? undefined : { label: tun.yesterday, onPress: () => useStore.getState().redate(move, Date.now() - DAY) },
   });
 }
 

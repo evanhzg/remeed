@@ -210,3 +210,40 @@ test('a sub-category removed in the sheet is undone from inside the dialog', asy
   await dialog.getByTestId('undo-toast').getByRole('button', { name: 'Annuler', exact: true }).tap();
   await expect(remove).toBeVisible();
 });
+
+test('a day typed digit by digit into the history is the day kept', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'the date field is typed in by segment, as Chromium has it');
+  await page.clock.setFixedTime(new Date('2026-12-24T12:00:00+01:00'));
+  await page.addInitScript(() => {
+    if (localStorage.getItem('seeded-changes')) return;
+    localStorage.setItem('seeded-changes', '1');
+    const saved = JSON.parse(localStorage.getItem('remeed-v1')!);
+    const [a, b] = [Date.parse('2026-12-10T10:00:00+01:00'), Date.parse('2026-12-20T10:00:00+01:00')];
+    saved.state.items[0].lastChangedAt = b;
+    saved.state.moves = [
+      { id: 'b', itemId: 'cgm', delta: -1, reason: 'change', at: b, was: { lastChangedAt: a } },
+      { id: 'a', itemId: 'cgm', delta: -1, reason: 'change', at: a, was: {} },
+    ];
+    localStorage.setItem('remeed-v1', JSON.stringify(saved));
+  });
+  await page.goto('item/cgm');
+  const line = page.getByTestId('move').first();
+  await line.getByRole('button', { name: /Ligne d’historique/ }).tap();
+  const field = line.getByLabel('Changé le');
+  const changedOn = async () => new Date((await itemOf(page, 'cgm'))!.lastChangedAt!).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' });
+  // Month, day, year: one step right of the first is the day.
+  const typeDay = async (digits: string) => {
+    await field.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.type(digits, { delay: 150 });
+  };
+  await typeDay('15');
+  await expect(field).toHaveValue('2026-12-15');
+  await expect.poll(changedOn).toBe('2026-12-15');
+  // Before the earlier change: held on its day, and the field says so once left.
+  await field.blur();
+  await typeDay('05');
+  await field.blur();
+  await expect(field).toHaveValue('2026-12-10');
+  await expect.poll(changedOn).toBe('2026-12-10');
+});
