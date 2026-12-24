@@ -468,16 +468,18 @@ const localDateTime = (ms: number) => {
   return `${localDate(ms)}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
 };
 
+/** What the calendar file carries: something with a day, and not a one-off visit already gone. */
+export const exportable = (list: Resolved[]): Resolved[] => list.filter((r) => r.dueAt !== null && !(hasAt(r) && (r.state === 'done' || r.state === 'overdue')));
+
 /** One VEVENT per scheduled reminder. Times are floating (the phone's local time). */
 export function toIcs(list: Resolved[], opts: { now?: number; note?: string } = {}): string {
   const now = opts.now ?? Date.now();
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//remeed//reminders//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:remeed'];
-  for (const r of list) {
+  // Past one-off visits are over, and the next of a repeat is proposed in the app, not invented here.
+  for (const r of exportable(list)) {
     // A missed ring is the same reminder, already in the list.
     if (r.dueAt === null || r.missed) continue;
     if (hasAt(r)) {
-      // One-off visit: past ones are over, and the next of a repeat is proposed in the app, not invented here.
-      if (r.state === 'done' || r.state === 'overdue') continue;
       const mins = Math.max(1, Math.round(r.durationMin ?? DEFAULT_DURATION_MIN));
       const detail = [r.practitioner, r.notes, r.link, opts.note].filter(Boolean).join('\n');
       lines.push('BEGIN:VEVENT', `UID:${r.id}@remeed`, `DTSTAMP:${stampUtc(now)}`, `DTSTART:${localDateTime(r.dueAt)}`, `DURATION:PT${mins}M`, `SUMMARY:${icsEscape(r.title)}`);
