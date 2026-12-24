@@ -56,7 +56,7 @@ test('choosing conditions shapes the app: no diabetes, nothing about glucose', a
   await page.getByTestId('measure-sleep').getByRole('button').last().tap();
   await field(page, 'Un mot sur la journée').fill('Orage');
   await button(page, 'Enregistrer').tap();
-  await expect(page.getByTestId('care-today')).toContainText('Mal de tête 6 / 10');
+  await expect(page.getByTestId('care-today').getByRole('img', { name: 'Mal de tête, 6 sur 10' })).toBeVisible();
   await expect(page).toHaveURL(/\/$/); // going back, unfinished, would cancel the next address
   // The evening reminder has nothing left to ask.
   await page.goto('plan');
@@ -77,9 +77,9 @@ test('one tap on a face notes the mood; details, editing and deleting', async ({
   await expect(page.getByTestId('measure-mood').getByRole('button', { name: 'Bien', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await button(page, 'Énergie 7 sur 10').tap();
   await button(page, 'Enregistrer').tap();
-  await expect(card).toContainText('Énergie 7 / 10');
+  await expect(card.getByRole('img', { name: 'Énergie, 7 sur 10' })).toBeVisible();
   await page.reload();
-  await expect(card).toContainText('Énergie 7 / 10');
+  await expect(card.getByRole('img', { name: 'Énergie, 7 sur 10' })).toBeVisible();
   await card.getByRole('button', { name: 'Détails' }).tap();
   await button(page, 'Supprimer').tap();
   await button(page, 'Supprimer ?').tap();

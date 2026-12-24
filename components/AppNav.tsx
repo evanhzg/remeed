@@ -74,7 +74,9 @@ export function AppNav({ children }: { children: ReactNode }) {
   const bare = path === '/welcome';
   // A page opened from a bubble of Today covers the bar too; the same page opened from elsewhere doesn't.
   const panel = useDrop((d) => d.at?.path === path);
-  const covered = panel || isModalPath(path);
+  // As the bubble goes back, the bar comes back with it rather than all at once after.
+  const closing = useDrop((d) => d.phase === 'closing');
+  const covered = panel ? !closing : isModalPath(path);
   const [adding, setAdding] = useState(false);
   // Screens pin their Save bar above the tab bar.
   const [barHeight, setBarHeight] = useState(0);
@@ -167,7 +169,7 @@ export function AppNav({ children }: { children: ReactNode }) {
       </TabBarHeight.Provider>
       {desk ? <QuickAddSheet open={adding} onClose={() => setAdding(false)} /> : <QuickAddFan open={adding && !covered} onClose={() => setAdding(false)} bottom={barHeight} />}
       {!desk && !covered && (
-      <View accessibilityRole="tablist" onLayout={(e) => setBarHeight(Math.round(e.nativeEvent.layout.height))} style={[st.bar, frost, { paddingBottom: barBottom, backgroundColor: c.bar, borderTopColor: c.line }]}>
+      <View accessibilityRole="tablist" onLayout={(e) => setBarHeight(Math.round(e.nativeEvent.layout.height))} style={[st.bar, frost, closing && rise, { paddingBottom: barBottom, backgroundColor: c.bar, borderTopColor: c.line }]}>
         <SlidingPill target={pill} style={{ borderRadius: radius.pill, backgroundColor: c.accentSoft }} />
         {TABS.slice(0, split).map((tab) => (
           <TabBtn key={tab.href} {...tab} on={tab.href === section} tap={taps[tab.href] ?? 0} onPress={() => press(tab.href)} onLayout={keep(setTabs, tab.href)} onIconLayout={setIcon} />
@@ -248,6 +250,8 @@ function TabBtn({ label, icon, iconOn, on, tap, onPress, onLayout, onIconLayout 
     </Pressable>
   );
 }
+
+const rise = { animationKeyframes: [{ from: { opacity: 0, transform: 'translateY(60%)' }, to: { opacity: 1, transform: 'translateY(0)' } }], animationDuration: '320ms', animationDelay: '120ms', animationFillMode: 'backwards', animationTimingFunction: 'cubic-bezier(0.2, 0.9, 0.3, 1)' } as object;
 
 const st = StyleSheet.create({
   sidebar: { width: size.sidebar, borderRightWidth: 1, padding: space.md, gap: 2 },

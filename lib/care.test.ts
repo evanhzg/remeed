@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { band, type Check, checksToday, cleanCare, complete, CONDITION_IDS, CONDITIONS, dayOf, defOf, forMind, lastDays, lowSpell, MEASURES, needsHelp, pairOk, score, series, summary, telOf, testsFor, testWait, withConditions } from './care';
+import { band, type Check, checksToday, cleanCare, complete, CONDITION_IDS, CONDITIONS, dayOf, defOf, forMind, lastDays, lowSpell, MEASURES, needsHelp, pairOk, score, series, summary, telOf, testsFor, testWait, toneOf, withConditions } from './care';
 
 const at = (day: string, h = 9) => new Date(`${day}T${String(h).padStart(2, '0')}:00:00`).toISOString();
 const check = (day: string, values: Record<string, number>, h = 9): Check => ({ id: `${day}-${h}`, kind: 'check', at: at(day, h), values });
@@ -110,4 +110,15 @@ it('makes a number that can be called', () => {
   expect(telOf('15')).toBe('15');
   expect(telOf('maman')).toBe('');
   expect(telOf(undefined)).toBe('');
+});
+
+describe('toneOf', () => {
+  it('reads a level the way it is better', () => {
+    expect([9, 7, 6, 4, 3, 0].map((v) => toneOf('energy', v))).toEqual(['good', 'good', 'middle', 'middle', 'hard', 'hard']);
+    expect([0, 3, 4, 6, 7, 10].map((v) => toneOf('pain', v))).toEqual(['good', 'good', 'middle', 'middle', 'hard', 'hard']);
+    expect([1, 2, 3, 4, 5].map((v) => toneOf('mood', v))).toEqual(['hard', 'hard', 'middle', 'good', 'good']);
+  });
+  it('says nothing of a number, a measure of their own or nothing noted', () => {
+    expect([toneOf('sleep', 3), toneOf('sys', 180), toneOf('bp', 180), toneOf('weight', 70), toneOf('seizures', 1), toneOf('c-1', 9), toneOf('energy', undefined)]).toEqual(Array(7).fill(undefined));
+  });
 });

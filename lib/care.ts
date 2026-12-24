@@ -105,6 +105,15 @@ export const defOf = (id: string, custom: Custom[]): MeasureDef | null => {
   return c.kind === 'level' ? { kind: 'level', min: 0, max: 10, step: 1, start: 5 } : { kind: 'number', min: 0, max: 100_000, step: 1, start: 0, unit: c.unit };
 };
 
+/** How a face or a 0–10 level reads, for its colour. Nothing for the rest: a pressure or a weight is the doctor's to judge. */
+export type Tone = 'good' | 'middle' | 'hard';
+export function toneOf(id: string, v: number | undefined): Tone | undefined {
+  const def = defOf(id, []);
+  if (v === undefined || !def?.good || (def.kind !== 'faces' && def.kind !== 'level')) return undefined;
+  const part = (def.good === 'up' ? v - def.min : def.max - v) / (def.max - def.min);
+  return part > 0.6 ? 'good' : part > 0.3 ? 'middle' : 'hard';
+}
+
 /** The keys a measure is stored under. */
 export const keysOf = (id: string): string[] => (id === 'bp' ? ['sys', 'dia'] : [id]);
 

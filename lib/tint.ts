@@ -1,6 +1,7 @@
 // The six quiet colours of the goals, as backgrounds: a list by its kind, an aisle or a category of a list,
 // a goal and how far it is. Always next to a word or an icon that says the same. Pure.
 import { rgb } from './accent';
+import type { MeasureId, Tone } from './care';
 import { type Accent, ACCENTS } from './goals';
 import type { Aisle, ListKind } from './lists';
 import type { ReminderKind } from './reminders';
@@ -39,6 +40,13 @@ export const catAccent = (cats: { name: string }[], name: string | undefined): A
 };
 
 export const REMINDER_ACCENT: Record<ReminderKind, Accent> = { basal: 'blue', check: 'teal', change: 'ochre', appointment: 'clay', custom: 'plum' };
+
+/** How a measure of the day reads; one that isn't judged is blue. The calm colours, never an alarm. */
+export const TONE_ACCENT: Record<Tone, Accent> = { good: 'sage', middle: 'ochre', hard: 'clay' };
+export const MEASURE_ICONS = {
+  mood: 'happy-outline', energy: 'flash-outline', sleep: 'moon-outline', rest: 'bed-outline', anxiety: 'leaf-outline', pain: 'bandage-outline', headache: 'thunderstorm-outline', breath: 'cloud-outline',
+  belly: 'nutrition-outline', bp: 'speedometer-outline', pulse: 'pulse-outline', weight: 'scale-outline', temperature: 'thermometer-outline', spo2: 'water-outline', peakflow: 'fitness-outline', seizures: 'alert-circle-outline',
+} as const satisfies Record<MeasureId, string>;
 
 /** Not begun, under way, all there. */
 export type Stage = 'todo' | 'doing' | 'done';

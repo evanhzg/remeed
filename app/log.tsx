@@ -1,11 +1,12 @@
 import { type Href, useLocalSearchParams } from 'expo-router';
-import { createElement, useState } from 'react';
+import { createElement, type ReactNode, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { BolusSuggestion } from '@/components/BolusSuggestion';
-import { Chip, clock } from '@/components/diabetes';
+import { Chip, clock, rangeColor } from '@/components/diabetes';
 import { MealsRow } from '@/components/Meals';
 import { draftText, logMeal, saveEntries, toastMeal, UsualMeals } from '@/components/QuickLog';
-import { Body, Button, Card, Eyebrow, Field, goBack, H2, Muted, PageHeader, Row, SaveBar, Screen, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
+import { type PageTab, TabPages } from '@/components/PageTabs';
+import { Body, Button, Card, Eyebrow, Field, goBack, H2, Muted, PageHeader, Row, SaveBar, Screen, useDirty, useIsDesktop, useLeaveGuard, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import {
   classify,
@@ -23,7 +24,9 @@ import {
   TAGS,
 } from '@/lib/diabetes';
 import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
-import { num, t, tpump } from '@/lib/i18n';
+import { num, t, tpump, tnav } from '@/lib/i18n';
+import type { Accent } from '@/lib/goals';
+import { tlog } from '@/lib/logText';
 import { useBasalWords, useHidden } from '@/lib/usePump';
 import { addPortions, type Option, type Pick, round1 } from '@/lib/meals';
 import { useMeals } from '@/lib/mealsStore';
@@ -31,6 +34,8 @@ import { type LogFocus, logPreset } from '@/lib/quickAdd';
 import { type QuickLink, readQuickLink } from '@/lib/quickLink';
 import type { Draft } from '@/lib/quickLog';
 import type { UsualMeal } from '@/lib/usualMeals';
+import { wheelFor } from '@/lib/wheel';
+import { ValueWheel } from '@/components/ValueWheel';
 
 const close = () => goBack('/' as Href);
 const OFFSETS = [
@@ -39,12 +44,20 @@ const OFFSETS = [
   { min: 30, label: '−30 min' },
   { min: 60, label: '−1 h' },
 ];
+/** The parts of an entry: each its own page, all saved together. */
+const PARTS: { kind: Kind; name: string; icon: PageTab<Kind>['icon']; accent: Accent }[] = [
+  { kind: 'glucose', name: t.glucose, icon: 'water-outline', accent: 'teal' },
+  { kind: 'insulin', name: t.insulin, icon: 'eyedrop-outline', accent: 'blue' },
+  { kind: 'carbs', name: tlog.meal, icon: 'restaurant-outline', accent: 'ochre' },
+];
 
 export default function Log() {
   const params = useLocalSearchParams<{ id?: string; insulin?: string; focus?: string; glucose?: string; carbs?: string; type?: string; note?: string; save?: string }>();
   const { id } = params;
   const link = readQuickLink(params);
-  const { insulin: preset, focus } = logPreset({ insulin: link.type, focus: params.focus });
+  const { insulin: preset, focus: asked } = logPreset({ insulin: link.type, focus: params.focus });
+  // A link opens on what it brings.
+  const focus = params.focus || link.glucose ? asked : link.carbs ? 'carbs' : link.units || link.type ? 'insulin' : asked;
   const ready = useDiabetesReady();
   const entry = useDiabetes((s) => s.entries.find((e) => e.id === id));
   if (!ready) return null;
@@ -53,7 +66,10 @@ export default function Log() {
 
 function LogForm({ entry, preset, focus, link }: { entry?: Entry; preset?: InsulinType; focus: LogFocus; link: QuickLink }) {
   const words = useBasalWords();
-  const { hide } = useHidden();
+  const { hide, pump } = useHidden();
+  const desk = useIsDesktop();
+  const penStep = useDiabetes((s) => s.bolus.step);
+  const [part, setPart] = useState<Kind>(entry?.kind ?? focus);
   const c = usePalette();
   const settings = useDiabetes((s) => s.settings);
   const bolusOn = useDiabetes((s) => s.bolus.enabled);
@@ -112,7 +128,8 @@ function LogForm({ entry, preset, focus, link }: { entry?: Entry; preset?: Insul
       n === undefined ? NaN : entry && f.text === initial(f.kind) ? entry.value : f.kind === 'glucose' ? fromUnit(n, settings.unit) : n;
     return { kind: f.kind, value };
   });
-  const invalid = parsed.some((p) => !isPlausible(p.kind, p.value));
+  const wrong = parsed.filter((p) => !isPlausible(p.kind, p.value)).map((p) => p.kind);
+  const invalid = wrong.length > 0;
   const future = !!custom && custom.getTime() > Date.now() + 5 * 60_000;
   const valid = parsed.length > 0 && !invalid && !future;
   // An edit also needs a change; a new entry only needs valid values.
@@ -227,49 +244,76 @@ function LogForm({ entry, preset, focus, link }: { entry?: Entry; preset?: Insul
     );
   }
 
-  const show = (kind: Kind) => !entry || entry.kind === kind;
-  const big = { fontSize: 32, minHeight: 68, fontFamily: font.monoMedium };
+  const texts: Record<Kind, [string, (text: string) => void]> = { glucose: [glucose, setGlucose], carbs: [carbs, typeCarbs], insulin: [units, setUnits] };
+  const unitOf: Record<Kind, string> = { glucose: settings.unit, carbs: 'g', insulin: 'U' };
+  const range = glucoseValue !== undefined && isPlausible('glucose', glucoseValue) ? classify(glucoseValue, settings) : undefined;
+  const number = (kind: Kind) => (
+    <ValueWheel
+      key={kind}
+      name={t[kind]}
+      label={`${t[kind]} (${unitOf[kind]})`}
+      unit={unitOf[kind]}
+      value={texts[kind][0]}
+      onChange={texts[kind][1]}
+      wheel={wheelFor(kind, { unit: settings.unit, step: penStep, pump })}
+      accent={PARTS.find((p) => p.kind === kind)!.accent}
+      color={kind === 'glucose' && range ? rangeColor(c, range) : undefined}
+      note={kind === 'glucose' && range ? tnav.range[range] : undefined}
+      // On a phone the ruler comes first, not the keyboard over it.
+      autoFocus={!entry && desk}
+      onSubmit={save}
+    />
+  );
+  const suggestion = suggest ? (
+    <BolusSuggestion
+      carbs={carbsValue}
+      glucose={glucoseValue}
+      onUse={(value) => {
+        setUnits(num(value));
+        setInsulin('rapid');
+        setPart('insulin');
+      }}
+    />
+  ) : null;
+  const pages: Record<Kind, ReactNode[]> = {
+    glucose: [number('glucose')],
+    insulin: [
+      <Row key="type" style={{ flexWrap: 'wrap', gap: space.sm }}>
+        {(['rapid', 'basal'] as const).filter((k) => k === 'rapid' || !hide('basalLog') || insulin === 'basal').map((k) => {
+          const name = k === 'rapid' ? settings.rapidName : settings.basalName;
+          return <Chip key={k} label={[k === 'rapid' ? t.rapid : words.basal, name].filter(Boolean).join(' · ')} on={insulin === k} onPress={() => setInsulin(k)} />;
+        })}
+      </Row>,
+      number('insulin'),
+      suggestion ? <View key="bolus">{suggestion}</View> : null,
+    ],
+    carbs: [
+      number('carbs'),
+      entry ? null : <View key="usual" style={{ gap: space.md }}><UsualMeals onPick={pickMeal} /></View>,
+      <MealsRow key="foods" picks={picks} onAdd={addMealPortions} />,
+      suggestion ? <View key="bolus">{suggestion}</View> : null,
+    ],
+  };
+  const tabs = PARTS.map(({ kind, name, icon }) => {
+    const text = texts[kind][0].trim();
+    return { key: kind, label: name, icon, note: text ? `${text} ${unitOf[kind]}` : '—' };
+  });
 
   return (
     <>
       <Screen>
         <PageHeader title={entry ? t.editLog : t.newLog} onClose={() => leave(close)} />
 
-        {!entry && <UsualMeals onPick={pickMeal} />}
-        {show('glucose') && (
-          <Row>
-            <Field label={`${t.glucose} (${settings.unit})`} value={glucose} onChangeText={setGlucose} inputMode="decimal" autoFocus={!entry && focus === 'glucose'} onSubmitEditing={save} style={big} />
-          </Row>
-        )}
-        <Row style={{ alignItems: 'flex-end' }}>
-          {show('carbs') && <Field label={`${t.carbs} (g)`} value={carbs} onChangeText={typeCarbs} inputMode="decimal" autoFocus={!entry && focus === 'carbs'} onSubmitEditing={save} style={big} />}
-          {show('insulin') && <Field label={`${t.insulin} (U)`} value={units} onChangeText={setUnits} inputMode="decimal" autoFocus={!entry && focus === 'insulin'} onSubmitEditing={save} style={big} />}
-        </Row>
-        {show('carbs') && <MealsRow picks={picks} onAdd={addMealPortions} />}
-        {suggest && (
-          <BolusSuggestion
-            carbs={carbsValue}
-            glucose={glucoseValue}
-            onUse={(value) => {
-              setUnits(num(value));
-              setInsulin('rapid');
-            }}
-          />
-        )}
-        {show('insulin') && (
-          <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-            {(['rapid', 'basal'] as const).filter((k) => k === 'rapid' || !hide('basalLog') || insulin === 'basal').map((k) => {
-              const name = k === 'rapid' ? settings.rapidName : settings.basalName;
-              return <Chip key={k} label={[k === 'rapid' ? t.rapid : words.basal, name].filter(Boolean).join(' · ')} on={insulin === k} onPress={() => setInsulin(k)} />;
-            })}
-          </Row>
-        )}
+        {entry ? pages[entry.kind] : <TabPages tabs={tabs} value={part} onChange={setPart}>{pages[part]}</TabPages>}
+        <Muted style={{ fontSize: 13 }}>{entry ? tlog.how : `${tlog.how} ${tlog.together}`}</Muted>
         {imported.map((e) => (
           <Muted key={e.id} style={{ color: c.warn }}>
             {tpump.already(`${num(e.value)} ${e.kind === 'carbs' ? 'g' : 'U'}`, clock(e.at))}
           </Muted>
         ))}
-        {invalid && <Muted style={{ color: c.danger }}>{t.outOfBounds}</Muted>}
+        {wrong.map((kind) => (
+          <Muted key={kind} style={{ color: c.danger }}>{entry ? t.outOfBounds : tlog.check(t[kind])}</Muted>
+        ))}
 
         <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
           {TAGS.map((x) => (

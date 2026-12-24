@@ -11,6 +11,8 @@ const OPEN_MS = 600;
 const CLOSE_MS = 460;
 /** A page that never came: Today is given back. */
 const LOST_MS = 5000;
+/** A page that did not leave after all: it is given back. */
+const STAYED_MS = 1500;
 /** The icon on a bubble: its size, and its middle from the edge. */
 const ICON = { size: 19, x: 15.5 };
 
@@ -36,6 +38,7 @@ function Stretched({ from, closing }: { from: DropFrom; closing: boolean }) {
     }
     const ms = closing ? CLOSE_MS : OPEN_MS;
     let [frame, last, k] = [0, 0, 0];
+    let stuck: ReturnType<typeof setTimeout> | undefined;
     const stop = () => {
       cancelAnimationFrame(frame);
       clearTimeout(timer);
@@ -44,8 +47,9 @@ function Stretched({ from, closing }: { from: DropFrom; closing: boolean }) {
       stop();
       setT(closing ? 0 : 1);
       if (!closing) return useDrop.setState({ phase: 'covered' });
+      // The page takes a moment to leave: until it has (Panel), all stays as it is, or it would show again.
       useDrop.getState().go?.();
-      resetDrop();
+      stuck = setTimeout(resetDrop, STAYED_MS);
     };
     const step = (now: number) => {
       // A frame that took long (the page being made) holds it a moment, rather than having it jump.
@@ -58,7 +62,10 @@ function Stretched({ from, closing }: { from: DropFrom; closing: boolean }) {
     // Even if the browser draws nothing (a hidden tab).
     const timer = setTimeout(end, ms * 3);
     frame = requestAnimationFrame(step);
-    return stop;
+    return () => {
+      stop();
+      clearTimeout(stuck);
+    };
   }, [closing]);
   useEffect(() => {
     const lost = setTimeout(() => !useDrop.getState().taken && resetDrop(), LOST_MS);
@@ -143,7 +150,8 @@ function Panel({ children }: { children: ReactNode }) {
 
 /** Nothing scrolled here moves what is behind. */
 const still = { overscrollBehavior: 'contain', touchAction: 'pan-y' } as object;
-const fade = { transitionProperty: 'opacity', transitionDuration: '110ms' } as object;
+/** Always from fully there: with a transition, Safari can draw its end for a frame before it begins. */
+const fade = { animationKeyframes: [{ from: { opacity: 1 }, to: { opacity: 0 } }], animationDuration: '110ms', animationFillMode: 'both', animationTimingFunction: 'linear' } as object;
 
 const POP_MS = 460;
 const EACH_MS = 60;

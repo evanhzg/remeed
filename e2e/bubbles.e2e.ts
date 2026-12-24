@@ -52,6 +52,36 @@ test('a bubble opens over the whole screen, holds Today still, and closes by ×,
   }
 });
 
+test('closing goes back into the bubble once: the page never shows again, and the bar comes back with it', async ({ page }) => {
+  await seed(page);
+  await page.goto('./');
+  await page.getByTestId('bubble-sick').tap();
+  await expect(page.getByTestId('sick-mode')).toBeVisible();
+  await expect(page.getByTestId('stretched')).toHaveCount(0);
+  // It fades in first.
+  await expect(page.getByTestId('drop')).toHaveCSS('opacity', '1');
+  await page.evaluate(() => {
+    const seen: { page: number; bar: boolean }[] = [];
+    Object.assign(window, { seen });
+    const look = () => {
+      const drop = document.querySelector('[data-testid="drop"]');
+      seen.push({ page: drop ? +getComputedStyle(drop).opacity : 0, bar: !!document.querySelector('[role="tablist"]') });
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await button(page, 'Fermer').tap();
+  await expect(page.getByTestId('drop')).toHaveCount(0);
+  await expect(page.getByTestId('stretched')).toHaveCount(0);
+  const seen = await page.evaluate(() => (window as unknown as { seen: { page: number; bar: boolean }[] }).seen);
+  const gone = seen.findIndex((f) => f.page < 0.05);
+  expect(gone).toBeGreaterThan(0);
+  expect(Math.max(...seen.slice(gone).map((f) => f.page))).toBeLessThan(0.05);
+  const bar = seen.findIndex((f) => f.bar);
+  expect(bar).toBeGreaterThan(-1);
+  expect(seen.slice(bar).every((f) => f.bar)).toBe(true);
+});
+
 test('a page opened from the panel closes back to it', async ({ page }) => {
   await seed(page);
   await page.goto('./');

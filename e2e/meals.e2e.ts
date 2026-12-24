@@ -15,7 +15,7 @@ test('a saved food and a meal prefill the carbs in Saisie', async ({ page }) => 
   await expect(page.getByText('Total : 22,5 g de glucides')).toBeVisible();
   await button(page, 'Enregistrer').tap();
 
-  await page.goto('log');
+  await page.goto('log?focus=carbs');
   await button(page, 'Pain · 15 g').tap();
   await expect(field(page, 'Glucides (g)')).toHaveValue('15');
   await button(page, 'Petit déjeuner · 22,5 g').tap();

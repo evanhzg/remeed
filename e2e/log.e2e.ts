@@ -21,7 +21,9 @@ async function logThree(page: Page) {
   await page.goto('./');
   await openLog(page);
   await field(page, 'Glycémie (mg/dL)').fill('142');
+  await button(page, 'Repas').tap();
   await field(page, 'Glucides (g)').fill('45');
+  await button(page, 'Insuline').tap();
   await field(page, 'Insuline (U)').fill('5');
   await button(page, 'Rapide').tap();
   await save(page);

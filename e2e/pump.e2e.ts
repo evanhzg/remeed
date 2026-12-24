@@ -32,6 +32,7 @@ test('typing a dose or carbs the pump already logged says so, and still saves', 
   await page.goto('log?insulin=rapid');
   await expect(page.getByText(/Déjà importé/)).toHaveCount(0);
   await field(page, 'Insuline (U)').fill('4');
+  await button(page, 'Repas').tap();
   await field(page, 'Glucides (g)').fill('45');
   // 20 minutes ago by the pump, now by the form: too far apart.
   await expect(page.getByText(/Déjà importé/)).toHaveCount(0);

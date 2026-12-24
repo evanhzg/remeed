@@ -37,7 +37,7 @@ test('a usual meal is logged again in one tap, and can be taken back', async ({ 
     const e = (id: string, day: string) => ({ id, at: `2027-01-${day}T11:00:00.000Z`, kind: 'carbs', value: 60, note: 'Pâtes' });
     localStorage.setItem('remeed-diabetes', JSON.stringify({ state: { entries: [e('a', '10'), e('b', '11')] }, version: 0 }));
   });
-  await page.goto('log');
+  await page.goto('log?focus=carbs');
   await expect(page.getByText('Vos habituels')).toBeVisible();
   await button(page, 'Noter Pâtes · 60 g').tap();
   await expect.poll(() => entries(page)).toHaveLength(3);

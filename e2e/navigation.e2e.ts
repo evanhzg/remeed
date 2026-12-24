@@ -49,11 +49,13 @@ test('quick add opens a sheet whose actions land on the right form', async ({ pa
   await button(page, 'Ajout rapide').tap();
   await expect(sheet).toHaveCount(0);
 
-  // A meal focuses the carbs.
+  // A meal opens on the carbs, without the keyboard over them.
   await button(page, 'Ajout rapide').tap();
   await pick(page, 'Repas · glucides');
   await expect(page).toHaveURL(/\/log\?focus=carbs$/);
-  await expect(field(page, 'Glucides (g)')).toBeFocused();
+  await expect(field(page, 'Glucides (g)')).toBeVisible();
+  await expect(field(page, 'Glucides (g)')).not.toBeFocused();
+  await expect(field(page, 'Insuline (U)')).toHaveCount(0);
   // The sheet has its own "Fermer" until it is gone.
   await expect(sheet).toHaveCount(0);
   await expect(button(page, 'Fermer')).toHaveCount(1);
@@ -100,9 +102,9 @@ test('the header keeps its shade while quick add is open, to match the status ba
   expect(shade).toBeLessThan(0.5);
 });
 
-test('the basal deep link of notifications still focuses the units', async ({ page }) => {
+test('the basal deep link of notifications still opens on the units', async ({ page }) => {
   await page.goto('log?insulin=basal');
-  await expect(field(page, 'Insuline (U)')).toBeFocused();
+  await expect(field(page, 'Insuline (U)')).toBeVisible();
   await expect(button(page, 'Lente')).toHaveAttribute('aria-pressed', 'true');
 });
 

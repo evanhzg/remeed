@@ -5,7 +5,7 @@ import { Icon, type IconName, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { EDGE, followed, HOLD_MS, openedBy, wayOf } from '@/lib/swipe';
 
-export type PageTab<K extends string> = { key: K; label: string; icon?: IconName; /** How many things wait there. */ badge?: number };
+export type PageTab<K extends string> = { key: K; label: string; icon?: IconName; /** How many things wait there. */ badge?: number; /** What it holds, under its name (even when that is nothing: '—'). */ note?: string };
 /** How far a finger has pulled the page: -1 the part before, 1 the next; null = let go. */
 type Pull = RefObject<((f: number | null) => void) | null>;
 
@@ -54,6 +54,7 @@ export function PageTabs<K extends string>({ tabs, value, onChange, pull }: { ta
   });
 
   const tall = tabs.some((t) => t.icon);
+  const noted = tabs.some((t) => t.note);
   const part = (v: Animated.Value, back?: boolean) => v.interpolate({ inputRange: [0, n], outputRange: back ? ['100%', '0%'] : ['0%', '100%'] });
   return (
     <View style={{ padding: 4, borderRadius: tall ? 22 : radius.pill, backgroundColor: c.bgMuted, overflow: 'hidden' }}>
@@ -64,20 +65,20 @@ export function PageTabs<K extends string>({ tabs, value, onChange, pull }: { ta
           pointerEvents="none"
           style={{ position: 'absolute', top: 0, bottom: 0, left: part(left), right: part(right, true), borderRadius: tall ? 18 : radius.pill, backgroundColor: c.surface, boxShadow: c.shadowCard }}
         />
-        {tabs.map(({ key, label, icon, badge }) => {
+        {tabs.map(({ key, label, icon, badge, note }) => {
           const on = key === value;
           const color = on ? c.accentText : c.muted;
           return (
             <Pressable
               key={key}
               accessibilityRole="button"
-              accessibilityLabel={label}
+              accessibilityLabel={note && note !== '—' ? `${label}, ${note}` : label}
               aria-pressed={on}
               onPress={() => {
                 setTaps((t) => ({ ...t, [key]: (t[key] ?? 0) + 1 }));
                 onChange(key);
               }}
-              style={{ flex: 1, minWidth: 0, minHeight: tall ? 58 : size.tap - 4, gap: 3, alignItems: 'center', justifyContent: 'center' }}>
+              style={{ flex: 1, minWidth: 0, minHeight: noted ? 76 : tall ? 58 : size.tap - 4, gap: 3, alignItems: 'center', justifyContent: 'center' }}>
               {icon ? (
                 <View>
                   <GummyIcon on={on} tap={taps[key] ?? 0}>
@@ -91,6 +92,7 @@ export function PageTabs<K extends string>({ tabs, value, onChange, pull }: { ta
                 </View>
               ) : null}
               <Text numberOfLines={1} style={{ fontFamily: on ? font.textMedium : font.text, fontSize: tall ? 12.5 : 16, color: on ? c.ink : c.muted }}>{label}</Text>
+              {note ? <Text numberOfLines={1} style={{ fontFamily: font.monoMedium, fontSize: 12, lineHeight: 15, color: note === '—' ? c.muted : c.accentText }}>{note}</Text> : null}
             </Pressable>
           );
         })}
