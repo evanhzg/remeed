@@ -1,6 +1,8 @@
 // Every change that can be taken back with one tap: it is made at once, and the
 // toast (lib/toast.ts) offers to undo it. Screens call these, not the stores.
 
+import { useVisits } from './visitsStore';
+import { MAX_QUESTIONS, type Visit } from './visits';
 import { useCare } from './careStore';
 import { tName } from './i18n';
 import { useLists } from './listsStore';
@@ -24,6 +26,26 @@ export function undoable(text: string | ((total: number) => string), undo: () =>
 /** Puts back what was taken out of a list of records, without doubling what is there already. */
 export const putBack = <T extends { id: string }>(now: T[], gone: T[]) => [...now, ...gone.filter((g) => !now.some((x) => x.id === g.id))];
 
+/** Puts one back where it was, unless it is there already or the list is full since. */
+export function insertAt<T>(now: T[], gone: T, index: number, max = Infinity, same = (a: T, b: T) => a === b): T[] {
+  if (now.length >= max || now.some((x) => same(x, gone))) return now;
+  const at = index < 0 ? now.length : Math.min(index, now.length);
+  return [...now.slice(0, at), gone, ...now.slice(at)];
+}
+
+/* ---------- Visit notes ---------- */
+
+export function removeQuestion(visit: Visit, id: string) {
+  const index = visit.ask.findIndex((q) => q.id === id);
+  const gone = visit.ask[index];
+  if (!gone) return;
+  useVisits.getState().save({ ...visit, ask: visit.ask.filter((q) => q.id !== id) });
+  undoable(tun.question, () => {
+    const now = useVisits.getState().visits?.find((v) => v.id === visit.id);
+    if (now) useVisits.getState().save({ ...now, ask: insertAt(now.ask, gone, index, MAX_QUESTIONS, (a, b) => a.id === b.id) });
+  });
+}
+
 /* ---------- Stock ---------- */
 
 const qtyOf = (id: string) => useStore.getState().items.find((i) => i.id === id)?.qty ?? 0;
@@ -45,7 +67,8 @@ export function changeItem(id: string, opts?: { site?: string }) {
   if (!item) return;
   const move = useStore.getState().markChanged(id, opts);
   undoable(tun.changed(tName(item.name)), () => useStore.getState().undoMoves([move]), {
-    group: `stock:${id}`,
+    // Its own: a −1 or +1 must not take the change back with it.
+    group: `change:${id}`,
     amount: qtyOf(id) - item.qty,
     extra: { label: tun.yesterday, onPress: () => useStore.getState().redate(move, Date.now() - DAY) },
   });
@@ -86,15 +109,16 @@ export function clearTicked(listId: string) {
 
 export function removeSub(listId: string, cat: string, name: string) {
   const { lists, entries } = useLists.getState();
-  const cats = lists.find((l) => l.id === listId)?.cats;
+  const at = lists.find((l) => l.id === listId)?.cats?.find((c) => c.name === cat)?.subs?.indexOf(name) ?? -1;
   const had = new Set(entries.filter((e) => e.listId === listId && e.cat === cat && e.sub === name).map((e) => e.id));
   useLists.getState().removeSub(listId, cat, name);
   undoable(tun.deleted(name), () => {
     const now = Date.now();
     const s = useLists.getState();
     useLists.setState({
-      lists: s.lists.map((l) => (l.id === listId ? { ...l, cats, updatedAt: now } : l)),
-      entries: s.entries.map((e) => (had.has(e.id) ? { ...e, sub: name, updatedAt: now } : e)),
+      // Only this name goes back: what was added since stays.
+      lists: s.lists.map((l) => (l.id === listId ? { ...l, cats: l.cats?.map((c) => (c.name === cat ? { ...c, subs: insertAt(c.subs ?? [], name, at) } : c)), updatedAt: now } : l)),
+      entries: s.entries.map((e) => (had.has(e.id) && e.cat === cat && !e.sub ? { ...e, sub: name, updatedAt: now } : e)),
     });
   });
 }

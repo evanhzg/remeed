@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { DateField } from '@/components/Reminders';
 import { Button, Icon, Row, usePalette } from '@/components/ui';
@@ -13,6 +13,8 @@ export function MoveRow({ move, label, children }: { move: Move; label: string; 
   const [open, setOpen] = useState(false);
   // What is being typed (native has a plain field): applied once it is a whole date.
   const [day, setDay] = useState(() => dayOf(move.at));
+  // Moved from elsewhere too ("it was yesterday"), or held between its neighbours.
+  useEffect(() => setDay(dayOf(move.at)), [move.at]);
   const redate = (typed: string) => {
     setDay(typed);
     if (!/^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(typed)) return;
