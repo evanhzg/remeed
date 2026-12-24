@@ -193,8 +193,9 @@ export function Sheet({ open, title, onClose, children, testID }: { open: boolea
           <ScrollView style={{ flexGrow: 0, marginHorizontal: -space.lg }} contentContainerStyle={{ gap: space.lg, paddingHorizontal: space.lg, paddingBottom: space.lg }} keyboardShouldPersistTaps="handled">
             <InSheet.Provider value>{children}</InSheet.Provider>
           </ScrollView>
+          {/* Inside the dialog: screen readers ignore what is outside it. */}
+          {open ? <ToastHost inSheet /> : null}
         </View>
-        {open ? <ToastHost inSheet /> : null}
       </View>
     </Modal>
   );
