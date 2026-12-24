@@ -7,10 +7,12 @@ import { useFirstOffer } from '@/components/LearnOffer';
 import { ListsPanel } from '@/components/ListsPanel';
 import { TabPages } from '@/components/PageTabs';
 import { DoneToday, openEditor, reminderIcon, ReminderList, reminderRepeat, runExport } from '@/components/Reminders';
+import { NoRing } from '@/components/PushPrompt';
 import { type Suggestion, Suggestions } from '@/components/Suggestions';
 import { isIos } from '@/lib/backup';
 import { Button, Empty, Eyebrow, type IconName, Muted, Row, Screen, TopBar } from '@/components/ui';
 import { space } from '@/constants/theme';
+import { useSignedIn } from '@/lib/account';
 import { tcal } from '@/lib/calendarText';
 import { dueState, dueSteps, localDay } from '@/lib/goals';
 import { useGoals } from '@/lib/goalsStore';
@@ -57,6 +59,7 @@ function useLateSteps(): number {
 
 function RemindersPanel() {
   const list = useResolvedReminders();
+  const guest = !useSignedIn();
   const reminders = useReminders((s) => s.reminders);
   const dismissed = useReminders((s) => s.dismissed);
   // A pump gives the basal by itself: no daily dose to suggest a reminder for.
@@ -114,6 +117,7 @@ function RemindersPanel() {
 
   return (
     <View style={{ gap: space.lg }}>
+      {list.length > 0 && <NoRing list={list} many />}
 
       {reminders.length === 0 && suggestions.length === 0 && (
         <Empty icon="notifications-outline" scene="bell" title={t.noReminders} action={
@@ -138,7 +142,7 @@ function RemindersPanel() {
             <Button variant="soft" icon="medkit-outline" label={tappt.add} onPress={() => openEditor(undefined, 'appointment')} />
           </Row>
           <Button compact variant="ghost" icon="calendar-outline" label={t.exportIcs} onPress={() => runExport(list)} disabled={list.length === 0} style={{ alignSelf: 'flex-start' }} />
-          <Muted style={{ fontSize: 13 }}>{t.calendarHint}</Muted>
+          {guest ? null : <Muted style={{ fontSize: 13 }}>{t.calendarHint}</Muted>}
           {Platform.OS === 'web' && isIos() && <Muted style={{ fontSize: 13 }}>{t.icsIosHint}</Muted>}
         </View>
       )}

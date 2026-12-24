@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Entry } from './diabetes';
 import { DAY_MS, type Item } from './predict';
-import { addDays, doneOn, fold, icsEscape, needsAttention, nextRoutine, type Reminder, resolve, resolveAll, toIcs, typeTime } from './reminders';
+import { addDays, doneOn, exportable, fold, icsEscape, needsAttention, nextRoutine, type Reminder, resolve, resolveAll, toIcs, typeTime } from './reminders';
 
 const local = (s: string) => new Date(s).getTime(); // 'YYYY-MM-DDTHH:mm' parses as local time
 const NOW = local('2026-12-14T18:00');
@@ -203,5 +203,20 @@ describe('typing a time', () => {
   it('deleting never brings the colon back', () => {
     expect(typeTime('12', '12:')).toBe('12');
     expect(typeTime('12:', '12:3')).toBe('12:');
+  });
+});
+
+describe('what the calendar can take', () => {
+  it('leaves out what has no day, and a one-off visit already gone', () => {
+    const now = Date.parse('2027-01-12T09:00:00Z');
+    const list = resolveAll(
+      [
+        { id: 'undated', kind: 'appointment', title: 'Dentiste', enabled: true },
+        { id: 'past', kind: 'appointment', title: 'Fait', enabled: true, at: '2027-01-10T09:00:00Z' },
+        { id: 'next', kind: 'appointment', title: 'Demain', enabled: true, at: '2027-01-13T09:00:00Z' },
+      ],
+      { items: [], entries: [], now },
+    );
+    expect(exportable(list).map((r) => r.id)).toEqual(['next']);
   });
 });
