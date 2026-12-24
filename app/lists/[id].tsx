@@ -26,6 +26,8 @@ import { AISLE_ACCENT, AISLE_ICONS, catAccent, KIND_ACCENT, tintOf } from '@/lib
 import { useWriting } from '@/lib/writingPrefs';
 import { useLists, useListsReady } from '@/lib/listsStore';
 import { useLiveSync } from '@/lib/liveSync';
+import { useConfirm } from '@/lib/useConfirm';
+import { clearTicked } from '@/lib/undo';
 
 const foldKey = (listId: string, name: string) => `${listId}|${name}`;
 
@@ -244,7 +246,7 @@ function Taken({ listId, entries }: { listId: string; entries: ListItem[] }) {
           <Eyebrow>{tlx.taken(entries.length)}</Eyebrow>
           <Icon name={open ? 'chevron-up' : 'chevron-down'} size={16} color={c.muted} />
         </Pressable>
-        {entries.some((e) => e.done) && <Button compact variant="ghost" icon="trash-outline" label={tl.clearDone} onPress={() => useLists.getState().clearDone(listId)} />}
+        {entries.some((e) => e.done) && <Button compact variant="ghost" icon="trash-outline" label={tl.clearDone} onPress={() => clearTicked(listId)} />}
       </Row>
       {shown.map((e, i) => (
         <ListEntryRow key={e.id} entry={e} last={i === shown.length - 1} />
@@ -256,7 +258,7 @@ function Taken({ listId, entries }: { listId: string; entries: ListItem[] }) {
 /** Behind "…": rename and icon, categories, order, clear what is taken, delete (second tap). */
 function ListOptions({ list, close, onCats, order, ordering, clear }: { list: List; close: () => void; onCats: () => void; order?: () => void; ordering: boolean; clear: boolean }) {
   const [name, setName] = useState(list.name);
-  const [armed, setArmed] = useState(false);
+  const [armed, press] = useConfirm();
   const ok = !!name.trim() && name.trim() !== list.name.trim();
   const rename = () => {
     if (!ok) return;
@@ -279,17 +281,18 @@ function ListOptions({ list, close, onCats, order, ordering, clear }: { list: Li
       <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
         <Button compact variant="soft" icon="pricetags-outline" label={tl.cats} onPress={onCats} />
         {order && <Button compact variant="soft" icon={ordering ? 'checkmark' : 'swap-vertical'} label={ordering ? tst.reorderDone : tst.reorder} onPress={then(order)} />}
-        {clear && <Button compact variant="soft" icon="checkmark-done" label={tl.clearDone} onPress={then(() => useLists.getState().clearDone(list.id))} />}
+        {clear && <Button compact variant="soft" icon="checkmark-done" label={tl.clearDone} onPress={then(() => clearTicked(list.id))} />}
         <Button
           compact
           variant="danger"
           icon="trash-outline"
           label={armed ? t.confirmDelete : tl.deleteList}
-          onPress={() => {
-            if (!armed) return setArmed(true);
-            goBack('/plan?tab=lists' as Href);
-            useLists.getState().removeList(list.id);
-          }}
+          onPress={() =>
+            press(() => {
+              goBack('/plan?tab=lists' as Href);
+              useLists.getState().removeList(list.id);
+            })
+          }
         />
       </View>
     </View>

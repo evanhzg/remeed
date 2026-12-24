@@ -15,6 +15,7 @@ import { deleteRxPhoto, getRxPhoto, putRxPhoto } from '@/lib/rxPhotos';
 import { useRx } from '@/lib/rxStore';
 import { trx } from '@/lib/rxText';
 import { useStore } from '@/lib/store';
+import { useConfirm } from '@/lib/useConfirm';
 
 const EVERY = [28, 30, 90];
 const close = () => goBack('/prescriptions' as Href);
@@ -42,7 +43,7 @@ function Form({ rx }: { rx?: Rx }) {
     items: rx?.items ?? ([] as string[]),
   }));
   const [f, setF] = useState(start);
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, press] = useConfirm();
   // The photo as saved here (undefined while it is read), and as it will be: null removes it.
   const [savedPhoto, setSavedPhoto] = useState<Photo | null | undefined>(rx ? undefined : null);
   const [photo, setPhoto] = useState<Photo | null | undefined>(rx ? undefined : null);
@@ -138,12 +139,13 @@ function Form({ rx }: { rx?: Rx }) {
             variant="danger"
             icon="trash-outline"
             label={confirm ? `${trx.remove} ?` : trx.remove}
-            onPress={() => {
-              if (!confirm) return setConfirm(true);
-              useRx.getState().remove(rx.id);
-              void deleteRxPhoto(rx.id);
-              close();
-            }}
+            onPress={() =>
+              press(() => {
+                useRx.getState().remove(rx.id);
+                void deleteRxPhoto(rx.id);
+                close();
+              })
+            }
           />
         ) : null}
         <SaveBar onSave={() => void save()} disabled={!ok || !dirty} />

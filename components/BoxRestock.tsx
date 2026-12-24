@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Button, IconButton, Row } from '@/components/ui';
 import { space } from '@/constants/theme';
-import { tpk } from '@/lib/i18n';
 import { boxWord } from '@/lib/packs';
 import type { Item } from '@/lib/predict';
 import { useStore } from '@/lib/store';
+import { tun } from '@/lib/undoText';
+import { undoable } from '@/lib/undo';
+import { tName, tpk } from '@/lib/i18n';
 
 const MAX_BOXES = 99;
 
@@ -23,7 +25,10 @@ export function BoxRestock({ item, simple, onAdd }: { item: Item; simple?: boole
         label={`+${n} ${boxWord(item.box?.label, n, tpk.words)} (${n * size})`}
         onPress={() => {
           if (onAdd) onAdd(n * size, n);
-          else useStore.getState().restock([{ itemId: item.id, delta: n * size, boxes: n }]);
+          else {
+            const ids = useStore.getState().restock([{ itemId: item.id, delta: n * size, boxes: n }]);
+            undoable((total) => tun.stock(tName(item.name), total, item.unit), () => useStore.getState().undoMoves(ids), { group: `stock:${item.id}`, amount: n * size });
+          }
           setN(1);
         }}
       />

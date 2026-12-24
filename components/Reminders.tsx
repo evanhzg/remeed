@@ -1,3 +1,4 @@
+import { changeItem } from '@/lib/undo';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Href, router } from 'expo-router';
 import { createElement } from 'react';
@@ -89,7 +90,7 @@ export function markDone(r: Reminder, at?: number) {
   if (r.kind === 'check') return router.push('/log' as Href);
   // Done once the check-in is saved (careStore.ts).
   if (r.preset === CHECK_IN) return router.push('/check' as Href);
-  if (r.kind === 'change' && r.itemId) return useStore.getState().markChanged(r.itemId);
+  if (r.kind === 'change' && r.itemId) return changeItem(r.itemId);
   const done = completeReminder(r, at);
   const item = done.move && useStore.getState().items.find((i) => i.id === done.move!.itemId);
   if (done.move && item) {
@@ -275,9 +276,9 @@ export function ReminderMore({ id }: { id: string }) {
 }
 
 /** A day picker: the browser's date input on web, YYYY-MM-DD text on native. */
-export function DateField({ label, value, onChange }: { label: string; value: string; onChange: (day: string) => void }) {
+export function DateField({ label, value, onChange, onFocus, onBlur }: { label: string; value: string; onChange: (day: string) => void; onFocus?: () => void; onBlur?: () => void }) {
   const c = usePalette();
-  if (Platform.OS !== 'web') return <Field label={label} value={value} onChangeText={onChange} keyboardType="numbers-and-punctuation" placeholder="2026-12-31" />;
+  if (Platform.OS !== 'web') return <Field label={label} value={value} onChangeText={onChange} onFocus={onFocus} onBlur={onBlur} keyboardType="numbers-and-punctuation" placeholder="2026-12-31" />;
   return (
     <View style={{ gap: 6, flex: 1, minWidth: 140 }}>
       <Mono style={{ fontSize: 11, color: c.muted, textTransform: 'uppercase', letterSpacing: 1 }}>{label}</Mono>
@@ -286,6 +287,8 @@ export function DateField({ label, value, onChange }: { label: string; value: st
         'aria-label': label,
         value,
         onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+        onFocus,
+        onBlur,
         style: {
           minHeight: size.tap,
           padding: `0 ${space.md}px`,

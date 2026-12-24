@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { button, expect, field, tab, test } from './fixtures';
+import { button, expect, field, tab, test, CONFIRM_MS } from './fixtures';
 
 const card = (page: Page, name: string) => page.getByTestId('item-card').filter({ hasText: name });
 
@@ -66,6 +66,7 @@ test('add a sensor, an insulin and a medication, count them and change the senso
 test('deleting an item asks for a second tap', async ({ page }) => {
   await add(page, /Autre Tout le reste/, () => field(page, 'Nom').fill('Lingettes'));
   await button(page, 'Supprimer').tap();
+  await page.waitForTimeout(CONFIRM_MS);
   await button(page, 'Toucher encore pour supprimer').tap();
   await page.goto('stock');
   await expect(page.getByText('Aucun article.')).toBeVisible();

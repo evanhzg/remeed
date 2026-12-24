@@ -18,6 +18,7 @@ import { space } from '@/constants/theme';
 import { tg, tgs, tgsh } from '@/lib/i18n';
 import { type Accent, chapterList, type Goal, goalProgress, isDay, isStepDone, localDay, type Priority, stepsOf } from '@/lib/goals';
 import { useGoals, useGoalsReady } from '@/lib/goalsStore';
+import { useConfirm } from '@/lib/useConfirm';
 
 export default function GoalScreen() {
   const { id, add } = useLocalSearchParams<{ id: string; add?: string }>();
@@ -107,7 +108,7 @@ function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void }) {
   const [icon, setIcon] = useState(goal.icon);
   const [priority, setPriority] = useState<Priority>(goal.priority ?? 'none');
   const [target, setTarget] = useState(goal.target ?? '');
-  const [armed, setArmed] = useState(false);
+  const [armed, press] = useConfirm();
   const { editGoal, archiveGoal, removeGoal } = useGoals.getState();
   const dirty = title !== goal.title || note !== (goal.note ?? '') || accent !== goal.accent || icon !== goal.icon || priority !== (goal.priority ?? 'none') || target !== (goal.target ?? '');
   const save = () => {
@@ -156,11 +157,12 @@ function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void }) {
           variant="danger"
           icon="trash-outline"
           label={armed ? tg.confirmDelete : tg.deleteGoal}
-          onPress={() => {
-            if (!armed) return setArmed(true);
-            removeGoal(goal.id);
-            router.replace('/plan?tab=goals' as Href);
-          }}
+          onPress={() =>
+            press(() => {
+              removeGoal(goal.id);
+              router.replace('/plan?tab=goals' as Href);
+            })
+          }
         />
       </Row>
       <SaveBar inline icon="checkmark" onSave={save} disabled={!title.trim() || !dirty} />

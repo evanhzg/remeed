@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { cardInfo, ItemCard } from '@/components/ItemCard';
 import { PageTabs } from '@/components/PageTabs';
@@ -9,7 +9,6 @@ import { ScanSheet } from '@/components/ScanSheet';
 import { SharedStock, StockSides } from '@/components/SharedStock';
 import { SortChips, StockList, ViewToggle } from '@/components/StockList';
 import { Button, Empty, Eyebrow, IconButton, Mono, Row, Screen, TopBar, useIsDesktop, usePalette } from '@/components/ui';
-import { UndoToast } from '@/components/UndoToast';
 import { space } from '@/constants/theme';
 import { t, tnav, tpk, tsv } from '@/lib/i18n';
 import { tpo } from '@/lib/pouchesText';
@@ -23,6 +22,7 @@ import { useMe } from '@/lib/circleApi';
 import { sideOf } from '@/lib/household';
 import { useHosts } from '@/lib/householdApi';
 import { useHousehold } from '@/lib/householdStore';
+import { undoable } from '@/lib/undo';
 
 /** My stock, or the one of someone who shares theirs with me: the side last chosen on this device. */
 export default function Stock() {
@@ -53,8 +53,6 @@ function MyStock({ sides }: { sides: ReactNode }) {
   const toPut = useToPutBack();
   const [packs, setPacks] = useState(false);
   const [scan, setScan] = useState(false);
-  const [added, setAdded] = useState<{ name: string; ids: string[] } | null>(null);
-  const hideToast = useCallback(() => setAdded(null), []);
   // Quick add opens /stock?pack=1; dropped at once so the next tap opens it again.
   useEffect(() => {
     if (!pack) return;
@@ -112,8 +110,7 @@ function MyStock({ sides }: { sides: ReactNode }) {
         )}
       </Screen>
       <ScanSheet open={scan} onClose={() => setScan(false)} target={{ kind: 'stock' }} />
-      <PacksSheet open={packs} onClose={() => setPacks(false)} onAdded={(name, ids) => ids.length && setAdded({ name, ids })} />
-      {added ? <UndoToast text={tpk.added(added.name)} action={tpk.undo} onUndo={() => useStore.getState().undoMoves(added.ids)} onDone={hideToast} /> : null}
+      <PacksSheet open={packs} onClose={() => setPacks(false)} onAdded={(name, ids) => ids.length && undoable(tpk.added(name), () => useStore.getState().undoMoves(ids))} />
     </View>
   );
 }

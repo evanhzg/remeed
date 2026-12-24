@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { tfl } from '@/lib/flowText';
 import { BoxRestock } from '@/components/BoxRestock';
@@ -32,10 +32,13 @@ import { categoriesOf, cleanCategory, MAX_CATEGORY } from '@/lib/stockView';
 import { boxSuggestion, intakeReminders, nextSite, posologyUsage, resolveItem, sitesFor, typeOf } from '@/lib/itemTypes';
 import { boxWord } from '@/lib/packs';
 import { fill, type Item } from '@/lib/predict';
-import { belongsTo } from '@/lib/reminders';
 import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
 import { NoRing } from '@/components/PushPrompt';
 import { TEMPLATES, useStore } from '@/lib/store';
+import { changeItem, deleteItem, stepStock } from '@/lib/undo';
+import { tun } from '@/lib/undoText';
+import { useConfirm } from '@/lib/useConfirm';
+import { MoveRow } from '@/components/MoveRow';
 
 const num = (s: string) => {
   const n = parseFloat(s.replace(',', '.'));
@@ -67,12 +70,12 @@ function MyItem({ id }: { id: string }) {
   const [part, setPart] = useState<'stock' | 'details'>('stock');
   const [taps, setTaps] = useState(0);
   const [counting, setCounting] = useState<string | null>(null);
-  const { update, remove, bump, markChanged } = useStore.getState();
+  const { update } = useStore.getState();
 
   const [form, setForm] = useState<Record<string, string>>({});
   const [times, setTimes] = useState<string[]>([]);
   const [remindersMsg, setRemindersMsg] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmDelete, pressDelete] = useConfirm();
   // The form as last loaded or saved: Save stays grey while the form matches it.
   const [base, setBase] = useState<{ form: Record<string, string>; times: string[] } | null>(null);
   useEffect(() => {
@@ -96,6 +99,19 @@ function MyItem({ id }: { id: string }) {
     setTimes(item.details?.times ?? []);
     setBase({ form: loaded, times: item.details?.times ?? [] });
   }, [item?.id]);
+  // The date and site also change from outside the form (a change, its undo, the history): those fields follow.
+  const last = useRef<{ id: string; form: Record<string, string> } | null>(null);
+  useEffect(() => {
+    if (!item) return;
+    const next: Record<string, string> = initDetailsForm(item);
+    const before = last.current;
+    last.current = { id: item.id, form: next };
+    if (before?.id !== item.id) return;
+    const moved = Object.fromEntries(Object.entries(next).filter(([k, v]) => v !== before.form[k]));
+    if (!Object.keys(moved).length) return;
+    setForm((f) => ({ ...f, ...moved }));
+    setBase((b) => (b ? { ...b, form: { ...b.form, ...moved } } : b));
+  }, [item?.id, item?.lastChangedAt, item?.details]);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/stock'));
   const dirty = useDirty(base, { form, times }) && !!base;
@@ -116,6 +132,8 @@ function MyItem({ id }: { id: string }) {
   const intakes = todaysIntakes(reminders, allMoves, item.id, now);
   const stale = staleIntakeDays(item, reminders, allMoves, now);
   const listName = (lid: string) => lists.find((l) => l.id === lid)?.name;
+  // A card when the count is in doubt, a plain button otherwise.
+  const CountBox = stale !== null ? Card : View;
   const timed = type === 'sensor' || type === 'pumpSite';
   // Stock use per day is typed by hand unless the posologie or the dose log gives it.
   const derivedUsage = type === 'insulin' ? resolved.usagePerDay !== item.usagePerDay || !!resolved.usagePerDay : type === 'medication' ? posologyUsage(buildDetails(type, item.details, form, times), form.unit || item.unit, now) !== undefined : false;
@@ -146,7 +164,7 @@ function MyItem({ id }: { id: string }) {
       variant: form.variant?.trim() || undefined,
       icon: form.icon || item.icon,
     };
-    const typed = timed ? formChangedAt(form) : undefined;
+    const typed = timed ? formChangedAt(form, item.lastChangedAt) : undefined;
     if (typed) patch.lastChangedAt = typed;
     else if (patch.changeEveryDays && !item.lastChangedAt) patch.lastChangedAt = Date.now();
     update(item.id, patch);
@@ -168,7 +186,7 @@ function MyItem({ id }: { id: string }) {
   // Tablets, capsules…: a blister that empties with the stock. Drops and syrups stay a ring.
   const inBlister = type === 'medication' && !/^(ml|cl|g|mg|gouttes?|drops?|doses?|flacons?)$/i.test(item.unit.trim());
   const tap = (d: number) => {
-    bump(item.id, d);
+    stepStock(item.id, d);
     setTaps((n) => n + 1);
   };
   const fmt = (ts: number) =>
@@ -187,13 +205,12 @@ function MyItem({ id }: { id: string }) {
             compact
             icon="trash-outline"
             label={confirmDelete ? t.confirmDelete : t.delete}
-            onPress={() => {
-              if (!confirmDelete) return setConfirmDelete(true);
-              remove(item.id);
-              const rs = useReminders.getState();
-              for (const r of rs.reminders) if (belongsTo(r, item.id)) rs.remove(r.id);
-              close();
-            }}
+            onPress={() =>
+              pressDelete(() => {
+                deleteItem(item.id);
+                close();
+              })
+            }
           />
           </Row>
         }
@@ -219,22 +236,14 @@ function MyItem({ id }: { id: string }) {
 
           <Row style={{ flexWrap: 'wrap' }}>
             <Stepper value={item.qty} unit={item.unit} onMinus={() => tap(-1)} onPlus={() => tap(1)} />
-            <Button compact variant="soft" label="+10" onPress={() => bump(item.id, 10)} />
+            <Button compact variant="soft" label="+10" onPress={() => stepStock(item.id, 10)} />
             {item.changeEveryDays || type === 'insulin' ? (
               <Button
                 compact
                 variant="soft"
                 icon="refresh"
                 label={type === 'insulin' ? tit.openNew : t.changed}
-                onPress={() => {
-                  markChanged(item.id, { site: nextSite(item.details?.sites, sitesFor(type)) });
-                  const fresh = useStore.getState().items.find((i) => i.id === item.id);
-                  if (fresh) {
-                    const sync = (f: Record<string, string>) => ({ ...f, ...initDetailsForm(fresh) });
-                    setForm(sync);
-                    setBase((b) => (b ? { ...b, form: sync(b.form) } : b));
-                  }
-                }}
+                onPress={() => changeItem(item.id, { site: nextSite(item.details?.sites, sitesFor(type)) })}
               />
             ) : null}
           </Row>
@@ -267,31 +276,29 @@ function MyItem({ id }: { id: string }) {
             </View>
           )}
 
-          {stale !== null && (
-            <Card style={{ gap: space.sm }}>
-              <Muted>{tcs.stale(stale)}</Muted>
-              {counting === null ? (
-                <Row>
-                  <Button compact variant="soft" icon="create-outline" label={tcs.fix} onPress={() => setCounting(String(item.qty))} />
-                </Row>
-              ) : (
-                <Row style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
-                  <Field label={tcs.count} value={counting} onChangeText={setCounting} keyboardType="decimal-pad" inputMode="decimal" style={{ maxWidth: 160 }} />
-                  <Button
-                    compact
-                    icon="checkmark"
-                    label={tcs.saveCount}
-                    disabled={!(parseFloat(counting.replace(',', '.')) >= 0)}
-                    onPress={() => {
-                      const n = parseFloat(counting.replace(',', '.'));
-                      if (n !== item.qty) bump(item.id, Math.round((n - item.qty) * 1000) / 1000, 'correct');
-                      setCounting(null);
-                    }}
-                  />
-                </Row>
-              )}
-            </Card>
-          )}
+          <CountBox style={{ gap: space.sm }}>
+            {stale !== null ? <Muted>{tcs.stale(stale)}</Muted> : null}
+            {counting === null ? (
+              <Row>
+                <Button compact variant="soft" icon="create-outline" label={stale !== null ? tcs.fix : tun.setCount} onPress={() => setCounting(String(item.qty))} />
+              </Row>
+            ) : (
+              <Row style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                <Field label={tcs.count} value={counting} onChangeText={setCounting} keyboardType="decimal-pad" inputMode="decimal" style={{ maxWidth: 160 }} />
+                <Button
+                  compact
+                  icon="checkmark"
+                  label={tcs.saveCount}
+                  disabled={!(parseFloat(counting.replace(',', '.')) >= 0)}
+                  onPress={() => {
+                    const n = parseFloat(counting.replace(',', '.'));
+                    if (n !== item.qty) stepStock(item.id, Math.round((n - item.qty) * 1000) / 1000, 'correct');
+                    setCounting(null);
+                  }}
+                />
+              </Row>
+            )}
+          </CountBox>
           {item.expiresAt ? (
             <Row style={{ justifyContent: 'space-between', gap: space.sm }} testID="item-expiry">
               <Body style={{ flex: 1 }}>{tscan.expiry(longDay(item.expiresAt))}</Body>
@@ -303,7 +310,7 @@ function MyItem({ id }: { id: string }) {
               <Eyebrow>{t.history}</Eyebrow>
               <Card style={{ gap: space.sm }}>
                 <Fold items={moves} first={3}>{(m) => m.by ? <MoveBy key={m.id} move={m} item={item} name={who[m.by]} /> : (
-                  <Row key={m.id} style={{ justifyContent: 'space-between' }}>
+                  <MoveRow key={m.id} move={m} label={fmt(m.at)}>
                     <Mono style={{ color: c.muted, fontSize: 13 }}>{fmt(m.at)}</Mono>
                     <Mono style={{ color: c.muted, fontSize: 12, flex: 1, paddingHorizontal: space.sm }} numberOfLines={1}>
                       {(() => {
@@ -316,7 +323,7 @@ function MyItem({ id }: { id: string }) {
                       {m.delta > 0 ? `+${m.delta}` : m.delta}
                       {m.boxes ? ` · ${m.boxes} ${boxWord(item.box?.label, m.boxes, tpk.words)}` : ''}
                     </Mono>
-                  </Row>
+                  </MoveRow>
                 )}</Fold>
               </Card>
             </View>

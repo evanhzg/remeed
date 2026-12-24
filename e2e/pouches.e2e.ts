@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { button, expect, field, test } from './fixtures';
+import { button, expect, field, test, CONFIRM_MS } from './fixtures';
 
 const item = (id: string, name: string, type: string, qty: number, extra: object = {}) => ({ id, name, icon: 'cube', unit: 'u', qty, minQty: 1, leadDays: 7, createdAt: 1, type, ...extra });
 
@@ -113,6 +113,7 @@ test('take one out without using it, then delete the pouch: the stock does not c
 
   await button(page, 'Options : Trousse du sac').tap();
   await button(page, 'Supprimer la trousse').tap();
+  await page.waitForTimeout(CONFIRM_MS);
   await button(page, 'Toucher encore pour supprimer').tap();
   await expect(page.getByText('Ce que vous avez toujours avec vous')).toBeVisible();
   await expect.poll(() => refill(page)).toEqual([]);

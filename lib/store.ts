@@ -1,10 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { planUndo, planUse, type Planned } from './consume';
 import { migrateItems, pushSite, typeOf } from './itemTypes';
 import type { Pack, Restock } from './packs';
 import type { Item } from './predict';
+import { applyUse, planUndo, planUse, type Planned } from './consume';
+import { dropChanges, redateChange, type Replaced } from './changes';
 
 // Local-first store. Supabase sync (shared inventories, family alerts) plugs in
 // behind these same actions in milestone M2.
@@ -23,6 +24,8 @@ export type Move = {
   occurrence?: string;
   /** What the stock could not give (it was at 0): undoing puts back only what was taken. */
   short?: number;
+  /** What a `change` replaced, so that undoing it brings the dates and sites back. */
+  was?: Replaced;
   /** A restock from ticking an entry of this list, or from a pack. */
   listId?: string;
   pack?: boolean;
@@ -68,7 +71,10 @@ type State = {
   removePack: (id: string) => void;
   /** Several restocks as one action; returns the move ids for `undoMoves`. */
   restock: (rows: Restock[]) => string[];
+  /** Deletes moves and puts back what they took or added; for a change, the date and site before it too. */
   undoMoves: (ids: string[]) => void;
+  /** A change was made at another time than recorded. */
+  redate: (moveId: string, at: number) => void;
   /**
    * An intake (or any use tied to a reminder): takes `uses` out of the item and records the move,
    * both in one update. Nothing happens, and null comes back, when that reminder occurrence is already counted.
@@ -79,9 +85,10 @@ type State = {
   add: (t: Template, name: string, qty: number, extra?: Partial<Item>) => string;
   update: (id: string, patch: Partial<Item>) => void;
   remove: (id: string) => void;
-  bump: (id: string, delta: number, reason?: MoveReason) => void;
+  /** Returns the move's id, for `undoMoves`. */
+  bump: (id: string, delta: number, reason?: MoveReason) => string;
   /** Replace a sensor/site/container: stock −1, change time (default now), site and opening date. */
-  markChanged: (id: string, opts?: { at?: number; site?: string }) => void;
+  markChanged: (id: string, opts?: { at?: number; site?: string }) => string;
 };
 
 export const useStore = create<State>()(
@@ -118,16 +125,8 @@ export const useStore = create<State>()(
         });
         return added.map((m) => m.id);
       },
-      undoMoves: (ids) => {
-        const gone = get().moves.filter((m) => ids.includes(m.id));
-        set({
-          items: get().items.map((i) => {
-            const delta = gone.reduce((n, m) => (m.itemId === i.id ? n + m.delta : n), 0);
-            return delta ? { ...i, qty: Math.max(0, i.qty - delta) } : i;
-          }),
-          moves: get().moves.filter((m) => !ids.includes(m.id)),
-        });
-      },
+      undoMoves: (ids) => set(dropChanges(get().items, get().moves, ids)),
+      redate: (moveId, at) => set(redateChange(get().items, get().moves, moveId, at)),
       consume: (u) => {
         const plan = planUse(get().items, get().moves, { ...u, id: uid(), at: u.at ?? Date.now() });
         if (!plan) return null;
@@ -154,24 +153,33 @@ export const useStore = create<State>()(
         }),
       bump: (id, delta, reason) => {
         const r: MoveReason = reason ?? (delta < 0 ? 'use' : 'restock');
+        const item = get().items.find((i) => i.id === id);
+        const { qty, short } = applyUse(item?.qty ?? 0, -delta);
+        const move: Move = { id: uid(), itemId: id, delta, reason: r, at: Date.now(), ...(short ? { short } : {}) };
         set({
-          items: get().items.map((i) => (i.id === id ? { ...i, qty: Math.max(0, i.qty + delta) } : i)),
-          moves: [{ id: uid(), itemId: id, delta, reason: r, at: Date.now() }, ...get().moves].slice(0, 2000),
+          items: get().items.map((i) => (i.id === id ? { ...i, qty } : i)),
+          moves: [move, ...get().moves].slice(0, 2000),
         });
+        return move.id;
       },
       markChanged: (id, opts) => {
         const now = opts?.at ?? Date.now();
+        const move: Move = { id: uid(), itemId: id, delta: -1, reason: 'change', at: now };
         set({
           items: get().items.map((i) => {
             if (i.id !== id) return i;
             const type = typeOf(i);
             const details = { ...i.details };
+            move.was = { lastChangedAt: i.lastChangedAt, openedAt: details.openedAt, sites: details.sites, ...(opts?.site ? { site: opts.site } : {}) };
             if (type === 'insulin') details.openedAt = now; // the new container is opened
             else if (opts?.site || details.sites) details.sites = pushSite(details.sites, opts?.site);
-            return { ...i, qty: Math.max(0, i.qty - 1), lastChangedAt: now, details };
+            const { qty, short } = applyUse(i.qty, 1);
+            if (short) move.short = short;
+            return { ...i, qty, lastChangedAt: now, details };
           }),
-          moves: [{ id: uid(), itemId: id, delta: -1, reason: 'change' as const, at: now }, ...get().moves].slice(0, 2000),
+          moves: [move, ...get().moves].slice(0, 2000),
         });
+        return move.id;
       },
     }),
     {

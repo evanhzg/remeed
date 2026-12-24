@@ -20,6 +20,8 @@ import { useStore } from '@/lib/store';
 import { before, leftOver, MAX_AFTER, MAX_QUESTION, MAX_QUESTIONS, type Visit, visitFor, visitToday } from '@/lib/visits';
 import { useVisits, visitId } from '@/lib/visitsStore';
 import { tvi } from '@/lib/visitText';
+import { useConfirm } from '@/lib/useConfirm';
+import { removeQuestion } from '@/lib/undo';
 
 const DAY = 86_400_000;
 const close = () => goBack('/plan' as Href);
@@ -61,7 +63,7 @@ function VisitScreen() {
 function Page({ visit, visits, now, onDelete }: { visit: Visit; visits: Visit[]; now: number; onDelete?: () => void }) {
   const c = usePalette();
   const [text, setText] = useState('');
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, press] = useConfirm();
   const diabetes = useHasDiabetes();
   const save = (patch: Partial<Visit>) => useVisits.getState().save({ ...visit, ...patch });
   const add = (...texts: string[]) => {
@@ -102,7 +104,11 @@ function Page({ visit, visits, now, onDelete }: { visit: Visit; visits: Visit[];
               <Icon name={q.done ? 'checkmark-circle' : 'ellipse-outline'} size={22} color={q.done ? c.accent : c.muted} />
               <Body style={{ flex: 1, color: q.done ? c.muted : c.ink }}>{q.text}</Body>
             </Pressable>
-            <IconButton icon="close" label={tvi.drop(q.text)} onPress={() => save({ ask: visit.ask.filter((x) => x.id !== q.id) })} />
+            <IconButton
+              icon="close"
+              label={tvi.drop(q.text)}
+              onPress={() => removeQuestion(visit, q.id)}
+            />
           </Row>
         ))}
         {visit.ask.length < MAX_QUESTIONS ? (
@@ -158,10 +164,11 @@ function Page({ visit, visits, now, onDelete }: { visit: Visit; visits: Visit[];
           variant="danger"
           icon="trash-outline"
           label={confirm ? `${tvi.remove} ?` : tvi.remove}
-          onPress={() => {
-            if (!confirm) return setConfirm(true);
-            onDelete?.();
-          }}
+          onPress={() =>
+            press(() => {
+              onDelete?.();
+            })
+          }
         />
       ) : null}
     </Screen>

@@ -23,6 +23,7 @@ import { usePump } from '@/lib/usePump';
 import { type Block, blocksOf, buildPlan, estimateSec, exerciseOf, exercisesOf, type Session, sessionsOf, startRun, thisWeek, totalsOf } from '@/lib/workout';
 import { useRun } from '@/lib/workoutStore';
 import { dayText, exerciseText, setsText, spanText } from '@/lib/workoutText';
+import { useConfirm } from '@/lib/useConfirm';
 
 export const playPath = (listId: string) => `/lists/play/${listId}` as Href;
 
@@ -131,7 +132,7 @@ export function RoutineScreen({ list }: { list: List }) {
 /** Rename, duplicate, delete (second tap). */
 function Options({ list, onClose }: { list: List; onClose: () => void }) {
   const [name, setName] = useState(list.name);
-  const [armed, setArmed] = useState(false);
+  const [armed, press] = useConfirm();
   const { renameList, duplicateRoutine, removeList } = useLists.getState();
   const ok = !!name.trim() && name.trim() !== list.name;
   const save = () => {
@@ -163,12 +164,13 @@ function Options({ list, onClose }: { list: List; onClose: () => void }) {
           variant="danger"
           icon="trash-outline"
           label={armed ? t.confirmDelete : tl.deleteList}
-          onPress={() => {
-            if (!armed) return setArmed(true);
-            goBack('/plan?tab=lists');
-            if (useRun.getState().run?.listId === list.id) useRun.getState().set(null);
-            removeList(list.id);
-          }}
+          onPress={() =>
+            press(() => {
+              goBack('/plan?tab=lists');
+              if (useRun.getState().run?.listId === list.id) useRun.getState().set(null);
+              removeList(list.id);
+            })
+          }
         />
       </Row>
     </Card>
@@ -316,7 +318,7 @@ function History({ sessions }: { sessions: (ListItem & { session: Session })[] }
 function SessionRow({ id, session, first }: { id: string; session: Session; first: boolean }) {
   const c = usePalette();
   const [open, setOpen] = useState(false);
-  const [armed, setArmed] = useState(false);
+  const [armed, press] = useConfirm();
   const sum = totalsOf(session);
   const when = dayText(session.startedAt);
   return (
@@ -340,7 +342,7 @@ function SessionRow({ id, session, first }: { id: string; session: Session; firs
             icon="trash-outline"
             label={armed ? t.confirmDelete : t.delete}
             accessibilityLabel={armed ? t.confirmDelete : two.deleteSession(when)}
-            onPress={() => (armed ? useLists.getState().removeEntry(id) : setArmed(true))}
+            onPress={() => press(() => useLists.getState().removeEntry(id))}
             style={{ alignSelf: 'flex-start' }}
           />
         </View>

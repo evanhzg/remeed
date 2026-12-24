@@ -8,6 +8,7 @@ import { foldKey, useChapterFold } from '@/lib/chapterFold';
 import { type Accent, cleanChapter, type Goal, isDay, MAX_CHAPTER, type StepGroup } from '@/lib/goals';
 import { useGoals } from '@/lib/goalsStore';
 import { tgc, tgd, tst } from '@/lib/i18n';
+import { useConfirm } from '@/lib/useConfirm';
 
 /** A chapter's collapsible header: chevron, name, due day (tinted when late), progress, n/m. */
 export function ChapterHeader({ group, n, folded, onToggle, onEdit, accent, today }: { group: StepGroup; n?: number; folded: boolean; onToggle: () => void; onEdit?: () => void; accent?: Accent; today: string }) {
@@ -56,7 +57,7 @@ function ChapterForm({ goal, name, siblings, onClose }: { goal: Goal; name: stri
   const meta = goal.chapters?.find((c) => c.name === name);
   const [title, setTitle] = useState(name ?? '');
   const [due, setDue] = useState(meta?.due ?? '');
-  const [armed, setArmed] = useState(false);
+  const [armed, press] = useConfirm();
   const clean = cleanChapter(title);
   const taken = !!clean && clean !== name && siblings.includes(clean);
   const changed = clean !== name || (due || undefined) !== meta?.due;
@@ -104,11 +105,12 @@ function ChapterForm({ goal, name, siblings, onClose }: { goal: Goal; name: stri
               variant="danger"
               icon="trash-outline"
               label={armed ? tgd.confirmRemove : tgd.remove}
-              onPress={() => {
-                if (!armed) return setArmed(true);
-                onClose();
-                deleteChapter(goal.id, name);
-              }}
+              onPress={() =>
+                press(() => {
+                  onClose();
+                  deleteChapter(goal.id, name);
+                })
+              }
             />
             <Muted style={{ fontSize: 12 }}>{tgd.removeHint}</Muted>
           </View>
