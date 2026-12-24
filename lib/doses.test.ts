@@ -1,6 +1,7 @@
 // Doses that do not vanish: the testers' cases, on the pure functions.
 import { afterEach, describe, expect, it } from 'vitest';
-import { planDone } from './consume';
+import { countedSince, findUseOnDay, planDone, todaysIntakes } from './consume';
+import { movedDoseDay } from './diabetes';
 import type { Entry } from './diabetes';
 import { openRing, waiting } from './insist';
 import { reconcileIntakes } from './intakes';
@@ -101,14 +102,78 @@ describe('travel', () => {
     expect(resolve(taken, { now }).state).toBe('today');
     expect(resolve({ ...basal, kind: 'basal' }, { now, entries: [dose] }).state).toBe('today');
     // 25 minutes of real time have passed, whatever the two clocks say.
-    expect(zoneChange(taken, now)).toBe(0);
-    expect(zoneChange({ ...basal, kind: 'basal' }, at('2026-12-25T15:00'), [dose])).toBe(9);
+    expect(zoneChange(taken, now)).toEqual({ hours: 0 });
+    expect(zoneChange({ ...basal, kind: 'basal' }, at('2026-12-25T15:00'), [dose])).toEqual({ hours: 9 });
   });
 
   it('says nothing at home, winter or summer', () => {
     process.env.TZ = 'Europe/Paris';
     // Ticked the evening before the clocks change.
     expect(zoneChange(done(basal, at('2027-03-27T22:00')), at('2027-03-28T21:00'))).toBeNull();
+  });
+});
+
+describe('review round 1', () => {
+  it('F-1: an undo by an older version, which only clears lastDone, leaves the dose to take', () => {
+    const r = { ...daily, time: '08:00' };
+    const now = at('2026-12-24T09:00');
+    const ticked = done(r, now);
+    const undone: Reminder = { ...ticked, lastDone: undefined };
+    expect(resolve(undone, { now }).state).toBe('overdue');
+    expect(waiting(undone, now)?.day).toBe('2026-12-24');
+    // And a later tick doesn't bring the undone answer back.
+    expect(done(undone, at('2026-12-25T08:00')).answers?.map((a) => a.day)).toEqual(['2026-12-25']);
+  });
+
+  it('F-3: after a late tick, the time-zone line gives no hours', () => {
+    process.env.TZ = 'Europe/Paris';
+    const late = done({ ...daily, time: '23:00' }, at('2026-12-23T23:00'), at('2026-12-24T10:00'));
+    process.env.TZ = 'Asia/Tokyo';
+    expect(zoneChange(late, at('2026-12-24T19:00'))).toEqual({ hours: null });
+  });
+
+  it('F-4: a late dose moved in the log stays the night’s it was for', () => {
+    const late = { at: iso('2026-12-25T09:00'), day: '2026-12-24' };
+    expect(movedDoseDay(late, iso('2026-12-25T07:00'))).toBe('2026-12-24');
+    expect(movedDoseDay(late, iso('2026-12-23T22:00'))).toBe('2026-12-23');
+    expect(movedDoseDay({ at: iso('2026-12-24T22:00'), day: '2026-12-24' }, iso('2026-12-25T07:00'))).toBe('2026-12-25');
+  });
+
+  it('F-5: a time moved after the tick still finds the dose taken that day', () => {
+    const r: Reminder = { ...daily, time: '09:00', itemId: 'i', uses: 1 };
+    const moves = [{ id: 'm', itemId: 'i', delta: -1, reason: 'use' as const, at: at('2026-12-24T08:00'), reminderId: 'd', occurrence: '2026-12-24 08:00' }];
+    expect(todaysIntakes([r], moves, 'i', at('2026-12-24T10:00'))[0].state).toBe('taken');
+    expect(findUseOnDay(moves, 'd', '2026-12-24')?.id).toBe('m');
+  });
+
+  it('F-7: a count made since the ring already has that dose', () => {
+    const count = [{ id: 'c', itemId: 'i', delta: -3, reason: 'correct' as const, at: at('2026-12-24T07:00') }];
+    expect(countedSince(count, 'i', at('2026-12-23T23:00'))).toBe(true);
+    expect(countedSince(count, 'i', at('2026-12-24T08:00'))).toBe(false);
+  });
+});
+
+describe('saving a medicine keeps the reminder’s own schedule', () => {
+  const item = { id: 'i', createdAt: at('2026-12-01T10:00') };
+  const shot = { name: 'Injection', unit: 'pen', details: { dose: 1, doseUnit: 'pen', times: ['20:00'], everyDays: 14 } };
+  const now = at('2026-12-24T12:00');
+  const r: Reminder = { id: 'r', kind: 'custom', title: 'Injection · 1 pen', time: '20:00', everyDays: 14, nextDue: '2027-01-20', enabled: true, preset: 'med:i:20:00', itemId: 'i', uses: 1, since: iso('2026-12-01T10:00') };
+
+  it('F-2, F-6: a new time keeps the next day and what is unanswered', () => {
+    const c = reconcileIntakes(item, shot, { ...shot, details: { ...shot.details, times: ['21:00'] } }, [r], now);
+    expect(c.update).toEqual([{ id: 'r', patch: { preset: 'med:i:21:00', time: '21:00', since: r.since } }]);
+  });
+
+  it('F-2: an interval and a quantity set on the reminder survive an unrelated save', () => {
+    const med = { ...shot, details: { dose: 1, doseUnit: 'pen', times: ['20:00'] } };
+    const own = { ...r, everyDays: 2, uses: 3 };
+    expect(reconcileIntakes(item, med, med, [own], now).update).toEqual([]);
+  });
+
+  it('a new interval does change the next day', () => {
+    const c = reconcileIntakes(item, shot, { ...shot, details: { ...shot.details, everyDays: 7 } }, [r], now);
+    expect(c.update[0].patch).toMatchObject({ everyDays: 7 });
+    expect(c.update[0].patch.nextDue).toBeDefined();
   });
 });
 

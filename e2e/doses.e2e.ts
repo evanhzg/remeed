@@ -99,6 +99,15 @@ test('the last visit date gives the next check-up a year later, and a future "do
   await expect(page.getByText(/de retard/)).toHaveCount(0);
 });
 
+test('a "Fait le" date to come is refused on a repeating reminder too', async ({ page }) => {
+  await clockAt(page, '2026-12-24T09:00:00Z');
+  await reminders(page, [{ id: 'a', kind: 'custom', title: 'Pipette Mina', everyDays: 30, nextDue: '2027-01-12', enabled: true }]);
+  await page.goto('reminder?id=a');
+  await page.getByLabel('Fait le').fill('2026-12-31');
+  await expect(page.getByText('ne peut pas être une date à venir')).toBeVisible();
+  await expect(button(page, 'Enregistrer')).toBeDisabled();
+});
+
 test('a changed dose and time change the reminders, not add to them', async ({ page }) => {
   await clockAt(page, '2027-01-12T09:00:00Z');
   const med = { id: 'm', name: 'Lamotrigine', icon: 'medkit-outline', type: 'medication', unit: 'comprimé', qty: 60, minQty: 0, leadDays: 7, createdAt: Date.parse('2027-01-01T09:00:00Z'), details: { dose: 1, doseUnit: 'comprimé', times: ['08:00', '20:00'] } };

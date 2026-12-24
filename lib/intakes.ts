@@ -40,17 +40,24 @@ export function reconcileIntakes(
   // The times with no reminder yet, the newly written ones first: an orphan moves to one of them.
   const free = [...wanted.keys()].filter((t) => !kept.has(t)).sort((a, b) => Number(had.has(a)) - Number(had.has(b)) || a.localeCompare(b));
 
+  // Only what was changed on the medicine is applied: what was set on a reminder itself stays.
   const uses = intakeUses(after.details, after.unit).uses;
-  const everyDays = Math.max(1, Math.round(after.details.everyDays ?? 1));
+  const usesChanged = uses !== intakeUses(before.details, before.unit).uses;
+  const cycle = (d: Details) => Math.max(1, Math.round(d.everyDays ?? 1));
+  const everyDays = cycle(after.details);
+  const cycleChanged = everyDays !== cycle(before.details);
   const auto = (title: string) => [before.name, after.name].some((n) => title === n || title.startsWith(`${n} · `));
   const follow = (r: Reminder, time: string, moved: boolean) => {
     const w = wanted.get(time)!;
     const patch: Partial<Reminder> = {};
-    if (moved) Object.assign(patch, { preset: w.preset, time, nextDue: w.nextDue });
-    else if (everyDays !== Math.max(1, Math.round(r.everyDays ?? 1))) patch.nextDue = w.nextDue;
-    if (everyDays !== Math.max(1, Math.round(r.everyDays ?? 1))) patch.everyDays = everyDays;
+    // A new time only: it keeps its days, and what is unanswered stays listed (`since` as it was).
+    if (moved) Object.assign(patch, { preset: w.preset, time, since: r.since });
+    if (cycleChanged) {
+      Object.assign(patch, { everyDays, nextDue: w.nextDue });
+      delete patch.since;
+    }
     if (auto(r.title) && r.title !== w.title) patch.title = w.title;
-    if (r.uses !== uses || r.itemId !== item.id) Object.assign(patch, { itemId: item.id, uses });
+    if (r.uses === undefined || r.itemId !== item.id || (r.uses !== uses && (usesChanged || patch.title))) Object.assign(patch, { itemId: item.id, uses });
     if (Object.keys(patch).length) out.update.push({ id: r.id, patch });
   };
 

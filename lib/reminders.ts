@@ -56,7 +56,8 @@ export type Reminder = {
   link?: string;
 };
 
-export type Answer = { day: string; at: string; off?: number };
+/** `late`: ticked well after the moment it counts for, so `at` says nothing of when it was really done. */
+export type Answer = { day: string; at: string; off?: number; late?: boolean };
 
 export const DOCTOLIB_URL = 'https://www.doctolib.fr/account/appointments';
 export const DOCTOLIB_BOOK_URL = 'https://www.doctolib.fr/';
@@ -200,12 +201,18 @@ export const coveredBy = (r: Reminder, occurrence: number, entries: Entry[]): bo
 /* ---------- Which ring was answered ---------- */
 
 /**
+ * An answer counts only while `lastDone` backs it: an older version of the app takes a "done" back by
+ * clearing `lastDone`, and leaves the answers it doesn't know.
+ */
+export const backed = (r: Pick<Reminder, 'lastDone'>, a: Answer) => !!r.lastDone && Date.parse(a.at) <= Date.parse(r.lastDone);
+
+/**
  * Done for the ring of `day`. What the app marks is tied to that day, so a dose taken before a flight
  * doesn't count for the next one. A `lastDone` written without it (older versions, a relative, the
  * check-in) counts by its calendar day, and with `orLater` also when it is after the ring.
  */
 export function ringDone(r: Pick<Reminder, 'answers' | 'lastDone'>, day: string, ring: number, orLater = false): boolean {
-  if (r.answers?.some((a) => a.day === day)) return true;
+  if (r.answers?.some((a) => a.day === day && backed(r, a))) return true;
   if (!r.lastDone || r.answers?.some((a) => a.at === r.lastDone)) return false;
   return dayKey(r.lastDone) === day || (orLater && Date.parse(r.lastDone) >= ring);
 }
@@ -274,19 +281,20 @@ export function withMissed(list: Resolved[], ctx: Context = {}): Resolved[] {
 }
 
 /**
- * Hours since the last dose ticked or logged, when the clock has changed zone since (a flight):
- * worth saying next to what is due. Null otherwise, or after two days.
+ * The clock has changed zone since the last dose ticked or logged (a flight): worth saying next to
+ * what is due, with the hours since when they are known (not for one ticked late). Null otherwise,
+ * or after two days.
  */
-export function zoneChange(r: Reminder, now: number, entries: Entry[] = []): number | null {
+export function zoneChange(r: Reminder, now: number, entries: Entry[] = []): { hours: number | null } | null {
   if (!isRoutine(r) || r.kind === 'check' || r.preset === CHECK_IN) return null;
-  const marks: { at: string; off?: number }[] = [...(r.answers ?? [])];
+  const marks: { at: string; off?: number; late?: boolean }[] = (r.answers ?? []).filter((a) => backed(r, a));
   if (r.kind === 'basal') marks.push(...entries.filter((e) => e.kind === 'insulin' && e.insulin === 'basal' && !e.auto));
-  let last: { at: string; off?: number } | undefined;
+  let last: (typeof marks)[number] | undefined;
   for (const m of marks) if (!last || Date.parse(m.at) > Date.parse(last.at)) last = m;
   if (!last || last.off === undefined) return null;
   const then = Date.parse(last.at);
   if (now - then > 48 * HOUR_MS || new Date(then).getTimezoneOffset() === last.off) return null;
-  return Math.max(0, Math.round((now - then) / HOUR_MS));
+  return { hours: last.late ? null : Math.max(0, Math.round((now - then) / HOUR_MS)) };
 }
 
 /** A reminder with all its moments moved, for the servers that compute on the phone's wall clock. */
@@ -469,7 +477,7 @@ const localDateTime = (ms: number) => {
 };
 
 /** What the calendar file carries: something with a day, and not a one-off visit already gone. */
-export const exportable = (list: Resolved[]): Resolved[] => list.filter((r) => r.dueAt !== null && !(hasAt(r) && (r.state === 'done' || r.state === 'overdue')));
+export const exportable = (list: Resolved[]): Resolved[] => list.filter((r) => r.dueAt !== null && !r.missed && !(hasAt(r) && (r.state === 'done' || r.state === 'overdue')));
 
 /** One VEVENT per scheduled reminder. Times are floating (the phone's local time). */
 export function toIcs(list: Resolved[], opts: { now?: number; note?: string } = {}): string {
@@ -477,8 +485,7 @@ export function toIcs(list: Resolved[], opts: { now?: number; note?: string } = 
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//remeed//reminders//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:remeed'];
   // Past one-off visits are over, and the next of a repeat is proposed in the app, not invented here.
   for (const r of exportable(list)) {
-    // A missed ring is the same reminder, already in the list.
-    if (r.dueAt === null || r.missed) continue;
+    if (r.dueAt === null) continue;
     if (hasAt(r)) {
       const mins = Math.max(1, Math.round(r.durationMin ?? DEFAULT_DURATION_MIN));
       const detail = [r.practitioner, r.notes, r.link, opts.note].filter(Boolean).join('\n');

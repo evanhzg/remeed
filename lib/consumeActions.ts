@@ -1,11 +1,11 @@
 // The stores side of lib/consume.ts: marking a reminder done (and not done again),
 // from Today, Plan, the item screen. One place, so the stock and the reminder always agree.
 
-import { consumes, isOnce, isRoutine, type Reminder, startOfDay } from './reminders';
+import { backed, consumes, isOnce, isRoutine, type Reminder, startOfDay } from './reminders';
 import { dayKey } from './diabetes';
 import { unlogSince } from './reminderLearn';
 import { useReminders } from './remindersStore';
-import { occurrenceKey, occurrenceOf, planDone } from './consume';
+import { countedSince, findUseOnDay, occurrenceKey, occurrenceOf, planDone } from './consume';
 import { useStore, type Move } from './store';
 
 export type Completed = {
@@ -22,7 +22,8 @@ export function completeReminder(r: Reminder, at = Date.now()): Completed {
   const { patch, use } = planDone(r, at, Date.now());
   const before: Partial<Reminder> = {};
   for (const k of keys(patch)) (before as Record<string, unknown>)[k] = r[k];
-  const move = use ? useStore.getState().consume(use) : null;
+  // Caught up after a recount: the count already has it.
+  const move = use && !countedSince(useStore.getState().moves, use.itemId, use.at) ? useStore.getState().consume(use) : null;
   useReminders.getState().update(r.id, patch);
   return {
     move,
@@ -36,7 +37,9 @@ export function completeReminder(r: Reminder, at = Date.now()): Completed {
 /** "Pas encore pris": something done (or skipped) goes back to due, and its stock move is deleted. */
 export function uncompleteReminder(r: Reminder, now = Date.now()): boolean {
   const at = consumes(r) ? occurrenceOf(r, now) : null;
-  if (at !== null) useStore.getState().unconsume({ reminderId: r.id, occurrence: occurrenceKey(at) });
+  // By day: the time may have been changed since it was ticked.
+  const used = at === null ? undefined : findUseOnDay(useStore.getState().moves, r.id, dayKey(new Date(at)));
+  if (used) useStore.getState().unconsume({ id: used.id });
   const { update } = useReminders.getState();
   // A one-off was switched off when done: on again.
   if (!isRoutine(r) && !isOnce(r)) {
@@ -45,7 +48,7 @@ export function uncompleteReminder(r: Reminder, now = Date.now()): boolean {
   }
   // Only today's answer is taken back: an earlier day's, caught up today, stays.
   const day = dayKey(new Date(now));
-  const answers = isRoutine(r) ? r.answers?.filter((a) => a.day !== day) : undefined;
+  const answers = isRoutine(r) ? r.answers?.filter((a) => a.day !== day && backed(r, a)) : undefined;
   const lastDone = answers?.map((a) => a.at).sort().pop();
   update(r.id, { lastDone, answers: answers?.length ? answers : undefined, later: undefined, doneLog: unlogSince(r.doneLog, startOfDay(now)) });
   return true;

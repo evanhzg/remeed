@@ -24,6 +24,15 @@ export type Entry = {
   off?: number;
 };
 
+/**
+ * The day of a long-acting dose moved to `at`. One caught up late (its day isn't the day it was
+ * logged) stays for that day, unless it is moved before it.
+ */
+export function movedDoseDay(e: Pick<Entry, 'at' | 'day'>, at: string): string {
+  const day = dayKey(at);
+  return e.day && e.day !== dayKey(e.at) && day >= e.day ? e.day : day;
+}
+
 export type Settings = {
   unit: Unit;
   low: number;

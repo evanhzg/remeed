@@ -9,7 +9,7 @@ import { listKindFor } from './lists';
 import type { Item } from './predict';
 import { lowStock, rxDue } from './upcoming';
 import { learnable, logDone } from './reminderLearn';
-import { addAnswer, consumes, doneOn, hasAt, isRoutine, nextRoutine, parseTime, type Reminder, startOfDay } from './reminders';
+import { addAnswer, backed, consumes, doneOn, hasAt, isRoutine, nextRoutine, parseTime, type Reminder, startOfDay } from './reminders';
 import type { Move } from './store';
 
 export { doseToUnits };
@@ -44,7 +44,13 @@ export function planDone(r: Reminder, at: number, now = at, ring?: { day: string
   const habit = learnable(r) && now - at <= 3 * 3_600_000;
   const patch: Partial<Reminder> = { ...doneOn(r, at), ...(habit ? { doneLog: logDone(r.doneLog, now) } : {}) };
   if (isRoutine(r)) {
-    patch.answers = addAnswer(r.answers, { day: ring?.day ?? dayKey(new Date(at)), at: patch.lastDone!, off: ring?.off ?? new Date(at).getTimezoneOffset() });
+    patch.answers = addAnswer(r.answers?.filter((a) => backed(r, a)), {
+      day: ring?.day ?? dayKey(new Date(at)),
+      at: patch.lastDone!,
+      off: ring?.off ?? new Date(at).getTimezoneOffset(),
+      // More than a moment after what it counts for.
+      ...(now - at > 60_000 ? { late: true } : {}),
+    });
     // Catching up an earlier ring doesn't take back that today's is done.
     if (r.lastDone && Date.parse(r.lastDone) > at) patch.lastDone = r.lastDone;
   }
@@ -83,6 +89,13 @@ export function applyUse(qty: number, uses: number): { qty: number; short: numbe
 
 export const findUse = (moves: Move[], reminderId: string, occurrence: string) =>
   moves.find((m) => m.reason === 'use' && m.reminderId === reminderId && m.occurrence === occurrence);
+
+/** A reminder rings once a day: its use of that day, whatever time it was set to then. */
+export const findUseOnDay = (moves: Move[], reminderId: string, day: string) =>
+  moves.find((m) => m.reason === 'use' && m.reminderId === reminderId && m.occurrence?.slice(0, 10) === day);
+
+/** The stock was counted since `at`: the count already has what was taken then. */
+export const countedSince = (moves: Move[], itemId: string, at: number) => moves.some((m) => m.itemId === itemId && m.reason === 'correct' && m.at > at);
 
 export type Use = { id: string; itemId: string; uses: number; reminderId?: string; occurrence?: string; at: number; listId?: string };
 export type Planned = { items: Item[]; moves: Move[]; move: Move };
@@ -132,7 +145,7 @@ export function todaysIntakes(reminders: Reminder[], moves: Move[], itemId: stri
     const at = nextRoutine(r, now);
     if (at === null || startOfDay(at) !== startOfDay(now)) continue;
     const occurrence = occurrenceKey(at);
-    const taken = !!findUse(moves, r.id, occurrence);
+    const taken = !!findUseOnDay(moves, r.id, occurrence.slice(0, 10));
     out.push({ reminder: r, time: r.time!, occurrence, state: taken ? 'taken' : now >= at ? 'late' : 'due' });
   }
   return out.sort((a, b) => a.time.localeCompare(b.time));

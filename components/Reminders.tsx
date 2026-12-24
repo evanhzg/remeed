@@ -148,7 +148,7 @@ function skipMissed(r: Resolved) {
   const before = r.later;
   update(r.id, notThisTime({ at: r.missed!, day: dayKey(new Date(r.missed!)) }));
   void syncNow();
-  undoable(tdose.skipped(r.title), () => update(r.id, { later: before }));
+  undoable(tdose.skipped(r.title, isMedicine(r)), () => update(r.id, { later: before }));
 }
 
 /** Its time has come and it waits for an answer. */
@@ -241,7 +241,7 @@ export function ReminderRow({ r, compact, offer = true, line }: { r: Resolved; c
           <Button compact variant="warm" icon="checkmark" label={isMedicine(r) ? tdose.takenLate : tdose.doneLate} accessibilityLabel={`${isMedicine(r) ? tdose.takenLate : tdose.doneLate} · ${reminderTitle(r)}`} onPress={() => markDone(r, r.missed)} />
         </Row>
       ) : null}
-      {travelled !== null ? <Mono testID="zone-changed" style={{ color: c.warn, fontSize: 12 }}>{tdose.zone(travelled)}</Mono> : null}
+      {travelled ? <Mono testID="zone-changed" style={{ color: c.warn, fontSize: 12 }}>{tdose.zone(travelled.hours)}</Mono> : null}
       {offer && !r.missed ? <LearnOffer r={r} /> : null}
       {planNext && !compact ? (
         <Mono style={{ color: c.muted, fontSize: 12 }}>{tappt.proposed(new Date(r.next!).toLocaleDateString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + clock(new Date(r.next!).toISOString()))}</Mono>

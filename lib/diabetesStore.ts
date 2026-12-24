@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { type BolusSettings, DEFAULT_BOLUS } from './bolus';
-import { classify, dayKey, DEFAULT_SETTINGS, type Entry, type InsulinType, RECHECK_MINUTES, type Settings } from './diabetes';
+import { classify, dayKey, DEFAULT_SETTINGS, type Entry, movedDoseDay, type InsulinType, RECHECK_MINUTES, type Settings } from './diabetes';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
@@ -60,7 +60,7 @@ export const useDiabetes = create<State>()(
             if (e.id !== id) return e;
             const next = { ...e, ...patch };
             // Moved to another time: it is for the day of that time.
-            return patch.at && patch.at !== e.at ? stamped({ ...next, day: undefined }) : next;
+            return patch.at && patch.at !== e.at ? stamped({ ...next, day: movedDoseDay(e, patch.at) }) : next;
           }),
         }),
       remove: (id) => set({ entries: get().entries.filter((e) => e.id !== id) }),
