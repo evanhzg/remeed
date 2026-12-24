@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { button, expect, field, test } from './fixtures';
+import { button, expect, field, test, CONFIRM_MS } from './fixtures';
 
 // Wednesday 16 December 2026, 10:00 in Paris.
 test.beforeEach(({ page }) => page.clock.install({ time: new Date('2026-12-16T09:00:00Z') }));
@@ -181,6 +181,7 @@ test.describe('doing it', () => {
     await expect(page.getByTestId('set-card')).toContainText('Série 2 / 2');
     await button(page, 'Retour').tap();
     await button(page, 'Abandonner la séance').tap();
+    await page.waitForTimeout(CONFIRM_MS);
     await button(page, 'Toucher encore pour abandonner').tap();
     await expect(button(page, 'Commencer la séance')).toBeVisible();
     await expect(page.getByTestId('session')).toHaveCount(1);

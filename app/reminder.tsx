@@ -22,6 +22,7 @@ import { Segments } from '@/components/GoalsBits';
 import { useReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
 import { typeOf } from '@/lib/itemTypes';
+import { useConfirm } from '@/lib/useConfirm';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/plan' as Href));
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -66,7 +67,7 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
   const [notes, setNotes] = useState(start.notes);
   const [link, setLink] = useState(start.link);
   const [weeks, setWeeks] = useState(start.weeks);
-  const [armed, setArmed] = useState(false);
+  const [armed, press] = useConfirm();
   const dirty = useDirty(start, { title, who, day, time, duration, place, notes, link, weeks, icon });
   const { leave, dialog } = useLeaveGuard(dirty);
 
@@ -135,11 +136,12 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
           variant="danger"
           icon="trash-outline"
           label={armed ? t.confirmDelete : t.delete}
-          onPress={() => {
-            if (!armed) return setArmed(true);
-            remove(r.id);
-            close();
-          }}
+          onPress={() =>
+            press(() => {
+              remove(r.id);
+              close();
+            })
+          }
         />
       )}
       <SaveBar onSave={save} disabled={!canSave || (!!r && !dirty)} />
@@ -177,7 +179,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
   const [every, setEvery] = useState(start.every);
   const [next, setNext] = useState(start.next);
   const [done, setDone] = useState(start.done);
-  const [armed, setArmed] = useState(false);
+  const [armed, press] = useConfirm();
   const [stock, setStock] = useState(start.stock);
   const [uses, setUses] = useState(start.uses);
   const [insist, setInsist] = useState(start.insist);
@@ -304,11 +306,12 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
           variant="danger"
           icon="trash-outline"
           label={armed ? t.confirmDelete : t.delete}
-          onPress={() => {
-            if (!armed) return setArmed(true);
-            remove(r.id);
-            close();
-          }}
+          onPress={() =>
+            press(() => {
+              remove(r.id);
+              close();
+            })
+          }
         />
       )}
       <SaveBar onSave={save} disabled={!timeOk || !numbersOk || (!title.trim() && kind !== 'change') || (!!r && !dirty)} />

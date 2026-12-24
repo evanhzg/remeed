@@ -10,6 +10,7 @@ import { tName, tnav, tpk } from '@/lib/i18n';
 import { boxWord, lineUnits, type Pack, type PackLine, packRestocks, resolvePack, type ResolvedLine } from '@/lib/packs';
 import type { Item } from '@/lib/predict';
 import { useStore } from '@/lib/store';
+import { useConfirm } from '@/lib/useConfirm';
 
 type View_ = { at: 'list' } | { at: 'edit'; pack?: Pack } | { at: 'apply'; pack: Pack };
 
@@ -121,7 +122,7 @@ function PackEditor({ pack, onDone, onDirty, bottom }: { pack?: Pack; onDone: ()
   const { savePack, removePack } = useStore.getState();
   const [name, setName] = useState(pack?.name ?? '');
   const [lines, setLines] = useState<Draft[]>(() => (pack?.lines ?? []).map(toDraft));
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmDelete, press] = useConfirm();
   const rows = resolvePack(lines.map(toLine), items);
   const others = items.filter((i) => !lines.some((l) => l.itemId === i.id));
   const patch = (itemId: string, p: Partial<Draft>) => setLines((ls) => ls.map((l) => (l.itemId === itemId ? { ...l, ...p } : l)));
@@ -178,11 +179,12 @@ function PackEditor({ pack, onDone, onDirty, bottom }: { pack?: Pack; onDone: ()
             variant="danger"
             icon="trash-outline"
             label={confirmDelete ? tpk.removeConfirm : tpk.remove}
-            onPress={() => {
-              if (!confirmDelete) return setConfirmDelete(true);
-              removePack(pack.id);
-              onDone();
-            }}
+            onPress={() =>
+              press(() => {
+                removePack(pack.id);
+                onDone();
+              })
+            }
           />
         ) : null}
       </ScrollView>

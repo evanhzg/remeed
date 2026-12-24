@@ -11,7 +11,7 @@ import { thh } from '@/lib/householdText';
 import { num, t, tit, tName } from '@/lib/i18n';
 import { nextSite, openExpiry, resolveItem, rxState, sitesFor, typeOf } from '@/lib/itemTypes';
 import { daysUntil, fill, type Item, type Level, status } from '@/lib/predict';
-import { useStore } from '@/lib/store';
+import { changeItem, stepStock } from '@/lib/undo';
 
 export function statusLabel(item: Item, now = Date.now()): string {
   const s = status(item, now);
@@ -72,8 +72,6 @@ const NO_LOG: Parameters<typeof resolveItem>[1] = [];
  */
 export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCard; slim?: boolean }) {
   const c = usePalette();
-  const bump = useStore((st) => st.bump);
-  const markChanged = useStore((st) => st.markChanged);
   const log = useDiabetes((st) => st.entries);
   // My own doses say nothing about someone else's insulin.
   const entries = shared ? NO_LOG : log;
@@ -89,7 +87,7 @@ export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCa
         label={type === 'insulin' ? tit.openOne : t.changed}
         style={boxed && { flexGrow: 1 }}
         // A sensor or site is assumed to go where the rotation suggested; fix it on the item screen.
-        onPress={() => markChanged(item.id, { site: nextSite(item.details?.sites, sitesFor(type)) })}
+        onPress={() => changeItem(item.id, { site: nextSite(item.details?.sites, sitesFor(type)) })}
       />
     ) : null;
   if (slim)
@@ -111,7 +109,7 @@ export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCa
               <Muted numberOfLines={2} style={{ fontSize: 13, lineHeight: 18 }}>{[info.pill, info.sub ?? (item.brand || item.variant)].filter(Boolean).join(' · ')}</Muted>
             </View>
           </Pressable>
-          <Stepper value={item.qty} unit={item.unit} onMinus={() => bump(item.id, -1)} onPlus={() => bump(item.id, 1)} />
+          <Stepper value={item.qty} unit={item.unit} onMinus={() => stepStock(item.id, -1)} onPlus={() => stepStock(item.id, 1)} />
         </Row>
       </Card>
     );
@@ -147,7 +145,7 @@ export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCa
           {shared && !shared.change ? (
             <Mono style={{ fontSize: 17 }}>{`${num(item.qty)} ${item.unit}`}</Mono>
           ) : (
-            <Stepper value={item.qty} unit={item.unit} onMinus={() => (shared?.change ?? ((d) => bump(item.id, d)))(-1)} onPlus={() => (shared?.change ?? ((d) => bump(item.id, d)))(1)} />
+            <Stepper value={item.qty} unit={item.unit} onMinus={() => (shared?.change ?? ((d) => stepStock(item.id, d)))(-1)} onPlus={() => (shared?.change ?? ((d) => stepStock(item.id, d)))(1)} />
           )}
         </Row>
         {below || (shared ? shared.send : info.level !== 'ok') ? (

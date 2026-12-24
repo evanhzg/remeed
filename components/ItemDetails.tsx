@@ -131,7 +131,8 @@ export function buildDetails(type: ItemType, prev: Details | undefined, f: Form,
     d.kind = f.kind === 'basal' ? 'basal' : 'rapid';
     d.format = (f.format as InsulinFormat) || undefined;
     d.unitsPerContainer = amountOf(f.unitsPerContainer);
-    d.openedAt = parseDay(f.openedDay) ?? undefined;
+    // The same day as stored: the time stays, undoing a change looks for it (lib/changes.ts).
+    d.openedAt = prev?.openedAt && dayOf(prev.openedAt) === f.openedDay ? prev.openedAt : (parseDay(f.openedDay) ?? undefined);
     d.openDays = amountOf(f.openDays);
   } else if (type === 'medication') {
     d.dose = amountOf(f.dose);
@@ -148,8 +149,12 @@ export function buildDetails(type: ItemType, prev: Details | undefined, f: Form,
   return d;
 }
 
-/** Last change as typed in the form, or undefined when blank/invalid. */
-export const formChangedAt = (f: Form) => joinDateTime(f.lastDay ?? '', f.lastTime ?? '');
+/** Last change as typed in the form, or undefined when blank/invalid. `stored`, when the fields still show it, is kept to the millisecond. */
+export function formChangedAt(f: Form, stored?: number): number | undefined {
+  const shown = stored ? splitDateTime(stored) : null;
+  if (shown && shown.day === f.lastDay && shown.time === f.lastTime) return stored;
+  return joinDateTime(f.lastDay ?? '', f.lastTime ?? '') ?? undefined;
+}
 
 /* ---------- Summary (item screen, top) ---------- */
 

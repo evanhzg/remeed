@@ -49,6 +49,9 @@ export const test = base.extend<{ guard: void; skipSetup: boolean; guest: boolea
 
 export { expect };
 
+/** Between the two taps of a "tap again": sooner, the second is taken for the same tap (lib/useConfirm.ts). */
+export const CONFIRM_MS = 700;
+
 export const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
 export const field = (page: Page, name: string | RegExp) => page.getByRole('textbox', { name, exact: typeof name === 'string' });
 export const tab = (page: Page, name: string) => page.getByRole('tab', { name });

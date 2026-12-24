@@ -22,6 +22,7 @@ import {
 } from '@/lib/workout';
 import { useRun, useRunReady } from '@/lib/workoutStore';
 import { exerciseText, setsText, spanText } from '@/lib/workoutText';
+import { useConfirm } from '@/lib/useConfirm';
 
 /** A rest or a set that ended longer ago than this (the app was closed) ends without a sound. */
 const BEEP_WITHIN_MS = 5000;
@@ -153,7 +154,7 @@ function Current({ run, onLeave, onDrop }: { run: Run; onLeave: () => void; onDr
 }
 
 function Leaving({ run, onStay, onLeave, onDrop }: { run: Run; onStay: () => void; onLeave: () => void; onDrop: () => void }) {
-  const [armed, setArmed] = useState(false);
+  const [armed, press] = useConfirm();
   return (
     <View style={{ gap: space.sm }}>
       <Muted>{two.leaveText}</Muted>
@@ -164,11 +165,12 @@ function Leaving({ run, onStay, onLeave, onDrop }: { run: Run; onStay: () => voi
         variant="danger"
         icon="trash-outline"
         label={armed ? two.dropConfirm : two.drop}
-        onPress={() => {
-          if (!armed) return setArmed(true);
-          onDrop();
-          useRun.getState().set(null);
-        }}
+        onPress={() =>
+          press(() => {
+            onDrop();
+            useRun.getState().set(null);
+          })
+        }
       />
     </View>
   );

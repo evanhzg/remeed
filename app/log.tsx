@@ -31,6 +31,7 @@ import { type LogFocus, logPreset } from '@/lib/quickAdd';
 import { type QuickLink, readQuickLink } from '@/lib/quickLink';
 import type { Draft } from '@/lib/quickLog';
 import type { UsualMeal } from '@/lib/usualMeals';
+import { useConfirm } from '@/lib/useConfirm';
 
 const close = () => goBack('/' as Href);
 const OFFSETS = [
@@ -73,7 +74,7 @@ function LogForm({ entry, preset, focus, link }: { entry?: Entry; preset?: Insul
   const [note, setNote] = useState(entry?.note ?? (entry ? '' : link.note));
   const [offset, setOffset] = useState(0);
   const [custom, setCustom] = useState<Date | null>(() => (entry ? new Date(entry.at) : null));
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, press] = useConfirm();
   const [hypo, setHypo] = useState(false);
   // A link with save=1: one screen to confirm, or back to the form to change it.
   const [asking, setAsking] = useState(!entry && link.save);
@@ -306,11 +307,12 @@ function LogForm({ entry, preset, focus, link }: { entry?: Entry; preset?: Insul
             variant="danger"
             icon="trash-outline"
             label={confirm ? t.confirmDelete : t.delete}
-            onPress={() => {
-              if (!confirm) return setConfirm(true);
-              remove(entry.id);
-              close();
-            }}
+            onPress={() =>
+              press(() => {
+                remove(entry.id);
+                close();
+              })
+            }
           />
         )}
         <SaveBar icon="checkmark" onSave={save} disabled={!canSave} />

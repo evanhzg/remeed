@@ -1,3 +1,4 @@
+import { changeItem } from '@/lib/undo';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Href, router } from 'expo-router';
 import { createElement, useState } from 'react';
@@ -90,7 +91,7 @@ export function markDone(r: Reminder, at?: number) {
   if (r.kind === 'check') return router.push('/log' as Href);
   // Done once the check-in is saved (careStore.ts).
   if (r.preset === CHECK_IN) return router.push('/check' as Href);
-  if (r.kind === 'change' && r.itemId) return useStore.getState().markChanged(r.itemId);
+  if (r.kind === 'change' && r.itemId) return changeItem(r.itemId);
   const done = completeReminder(r, at);
   const item = done.move && useStore.getState().items.find((i) => i.id === done.move!.itemId);
   if (done.move && item) {
@@ -276,14 +277,14 @@ export function ReminderMore({ id }: { id: string }) {
 }
 
 /** A day picker: the browser's date input on web, YYYY-MM-DD text on native. */
-export function DateField({ label, value, onChange }: { label: string; value: string; onChange: (day: string) => void }) {
+export function DateField({ label, value, onChange, onFocus, onBlur }: { label: string; value: string; onChange: (day: string) => void; onFocus?: () => void; onBlur?: () => void }) {
   const c = usePalette();
   // A date that can't be read says so instead of being dropped.
   const error = badDay(value) ? tval.date : null;
   if (Platform.OS !== 'web')
     return (
       <ErrorUnder error={error}>
-        {(tied) => <Field label={label} value={value} onChangeText={onChange} keyboardType="numbers-and-punctuation" placeholder="2026-12-31" {...tied} />}
+        {(tied) => <Field label={label} value={value} onChangeText={onChange} onFocus={onFocus} onBlur={onBlur} keyboardType="numbers-and-punctuation" placeholder="2026-12-31" {...tied} />}
       </ErrorUnder>
     );
   return (
@@ -297,6 +298,8 @@ export function DateField({ label, value, onChange }: { label: string; value: st
             ...tied,
             value,
             onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+            onFocus,
+            onBlur,
             style: {
               minHeight: size.tap,
               padding: `0 ${space.md}px`,
