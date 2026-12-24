@@ -17,7 +17,7 @@ import { normTime } from '@/lib/itemTypes';
 import { expirySoon, type LineView, linesOf, type Pouch, POUCH_ICON, pouchPreset, REMIND_AT, remindAt } from '@/lib/pouches';
 import { usePouches, useShownPouches } from '@/lib/pouchesStore';
 import { tpo } from '@/lib/pouchesText';
-import { useReminders } from '@/lib/remindersStore';
+import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
 import { useToast } from '@/lib/toast';
 import { useConfirm } from '@/lib/useConfirm';
 
@@ -189,6 +189,7 @@ function InsideRow({ pouchId, r, line }: { pouchId: string; r: LineView; line: b
 /** When to be reminded, on one line; changed or turned off inside. */
 function PouchReminder({ pouch }: { pouch: Pouch }) {
   const { setRemind } = usePouches.getState();
+  const mine = useResolvedReminders().filter((r) => r.preset === pouchPreset(pouch.id));
   // Moved from the reminder's own page: the line says when it really rings.
   const moved = useReminders((s) => s.reminders.find((r) => r.preset === pouchPreset(pouch.id))?.time);
   const time = remindAt(pouch) && (moved ?? remindAt(pouch));
@@ -202,7 +203,7 @@ function PouchReminder({ pouch }: { pouch: Pouch }) {
         <Button compact variant="soft" icon="checkmark" label={tpo.saveTime} disabled={!valid || valid === time} onPress={() => valid && setRemind(pouch.id, valid)} />
       </Row>
       {time ? <Button compact variant="ghost" icon="notifications-off-outline" label={tpo.stopRemind} onPress={() => setRemind(pouch.id, null)} style={{ alignSelf: 'flex-start' }} /> : null}
-      {time ? <PushPrompt text={tpush.offReminder} /> : null}
+      {time ? <PushPrompt text={tpush.offReminder} list={mine} /> : null}
     </FoldCard>
   );
 }

@@ -2,6 +2,7 @@ import { type Href, Link, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { PhotoViewer } from '@/components/PhotoViewer';
+import { NoRing } from '@/components/PushPrompt';
 import { Body, Button, Card, Display, Empty, Eyebrow, goBack, H2, IconButton, Muted, PageHeader, Row, Screen } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
@@ -10,7 +11,7 @@ import { dayOf } from '@/lib/itemTypes';
 import { boxWord } from '@/lib/packs';
 import type { Photo } from '@/lib/photo';
 import { bookDay, bookPreset, MAX_BOXES, nextFill, pickBoxes, planTrip, type Rx } from '@/lib/prescriptions';
-import { useReminders } from '@/lib/remindersStore';
+import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
 import { getRxPhoto, loadRxPhotos, useRxPhotos } from '@/lib/rxPhotos';
 import { useRx } from '@/lib/rxStore';
 import { trx } from '@/lib/rxText';
@@ -58,6 +59,7 @@ function RxCard({ rx, today, onPhoto }: { rx: Rx; today: string; onPhoto: (p: Ph
   const book = bookDay(rx, Date.now());
   const preset = bookPreset(rx);
   const reminder = useReminders((s) => s.reminders.find((r) => r.preset === preset));
+  const resolved = useResolvedReminders();
   const planned = reminder?.enabled && !reminder.lastDone ? reminder.nextDue : undefined;
   const remind = () => {
     if (!book) return;
@@ -88,6 +90,7 @@ function RxCard({ rx, today, onPhoto }: { rx: Rx; today: string; onPhoto: (p: Ph
       {asking ? <AddBoxes rx={rx} onDone={() => setAsking(false)} /> : null}
       {due && rx.done + 1 === rx.fills ? <Muted>{trx.lastFill}</Muted> : null}
       {book && planned ? <Muted>{trx.booked(planned)}</Muted> : null}
+      {book && planned ? <NoRing list={resolved.filter((r) => r.preset === preset)} /> : null}
       {items.length ? (
         <Row style={{ flexWrap: 'wrap', columnGap: space.md, rowGap: 0 }}>
           {items.map((i) => (

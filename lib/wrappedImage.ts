@@ -25,7 +25,8 @@ export async function wrappedImage(p: Picture, c: Palette, name: string): Promis
     g.fillRect(0, 0, W, H);
   }
   g.textAlign = 'center';
-  const face = (family: string) => `"${family}", system-ui, -apple-system, Roboto, sans-serif`;
+  // `font.*` may carry its own fallbacks: only the first name is quoted here.
+  const face = (family: string) => `"${family.split(',')[0]}", system-ui, -apple-system, Roboto, sans-serif`;
   const width = W - 2 * M;
   /** Draws on as many lines as it takes and answers where the next one starts. */
   const write = (text: string, y: number, px: number, family: string, color: string) => {
