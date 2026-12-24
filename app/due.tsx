@@ -10,10 +10,12 @@ import { useSignedIn } from '@/lib/account';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { dayKey } from '@/lib/diabetes';
 import { t, tpush } from '@/lib/i18n';
-import { alertAt, LATER, notThisTime, ringLater, scopeOf, waiting } from '@/lib/insist';
+import { alertAt, LATER, notThisTime, openRing, ringLater, scopeOf, skipped } from '@/lib/insist';
 import { tin } from '@/lib/insistText';
 import { myCircle, useMe } from '@/lib/circleApi';
-import { resolve } from '@/lib/reminders';
+import { type Reminder, resolve } from '@/lib/reminders';
+import type { Entry } from '@/lib/diabetes';
+import { tdose } from '@/lib/doseText';
 import { useReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
 import { syncNow, useSync } from '@/lib/sync';
@@ -21,6 +23,13 @@ import { useToast } from '@/lib/toast';
 import { usePump } from '@/lib/usePump';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/' as Href));
+
+/** Why there is nothing to answer. "Already done" only when it was. */
+function nothingWaiting(r: Reminder, now: number, entries: Entry[]): string {
+  if (skipped(r, dayKey(new Date(now)))) return tdose.notThisTime;
+  const shown = resolve(r, { now, entries });
+  return shown.state === 'done' && !shown.skipped ? tin.answered : tdose.nothing;
+}
 
 /** Opened by a reminder that rings: done, later, or not this time. */
 export default function Due() {
@@ -50,13 +59,13 @@ export default function Due() {
   }, [meId, chosen, r?.kind]);
 
   const now = Date.now();
-  const o = r ? waiting(r, now, entries) : null;
+  const o = r ? openRing(r, now, entries) : null;
   if (!r || !o) {
     return (
       <Screen>
         <PageHeader title={tin.heading} onClose={close} />
         <Card style={{ gap: space.md }}>
-          <Body>{r ? tin.answered : tin.gone}</Body>
+          <Body testID="due-none">{r ? nothingWaiting(r, now, entries) : tin.gone}</Body>
           <Button icon="sunny-outline" label={tin.back} onPress={() => router.replace('/' as Href)} />
         </Card>
       </Screen>
@@ -75,7 +84,7 @@ export default function Due() {
   };
   const done = () => {
     // Past midnight it answers yesterday's ring, not tonight's.
-    if (r.kind === 'basal') return router.replace('/log?insulin=basal' as Href);
+    if (r.kind === 'basal') return router.replace(`/log?insulin=basal${late ? `&for=${o.day}` : ''}` as Href);
     if (r.kind === 'check') return router.replace('/log' as Href);
     close();
     markDone(r, late ? o.at : undefined);

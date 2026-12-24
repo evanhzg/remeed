@@ -19,7 +19,19 @@ export type Entry = {
   source?: 'pump';
   /** Delivered by the pump on its own (SmartGuard): auto-correction or auto basal. */
   auto?: boolean;
+  /** Long-acting insulin: the day the dose was for, on the clock where it was logged, and that clock's UTC offset (minutes). */
+  day?: string;
+  off?: number;
 };
+
+/**
+ * The day of a long-acting dose moved to `at`. One caught up late (its day isn't the day it was
+ * logged) stays for that day, unless it is moved before it.
+ */
+export function movedDoseDay(e: Pick<Entry, 'at' | 'day'>, at: string): string {
+  const day = dayKey(at);
+  return e.day && e.day !== dayKey(e.at) && day >= e.day ? e.day : day;
+}
 
 export type Settings = {
   unit: Unit;

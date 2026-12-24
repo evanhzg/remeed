@@ -13,6 +13,7 @@ import { Button, Eyebrow, Field, Muted, PageHeader, Row, SaveBar, Screen, useDir
 import { space } from '@/constants/theme';
 import { useSignedIn } from '@/lib/account';
 import { dayKey } from '@/lib/diabetes';
+import { tdose } from '@/lib/doseText';
 import { intakeUses } from '@/lib/consume';
 import { num as fmtNum, t, tappt, tcs, tName, tpush, tval } from '@/lib/i18n';
 import { ALERT_AFTER, alertAfter, canAlert } from '@/lib/insist';
@@ -70,12 +71,18 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
   const [link, setLink] = useState(start.link);
   const [weeks, setWeeks] = useState(start.weeks);
   const [armed, press] = useConfirm();
-  const dirty = useDirty(start, { title, who, day, time, duration, place, notes, link, weeks, icon });
+  const [visit, setVisit] = useState('');
+  const dirty = useDirty(start, { title, who, day, time, duration, place, notes, link, weeks, icon }) || !!visit;
   const { leave, dialog } = useLeaveGuard(dirty);
 
   const timed = isDay(day) && parseTime(time) !== null;
   const timeOk = time.trim() === '' || parseTime(time) !== null;
-  const canSave = timeOk && !badDay(day) && !!title.trim() && !anyInvalid([duration, RULES.lead], [weeks, RULES.lead]);
+  // Not booked yet: the last visit, if given, says when the next one is.
+  const unbooked = !!r && !timedAt && !r.nextDue;
+  const cycle = weeks !== start.weeks ? (amountOf(weeks, RULES.lead) || 0) * 7 : r ? cycleDays(r) : 0;
+  const today = dayKey(new Date());
+  const visitAhead = isDay(visit) && visit > today;
+  const canSave = timeOk && !badDay(day) && !badDay(visit) && !visitAhead && !!title.trim() && !anyInvalid([duration, RULES.lead], [weeks, RULES.lead]);
 
   const save = () => {
     if (!canSave) return;
@@ -88,11 +95,16 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
       notes: notes.trim() || undefined,
       link: link.trim() || undefined,
       durationMin: amountOf(duration, RULES.lead) || undefined,
-      everyWeeks: amountOf(weeks, RULES.lead) || undefined,
+      // Shown in weeks, but a year kept in days stays a year unless it is changed here.
+      everyWeeks: weeks === start.weeks ? r?.everyWeeks : amountOf(weeks, RULES.lead) || undefined,
       icon,
       at,
       nextDue: isDay(day) ? day : undefined,
     };
+    if (unbooked && isDay(visit)) {
+      patch.lastDone = new Date(`${visit}T12:00:00`).toISOString();
+      if (!patch.nextDue && cycle) patch.nextDue = addDays(visit, cycle);
+    }
     if (r) update(r.id, patch);
     else add({ kind: 'appointment', enabled: true, ...patch } as Omit<Reminder, 'id'>);
     close();
@@ -112,8 +124,10 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
       <IconField value={icon} auto={reminderIcon({ kind: 'appointment' })} onChange={setIcon} />
       <Field label={tappt.practitioner} value={who} onChangeText={setWho} placeholder={tappt.practitionerPh} />
 
+      {unbooked ? <DateField label={tdose.lastVisit} value={visit} onChange={setVisit} max={today} /> : null}
+      {visitAhead ? <Muted style={{ fontSize: 13 }}>{tdose.future}</Muted> : null}
       <Row style={{ flexWrap: 'wrap', gap: space.md }}>
-        <DateField label={tappt.date} value={day} onChange={setDay} />
+        <DateField label={unbooked ? tdose.nextVisit : tappt.date} value={day} onChange={setDay} />
         <TimeField label={tappt.time} value={time} onChange={setTime} />
       </Row>
       <Row style={{ flexWrap: 'wrap', gap: space.md }}>
@@ -213,14 +227,17 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
   const at = !repeat && timed && isDay(next) ? new Date(`${next}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`).toISOString() : undefined;
 
   // "Done on" sets the next date from the cycle; the next date stays editable.
+  const today = dayKey(new Date());
+  // Only while the field is on screen: a hidden date holds nothing back, and is not stored.
+  const doneAhead = repeat && !timed && !!everyDays && isDay(done) && !badDay(done) && done > today;
   const onDone = (day: string) => {
     setDone(day);
-    // A date that doesn't exist gives no next one.
-    if (isDay(day) && !badDay(day) && everyDays) setNext(addDays(day, everyDays));
+    // A date that doesn't exist, or one to come, gives no next one.
+    if (isDay(day) && !badDay(day) && day <= today && everyDays) setNext(addDays(day, everyDays));
   };
 
   const save = () => {
-    if (!timeOk || !datesOk || !numbersOk || (!title.trim() && kind !== 'change')) return;
+    if (!timeOk || doneAhead || !datesOk || !numbersOk || (!title.trim() && kind !== 'change')) return;
     const patch: Partial<Reminder> = repeat
       ? {
           title: title.trim(),
@@ -236,7 +253,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
     patch.insist = insists || undefined;
     patch.alert = insists && alert.length ? alert : undefined;
     patch.alertAfter = patch.alert && after !== ALERT_AFTER ? after : undefined;
-    if (isDay(done) && !badDay(done)) patch.lastDone = new Date(`${done}T12:00:00`).toISOString();
+    if (isDay(done) && !badDay(done) && done <= today) patch.lastDone = new Date(`${done}T12:00:00`).toISOString();
     if (kind !== 'change') {
       patch.itemId = linked ? linked.id : undefined;
       patch.uses = linked ? (usesN ?? 1) : undefined;
@@ -275,10 +292,11 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
 
       {repeat && !timed && (
         <Row style={{ flexWrap: 'wrap', gap: space.md }}>
-          {everyDays ? <DateField label={t.doneOn} value={done} onChange={onDone} /> : null}
+          {everyDays ? <DateField label={t.doneOn} value={done} onChange={onDone} max={today} /> : null}
           <DateField label={t.nextDueLabel} value={next} onChange={setNext} />
         </Row>
       )}
+      {doneAhead ? <Muted style={{ fontSize: 13 }}>{tdose.future}</Muted> : null}
       {repeat && timed && <DateField label={t.nextDueLabel} value={next} onChange={setNext} />}
       {timed || guest ? <PushPrompt text={tpush.offReminder} /> : null}
       {timed && kind !== 'change' && r?.preset !== CHECK_IN && (
@@ -321,7 +339,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
           }
         />
       )}
-      <SaveBar onSave={save} disabled={!timeOk || !datesOk || !numbersOk || (!title.trim() && kind !== 'change') || (!!r && !dirty)} />
+      <SaveBar onSave={save} disabled={!timeOk || doneAhead || !datesOk || !numbersOk || (!title.trim() && kind !== 'change') || (!!r && !dirty)} />
       {dialog}
     </Screen>
   );
