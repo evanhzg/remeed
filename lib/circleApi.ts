@@ -176,8 +176,6 @@ export async function ownerRecords(owner: string, stores: string[], entriesSince
   const rest = stores.filter((s) => s !== 'entry' && s !== 'cgm' && s !== 'move');
   const queries = [rest.length ? base().in('store', rest) : null];
   if (stores.includes('entry')) queries.push(base().eq('store', 'entry').gte('data->>at', entriesSince ?? new Date(Date.now() - 2 * 86_400_000).toISOString()));
-  // Only recent stock moves (to count a dose once): a long history would fill the
-  // API's 1000-row answer and push reminders and lists out of it.
   // Newest first: what is left is estimated from the history (a move's `at` is 13 digits, text order works).
   if (stores.includes('move')) queries.push(base().eq('store', 'move').order('data->>at', { ascending: false }).limit(MOVES_READ));
   if (stores.includes('cgm')) queries.push(base().eq('store', 'cgm').gte('data->>at', new Date(Date.now() - 45 * 60_000).toISOString()));

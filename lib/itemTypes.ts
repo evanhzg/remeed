@@ -426,7 +426,9 @@ export function usageFromNow(item: Item, patch: Partial<Item>, entries: Entry[],
   const daily = (i: Item) => (isCycle(i) ? null : effectiveUsage(i));
   const before = resolveItem(item, entries, moves, now);
   const after = resolveItem({ ...item, ...patch }, entries, moves, now);
-  if (daily(before) === daily(after)) return patch;
+  // A finished treatment taken up again takes nothing for the time in between.
+  const ended = (i: Item) => typeOf(i) === 'medication' && (endOfDay(i.details?.endDate) ?? Infinity) < now;
+  if (daily(before) === daily(after) && !(ended(item) && !ended({ ...item, ...patch }))) return patch;
   return { ...patch, countedAt: now, ...(before.estimate ? { qty: before.qty } : {}) };
 }
 

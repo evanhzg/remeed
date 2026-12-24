@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { dropChanges } from './changes';
 import { resolveItem, seeing, usageFromNow } from './itemTypes';
 import { DAY_MS, estimateQty, type Item, sortByUrgency, status, type StockMove } from './predict';
-import { mergeItem } from './syncCore';
+import { hash, mergeItem, planPull, type Row } from './syncCore';
 import type { Move } from './store';
 
 const NOW = new Date('2026-12-24T12:00:00').getTime();
@@ -90,6 +90,27 @@ describe('days left counts down from the last count (R007)', () => {
     const used = item({ qty: 50, countedAt: ago(10), usagePerDay: 1 });
     expect(usageFromNow(used, { usagePerDay: 4 }, [], [], NOW)).toMatchObject({ qty: 40, countedAt: NOW });
     expect(usageFromNow(used, { name: 'y' }, [], [], NOW)).toEqual({ name: 'y' });
+  });
+
+  it('a finished treatment taken up again does not count the time in between', () => {
+    const day = (ts: number) => new Date(ts).toLocaleDateString('sv-SE');
+    const med = item({ type: 'medication', qty: 100, createdAt: ago(120), usagePerDay: 2, details: { endDate: day(ago(85)) } });
+    const before = resolveItem(med, [], [], NOW).qty;
+    expect(before).toBeGreaterThan(0);
+    const renewed = usageFromNow(med, { details: { endDate: day(NOW + 30 * DAY_MS) } }, [], [], NOW);
+    expect(renewed).toMatchObject({ qty: before, countedAt: NOW });
+    expect(resolveItem({ ...med, ...renewed }, [], [], NOW).qty).toBe(before);
+  });
+
+  it("a member's recount, seen only as its move, is not added to the owner's", () => {
+    const was = { id: 'x', qty: 30, countedAt: 1 };
+    const mine = { id: 'x', qty: 20, countedAt: 5 };
+    const rows: Row[] = [
+      { store: 'item', id: 'x', data: { ...was, qty: 22 }, deleted: false, updated_at: 'b' },
+      { store: 'move', id: 'm', data: { id: 'm', itemId: 'x', delta: -8, reason: 'correct', at: 9 }, deleted: false, updated_at: 'b' },
+    ];
+    const { changes } = planPull({ 'item/x': mine }, { 'item/x': hash(was) }, rows, { 'item/x': { data: was, at: 'a' } });
+    expect(changes.find((c) => c.store === 'item')?.value).toMatchObject({ qty: 22, countedAt: 9 });
   });
 
   it('takes no daily use before the start of a history cut at its cap', () => {
