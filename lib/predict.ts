@@ -108,18 +108,18 @@ export function estimateQty(item: Pick<Item, 'id' | 'qty' | 'countedAt' | 'creat
   const change = (m: StockMove) => m.delta + (m.delta < 0 ? (m.short ?? 0) : 0);
   let qty = Math.max(0, item.qty - since.reduce((n, m) => n + change(m), 0));
   let recorded = 0;
-  const use = (to: number) => {
+  const spend = (to: number) => {
     qty = Math.max(0, qty - Math.max(usage * calendarDays(from, to), recorded));
     from = Math.max(from, to);
     recorded = 0;
   };
   for (const m of since) {
     if (m.delta > 0) {
-      use(Math.min(m.at, until));
+      spend(Math.min(m.at, until));
       qty += m.delta;
     } else recorded -= change(m);
   }
-  use(until);
+  spend(until);
   return thousandths(qty);
 }
 
