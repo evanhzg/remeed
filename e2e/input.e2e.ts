@@ -55,7 +55,8 @@ test('an evening reminder typed "8:30 PM" rings at 20:30, and 25:99 is refused (
   await time.pressSequentially('8:30 PM');
   await expect(page.getByText('Compris : 20:30')).toBeVisible();
   await button(page, 'Enregistrer').tap();
-  await expect(page.getByText("Aujourd'hui 20:30").first()).toBeVisible();
+  // The day in front of it depends on when this runs.
+  await expect(button(page, /Insuline du soir.*20:30/).first()).toBeVisible();
 });
 
 test('a dose in mg keeps a stock in tablets (R005)', async ({ page }) => {
@@ -243,4 +244,43 @@ test('the reminder form does not save a date it says is not one', async ({ page 
   await page.goto('reminder?kind=appointment');
   await field(page, 'Consultation').fill('Dentiste');
   await typeDate('Date', '2026-02-31');
+});
+
+test('a "done on" date that was refused is not stored once its field is hidden', async ({ page }) => {
+  await page.goto('reminder');
+  await field(page, 'Titre').fill('Pharmacie');
+  await button(page, 'Répéter').or(page.getByRole('tab', { name: 'Répéter' })).first().tap();
+  await field(page, 'Tous les (jours)').fill('7');
+  const done = page.getByLabel('Fait le', { exact: true });
+  await done.evaluate((e: HTMLInputElement) => (e.type = 'text'));
+  await done.fill('2027-02-29');
+  // With a time, "done on" is no longer on screen.
+  await field(page, 'Heure').fill('09:00');
+  await expect(done).toHaveCount(0);
+  await button(page, 'Enregistrer').tap();
+  await expect
+    .poll(() => page.evaluate(() => (JSON.parse(localStorage.getItem('remeed-reminders') ?? '{}').state?.reminders ?? []).find((r: { title: string }) => r.title === 'Pharmacie')))
+    .toMatchObject({ time: '09:00' });
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('remeed-reminders')!).state.reminders.find((r: { title: string }) => r.title === 'Pharmacie'));
+  expect(saved.lastDone).toBeUndefined();
+});
+
+test('the history line does not move a change to a date that does not exist', async ({ page }) => {
+  const changedAt = Date.now() - 4 * 86_400_000;
+  await page.addInitScript((at) => {
+    const sensor = { id: 'cgm', type: 'sensor', name: 'Dexcom G7', icon: 'pulse', unit: 'pcs', qty: 3, changeEveryDays: 10, lastChangedAt: at, createdAt: 1, leadDays: 3, minQty: 1, details: {} };
+    localStorage.getItem('remeed-v1') ?? localStorage.setItem('remeed-v1', JSON.stringify({ state: { items: [sensor], moves: [] }, version: 2 }));
+  }, changedAt);
+  const changed = async () => (await stored(page))[0].lastChangedAt as number;
+  await page.goto('item/cgm');
+  await button(page, 'Changé').tap();
+  const line = page.getByTestId('move');
+  await line.getByRole('button', { name: /Ligne d’historique/ }).tap();
+  const day = line.getByLabel('Changé le', { exact: true });
+  const before = await changed();
+  // As typed on a phone, where a date is a plain text field.
+  await day.evaluate((e: HTMLInputElement) => (e.type = 'text'));
+  await day.fill('2026-02-31');
+  await expect(line.getByRole('alert')).toContainText('Date non comprise');
+  expect(await changed()).toBe(before);
 });

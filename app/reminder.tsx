@@ -232,7 +232,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
     patch.insist = insists || undefined;
     patch.alert = insists && alert.length ? alert : undefined;
     patch.alertAfter = patch.alert && after !== ALERT_AFTER ? after : undefined;
-    if (isDay(done)) patch.lastDone = new Date(`${done}T12:00:00`).toISOString();
+    if (isDay(done) && !badDay(done)) patch.lastDone = new Date(`${done}T12:00:00`).toISOString();
     if (kind !== 'change') {
       patch.itemId = linked ? linked.id : undefined;
       patch.uses = linked ? (usesN ?? 1) : undefined;
