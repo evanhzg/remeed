@@ -5,6 +5,7 @@ import { Body, Button, Card, H2, Muted, Row } from '@/components/ui';
 import { font, space } from '@/constants/theme';
 import { t } from '@/lib/i18n';
 import { quickLink } from '@/lib/quickLink';
+import { copyText } from '@/lib/device';
 
 /** Réglages → Raccourcis: ready-made links into the log, and how to put one on the phone. */
 export function Shortcuts() {
@@ -19,7 +20,7 @@ export function Shortcuts() {
     { name: s.basal, url: quickLink(origin, { insulin: 'basal' }) },
     ...usual.map((m) => ({ name: s.meal(m.name), url: quickLink(origin, { carbs: m.carbs, note: m.name, save: 1 }) })),
   ];
-  const copy = (url: string) => void navigator.clipboard?.writeText(url).then(() => setCopied(url), () => undefined);
+  const copy = (url: string) => void copyText(url).then((ok) => ok && setCopied(url));
   const steps = (title: string, list: readonly string[], note: string) => (
     <Card style={{ gap: space.sm }}>
       <H2>{title}</H2>

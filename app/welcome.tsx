@@ -1,5 +1,5 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Backdrop } from '@/components/Backdrop';
@@ -13,6 +13,8 @@ import { SignInForm } from '@/components/SyncCard';
 import { CodeEntry } from '@/components/Tutors';
 import { ThemePicker } from '@/components/ThemePicker';
 import { Body, Button, Display, IconButton, Muted, RangeBadge, Row, Title, usePalette } from '@/components/ui';
+import { useFieldInView } from '@/components/useFieldInView';
+import { useKeyboardInset, useKeyboardOpen } from '@/components/useKeyboardInset';
 import { space } from '@/constants/theme';
 import { useSignedIn } from '@/lib/account';
 import { dismissBoot } from '@/lib/boot';
@@ -50,6 +52,11 @@ const PEOPLE = 4;
 export default function Welcome() {
   const c = usePalette();
   const insets = useSafeAreaInsets();
+  // On a phone, the logo and the button below leave their place to the fields while typing.
+  const typing = useKeyboardOpen();
+  const keyboard = useKeyboardInset();
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  useFieldInView(scroller, 0);
   const saved = useNavPrefs.getState();
   const settings = useDiabetes((s) => s.settings);
   const [at, setAt] = useState(0);
@@ -168,7 +175,7 @@ export default function Welcome() {
   const play: Partial<Record<Step, ReactNode>> = {
     hello: (
       <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
-        <Muted>{ttr.touch}</Muted>
+        {Platform.OS === 'web' ? <Muted>{ttr.touch}</Muted> : null}
         {!signedIn && firstStart ? <Button compact variant="ghost" icon="people-outline" label={tcw.invited} onPress={() => setAt(STEPS.indexOf('account'))} /> : null}
       </View>
     ),
@@ -252,7 +259,7 @@ export default function Welcome() {
           alignSelf: 'center',
           paddingHorizontal: space.lg,
           paddingTop: insets.top + space.sm,
-          paddingBottom: web ? (`max(env(safe-area-inset-bottom), ${space.lg}px)` as unknown as number) : Math.max(insets.bottom, space.lg),
+          paddingBottom: web ? (`max(env(safe-area-inset-bottom), ${space.lg}px)` as unknown as number) : typing ? keyboard : Math.max(insets.bottom + space.sm, space.lg),
         }}>
         <Row style={{ justifyContent: 'space-between', minHeight: 48, zIndex: 1 }}>
           <View accessible accessibilityLabel={tsu.stepOf(at + 1, STEPS.length)} style={{ flexDirection: 'row', gap: 6, flex: 1, maxWidth: 220 }}>
@@ -264,7 +271,7 @@ export default function Welcome() {
         </Row>
 
         {/* One canvas for the whole tour, from edge to edge and up behind the header. It shrinks when there is something to choose. */}
-        <View style={[{ marginHorizontal: -space.lg }, story ? { flex: 1, minHeight: 200, marginTop: -48 } : { height: 120 }]}>
+        <View style={[{ marginHorizontal: -space.lg }, story ? { flex: 1, minHeight: 200, marginTop: -48 } : { height: typing ? 0 : 120 }]}>
           <Stage3D
             scene={SCENE[step]}
             count={step === 'stock' ? left : step === 'circle' ? people : undefined}
@@ -274,9 +281,9 @@ export default function Welcome() {
           />
         </View>
 
-        {story ? <View>{words}</View> : <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: space.lg }}>{words}</ScrollView>}
+        {story ? <View>{words}</View> : <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: space.lg }}>{words}</ScrollView>}
 
-        <Row style={{ paddingTop: space.lg, gap: space.sm }}>
+        <Row style={[{ paddingTop: space.lg, gap: space.sm }, typing && { display: 'none' }]}>
           {at > 0 ? <IconButton icon="chevron-back" label={tsu.back} onPress={() => setAt(at - 1)} /> : null}
           <Button
             style={{ flex: 1 }}

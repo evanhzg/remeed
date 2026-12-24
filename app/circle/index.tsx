@@ -22,6 +22,7 @@ import { tpe } from '@/lib/peopleText';
 import { tseen } from '@/lib/seenText';
 import { shareOrCopy } from '@/lib/shareLink';
 import { useOnline } from '@/lib/sync';
+import { ask } from '@/lib/device';
 
 const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 const ORIGIN = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://remeed.fr';
@@ -230,8 +231,8 @@ function Pending({ me, invites, myName, stale, reload }: { me: string; invites: 
                 label={tpe.cancelInvite}
                 accessibilityLabel={tpe.cancelInviteOf(name)}
                 disabled={busy || stale}
-                onPress={() => {
-                  if (!window.confirm(tpe.cancelConfirm(name))) return;
+                onPress={async () => {
+                  if (!(await ask(tpe.cancelConfirm(name)))) return;
                   void run(async () => {
                     await cancelInvite(me, { code_hash: i.code_hash });
                     await reload();

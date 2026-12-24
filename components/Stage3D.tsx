@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { BrandMark } from '@/components/BrandMark';
 import type { SceneId } from '@/lib/scene3d';
@@ -19,9 +19,11 @@ export type Stage3DProps = {
 /** Native has no WebGL canvas here: the flat mark stands in (the 3D version is Stage3D.web.tsx). */
 export function Stage3D({ onReady }: Stage3DProps) {
   useEffect(() => onReady?.(true), []);
+  // Never taller than the place it is given: a low strip above a form.
+  const [height, setHeight] = useState(0);
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <BrandMark size={140} />
+    <View onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      {height ? <BrandMark size={Math.min(140, Math.round(height * 0.65))} /> : null}
     </View>
   );
 }

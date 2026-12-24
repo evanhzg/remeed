@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useKeyboardInset, useKeyboardOpen } from '@/components/useKeyboardInset';
 import { Chip } from '@/components/diabetes';
 import { Body, Button, Field, H2, IconButton, Mono, Muted, Row, SaveBar, useDirty, useIsDesktop, useLeaveGuard, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
@@ -19,6 +20,10 @@ export function PacksSheet({ open, onClose, onAdded }: { open: boolean; onClose:
   const desk = useIsDesktop();
   const insets = useSafeAreaInsets();
   const [view, setView] = useState<View_>({ at: 'list' });
+  const keyboard = useKeyboardInset();
+  // The safe area grows with the keyboard on Android: already counted above.
+  const typing = useKeyboardOpen();
+  const foot = typing ? space.lg : Math.max(insets.bottom, space.lg);
   // The open editor reports unsaved changes, so leaving the sheet asks first.
   const [dirty, setDirty] = useState(false);
   const { leave, dialog } = useLeaveGuard(dirty);
@@ -31,7 +36,7 @@ export function PacksSheet({ open, onClose, onAdded }: { open: boolean; onClose:
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={close} statusBarTranslucent>
-      <View style={{ flex: 1, justifyContent: desk ? 'center' : 'flex-end' }}>
+      <View style={{ flex: 1, justifyContent: desk ? 'center' : 'flex-end', paddingBottom: Platform.OS === 'web' ? 0 : keyboard }}>
         <Pressable accessibilityRole="button" accessibilityLabel={tnav.close} onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} />
         <View
           accessibilityViewIsModal
@@ -49,9 +54,9 @@ export function PacksSheet({ open, onClose, onAdded }: { open: boolean; onClose:
           </Row>
           {view.at === 'edit' ? (
             // Its own scroll area, with Save pinned under it.
-            <PackEditor pack={view.pack} onDone={back} onDirty={setDirty} bottom={Math.max(insets.bottom, space.lg)} />
+            <PackEditor pack={view.pack} onDone={back} onDirty={setDirty} bottom={foot} />
           ) : (
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.md, padding: space.lg, paddingBottom: Math.max(insets.bottom, space.lg) }}>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: space.md, padding: space.lg, paddingBottom: foot }}>
               {view.at === 'list' ? (
                 <PackList onApply={(pack) => setView({ at: 'apply', pack })} onEdit={(pack) => setView({ at: 'edit', pack })} />
               ) : (

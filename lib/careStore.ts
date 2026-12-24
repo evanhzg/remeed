@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { type Care, type Check, cleanCare, type ConditionId, dayOf, EMPTY_CARE, isCheck, type Plan, type TestResult, type Track, withConditions } from './care';
 import { useCgm } from './cgmStore';
+import { byAt } from './diabetes';
 import { useDiabetes } from './diabetesStore';
 import { CHECK_IN } from './reminders';
 import { useReminders } from './remindersStore';
@@ -29,7 +30,7 @@ type State = {
   remove: (id: string) => void;
 };
 
-const newest = (list: Track[]) => [...list].sort((a, b) => b.at.localeCompare(a.at));
+const newest = (list: Track[]) => [...list].sort((a, b) => byAt(b, a));
 
 export const useCare = create<State>()(
   persist(

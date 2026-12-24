@@ -5,9 +5,7 @@ import { radius, space } from '@/constants/theme';
 import { tsafe, tsync } from '@/lib/i18n';
 import { useAnswer } from '@/lib/consentStore';
 import { changePassword, clearPersonalData, signOut, signOutEverywhere, unsentChanges } from '@/lib/sync';
-
-/** The stores still hold the data in memory: read everything again from storage. */
-const restart = () => window.location.reload();
+import { ask as confirmed, restart } from '@/lib/device';
 
 function useBusy() {
   const [busy, setBusy] = useState(false);
@@ -45,7 +43,7 @@ export function SignOut() {
     restart();
   });
   const everywhere = run(async () => {
-    if (window.confirm(tsafe.everywhereConfirm)) await signOutEverywhere();
+    if (await confirmed(tsafe.everywhereConfirm)) await signOutEverywhere();
   });
 
   if (!asking)
@@ -86,7 +84,7 @@ export function OtherAccount({ email }: { email?: string }) {
         label={tsafe.otherUse}
         disabled={busy}
         onPress={run(async () => {
-          if (!window.confirm(tsafe.otherConfirm)) return;
+          if (!(await confirmed(tsafe.otherConfirm))) return;
           await clearPersonalData();
           restart();
         })}

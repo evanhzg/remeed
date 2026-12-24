@@ -106,6 +106,10 @@ describe('who is asked', () => {
   it('a French medicine is never sent out, even when the list does not have it', async () => {
     expect((await ask('3400935955838')).urls).toEqual(['/medicines/83.json']);
   });
+  it('the phone app has no site of its own: it asks remeed.fr', async () => {
+    vi.stubGlobal('navigator', { product: 'ReactNative' });
+    expect((await ask('3400935955838')).urls).toEqual(['https://remeed.fr/medicines/83.json']);
+  });
   it('US medicines: openFDA, then Open Food Facts', async () => {
     const r = await ask('0300450449108', (u) => (u.includes('fda.gov') ? { results: [{ openfda: { brand_name: ['Tylenol'] } }] } : undefined));
     expect(r.product).toEqual({ name: 'Tylenol', from: 'fda' });

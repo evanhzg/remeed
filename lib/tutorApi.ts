@@ -9,6 +9,7 @@ import { supabase } from './supabase';
 import type { Band } from './tutors';
 import { keepTutors, recallTutors, useTutorStore } from './tutorStore';
 import { TUTOR_TEXT_VERSION } from './tutorText';
+import { onReturn } from './lifecycle';
 
 type Refused = { error: string };
 export type Answer<T> = T | Refused;
@@ -57,10 +58,7 @@ export function useTutors() {
   }, [id]);
   useFocusEffect(useCallback(() => void (id && lookAtTutors(id)), [id]));
   useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const back = () => document.visibilityState === 'visible' && id && void lookAtTutors(id);
-    document.addEventListener('visibilitychange', back);
-    return () => document.removeEventListener('visibilitychange', back);
+    return onReturn(() => void (id && lookAtTutors(id)));
   }, [id]);
   return { me, state: id && userId === id ? value : undefined, failed, reload };
 }

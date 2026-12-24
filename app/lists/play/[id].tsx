@@ -1,3 +1,4 @@
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
@@ -55,8 +56,13 @@ export default function Play() {
   return runOver(run) ? <Summary run={run} onLeave={end} /> : <Current run={run} onLeave={leave} onDrop={end} />;
 }
 
-/** Keeps the screen on during a workout, where the browser can. */
+/** Keeps the screen on during a workout, where the phone or the browser can. */
 function useWakeLock(on: boolean) {
+  useEffect(() => {
+    if (!on || Platform.OS === 'web') return;
+    activateKeepAwakeAsync('workout').catch(() => undefined);
+    return () => void deactivateKeepAwake('workout').catch(() => undefined);
+  }, [on]);
   useEffect(() => {
     if (!on || Platform.OS !== 'web' || !('wakeLock' in navigator)) return;
     let lock: WakeLockSentinel | undefined;

@@ -9,6 +9,7 @@ import { type List, type ListItem, listKindFor, nextOrder, pendingFor, sortLists
 import type { Item } from './predict';
 import type { Move, MoveReason } from './store';
 import { supabase } from './supabase';
+import { inFront, onOffline, onOnline, onReturn } from './lifecycle';
 
 // Someone else's stock, online: read when shown, changed by the server (public.stock_change),
 // and never copied into this phone's own stores.
@@ -142,23 +143,13 @@ export function useSharedStock(owner: string, me: string) {
       void load();
       const stop = watchOwner(owner, soon, `stock:${owner}:${uid()}`);
       // Realtime says nothing of an item its owner now keeps to themselves: read again now and then.
-      const every = setInterval(() => (typeof document === 'undefined' || document.visibilityState === 'visible') && void load(), FRESH_MS);
-      const seen = () => document.visibilityState === 'visible' && void load();
-      const off = () => setState({ ...EMPTY, status: 'offline' });
-      if (typeof document !== 'undefined') {
-        document.addEventListener('visibilitychange', seen);
-        window.addEventListener('online', soon);
-        window.addEventListener('offline', off);
-      }
+      const every = setInterval(() => inFront() && void load(), FRESH_MS);
+      const offs = [onReturn(() => void load()), onOnline(soon), onOffline(() => setState({ ...EMPTY, status: 'offline' }))];
       return () => {
         stop();
         clearTimeout(timer);
         clearInterval(every);
-        if (typeof document !== 'undefined') {
-          document.removeEventListener('visibilitychange', seen);
-          window.removeEventListener('online', soon);
-          window.removeEventListener('offline', off);
-        }
+        offs.forEach((f) => f());
       };
     }, [load, owner]),
   );

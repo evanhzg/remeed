@@ -22,3 +22,6 @@ export function useKeyboardInset() {
   }, []);
   return inset;
 }
+
+/** On the web the keyboard slides over the tab bar: nothing to hide. */
+export const useKeyboardOpen = () => false;

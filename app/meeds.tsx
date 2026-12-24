@@ -14,6 +14,7 @@ import { isUnlocked } from '@/lib/look';
 import { byDay, KINDS, type Color, type Kind, UNLOCKABLE, unlockedUntil } from '@/lib/meeds';
 import { putOn, refreshMeeds, useBalance, useMeeds, useOpened } from '@/lib/meedsStore';
 import { tpi } from '@/lib/piecesText';
+import { restart as restartApp } from '@/lib/device';
 
 const RECENT = 7;
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(dateLocale, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -112,7 +113,7 @@ function LookRow({ colors, until }: { colors: Color; until: string }) {
         <Muted style={{ fontSize: 13 }}>{t.meeds.openUntil(new Date(until).toLocaleDateString(dateLocale, { day: 'numeric', month: 'long' }))}</Muted>
       </View>
       {restart ? (
-        <Button compact variant="soft" icon="refresh-outline" label={tde.apply} onPress={() => window.location.reload()} />
+        <Button compact variant="soft" icon="refresh-outline" label={tde.apply} onPress={() => restartApp()} />
       ) : (
         <Button compact variant="soft" label={inUse ? t.meeds.inUse : t.meeds.use} accessibilityLabel={inUse ? `${name}, ${t.meeds.inUse}` : t.meeds.useName(name)} disabled={inUse} onPress={() => putOn(colors)} />
       )}

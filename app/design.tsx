@@ -1,6 +1,6 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { BrandMark } from '@/components/BrandMark';
 import { DesignName } from '@/components/DesignName';
 import { LookEditor } from '@/components/LookEditor';
@@ -11,6 +11,7 @@ import { font, space } from '@/constants/theme';
 import { saveFile } from '@/lib/backup';
 import { checkoutUrl, refreshDesign, useDesign, useDesignStore, withdraw } from '@/lib/designStore';
 import { tde } from '@/lib/designText';
+import { tna } from '@/lib/nativeText';
 import { dateLocale, isFr } from '@/lib/i18n';
 import { sellerReady } from '@/lib/seller';
 import { useSync } from '@/lib/sync';
@@ -98,6 +99,8 @@ function State() {
       <Muted>{tde.intro}</Muted>
       {waiting ? (
         <Body>{slow ? tde.slow : tde.confirming}</Body>
+      ) : Platform.OS !== 'web' ? (
+        active ? null : <Body>{tna.design}</Body>
       ) : !selling && !test ? (
         active ? null : <Body>{tde.soon}</Body>
       ) : !signedIn ? (
@@ -149,7 +152,7 @@ function Withdraw() {
       {done ? (
         <>
           <Body role="status">{tde.cancelled(done)}</Body>
-          <Button variant="soft" icon="download-outline" label={tde.receipt} onPress={keep} />
+          {Platform.OS === 'web' ? <Button variant="soft" icon="download-outline" label={tde.receipt} onPress={keep} /> : null}
         </>
       ) : (
         <>

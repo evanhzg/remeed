@@ -1,6 +1,6 @@
 // Sensor readings that come from CareLink (store 'cgm', written by the
 // carelink function). Pure helpers; the store is lib/cgmStore.ts.
-import type { Entry, Trend } from './diabetes';
+import { byAt, type Entry, type Trend } from './diabetes';
 
 export type Reading = { id: string; at: string; value: number };
 
@@ -17,7 +17,7 @@ export function mergeReadings(list: Reading[], incoming: Reading[], now: number)
   const from = now - KEEP_DAYS * DAY_MS;
   const byId = new Map(list.map((r) => [r.id, r]));
   for (const r of incoming) byId.set(r.id, r);
-  return [...byId.values()].filter((r) => Date.parse(r.at) >= from).sort((a, b) => a.at.localeCompare(b.at));
+  return [...byId.values()].filter((r) => Date.parse(r.at) >= from).sort(byAt);
 }
 
 /** Readings as glucose log entries, for charts and statistics. */

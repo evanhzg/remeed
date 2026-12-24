@@ -155,6 +155,12 @@ export function trend(entries: Entry[], current: Entry): Trend | null {
   return 'flat';
 }
 
+/**
+ * Oldest first. Not `localeCompare`: on Android each call goes through the phone's own language rules,
+ * and sorting a month of sensor readings that way froze the app for minutes.
+ */
+export const byAt = (a: { at: string }, b: { at: string }): number => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
+
 /** Local calendar day, YYYY-MM-DD. */
 export function dayKey(date: Date | string): string {
   const d = new Date(date);

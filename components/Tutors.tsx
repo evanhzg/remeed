@@ -12,6 +12,7 @@ import { type Answer, cancelCode, codeState, confirmCode, type Made, refused, us
 import { newsLine } from '@/lib/tutorPush';
 import { codeLink, concerned, digitsOf, minutesLeft, type News, showCode, type Tutors } from '@/lib/tutors';
 import { agreed, ownAnswer, ownNews, ttu, whyNot } from '@/lib/tutorText';
+import { inFront } from '@/lib/lifecycle';
 
 const ORIGIN = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://remeed.fr';
 
@@ -99,7 +100,7 @@ export function usePoll(on: boolean, ask: () => Promise<void>) {
     if (!on) return;
     let going = false;
     const id = setInterval(() => {
-      if (going || (typeof document !== 'undefined' && document.visibilityState !== 'visible')) return;
+      if (going || !inFront()) return;
       going = true;
       void latest.current().finally(() => (going = false));
     }, POLL_MS);

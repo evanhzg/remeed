@@ -1,6 +1,6 @@
 import type { UserIdentity } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Body, Button, Eyebrow, Muted, Row, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import {
@@ -21,6 +21,7 @@ import {
 } from '@/lib/auth';
 import { providerOf } from '@/lib/authCore';
 import { dateLocale, tauth } from '@/lib/i18n';
+import { ask } from '@/lib/device';
 
 const ICONS = { google: 'logo-google', facebook: 'logo-facebook' } as const;
 const LABELS: Record<ProviderId, string> = { google: tauth.google, facebook: tauth.facebook };
@@ -61,7 +62,10 @@ export function SignInOptions({ back }: { back?: string }) {
 /** Réglages → Compte, signed in: passkeys (Face ID, a security key) and the Google or Facebook accounts that sign in to this one. */
 export function QuickSignIn() {
   const c = usePalette();
-  const { providers, passkeys: keysOn } = useAuthOptions();
+  const { providers, passkeys: offered } = useAuthOptions();
+  // The iPhone and Android app can't use them (docs/NATIVE.md).
+  const web = Platform.OS === 'web';
+  const keysOn = offered && web;
   const [keys, setKeys] = useState<Passkey[] | null>(null);
   const [ids, setIds] = useState<UserIdentity[]>([]);
   const [busy, setBusy] = useState(false);
@@ -93,7 +97,7 @@ export function QuickSignIn() {
 
   return (
     <View testID="quick-sign-in" style={{ gap: space.sm }}>
-      <Eyebrow>{tauth.quickTitle}</Eyebrow>
+      {web ? <Eyebrow>{tauth.quickTitle}</Eyebrow> : null}
       {keysOn ? (
         <>
           <Muted style={{ fontSize: 13 }}>{tauth.quickIntro}</Muted>
@@ -104,7 +108,7 @@ export function QuickSignIn() {
                 <Body>{k.name || tauth.passkeyLabel}</Body>
                 <Muted style={{ fontSize: 13 }}>{[tauth.added(day(k.created)), k.used ? tauth.used(day(k.used)) : ''].filter(Boolean).join(' · ')}</Muted>
               </View>
-              <Button compact variant="ghost" icon="trash-outline" label={tauth.remove} disabled={busy} onPress={() => window.confirm(tauth.removeConfirm) && void act(() => removePasskey(k.id))()} />
+              <Button compact variant="ghost" icon="trash-outline" label={tauth.remove} disabled={busy} onPress={async () => (await ask(tauth.removeConfirm)) && void act(() => removePasskey(k.id))()} />
             </Row>
           ))}
           {here ? (
@@ -127,7 +131,7 @@ export function QuickSignIn() {
               <Row key={i.identity_id} testID="identity" style={{ gap: space.sm, alignItems: 'center' }}>
                 <Body style={{ flex: 1 }}>{tauth.names[p]}</Body>
                 {ids.length > 1 ? (
-                  <Button compact variant="ghost" icon="unlink-outline" label={tauth.unlink} disabled={busy} onPress={() => window.confirm(tauth.unlinkConfirm(tauth.names[p])) && void act(() => unlink(i))()} />
+                  <Button compact variant="ghost" icon="unlink-outline" label={tauth.unlink} disabled={busy} onPress={async () => (await ask(tauth.unlinkConfirm(tauth.names[p]))) && void act(() => unlink(i))()} />
                 ) : null}
               </Row>
             );

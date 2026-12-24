@@ -87,17 +87,17 @@ export function Backdrop({ tint, sample }: { tint?: Tint | null; sample?: boolea
       <Svg width="100%" height="100%">
         <Defs>
           <RadialGradient id="ga" cx="100%" cy="0%" rx="70%" ry="42%">
-            <Stop offset="0" stopColor={glowA} />
-            <Stop offset="0.72" stopColor={glowA} stopOpacity={0} />
+            <Stop offset="0" {...stop(glowA)} />
+            <Stop offset="0.72" {...stop(glowA)} stopOpacity={0} />
           </RadialGradient>
           <RadialGradient id="gb" cx="0%" cy="100%" rx="60%" ry="38%">
-            <Stop offset="0" stopColor={glowB} />
-            <Stop offset="0.7" stopColor={glowB} stopOpacity={0} />
+            <Stop offset="0" {...stop(glowB)} />
+            <Stop offset="0.7" {...stop(glowB)} stopOpacity={0} />
           </RadialGradient>
           {halo ? (
             <RadialGradient id="gc" cx="0%" cy="12%" rx="60%" ry="34%">
-              <Stop offset="0" stopColor={halo[2]} />
-              <Stop offset="0.72" stopColor={halo[2]} stopOpacity={0} />
+              <Stop offset="0" {...stop(halo[2])} />
+              <Stop offset="0.72" {...stop(halo[2])} stopOpacity={0} />
             </RadialGradient>
           ) : null}
           <Pattern id="dots" width={22} height={22} patternUnits="userSpaceOnUse">
@@ -116,6 +116,12 @@ export function Backdrop({ tint, sample }: { tint?: Tint | null; sample?: boolea
       </Svg>
     </View>
   );
+}
+
+/** react-native-svg drops the transparency of an rgba() stop: given apart. */
+function stop(color: string) {
+  const [, rgb, a] = /^rgba\((.+),\s*([\d.]+)\)$/.exec(color) ?? [];
+  return rgb ? { stopColor: `rgb(${rgb})`, stopOpacity: Number(a) } : { stopColor: color };
 }
 
 function tileUrl(g: Tile, color: string): string {

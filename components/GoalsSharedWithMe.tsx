@@ -7,6 +7,7 @@ import { space } from '@/constants/theme';
 import { circlesIBelong, ownerRecords, useMe, watchOwner } from '@/lib/circleApi';
 import { type Goal, sortGoals, type Step, stepsOf } from '@/lib/goals';
 import { tcircle, tsg } from '@/lib/i18n';
+import { onReturn } from '@/lib/lifecycle';
 
 type Owner = { id: string; name: string; goals: Goal[]; steps: Step[] };
 
@@ -55,12 +56,11 @@ function Shared({ me }: { me: string }) {
     };
     void load();
     // Realtime says nothing about a goal that stops being shared: read again on coming back.
-    const seen = () => document.visibilityState === 'visible' && reload();
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', seen);
+    const back = onReturn(reload);
     return () => {
       alive = false;
       clearTimeout(timer);
-      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', seen);
+      back();
       watched.forEach((stop) => stop());
     };
   }, [me]);

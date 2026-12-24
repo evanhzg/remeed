@@ -1,3 +1,4 @@
+import '@/lib/nativeCrypto';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { JetBrainsMono_400Regular, JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
 import { Outfit_700Bold, Outfit_800ExtraBold } from '@expo-google-fonts/outfit';
@@ -6,6 +7,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 import { AppNav } from '@/components/AppNav';
 import { ConsumeHost } from '@/components/ConsumeHost';
 import { MeedsPop } from '@/components/MeedsPop';
@@ -17,7 +19,9 @@ import { dismissBoot } from '@/lib/boot';
 import { startDayTally } from '@/lib/daysStore';
 import { useDrop } from '@/lib/dropStore';
 import { startOutbox } from '@/lib/outboxStore';
+import { onLeaveApp, onReturn } from '@/lib/lifecycle';
 import { keepPushZone } from '@/lib/push';
+import { supabase } from '@/lib/supabase';
 import { startSync } from '@/lib/sync';
 
 export { ErrorBoundary } from 'expo-router';
@@ -32,7 +36,12 @@ if (typeof window !== 'undefined') {
   // Back from a trip, or just landed: reminders follow the phone's time zone.
   const zone = () => void keepPushZone().catch(() => undefined);
   setTimeout(zone, 3000);
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && zone());
+  onReturn(zone);
+  // Supabase only watches the page's visibility in a browser: a phone is told when to keep the session fresh.
+  if (Platform.OS !== 'web') {
+    onReturn(() => void supabase.auth.startAutoRefresh());
+    onLeaveApp(() => void supabase.auth.stopAutoRefresh());
+  }
 }
 
 export default function RootLayout() {

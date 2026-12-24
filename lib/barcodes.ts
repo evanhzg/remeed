@@ -126,11 +126,14 @@ async function getJson(url: string): Promise<unknown> {
   }
 }
 
+/** Beside the page on the web; the iPhone and Android app has no site of its own. */
+const home = () => (typeof navigator !== 'undefined' && navigator.product === 'ReactNative' ? 'https://remeed.fr' : '');
+
 /** What a code is. Only the code is sent, and a French medicine's goes to nobody but remeed. */
 export async function fetchProduct(code: string, fr: boolean): Promise<Product | undefined> {
   if (!/^\d{8,14}$/.test(code)) return undefined;
   if (isFrenchMedicine(code)) {
-    const part = (await getJson(`/medicines/${code.slice(10, 12)}.json`)) as Record<string, unknown> | undefined;
+    const part = (await getJson(`${home()}/medicines/${code.slice(10, 12)}.json`)) as Record<string, unknown> | undefined;
     return productFromMedicine(part?.[code]);
   }
   if (isUsMedicine(code)) {

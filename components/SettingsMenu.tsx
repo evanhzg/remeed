@@ -65,7 +65,7 @@ function useValues(): Partial<Record<RowKey, Value>> {
     today: { text: hidden ? ttoday.hidden(hidden) : ttoday.all },
     nav: { text: tabs.map((id) => NAV_META[id].label).join(', ') },
     push: push === undefined ? undefined : { text: push ? tmenu.on : tmenu.off },
-    data: last === undefined ? undefined : { text: last ? day(last) : tmenu.neverSaved, warn: !online && needsBackup(last, Date.now()) },
+    data: !web || last === undefined ? undefined : { text: last ? day(last) : tmenu.neverSaved, warn: !online && needsBackup(last, Date.now()) },
   };
 }
 
@@ -81,7 +81,7 @@ export function SettingsMenu({ current }: { current?: RowKey }) {
   // Beside its page, a row swaps the page; alone, it opens it.
   const open = (k: RowKey) => (desk && hrefOf(k).startsWith('/settings/') ? router.replace(hrefOf(k) as Href) : router.push(hrefOf(k) as Href));
   const diabetes = useHasDiabetes();
-  const shown = (k: RowKey) => (!diabetes && DIABETES_ROWS.includes(k) ? false : k === 'install' ? web && !installed() : k === 'push' || k === 'widget' || k === 'sensor' ? web : true);
+  const shown = (k: RowKey) => (!diabetes && DIABETES_ROWS.includes(k) ? false : k === 'install' ? web && !installed() : k === 'widget' || k === 'sensor' || k === 'shortcuts' ? web : true);
 
   return (
     <View testID="settings-menu" style={{ gap: space.md }}>

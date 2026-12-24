@@ -31,6 +31,7 @@ import { type Change, stockChange } from '@/lib/householdApi';
 import { thh } from '@/lib/householdText';
 import { blocksOf, exerciseOf, exercisesOf, sessionsOf } from '@/lib/workout';
 import { dayText, exerciseText } from '@/lib/workoutText';
+import { onReturn } from '@/lib/lifecycle';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 const clock = (at: string | number) => new Date(at).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' });
@@ -83,10 +84,9 @@ function Space({ owner, me, goal, back }: { owner: string; me: string; goal?: st
       timer.current = setTimeout(() => void load(), 800);
     });
     // Realtime says nothing about a goal that stops being shared: read again on coming back.
-    const seen = () => document.visibilityState === 'visible' && void load();
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', seen);
+    const back = onReturn(() => void load());
     return () => {
-      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', seen);
+      back();
       stop();
       clearTimeout(timer.current);
     };

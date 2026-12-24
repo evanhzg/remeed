@@ -6,6 +6,7 @@ import { circlesIBelong, myCircle, myName, profiles, shareViews } from './circle
 import { forAccount, type Snapshot, useCircleDevice } from './circleDeviceStore';
 import { groupPeople } from './circlePeople';
 import { myWords, pendingInvites, recentlySaid } from './circleRelationsApi';
+import { inFront, onOnline, onReturn } from './lifecycle';
 
 /** 'stale': what was last known, because it can't be read now. */
 export type Status = 'loading' | 'ok' | 'stale' | 'error';
@@ -48,14 +49,8 @@ export function useCircle(me: string) {
   useFocusEffect(useCallback(() => void reload(), [reload]));
   useEffect(() => {
     // Back from sending a link: they may have accepted meanwhile.
-    if (typeof document === 'undefined') return;
-    const back = () => document.visibilityState === 'visible' && void reload();
-    document.addEventListener('visibilitychange', back);
-    window.addEventListener('online', back);
-    return () => {
-      document.removeEventListener('visibilitychange', back);
-      window.removeEventListener('online', back);
-    };
+    const offs = [onReturn(() => void reload()), onOnline(() => inFront() && void reload())];
+    return () => offs.forEach((f) => f());
   }, [reload]);
 
   const people = useMemo(

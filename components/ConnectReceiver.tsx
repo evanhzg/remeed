@@ -10,6 +10,7 @@ import { acceptRequest, blockSender, endRequest, startAvailable, stopAvailable }
 import { tcn } from '@/lib/connectText';
 import { qrMatrix } from '@/lib/qr';
 import { askPlace, canPlace, codeOf, type Connect, keepCode } from '@/lib/useConnect';
+import { ask } from '@/lib/device';
 
 /** "On partage avec moi": available, then someone asks, then the code to read out. */
 export function ConnectReceiver({ connect, me, request, available }: { connect: Connect; me: string; request?: ConnectRequest; available?: Available }) {
@@ -126,8 +127,8 @@ function Answer({ connect, request }: { connect: Connect; request: ConnectReques
         icon="ban-outline"
         label={tcn.block}
         disabled={busy}
-        onPress={() => {
-          if (window.confirm(tcn.blockConfirm(name))) void run(() => blockSender(request.id));
+        onPress={async () => {
+          if (await ask(tcn.blockConfirm(name))) void run(() => blockSender(request.id));
         }}
       />
       {error ? <Problem text={tcn.errors[error]} /> : null}

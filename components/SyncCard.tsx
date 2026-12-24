@@ -10,6 +10,7 @@ import { deleteAccount, signIn, signUp, syncNow, useSync } from '@/lib/sync';
 import { deletionRefusal, useTutors } from '@/lib/tutorApi';
 import { isMadeAccount } from '@/lib/tutors';
 import { ttu } from '@/lib/tutorText';
+import { ask } from '@/lib/device';
 
 /** Refused because of a minor (docs/TUTORS.md). */
 class NotDeleted extends Error {}
@@ -89,8 +90,8 @@ export function SyncCard() {
               icon="trash-outline"
               label={tsync.deleteAccount}
               disabled={busy}
-              onPress={() => {
-                if (!window.confirm(tsync.deleteConfirm)) return;
+              onPress={async () => {
+                if (!(await ask(tsync.deleteConfirm))) return;
                 void act(removeMe, tsync.deleteFailed)();
               }}
             />

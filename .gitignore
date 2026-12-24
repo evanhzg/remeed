@@ -44,3 +44,6 @@ supabase/functions/*/_shared/
 # Playwright
 test-results/
 playwright-report/
+
+# The version sent to EAS (scripts/native.js)
+/.app-version.json

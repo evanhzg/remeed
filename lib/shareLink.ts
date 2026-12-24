@@ -1,15 +1,17 @@
 // Sending a link out of the app: the phone's share sheet when there is one,
 // otherwise the clipboard. Pure with respect to the navigator it is given.
 
+import { shareNav } from './device';
+
 export type SharePayload = { title: string; text: string; url: string };
 export type ShareResult = 'shared' | 'copied' | 'cancelled' | 'failed';
 
-type Nav = {
+export type Nav = {
   share?: (data: SharePayload) => Promise<void>;
   clipboard?: { writeText: (text: string) => Promise<void> };
 };
 
-export async function shareOrCopy(payload: SharePayload, nav: Nav | undefined = typeof navigator === 'undefined' ? undefined : (navigator as Nav)): Promise<ShareResult> {
+export async function shareOrCopy(payload: SharePayload, nav: Nav | undefined = shareNav): Promise<ShareResult> {
   if (nav?.share) {
     try {
       await nav.share(payload);

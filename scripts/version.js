@@ -15,6 +15,8 @@
 //   node scripts/version.js --log    → each pull request and what it did to the version
 
 const { execFileSync } = require('node:child_process');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
 
 const START = { commit: 'd703202766b044423b31b4437c91e7582d90a2fc', version: [1, 0, 0] }; // v1.0.0
 // Merged without a "Release:" line in their commits: before the lines existed (#47–#53), or with it
@@ -50,6 +52,9 @@ const bump = ([a, b, c], kind) => (kind === 'major' ? [a + 1, 0, 0] : kind === '
 
 function appVersion({ log = false } = {}) {
   if (tryGit('rev-parse', '--is-shallow-repository') !== 'false') {
+    // EAS builds from a copy without the history: the computer that sent it worked the version out (scripts/native.js).
+    const sent = sentVersion();
+    if (sent) return { ...sent, lines: [] };
     // A shallow checkout can't tell: CI must fetch the history (fetch-depth: 0), never guess.
     if (process.env.CI) throw new Error('version: the git history is missing (checkout with fetch-depth: 0)');
     return { version: '0.0.0-dev', build: 0, lines: [] };
@@ -75,7 +80,18 @@ function appVersion({ log = false } = {}) {
   return { version: `${v.join('.')}${onMain ? '' : '-dev'}`, build, ...(log ? { lines } : {}) };
 }
 
-module.exports = { appVersion };
+/** Beside app.json, only while a build is being sent. */
+const SENT = join(__dirname, '..', '.app-version.json');
+function sentVersion() {
+  try {
+    const { version, build } = JSON.parse(readFileSync(SENT, 'utf8'));
+    return /^\d+\.\d+\.\d+(-dev)?$/.test(version) && Number.isInteger(build) && build > 0 ? { version, build } : null;
+  } catch {
+    return null;
+  }
+}
+
+module.exports = { appVersion, SENT };
 
 if (require.main === module) {
   const v = appVersion({ log: process.argv.includes('--log') });

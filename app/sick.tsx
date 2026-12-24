@@ -19,6 +19,7 @@ import { useModes } from '@/lib/modesStore';
 import { pastRange, sickSummary, sinceName, tmo } from '@/lib/modesText';
 import { useReminders } from '@/lib/remindersStore';
 import { useToast } from '@/lib/toast';
+import { copyText } from '@/lib/device';
 
 const PRESET = 'sick:';
 
@@ -103,11 +104,7 @@ function PastDay({ sick }: { sick: PastSick }) {
   const [copied, setCopied] = useState(false);
   // Without a clipboard, the text is shown to be selected.
   const [shown, setShown] = useState(false);
-  const copy = () => {
-    const done = navigator.clipboard?.writeText(sickSummary(sick, unit));
-    if (!done) return setShown(true);
-    done.then(() => setCopied(true), () => setShown(true));
-  };
+  const copy = () => void copyText(sickSummary(sick, unit)).then((ok) => (ok ? setCopied : setShown)(true));
   return (
     <View style={{ gap: space.xs }}>
       <Body>{pastRange(sick)}</Body>

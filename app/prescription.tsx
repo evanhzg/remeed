@@ -1,6 +1,6 @@
 import { type Href, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Image, Platform, Pressable, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
 import { PhotoViewer } from '@/components/PhotoViewer';
 import { DateField } from '@/components/Reminders';
@@ -9,6 +9,7 @@ import { radius, space } from '@/constants/theme';
 import { tName } from '@/lib/i18n';
 import { dayOf, typeOf } from '@/lib/itemTypes';
 import { listKindFor } from '@/lib/lists';
+import { tna } from '@/lib/nativeText';
 import { type Photo, photoUri, pickImage, shrinkPhoto } from '@/lib/photo';
 import { cleanRx, DEFAULT_EVERY, MAX_FILLS, type Rx } from '@/lib/prescriptions';
 import { deleteRxPhoto, getRxPhoto, putRxPhoto } from '@/lib/rxPhotos';
@@ -127,11 +128,11 @@ function Form({ rx }: { rx?: Rx }) {
             </Pressable>
           ) : null}
           <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-            {photo !== undefined && <Button compact variant="soft" icon="camera-outline" label={photo ? trx.photoChange : trx.photoAdd} onPress={choose} />}
+            {Platform.OS === 'web' && photo !== undefined && <Button compact variant="soft" icon="camera-outline" label={photo ? trx.photoChange : trx.photoAdd} onPress={choose} />}
             {photo ? <Button compact variant="ghost" icon="close" label={trx.photoRemove} onPress={() => setPhoto(null)} /> : null}
           </Row>
           {photoError ? <Muted style={{ fontSize: 13 }}>{photoError}</Muted> : null}
-          <Muted style={{ fontSize: 13 }}>{trx.photoHint}</Muted>
+          <Muted style={{ fontSize: 13 }}>{Platform.OS === 'web' ? trx.photoHint : tna.photo}</Muted>
         </View>
         {rx ? (
           <Button

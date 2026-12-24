@@ -14,6 +14,7 @@ import type { DexcomRegion, Followed, Provider } from '@/lib/sensorParse';
 import { ConsentFirst } from '@/components/Consent';
 import { tco } from '@/lib/consentText';
 import { useOnline } from '@/lib/sync';
+import { ask } from '@/lib/device';
 
 type Source = 'carelink' | Provider;
 const SOURCES: Source[] = ['carelink', 'dexcom', 'libre'];
@@ -110,7 +111,7 @@ function Account({ provider }: { provider: Provider }) {
           label={tsen.disconnect}
           disabled={busy}
           style={{ alignSelf: 'flex-start' }}
-          onPress={() => window.confirm(tsen.disconnectConfirm) && void run(sensorDisconnect)}
+          onPress={async () => (await ask(tsen.disconnectConfirm)) && void run(sensorDisconnect)}
         />
         <Muted style={{ fontSize: 13 }}>{tsen.unofficial}</Muted>
       </>

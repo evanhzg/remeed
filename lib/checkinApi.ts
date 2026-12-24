@@ -7,6 +7,7 @@ import { requireConsent } from './consentStore';
 import { giveUpAfter } from './giveUp';
 import { usePushState } from './pushState';
 import { supabase } from './supabase';
+import { inFront, onOnline, onReturn } from './lifecycle';
 
 // "Tout va bien ?" and phones gone silent, online: the database decides everything
 // (supabase/migrations/20270105000000_circle_reliable.sql). Without it, `ready` stays false and nothing shows.
@@ -67,7 +68,7 @@ export async function loadCheckins(me: string) {
     unreached: Array.isArray(unreached?.data) ? (unreached.data as string[]) : [],
   });
   // On screen here: it did arrive on a phone.
-  if (list.some((c) => c.kind === 'ask' && c.person_id === me && !c.arrived_at) && (typeof document === 'undefined' || document.visibilityState === 'visible')) {
+  if (list.some((c) => c.kind === 'ask' && c.person_id === me && !c.arrived_at) && inFront()) {
     await supabase.rpc('checkin_arrived').then(undefined, () => undefined);
   }
 }
@@ -87,13 +88,9 @@ function watch(me: string) {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'checkins', filter: `person_id=eq.${me}` }, changed)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'checkins', filter: `other_id=eq.${me}` }, changed)
     .subscribe();
-  const seen = () => document.visibilityState === 'visible' && again();
   const told = (e: MessageEvent) => (e.data as { type?: string } | null)?.type === 'remeed-checkin' && again();
   const sw = typeof navigator !== 'undefined' && 'serviceWorker' in navigator ? navigator.serviceWorker : null;
-  if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', seen);
-    window.addEventListener('online', again);
-  }
+  const offs = [onReturn(again), onOnline(again)];
   sw?.addEventListener('message', told);
   // Notifications just turned on or off here: whether my phone can ring changed with it.
   const rings = usePushState.subscribe((now, before) => now.push !== before.push && before.push !== 'unknown' && again());
@@ -101,10 +98,7 @@ function watch(me: string) {
   return () => {
     clearTimeout(soon);
     rings();
-    if (typeof document !== 'undefined') {
-      document.removeEventListener('visibilitychange', seen);
-      window.removeEventListener('online', again);
-    }
+    offs.forEach((f) => f());
     sw?.removeEventListener('message', told);
     void supabase.removeChannel(ch);
   };

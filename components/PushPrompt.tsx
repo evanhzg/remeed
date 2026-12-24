@@ -9,6 +9,7 @@ import { useReminders } from '@/lib/remindersStore';
 import { ConsentFirst } from '@/components/Consent';
 import { tco } from '@/lib/consentText';
 import { useOnline } from '@/lib/sync';
+import { onReturn } from '@/lib/lifecycle';
 
 /**
  * Notifications are off on this device (new phone, app added again to the home screen) while
@@ -26,10 +27,7 @@ export function PushPrompt({ text, later, bare }: { text: string; later?: boolea
   useEffect(() => {
     void refresh();
     // Back from the phone's settings, where they may have been allowed.
-    const seen = () => document.visibilityState === 'visible' && void refresh();
-    if (typeof document === 'undefined') return;
-    document.addEventListener('visibilitychange', seen);
-    return () => document.removeEventListener('visibilitychange', seen);
+    return onReturn(() => void refresh());
   }, [refresh]);
   const local = !bare && online === 'local';
   if ((!bare && online === 'off') || push === 'unknown' || (push === 'on' && !local)) return null;

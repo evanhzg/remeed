@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { coarse, type ConnectState, isWaiting, VAGUE_M } from './connect';
 import { ConnectFailed, connectState, type Place, type Step } from './connectApi';
 import type { ConnectErrorCode } from './connectText';
+import { inFront, onOnline, onReturn } from './lifecycle';
 
 const POLL_MS = 2000;
 
@@ -90,14 +91,8 @@ export function useConnect(me: string | undefined): Connect {
   useEffect(() => {
     if (!me) return;
     void poll();
-    if (typeof document === 'undefined') return;
-    const back = () => document.visibilityState === 'visible' && void poll();
-    document.addEventListener('visibilitychange', back);
-    window.addEventListener('online', back);
-    return () => {
-      document.removeEventListener('visibilitychange', back);
-      window.removeEventListener('online', back);
-    };
+    const offs = [onReturn(() => void poll()), onOnline(() => inFront() && void poll())];
+    return () => offs.forEach((f) => f());
   }, [me, poll]);
   useEffect(() => {
     if (!me || !waiting) return;
@@ -106,8 +101,7 @@ export function useConnect(me: string | undefined): Connect {
     // One after the other: a slow connection doesn't pile them up.
     const next = () => {
       timer = setTimeout(() => {
-        const seen = typeof document === 'undefined' || document.visibilityState === 'visible';
-        void (seen ? poll() : Promise.resolve()).then(() => on && next());
+        void (inFront() ? poll() : Promise.resolve()).then(() => on && next());
       }, POLL_MS);
     };
     next();

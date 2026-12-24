@@ -26,6 +26,7 @@ import { qrMatrix } from '@/lib/qr';
 import { shareOrCopy } from '@/lib/shareLink';
 import { useOnline } from '@/lib/sync';
 import { ttu } from '@/lib/tutorText';
+import { ask, copyText } from '@/lib/device';
 
 const ORIGIN = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://remeed.fr';
 const leave = () => goBack('/circle' as Href);
@@ -121,8 +122,8 @@ function Steps({ me }: { me: string }) {
               variant="ghost"
               icon="refresh"
               label={tpe.restart}
-              onPress={() => {
-                if (window.confirm(tpe.restartConfirm)) setDraft(null);
+              onPress={async () => {
+                if (await ask(tpe.restartConfirm)) setDraft(null);
               }}
             />
           ) : null}
@@ -206,10 +207,7 @@ function Send({ me, draft, name, myName, gate, needName, reload }: { me: string;
   };
 
   const copy = () =>
-    void (navigator.clipboard ? navigator.clipboard.writeText(link!) : Promise.reject()).then(
-      () => setNote({ text: tpe.copied }),
-      () => setNote({ text: tpe.copyFailed, bad: true }),
-    );
+    void copyText(link!).then((ok) => setNote(ok ? { text: tpe.copied } : { text: tpe.copyFailed, bad: true }));
 
   const done = () => {
     keepSent({ link: link!, expiresAt: draft.expiresAt!, ...words() });
