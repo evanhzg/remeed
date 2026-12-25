@@ -18,6 +18,18 @@ const when = (iso: string) => {
 
 const open = (url: string) => void (Platform.OS === 'web' ? Linking.openURL(url) : openBrowserAsync(url));
 
+/** React Native Web presses on Space for buttons only: a checkbox would scroll the page instead. */
+const spaceTicks = (tick: () => void) =>
+  Platform.OS === 'web'
+    ? ({
+        onKeyDown: (e: KeyboardEvent) => {
+          if (e.key !== ' ') return;
+          e.preventDefault();
+          if (!e.repeat) tick();
+        },
+      } as object)
+    : null;
+
 /** The work on remeed, for the person who decides it: preview builds only (metro.config.js). */
 export function Roadmap() {
   const c = usePalette();
@@ -38,8 +50,9 @@ export function Roadmap() {
       <PageTabs tabs={[{ key: 'roadmap', label: trm.roadmap }, { key: 'test', label: trm.test }]} value={view} onChange={setView} />
       {data ? (
         <>
-          <Muted testID="roadmap-age" accessibilityLiveRegion="polite" style={{ fontSize: 12, textAlign: 'center', color: offline ? c.warn : c.muted }}>
-            {busy ? trm.refreshing : offline ? trm.offline(when(data.generatedAt)) : trm.updated(t.ago(Math.max(0, Math.floor((now - Date.parse(data.generatedAt)) / 60_000))))}
+          {/* Only the offline line is announced, once: it stays put through the automatic refreshes. */}
+          <Muted testID="roadmap-age" accessibilityLiveRegion={offline ? 'polite' : 'none'} style={{ fontSize: 12, textAlign: 'center', color: offline ? c.warn : c.muted }}>
+            {offline ? trm.offline(when(data.generatedAt)) : busy ? trm.refreshing : trm.updated(t.ago(Math.max(0, Math.floor((now - Date.parse(data.generatedAt)) / 60_000))))}
           </Muted>
           {view === 'roadmap' ? <Plan data={data} /> : <Tests tests={data.whatToTest} />}
         </>
@@ -182,7 +195,7 @@ function PrLink({ pr, repo }: { pr: number; repo: string }) {
 function Found({ item }: { item: Item }) {
   if (!item.findings.length) return null;
   return (
-    <Fold quiet title={trm.findingsN(item.findings.length)}>
+    <Fold quiet title={trm.findingsN(item.findings.length)} label={`${trm.findingsN(item.findings.length)}, ${item.title}`}>
       <Findings list={item.findings} />
     </Fold>
   );
@@ -206,13 +219,15 @@ function Findings({ list }: { list: Finding[] }) {
 }
 
 /** A line that opens on tap. `quiet`: inside a card, without one of its own. */
-function Fold({ title, quiet, initial = false, children }: { title: string; quiet?: boolean; initial?: boolean; children: ReactNode }) {
+/** `label`: its name for a screen reader, when several folds read the same. */
+function Fold({ title, label, quiet, initial = false, children }: { title: string; label?: string; quiet?: boolean; initial?: boolean; children: ReactNode }) {
   const c = usePalette();
   const [shown, setShown] = useState(initial);
   return (
     <View style={{ gap: space.sm }}>
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel={label}
         aria-expanded={shown}
         onPress={() => setShown(!shown)}
         style={({ pressed }) => [
@@ -291,6 +306,7 @@ function TestCard({ test, initial, ticked, onTick, onReset }: { test: Test; init
                   aria-checked={on}
                   accessibilityState={{ checked: on }}
                   onPress={() => onTick(step)}
+                  {...spaceTicks(() => onTick(step))}
                   style={({ pressed }) => ({ flexDirection: 'row', gap: space.sm, minHeight: size.tap, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: c.line, backgroundColor: pressed ? c.accentSoft : 'transparent' })}>
                   <Icon name={on ? 'checkbox' : 'square-outline'} size={22} color={on ? c.success : c.muted} />
                   <Mono style={{ fontSize: 13, lineHeight: 22, color: c.muted }}>{`${i + 1}.`}</Mono>

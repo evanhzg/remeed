@@ -27,6 +27,7 @@ test.describe('a preview build', () => {
     ...snapshot,
     generatedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
     waiting: ['Try the live file'],
+    active: [{ key: 'x', title: 'A card under way', stage: 'waiting', findings: [{ id: 'R1', title: 'One', severity: 'low' }] }],
     somethingNew: true,
   };
 
@@ -37,6 +38,8 @@ test.describe('a preview build', () => {
     await expect(page.getByTestId('roadmap-waiting')).toContainText('Try the live file');
     await expect(page.getByTestId('roadmap-age')).toHaveText('Mis à jour il y a 5 min');
     await expect(page.getByTestId('roadmap-totals')).toContainText(`${live.totals.live}/${live.totals.prs}`);
+    // Each findings fold says which item it opens (the bundled copy has none: the live file's).
+    await expect(page.getByRole('button', { name: '1 constat, A card under way' })).toBeVisible();
     const done = page.getByRole('button', { name: /✓ \d+ livré/ }).first();
     await expect(done).toHaveAttribute('aria-expanded', 'false');
     await done.click();
@@ -76,6 +79,8 @@ test.describe('a preview build', () => {
     await expect(first).toBeChecked();
     await button(page, 'Réinitialiser').click();
     await expect(first).not.toBeChecked();
+    await first.press(' ');
+    await expect(first).toBeChecked();
   });
 
   test.describe('without an account', () => {

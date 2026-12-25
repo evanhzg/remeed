@@ -38,7 +38,7 @@ describe('the preview roadmap', () => {
   });
 
   it('places a stage on the track', () => {
-    expect(['todo', 'planning', 'building', 'review', 'ready', 'merged', '?'].map(stepOf)).toEqual([-1, 0, 1, 2, 3, 5, -1]);
+    expect(['todo', 'planning', 'building', 'review', 'blocked', 'ready', 'waiting', 'merged', '?'].map(stepOf)).toEqual([-1, 0, 1, 2, 2, 3, 3, 5, -1]);
   });
 
   it('keeps ticks by entry, and survives a damaged save', () => {

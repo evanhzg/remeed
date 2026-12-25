@@ -110,8 +110,8 @@ export function parseRoadmap(data: unknown): Roadmap | null {
 export function stepOf(stage: string): number {
   const s = stage.toLowerCase();
   if (/^(merged|live|shipped|done)/.test(s)) return 5;
-  if (/^(merg|ready)/.test(s)) return 3;
-  if (/^(review|qa|fix)/.test(s)) return 2;
+  if (/^(merg|ready|waiting)/.test(s)) return 3;
+  if (/^(review|qa|fix|blocked)/.test(s)) return 2;
   if (/^(build|ci)/.test(s)) return 1;
   if (/^plan/.test(s)) return 0;
   return -1;
