@@ -48,7 +48,7 @@ export const useReminders = create<State>()(
           reminders: get().reminders.map((r) => {
             if (r.id !== id) return r;
             // Set to ring differently, or switched back on: what it says from now on has no past.
-            const moved = (['time', 'everyDays', 'nextDue'] as const).some((k) => k in patch && patch[k] !== r[k]) || (patch.enabled === true && !r.enabled);
+            const moved = (['time', 'everyDays', 'weekdays', 'everyMonths', 'nextDue'] as const).some((k) => k in patch && JSON.stringify(patch[k]) !== JSON.stringify(r[k])) || (patch.enabled === true && !r.enabled);
             return { ...r, ...(moved ? { since: new Date().toISOString() } : {}), ...patch };
           }),
         }),

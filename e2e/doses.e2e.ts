@@ -88,8 +88,9 @@ test('a late basal dose counts for last night, not tonight', async ({ page }) =>
 
 test('the last visit date gives the next check-up a year later, and a future "done on" is refused', async ({ page }) => {
   await clockAt(page, '2026-12-24T09:00:00Z');
-  await page.goto('plan');
-  await button(page, 'Activer · Médecin traitant').tap();
+  // A check-up made without a date, as the suggestion used to leave it.
+  await reminders(page, [{ id: 'gp', kind: 'appointment', title: 'Médecin traitant', everyDays: 365, preset: 'gp', enabled: true }]);
+  await page.goto('reminder?id=gp');
   await page.getByLabel('Date de votre dernière visite').fill('2026-12-31');
   await expect(page.getByText('ne peut pas être une date à venir')).toBeVisible();
   await expect(button(page, 'Enregistrer')).toBeDisabled();

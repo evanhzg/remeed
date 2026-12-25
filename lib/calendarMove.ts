@@ -31,13 +31,15 @@ export function moveOf(e: CalEvent, day: string, data: Data): Move | undefined {
   if (e.reminderId && (kind === 'o' || kind === 'a' || kind === 'd')) {
     const r = data.reminders.find((x) => x.id === e.reminderId);
     if (!r) return undefined;
-    const undo: Partial<Reminder> = { at: r.at, nextDue: r.nextDue, enabled: r.enabled, later: r.later };
+    const undo: Partial<Reminder> = { at: r.at, nextDue: r.nextDue, enabled: r.enabled, later: r.later, ...(r.everyMonths ? { monthDay: r.monthDay } : {}) };
+    // A monthly one keeps the day it is moved to.
+    const kept: Partial<Reminder> = r.everyMonths ? { monthDay: Number(day.slice(8)) } : {};
     if (kind === 'd') {
       if (r.nextDue !== e.day) return undefined;
-      return { store: 'reminder', id: r.id, patch: { nextDue: day, enabled: true, later: undefined }, undo };
+      return { store: 'reminder', id: r.id, patch: { nextDue: day, enabled: true, later: undefined, ...kept }, undo };
     }
     if (!r.at) return undefined;
-    return { store: 'reminder', id: r.id, patch: { at: sameTimeOn(r.at, day), nextDue: day, enabled: true, later: undefined }, undo };
+    return { store: 'reminder', id: r.id, patch: { at: sameTimeOn(r.at, day), nextDue: day, enabled: true, later: undefined, ...kept }, undo };
   }
   if (kind === 's') {
     const s = data.steps.find((x) => `s:${x.id}` === e.key);

@@ -1,14 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Switch, Text, View } from 'react-native';
 import { AmountField } from '@/components/AmountField';
 import { Chip } from '@/components/diabetes';
 import { DateField, ExpiryField } from '@/components/DateField';
 import { TimeField } from '@/components/Reminders';
 import { Body, Button, Eyebrow, Field, Muted, Row, SaveBar, Screen, useDirty, useLeaveGuard, usePalette, type IconName, PageHeader, goBack, pressedState } from '@/components/ui';
-import { font, radius, space } from '@/constants/theme';
-import { isFr, t, tcs, tit, tName, tsv, tval } from '@/lib/i18n';
+import { font, radius, size, space } from '@/constants/theme';
+import { isFr, num as fmtNum, t, tcs, tit, tName, tpush, tsv, tval } from '@/lib/i18n';
+import { NoRing, PushPrompt } from '@/components/PushPrompt';
+import { useSignedIn } from '@/lib/account';
+import { useReminders } from '@/lib/remindersStore';
+import { tplan } from '@/lib/planText';
 import { amountOf, anyInvalid, type Rule, RULES } from '@/lib/input';
 import { useHasDiabetes } from '@/lib/careStore';
 import { tca } from '@/lib/careText';
@@ -22,6 +26,7 @@ import {
   PUMP_SETS,
   SENSOR_MODELS,
   badDay,
+  intakeReminders,
   dayOf,
   defaultMinQty,
   normTime,
@@ -67,6 +72,7 @@ const defaults = (x: ItemType): Record<string, string> =>
 
 export default function Add() {
   const words = useBasalWords();
+  const guest = !useSignedIn();
   const c = usePalette();
   const add = useStore((s) => s.add);
   const diabetes = useHasDiabetes();
@@ -80,6 +86,8 @@ export default function Add() {
   const [type, setType] = useState<ItemType | null>(null);
   const [f, setF] = useState<Record<string, string>>({});
   const [times, setTimes] = useState<string[]>([]);
+  // Giving intake times means being reminded at them, unless said otherwise.
+  const [remind, setRemind] = useState(true);
   // What was added without leaving the form: then Enter goes on to the next one too.
   const [added, setAdded] = useState<string[]>([]);
   // A scan's name, code and date are for the first item only.
@@ -191,6 +199,10 @@ export default function Add() {
       return;
     }
     const id = add(tpl, name, qty, extra);
+    if (remind && type === 'medication' && !asNeeded) {
+      const reminders = useReminders.getState();
+      intakeReminders({ id, name, unit: extra.unit }, extra.details!, reminders.reminders, now, now, fmtNum).forEach((r) => reminders.add(r));
+    }
     if (another) next(name);
     else router.replace(`/item/${id}`);
   };
@@ -361,6 +373,23 @@ export default function Add() {
                       />
                     </Row>
                     {!allTimes.length ? <Muted style={{ fontSize: 13 }}>{tval.whenHint}</Muted> : null}
+                    {/* Someone else's stock: their reminders are theirs. */}
+                    {owner ? null : (
+                      <>
+                        <Row style={{ justifyContent: 'space-between', minHeight: size.tap }}>
+                          <Body style={{ flex: 1 }}>{tplan.remindTimes}</Body>
+                          <Switch
+                            accessibilityLabel={tplan.remindTimes}
+                            value={remind}
+                            onValueChange={setRemind}
+                            trackColor={{ true: c.accent, false: c.lineDefault }}
+                            thumbColor={c.onAccent}
+                            {...({ activeThumbColor: c.onAccent } as object)}
+                          />
+                        </Row>
+                        {remind && allTimes.length > 0 ? guest ? <NoRing /> : <PushPrompt text={tpush.offReminder} /> : null}
+                      </>
+                    )}
                   </>
                 )}
               </View>
