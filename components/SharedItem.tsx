@@ -3,6 +3,7 @@ import { amountOf, RULES } from '@/lib/input';
 import { type Href, router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { Paged } from '@/components/Flow';
 import { BoxRestock } from '@/components/BoxRestock';
 import { useNoteSeen } from '@/components/CircleSeen';
 import { MoveBy } from '@/components/Household';
@@ -139,9 +140,9 @@ function Signed({ owner, id, me }: { owner: string; id: string; me: string }) {
         <View style={{ gap: space.sm }}>
           <Eyebrow>{t.history}</Eyebrow>
           <Card style={{ gap: space.sm }}>
-            {moves.map((mv) => (
-              <MoveBy key={mv.id} move={mv} item={item} name={mv.by === me ? thh.you : mv.by ? who[mv.by] : name} />
-            ))}
+            <Paged items={moves} first={3} page={20}>
+              {(mv) => <MoveBy key={mv.id} move={mv} item={item} name={mv.by === me ? thh.you : mv.by ? who[mv.by] : name} />}
+            </Paged>
           </Card>
         </View>
       )}

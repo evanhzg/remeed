@@ -62,6 +62,23 @@ export function Fold<T>({ items, first, children }: { items: T[]; first: number;
   );
 }
 
+/** A long history: the newest `first`, then `page` more at each tap, down to the oldest. */
+export function Paged<T>({ items, first, page, children }: { items: T[]; first: number; page: number; children: (item: T, index: number) => ReactNode }) {
+  const [shown, setShown] = useState(first);
+  // One line more is shown rather than announced.
+  const end = items.length > shown + 1 ? shown : items.length;
+  const left = items.length - end;
+  return (
+    <>
+      {items.slice(0, end).map(children)}
+      {left ? (
+        <Button compact variant="ghost" icon="chevron-down" label={left > page ? tfl.older(page, left) : tfl.others(left)} onPress={() => setShown(end + page)} style={{ alignSelf: 'center' }} />
+      ) : null}
+      {shown > first ? <Button compact variant="ghost" icon="chevron-up" label={tfl.less} onPress={() => setShown(first)} style={{ alignSelf: 'center' }} /> : null}
+    </>
+  );
+}
+
 /** A card closed on its title: what is rarely changed waits there, with what it is set to. */
 export function FoldCard({ title, hint, testID, children }: { title: string; hint?: string | null; testID?: string; children: ReactNode }) {
   const c = usePalette();

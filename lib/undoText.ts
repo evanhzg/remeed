@@ -17,6 +17,7 @@ const en = {
   dropLine: 'Undo this line',
   changedOn: 'Changed on',
   line: (when: string) => `History line, ${when}`,
+  why: { use: 'Used', restock: 'Added', change: 'Changed', correct: 'Recounted' },
 };
 
 const fr: typeof en = {
@@ -34,6 +35,7 @@ const fr: typeof en = {
   dropLine: 'Annuler cette ligne',
   changedOn: 'Changé le',
   line: (when) => `Ligne d’historique, ${when}`,
+  why: { use: 'Utilisé', restock: 'Ajouté', change: 'Changé', correct: 'Recompté' },
 };
 
 export const tun = isFr ? fr : en;
