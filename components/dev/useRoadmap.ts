@@ -8,6 +8,7 @@ const LIVE = '/_live/roadmap.json';
 const EVERY_MS = 2 * 60_000;
 /** Longer, and the copy is shown: a dev page on a bad network never waits for ever. */
 const WAIT_MS = 10_000;
+const SHOWN_MS = 600;
 
 const bundled = parseRoadmap(snapshot)!;
 
@@ -29,19 +30,26 @@ async function fetchLive(): Promise<Roadmap | null> {
 /** The live roadmap, read on opening, on coming back and every two minutes; the bundled copy when it can't be read. */
 export function useRoadmap() {
   const [state, setState] = useState<{ data: Roadmap; offline: boolean } | null>(null);
-  const [busy, setBusy] = useState(true);
-  const running = useRef(false);
+  const running = useRef<Promise<void>>(null);
+  // Only a refresh the person asked for says so: the automatic ones stay quiet (and unannounced).
+  const [asked, setAsked] = useState(false);
 
-  const refresh = useCallback(async () => {
-    if (running.current) return;
-    running.current = true;
-    setBusy(true);
-    const live = await fetchLive();
-    // A live copy already shown is newer than the bundled one: a missed refresh keeps it.
-    setState((was) => (live ? { data: live, offline: false } : was && !was.offline ? was : { data: bundled, offline: true }));
-    running.current = false;
-    setBusy(false);
+  /** One read at a time: asking during one waits for it. */
+  const refresh = useCallback(() => {
+    running.current ??= fetchLive().then((live) => {
+      // A live copy already shown is newer than the bundled one: a missed refresh keeps it.
+      setState((was) => (live ? { data: live, offline: false } : was && !was.offline ? was : { data: bundled, offline: true }));
+      running.current = null;
+    });
+    return running.current;
   }, []);
+
+  const ask = useCallback(async () => {
+    setAsked(true);
+    // Long enough to be seen: a missing file answers at once, and nothing else would change.
+    await Promise.all([refresh(), new Promise((done) => setTimeout(done, SHOWN_MS))]);
+    setAsked(false);
+  }, [refresh]);
 
   useEffect(() => {
     void refresh();
@@ -57,5 +65,5 @@ export function useRoadmap() {
     };
   }, [refresh]);
 
-  return { data: state?.data, offline: !!state?.offline, busy, refresh };
+  return { data: state?.data, offline: !!state?.offline, asked, ask };
 }

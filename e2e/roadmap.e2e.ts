@@ -50,6 +50,10 @@ test.describe('a preview build', () => {
     // e2e/serve.mjs, like the server, answers a missing file with the app's page.
     await page.goto('./roadmap');
     await expect(page.getByTestId('roadmap-age')).toContainText('Copie hors ligne du');
+    // Still missing: the tap is answered all the same.
+    await button(page, 'Actualiser').click();
+    await expect(page.getByTestId('roadmap-age')).toHaveText('Actualisation…');
+    await expect(page.getByTestId('roadmap-age')).toContainText('Copie hors ligne du');
     await page.route('**/_live/roadmap.json', (r) => r.fulfill({ json: live }));
     await button(page, 'Actualiser').click();
     await expect(page.getByTestId('roadmap-age')).toContainText('Mis à jour');

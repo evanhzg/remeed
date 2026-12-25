@@ -11,10 +11,16 @@ describe('the preview roadmap', () => {
 
   // The repository is public: the bundled copy says only what has shipped. The rest is in the live file.
   it('keeps the bundled copy to what has shipped', () => {
+    // Every key, at each level: a new field is published only once someone adds it here.
+    const keys = (o: object) => Object.keys(o).sort();
+    expect(keys(snapshot)).toEqual(['active', 'decisions', 'extras', 'generatedAt', 'phases', 'schema', 'totals', 'waiting', 'whatToTest']);
+    expect(keys(snapshot.totals)).toEqual(['active', 'findings', 'findingsShipped', 'live', 'prs']);
+    for (const p of snapshot.phases) expect(keys(p)).toEqual(['backlog', 'id', 'items', 'title']);
+    for (const t of snapshot.whatToTest) expect(keys(t)).toEqual(['date', 'id', 'limits', 'pr', 'steps', 'summary', 'title', 'version', 'where']);
     expect([snapshot.waiting, snapshot.active, snapshot.extras, snapshot.decisions]).toEqual([[], [], [], []]);
     for (const p of snapshot.phases) {
       expect(p.backlog).toEqual([]);
-      for (const i of p.items) expect(Object.keys(i).sort()).toEqual(['key', 'pr', 'stage', 'title']);
+      for (const i of p.items) expect(keys(i)).toEqual(['key', 'pr', 'stage', 'title']);
       for (const i of p.items) expect(i.stage).toBe('merged');
     }
     for (const t of snapshot.whatToTest) expect(t.where).toBe('prod');

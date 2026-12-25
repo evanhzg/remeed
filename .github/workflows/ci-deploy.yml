@@ -106,6 +106,14 @@ jobs:
           PREVIEW: e2e
           EXPO_PUBLIC_SUPABASE_URL: https://dev.remeed.fr
           EXPO_PUBLIC_SUPABASE_KEY: e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-preview
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
 
   deploy:
     # Only main deploys, and only once the VPS secrets exist.

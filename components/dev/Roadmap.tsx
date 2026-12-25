@@ -33,9 +33,9 @@ const spaceTicks = (tick: () => void) =>
 /** The work on remeed, for the person who decides it: preview builds only (metro.config.js). */
 export function Roadmap() {
   const c = usePalette();
-  const { data, offline, busy, refresh } = useRoadmap();
+  const { data, offline, asked, ask } = useRoadmap();
   const [view, setView] = useState<'roadmap' | 'test'>('roadmap');
-  usePullToRefresh(refresh);
+  usePullToRefresh(ask);
   // "Updated N min ago" moves on by itself.
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -46,13 +46,13 @@ export function Roadmap() {
 
   return (
     <Screen>
-      <PageHeader back title={trm.title} onClose={() => goBack('/settings')} right={<IconButton icon="refresh" label={trm.refresh} onPress={() => void refresh()} />} />
+      <PageHeader back title={trm.title} onClose={() => goBack('/settings')} right={<IconButton icon="refresh" label={trm.refresh} onPress={() => void ask()} />} />
       <PageTabs tabs={[{ key: 'roadmap', label: trm.roadmap }, { key: 'test', label: trm.test }]} value={view} onChange={setView} />
       {data ? (
         <>
-          {/* Only the offline line is announced, once: it stays put through the automatic refreshes. */}
+          {/* Only the offline line is announced: it stays put through the automatic refreshes. */}
           <Muted testID="roadmap-age" accessibilityLiveRegion={offline ? 'polite' : 'none'} style={{ fontSize: 12, textAlign: 'center', color: offline ? c.warn : c.muted }}>
-            {offline ? trm.offline(when(data.generatedAt)) : busy ? trm.refreshing : trm.updated(t.ago(Math.max(0, Math.floor((now - Date.parse(data.generatedAt)) / 60_000))))}
+            {asked ? trm.refreshing : offline ? trm.offline(when(data.generatedAt)) : trm.updated(t.ago(Math.max(0, Math.floor((now - Date.parse(data.generatedAt)) / 60_000))))}
           </Muted>
           {view === 'roadmap' ? <Plan data={data} /> : <Tests tests={data.whatToTest} />}
         </>
