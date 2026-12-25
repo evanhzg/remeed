@@ -1,6 +1,7 @@
 // Photos of prescriptions: kept on this device only, in the browser's database (IndexedDB),
 // never synced or sent. Too big for a synced record (64 kB), and a health document is safer
 // at home. Not in the backup file either: the prescription itself is, its photo is not.
+// Erased with the rest of the person's data (lib/sync.ts clearPersonalData).
 
 import { create } from 'zustand';
 import { isPhotoData, type Photo } from './photo';
@@ -22,9 +23,11 @@ async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRe
   const db = await open();
   try {
     return await new Promise<T>((done, fail) => {
-      const req = fn(db.transaction(STORE, mode).objectStore(STORE));
-      req.onsuccess = () => done(req.result);
-      req.onerror = () => fail(req.error);
+      const tx = db.transaction(STORE, mode);
+      const req = fn(tx.objectStore(STORE));
+      tx.oncomplete = () => done(req.result);
+      tx.onerror = () => fail(tx.error);
+      tx.onabort = () => fail(tx.error);
     });
   } finally {
     db.close();
@@ -59,4 +62,11 @@ export async function putRxPhoto(id: string, p: Photo): Promise<void> {
 export async function deleteRxPhoto(id: string): Promise<void> {
   await run('readwrite', (s) => s.delete(id)).catch(() => undefined);
   useRxPhotos.setState({ ids: useRxPhotos.getState().ids.filter((x) => x !== id) });
+}
+
+/** Every photo, for "Erase all data" and sign-out. Throws if they could not be erased. */
+export async function eraseRxPhotos(): Promise<void> {
+  // Without that database (a private window), there is nothing on the device.
+  if (typeof indexedDB !== 'undefined') await run('readwrite', (s) => s.clear());
+  useRxPhotos.setState({ ids: [] });
 }

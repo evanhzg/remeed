@@ -106,6 +106,11 @@ describe('low glucose recheck', () => {
     expect(planPushes(input({ entries: [low(90)] }))).toEqual([]);
   });
 
+  it('counts under 54 as low even when the owner’s low limit is lower', () => {
+    const p = planPushes(input({ entries: [low(16, 52)], settings: { low: 50, veryLow: 40 } }));
+    expect(p.map((x) => x.key)).toEqual(['recheck:g16']);
+  });
+
   it('uses the owner’s unit', () => {
     const p = planPushes(input({ entries: [low(16)], settings: { unit: 'mmol/L' } }));
     expect(p[0].body).toContain('mmol/L');

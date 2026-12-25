@@ -41,7 +41,7 @@ test.describe('the evening wrap-up', () => {
     await expect(wrap).toContainText('Votre journée');
     await expect(wrap.getByTestId('wrap-doses')).toContainText('1 prise notée sur 2');
     await expect(wrap.getByTestId('wrap-doses')).toContainText('1 encore à venir');
-    await expect(wrap.getByTestId('wrap-glucose')).toContainText('Dans la cible 50 %');
+    await expect(wrap.getByTestId('wrap-glucose')).toContainText('1 mesure sur 2 dans la cible');
     await expect(wrap.getByTestId('wrap-tomorrow')).toContainText('Demain 08:00 · Comprimé');
     await expect(wrap).toContainText('Journée clôturée 5 jours sur 7');
     await expect(wrap).toContainText("Prises à l'heure 1 jour sur 2");

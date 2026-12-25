@@ -3,7 +3,7 @@
 // Times are shifted to the phone's wall clock like lib/pushPlan.ts does.
 import type { CarelinkStatus } from './carelinkParse';
 import { cgmTrend, type Reading } from './cgm';
-import { classify, dayKey, DEFAULT_SETTINGS, type Entry, formatGlucose, type Range, type Settings, trend } from './diabetes';
+import { classify, dayKey, DEFAULT_SETTINGS, type Entry, formatGlucose, type Range, type Settings, trend, SEVERE_LOW } from './diabetes';
 import { dayIn, dueSteps, type Goal, type Step } from './goals';
 import { resolveItem, typeOf } from './itemTypes';
 import { type Item, type StockMove, status } from './predict';
@@ -202,7 +202,7 @@ export function buildFeed(input: FeedInput): Feed {
   }
   const spark = [...slots.values()].sort((a, b) => b[0] - a[0]);
   const day = readings.filter((r) => now - Date.parse(r.at) < TIR_MINUTES * 60_000);
-  const tir = day.length >= TIR_MIN_READINGS ? Math.round((100 * day.filter((r) => r.value >= settings.low && r.value <= settings.high).length) / day.length) : undefined;
+  const tir = day.length >= TIR_MIN_READINGS ? Math.round((100 * day.filter((r) => classify(r.value, settings) === 'in').length) / day.length) : undefined;
 
   // Due days are the person's calendar days.
   const todayThere = dayIn(input.tz, input.now);
@@ -224,7 +224,7 @@ export function buildFeed(input: FeedInput): Feed {
     stock: on('stock') ? stock.map((s) => (discreet ? { ...s, name: tx.item } : s)) : [],
     pump: on('pump') ? pump : null,
     spark: on('glucose') ? spark : [],
-    target: [settings.low, settings.high],
+    target: [Math.max(settings.low, SEVERE_LOW), settings.high],
     ...(on('glucose') && tir !== undefined ? { tir } : {}),
     steps: on('steps') ? steps.map((s) => (discreet ? { ...s, title: tx.step } : s)) : [],
     show,

@@ -1,6 +1,8 @@
 // The glucose report on paper: figures, time in ranges and the 24-hour curve on the first page,
 // then one small chart a day. Everything is labelled, so it also reads in black and white.
 
+import { MIN_SHARE_READINGS } from './diabetes';
+import { tsafety } from './safetyText';
 import type { ExplainId } from './explain';
 import { type Agp, level, RANGES, REF, runs, wholePercents } from './agp';
 import { tagp } from './agpText';
@@ -39,13 +41,23 @@ export const longDay = (t: number) => new Date(t).toLocaleDateString(dateLocale,
 /** First and last day of the report. */
 export const periodOf = (a: Agp, now: number) => tagp.period(longDay(Date.parse(`${a.profiles[0].day}T12:00:00`)), longDay(now));
 
+/** A range's share, or its number of readings when there are too few for percentages. */
+export const rangeValue = (a: Agp, whole: Record<Range, number>, r: Range) =>
+  a.count < MIN_SHARE_READINGS ? String(Math.round((a.ranges[r] * a.count) / 100)) : share(whole[r], a.ranges[r]);
+
+/** What the shares are shares of. */
+export const basisOf = (a: Agp) => {
+  const days = a.profiles.filter((p) => p.points.length).length;
+  return a.count < MIN_SHARE_READINGS ? `${tsafety.basis(a.count, days)}. ${tsafety.sharesFrom(MIN_SHARE_READINGS)}` : tsafety.basis(a.count, days);
+};
+
 /** The figures, label and value, as shown on screen and on paper. */
 /** Label, value, and what explains it on screen. */
 export function figures(a: Agp, unit: Unit): [string, string, ExplainId][] {
   return [
     [tagp.avg, `${num(formatGlucose(a.avg, unit))} ${unit}`, 'avg'],
-    [tagp.gmi, pct(0).replace('0', num(a.gmi.toFixed(1))), 'gmi'],
-    [tagp.cv, pct(Math.round(a.cv)), 'cv'],
+    [tagp.gmi, a.gmi === null ? tsafety.notEnough : pct(0).replace('0', num(a.gmi.toFixed(1))), 'gmi'],
+    [tagp.cv, a.cv === null ? tsafety.notEnough : pct(Math.round(a.cv)), 'cv'],
     a.coverage === null ? [tagp.count, String(a.count), 'count'] : [tagp.coverage, pct(Math.round(a.coverage)), 'coverage'],
     ...(a.lows === null ? [] : ([[tagp.lows, String(a.lows), 'lows']] as [string, string, ExplainId][])),
   ];
@@ -90,6 +102,7 @@ export function agpPdf({ agp: a, unit, now, name, treatments }: AgpPdfInput): Ui
   const col = 315;
   pdf.text(col, top, a.source === 'sensor' ? tagp.tir : tagp.shares, { size: 13, bold: true });
   const whole = wholePercents(a.ranges);
+  pdf.text(col, top + 128, basisOf(a), { size: 8, color: MUTED });
   const barTop = top + 10;
   const barH = 105;
   let by = barTop;
@@ -101,9 +114,10 @@ export function agpPdf({ agp: a, unit, now, name, treatments }: AgpPdfInput): Ui
     pdf.box(col + 40, ly - 7, 8, 8, COLORS[r]);
     pdf.text(col + 54, ly, tagp.ranges[r], { size: 10, bold: r === 'in' });
     pdf.text(col + 128, ly, limits(r, unit), { size: 8.5, color: MUTED });
-    pdf.text(RIGHT, ly, share(whole[r], a.ranges[r]), { size: 11, bold: true, align: 'right' });
+    pdf.text(RIGHT, ly, rangeValue(a, whole, r), { size: 11, bold: true, align: 'right' });
   });
-  y = Math.max(y, barTop + barH) + 14;
+  y = Math.max(y, top + 128) + 14;
+  if (a.gmi === null) y = para(y, tsafety.gmiNeeds) + 2;
   y = para(y, tagp.usual) + 18;
 
   heading(y, `${tagp.curve} (${unit})`);

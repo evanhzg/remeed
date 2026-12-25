@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { type BolusSettings, DEFAULT_BOLUS } from './bolus';
-import { classify, dayKey, DEFAULT_SETTINGS, type Entry, movedDoseDay, type InsulinType, RECHECK_MINUTES, type Settings } from './diabetes';
+import { dayKey, DEFAULT_SETTINGS, type Entry, movedDoseDay, type InsulinType, RECHECK_MINUTES, type Settings } from './diabetes';
+import { isLow } from './medSafety';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
@@ -42,9 +43,7 @@ export const useDiabetes = create<State>()(
         let next = recheckAt;
         // A back-dated old reading neither starts nor ends a countdown.
         if (glucose && Date.now() - Date.parse(glucose.at) < RECHECK_MINUTES * 60_000) {
-          const range = classify(glucose.value, settings);
-          next =
-            range === 'low' || range === 'veryLow'
+          next = isLow(glucose.value, settings)
               ? new Date(Date.parse(glucose.at) + RECHECK_MINUTES * 60_000).toISOString()
               : null;
         }
@@ -54,15 +53,19 @@ export const useDiabetes = create<State>()(
           recheckAt: next,
         });
       },
-      update: (id, patch) =>
-        set({
-          entries: get().entries.map((e) => {
-            if (e.id !== id) return e;
-            const next = { ...e, ...patch };
-            // Moved to another time: it is for the day of that time.
-            return patch.at && patch.at !== e.at ? stamped({ ...next, day: movedDoseDay(e, patch.at) }) : next;
-          }),
-        }),
+      update: (id, patch) => {
+        const entries = get().entries.map((e) => {
+          if (e.id !== id) return e;
+          const next = { ...e, ...patch };
+          // Moved to another time: it is for the day of that time.
+          return patch.at && patch.at !== e.at ? stamped({ ...next, day: movedDoseDay(e, patch.at) }) : next;
+        });
+        // A recent reading corrected to a low starts the countdown, as a new one does.
+        const fixed = entries.find((e) => e.id === id);
+        const due = fixed?.kind === 'glucose' ? Date.parse(fixed.at) + RECHECK_MINUTES * 60_000 : 0;
+        const low = Date.now() < due && isLow(fixed!.value, get().settings);
+        set({ entries, ...(low ? { recheckAt: new Date(due).toISOString() } : {}) });
+      },
       remove: (id) => set({ entries: get().entries.filter((e) => e.id !== id) }),
       setSettings: (patch) => set({ settings: { ...get().settings, ...patch } }),
       setBolus: (patch) => set({ bolus: { ...get().bolus, ...patch } }),

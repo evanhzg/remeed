@@ -11,9 +11,10 @@ import { tca } from '@/lib/careText';
 import { tagp } from '@/lib/agpText';
 import { tvi } from '@/lib/visitText';
 import { useGlucoseEntries } from '@/lib/cgmStore';
-import { formatGlucose, stats } from '@/lib/diabetes';
+import { formatGlucose, MIN_SHARE_READINGS, stats } from '@/lib/diabetes';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { num, t } from '@/lib/i18n';
+import { tsafety } from '@/lib/safetyText';
 import { typeOf } from '@/lib/itemTypes';
 import { useStore } from '@/lib/store';
 
@@ -60,7 +61,13 @@ export default function Report() {
     notes,
     treatments: items.filter((i) => ['medication', 'insulin'].includes(typeOf(i))).map(treatmentLine),
     glucose: g?.count
-      ? [`${t.average} ${num(formatGlucose(g.avg!, settings.unit))} ${settings.unit}`, `${t.gmi} ${num(g.gmi!.toFixed(1))} %`, `${t.inRange} ${g.inRange} %, ${t.below.toLowerCase()} ${g.below} %, ${t.above.toLowerCase()} ${g.above} %`]
+      ? [
+          `${t.average} ${num(formatGlucose(g.avg!, settings.unit))} ${settings.unit}`,
+          `${t.gmi} ${g.gmi === undefined ? tsafety.notEnough : `${num(g.gmi.toFixed(1))} %`}`,
+          g.count < MIN_SHARE_READINGS
+            ? tsafety.inRangeOf(Math.round((g.inRange * g.count) / 100), g.count)
+            : `${t.inRange} ${g.inRange} %, ${t.below.toLowerCase()} ${g.below} %, ${t.above.toLowerCase()} ${g.above} % (${tsafety.basis(g.count, g.days)})`,
+        ]
       : undefined,
   });
 

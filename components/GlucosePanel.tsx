@@ -8,6 +8,8 @@ import { useWarmup } from '@/components/CarelinkCard';
 import { Prop3D } from '@/components/Prop3D';
 import { PumpStrip } from '@/components/PumpStrip';
 import { cgmTrend, isSensorId } from '@/lib/cgm';
+import { escalation } from '@/lib/medSafety';
+import { EscalationCard } from '@/components/Escalation';
 import { useCgm, useGlucoseEntries } from '@/lib/cgmStore';
 import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
 import { num, t, tcl } from '@/lib/i18n';
@@ -91,6 +93,8 @@ export function GlucosePanel() {
   const fromSensor = !!last && isSensorId(last.id);
   const arrow = last ? (fromSensor ? cgmTrend(readings, last.at) : trend(entries, last)) : null;
   const color = last ? rangeColor(c, classify(last.value, settings)) : c.muted;
+  // For an hour after a very low or very high reading, what to do stays under it.
+  const level = last && minutes(last.at) < 60 ? escalation(last.value, settings) : undefined;
   // The last dose I decided on, not the pump's own corrections.
   const rapid = latest(entries.filter((e) => !e.auto), 'insulin', 'rapid');
   const today = summarize(entries.filter((e) => dayKey(e.at) === dayKey(now)));
@@ -126,6 +130,7 @@ export function GlucosePanel() {
         {!hide('chart') && <GlucoseChart entries={entries} settings={settings} now={now} />}
         {!hide('pumpStrip') && <PumpStrip />}
       </Card>
+      {level ? <EscalationCard level={level} /> : null}
       {/* The day so far, in one card: the last dose, the basal, then the totals. */}
       {(!hide('rapid') || !hide('basal') || !hide('totals')) && (
         <Card style={{ padding: space.md, gap: space.sm }}>

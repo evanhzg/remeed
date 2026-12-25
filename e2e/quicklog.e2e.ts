@@ -105,3 +105,27 @@ test('the chat field offers to log a health note instead of sending it', async (
   await expect(chips.getByRole('button', { name: 'Noter dans mon suivi : Glycémie 142 mg/dL' })).toBeVisible();
   expect(sent).toEqual([]);
 });
+
+test('the chat field reads an 80 U dose back, and a double tap saves nothing', async ({ page }) => {
+  await page.addInitScript(([s]) => localStorage.setItem('sb-fjhieonjifrtlmqpxpay-auth-token', s), [JSON.stringify(session)] as const);
+  await page.routeWebSocket(/supabase\.co/, () => undefined);
+  await page.route(/supabase\.co/, (route) => {
+    const req = route.request();
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
+    if (new URL(req.url()).pathname === CONSENT_STATE) return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(AGREED) });
+    return route.fulfill({ status: req.method() === 'GET' ? 200 : 201, headers: cors, contentType: 'application/json', body: '[]' });
+  });
+  await page.goto(`thread/${encodeURIComponent('reminder:r1')}?owner=${A}`);
+  await field(page, 'Message').fill('glycémie 480, 80 u rapide');
+  const chips = page.getByTestId('quick-log');
+  await chips.getByRole('button', { name: /^Noter dans mon suivi/ }).dblclick();
+  const ask = page.getByTestId('chat-confirm-dose');
+  await expect(ask.or(chips.getByRole('button', { name: /^Noter dans mon suivi/ }))).toBeVisible();
+  expect(await entries(page)).toHaveLength(0);
+  if (!(await ask.isVisible())) await chips.getByRole('button', { name: /^Noter dans mon suivi/ }).tap();
+  await expect(ask).toContainText('C’est plus de 25 U');
+  await ask.getByRole('button', { name: 'Oui, enregistrer 80 U' }).tap();
+  await expect.poll(() => entries(page)).toHaveLength(2);
+  await expect(page.getByTestId('escalation')).toContainText('cétones');
+});

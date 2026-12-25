@@ -2,13 +2,13 @@ import { type Href, useLocalSearchParams } from 'expo-router';
 import { createElement, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { BolusSuggestion } from '@/components/BolusSuggestion';
+import { EscalationCard } from '@/components/Escalation';
 import { Chip, clock } from '@/components/diabetes';
 import { MealsRow } from '@/components/Meals';
 import { draftText, logMeal, saveEntries, toastMeal, UsualMeals } from '@/components/QuickLog';
 import { Body, Button, Card, Eyebrow, Field, goBack, H2, Muted, PageHeader, Row, SaveBar, Screen, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import {
-  classify,
   dayKey,
   defaultTag,
   type Entry,
@@ -22,11 +22,14 @@ import {
   type Tag,
   TAGS,
 } from '@/lib/diabetes';
+import { useGlucoseEntries } from '@/lib/cgmStore';
 import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
 import { num, t, tpump } from '@/lib/i18n';
 import { useBasalWords, useHidden } from '@/lib/usePump';
 import { addPortions, type Option, type Pick, round1 } from '@/lib/meals';
 import { useMeals } from '@/lib/mealsStore';
+import { tsafety } from '@/lib/safetyText';
+import { doseLimit, doseToConfirm, type Escalation, escalation, isLow, recentLow } from '@/lib/medSafety';
 import { type LogFocus, logPreset } from '@/lib/quickAdd';
 import { type QuickLink, readQuickLink } from '@/lib/quickLink';
 import type { Draft } from '@/lib/quickLog';
@@ -75,7 +78,15 @@ function LogForm({ entry, preset, focus, link, forDay }: { entry?: Entry; preset
   const [offset, setOffset] = useState(0);
   const [custom, setCustom] = useState<Date | null>(() => (entry ? new Date(entry.at) : null));
   const [confirm, press] = useConfirm();
-  const [hypo, setHypo] = useState(false);
+  // Said after saving a reading that is low, very low or very high.
+  const [alert, setAlert] = useState<{ low: boolean; level?: Escalation } | null>(null);
+  // A rapid dose above the maximum, waiting for a yes.
+  const [ask, setAsk] = useState<{ units: number; afterLow?: boolean } | null>(null);
+  // The units the suggestion put in the field, until they are edited.
+  const [suggested, setSuggested] = useState<string | null>(null);
+  // With the sensor's readings, as the suggestion sees them.
+  const allGlucose = useGlucoseEntries();
+  const bolus = useDiabetes((s) => s.bolus);
   // A link with save=1: one screen to confirm, or back to the form to change it.
   const [asking, setAsking] = useState(!entry && link.save);
   const [linkType, setLinkType] = useState(link.type);
@@ -132,8 +143,17 @@ function LogForm({ entry, preset, focus, link, forDay }: { entry?: Entry; preset
     close();
   };
 
-  const save = () => {
+  const save = (confirmed = false) => {
     if (!canSave) return;
+    // An edit that leaves the dose as it was asks nothing.
+    const big = entry && units === initial('insulin') && insulin === entry.insulin ? undefined : doseToConfirm(parsed.map((p) => ({ ...p, insulin })), bolus);
+    // A suggested dose still in the field once a low is known (typed here, or since from a sensor).
+    const dose = parsed.find((p) => p.kind === 'insulin')?.value;
+    const now = parsed.find((p) => p.kind === 'glucose')?.value;
+    const afterLow =
+      !entry && dose !== undefined && units === suggested && insulin === 'rapid' && ((now !== undefined && isLow(now, settings)) || !!recentLow(allGlucose, settings, new Date()));
+    if (!confirmed && (afterLow || big !== undefined)) return setAsk({ units: afterLow ? dose : big!, afterLow });
+    setAsk(null);
     const at = when().toISOString();
     const base = { at, tag: activeTag, note: note.trim() || undefined };
     if (picks.length && parsed.some((p) => p.kind === 'carbs')) {
@@ -141,27 +161,38 @@ function LogForm({ entry, preset, focus, link, forDay }: { entry?: Entry; preset
       const ids = picks.flatMap((p) => [p.id, ...(meals.find((m) => m.id === p.id)?.items.map((i) => i.foodId) ?? [])]);
       markUsed([...new Set(ids)], new Date().toISOString());
     }
+    // Said after saving a glucose value that is new or changed.
+    const warn = (value: number) => {
+      const low = isLow(value, settings);
+      const level = escalation(value, settings);
+      if (!low && !level) return false;
+      setAlert({ low, level });
+      return true;
+    };
     if (entry) {
       update(entry.id, { ...base, value: parsed[0].value, insulin: entry.kind === 'insulin' ? insulin : undefined });
+      if (entry.kind === 'glucose' && parsed[0].value !== entry.value && warn(parsed[0].value)) return;
       return close();
     }
     // A dose caught up late counts for the day it was asked for (lib/reminders.ts).
     add(parsed.map((p) => ({ ...base, ...p, insulin: p.kind === 'insulin' ? insulin : undefined, ...(forDay && p.kind === 'insulin' && insulin === 'basal' ? { day: forDay } : {}) })));
     const g = parsed.find((p) => p.kind === 'glucose');
-    const range = g && classify(g.value, settings);
-    if (range === 'low' || range === 'veryLow') return setHypo(true);
+    if (g && warn(g.value)) return;
     close();
   };
 
-  if (hypo) {
+  if (alert) {
     return (
       <Screen>
-        <Card style={{ borderColor: c.danger, backgroundColor: c.dangerSoft, gap: space.md }}>
-          <H2 color={c.danger}>{t.hypoTitle}</H2>
-          <Body style={{ fontSize: 20, lineHeight: 28 }}>{t.hypoText}</Body>
-          <Muted>{t.disclaimer}</Muted>
-          <Button icon="checkmark" label="OK" onPress={close} />
-        </Card>
+        {alert.level && <EscalationCard level={alert.level} />}
+        {alert.low && (
+          <Card style={{ borderColor: c.danger, backgroundColor: c.dangerSoft, gap: space.md }}>
+            <H2 color={c.danger}>{t.hypoTitle}</H2>
+            <Body style={{ fontSize: 20, lineHeight: 28 }}>{t.hypoText}</Body>
+          </Card>
+        )}
+        <Muted>{t.disclaimer}</Muted>
+        <Button icon="checkmark" label="OK" onPress={close} />
       </Screen>
     );
   }
@@ -189,11 +220,15 @@ function LogForm({ entry, preset, focus, link, forDay }: { entry?: Entry; preset
       setLinkType(type);
       setInsulin(type);
     };
-    const confirmLink = () => {
-      const { low } = saveEntries(drafts, note.trim() || undefined, when(), activeTag);
-      if (low) return setHypo(true);
+    const confirmLink = (confirmed = false) => {
+      const big = doseToConfirm(drafts, bolus);
+      if (big !== undefined && !confirmed) return setAsk({ units: big });
+      setAsk(null);
+      const { low, level } = saveEntries(drafts, note.trim() || undefined, when(), activeTag);
+      if (low || level) return setAlert({ low, level });
       close();
     };
+    if (ask !== null) return <ConfirmDose {...ask} onSave={() => confirmLink(true)} onChange={() => setAsk(null)} />;
     return (
       <Screen>
         <PageHeader title={t.quickLog.confirm} onClose={close} />
@@ -218,7 +253,7 @@ function LogForm({ entry, preset, focus, link, forDay }: { entry?: Entry; preset
             </>
           ) : null}
         </Card>
-        <Button icon="checkmark" label={t.quickLog.confirmSave} disabled={untyped} onPress={confirmLink} />
+        <Button icon="checkmark" label={t.quickLog.confirmSave} disabled={untyped} onPress={() => confirmLink()} />
         <Button
           variant="soft"
           icon="create-outline"
@@ -228,6 +263,8 @@ function LogForm({ entry, preset, focus, link, forDay }: { entry?: Entry; preset
       </Screen>
     );
   }
+
+  if (ask !== null) return <ConfirmDose {...ask} onSave={() => save(true)} onChange={() => setAsk(null)} />;
 
   const show = (kind: Kind) => !entry || entry.kind === kind;
   const big = { fontSize: 32, minHeight: 68, fontFamily: font.monoMedium };
@@ -240,12 +277,12 @@ function LogForm({ entry, preset, focus, link, forDay }: { entry?: Entry; preset
         {!entry && <UsualMeals onPick={pickMeal} />}
         {show('glucose') && (
           <Row>
-            <Field label={`${t.glucose} (${settings.unit})`} value={glucose} onChangeText={setGlucose} inputMode="decimal" autoFocus={!entry && focus === 'glucose'} onSubmitEditing={save} style={big} />
+            <Field label={`${t.glucose} (${settings.unit})`} value={glucose} onChangeText={setGlucose} inputMode="decimal" autoFocus={!entry && focus === 'glucose'} onSubmitEditing={() => save()} style={big} />
           </Row>
         )}
         <Row style={{ alignItems: 'flex-end' }}>
-          {show('carbs') && <Field label={`${t.carbs} (g)`} value={carbs} onChangeText={typeCarbs} inputMode="decimal" autoFocus={!entry && focus === 'carbs'} onSubmitEditing={save} style={big} />}
-          {show('insulin') && <Field label={`${t.insulin} (U)`} value={units} onChangeText={setUnits} inputMode="decimal" autoFocus={!entry && focus === 'insulin'} onSubmitEditing={save} style={big} />}
+          {show('carbs') && <Field label={`${t.carbs} (g)`} value={carbs} onChangeText={typeCarbs} inputMode="decimal" autoFocus={!entry && focus === 'carbs'} onSubmitEditing={() => save()} style={big} />}
+          {show('insulin') && <Field label={`${t.insulin} (U)`} value={units} onChangeText={(text) => { setUnits(text); setSuggested(null); }} inputMode="decimal" autoFocus={!entry && focus === 'insulin'} onSubmitEditing={() => save()} style={big} />}
         </Row>
         {show('carbs') && <MealsRow picks={picks} onAdd={addMealPortions} />}
         {suggest && (
@@ -254,6 +291,7 @@ function LogForm({ entry, preset, focus, link, forDay }: { entry?: Entry; preset
             glucose={glucoseValue}
             onUse={(value) => {
               setUnits(num(value));
+              setSuggested(num(value));
               setInsulin('rapid');
             }}
           />
@@ -301,7 +339,7 @@ function LogForm({ entry, preset, focus, link, forDay }: { entry?: Entry; preset
         </View>
 
         <Row>
-          <Field label={t.note} value={note} onChangeText={setNote} onSubmitEditing={save} enterKeyHint="done" />
+          <Field label={t.note} value={note} onChangeText={setNote} onSubmitEditing={() => save()} enterKeyHint="done" />
         </Row>
         {entry && (
           <Button
@@ -316,10 +354,27 @@ function LogForm({ entry, preset, focus, link, forDay }: { entry?: Entry; preset
             }
           />
         )}
-        <SaveBar icon="checkmark" onSave={save} disabled={!canSave} />
+        <SaveBar icon="checkmark" onSave={() => save()} disabled={!canSave} />
       </Screen>
       {dialog}
     </>
+  );
+}
+
+/** A rapid dose above the maximum, or suggested before a low, is read back before it is saved. */
+function ConfirmDose({ units, afterLow, onSave, onChange }: { units: number; afterLow?: boolean; onSave: () => void; onChange: () => void }) {
+  const c = usePalette();
+  const bolus = useDiabetes((s) => s.bolus);
+  const limit = num(doseLimit(bolus));
+  return (
+    <Screen>
+      <Card testID="confirm-dose" style={{ borderColor: c.warn, gap: space.md }}>
+        <H2>{tsafety.bigDose(num(units))}</H2>
+        <Body>{afterLow ? tsafety.doseBeforeLow : bolus.updatedAt ? tsafety.overMax(limit) : tsafety.overUsual(limit)}</Body>
+      </Card>
+      <Button icon="create-outline" label={tsafety.changeDose} onPress={onChange} />
+      <Button variant="soft" icon="checkmark" label={tsafety.saveDose(num(units))} onPress={onSave} />
+    </Screen>
   );
 }
 

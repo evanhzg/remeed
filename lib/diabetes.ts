@@ -1,6 +1,8 @@
 // Diabetes log: pure model and maths. Glucose is always mg/dL internally.
 // Reminders and statistics only, never dosing advice.
 
+import { isSensorId } from './cgm';
+
 export type Kind = 'glucose' | 'insulin' | 'carbs';
 export type InsulinType = 'rapid' | 'basal';
 export type Unit = 'mg/dL' | 'mmol/L';
@@ -72,6 +74,12 @@ export const MGDL_PER_MMOL = 18.016;
 export const RECHECK_MINUTES = 15;
 const TREND_WINDOW_MS = 3 * 3600_000;
 const DAY_MS = 86_400_000;
+/** Two typed readings closer than this are a retest or a typo fix, not a trend. */
+const TREND_GAP_MS = 15 * 60_000;
+/** Fewer readings than this are counted, not turned into percentages. */
+export const MIN_SHARE_READINGS = 10;
+/** Sensor readings further apart than this leave a hole. */
+export const SENSOR_GAP_MS = 20 * 60_000;
 
 /* ---------- Units ---------- */
 
@@ -104,13 +112,16 @@ export function isPlausible(kind: Kind, value: number): boolean {
 
 /* ---------- Classification ---------- */
 
+/** Under this, a reading is low (and a low is severe) whatever the person's own thresholds say. */
+export const SEVERE_LOW = 54;
+
 export type Range = 'veryLow' | 'low' | 'in' | 'high' | 'veryHigh';
 
 export function classify(mgdl: number, s: Settings): Range {
   // Compare what the user sees, so a reading typed as exactly the target is in range.
   const v = toUnit(mgdl, s.unit);
   if (v < toUnit(s.veryLow, s.unit)) return 'veryLow';
-  if (v < toUnit(s.low, s.unit)) return 'low';
+  if (v < toUnit(Math.max(s.low, SEVERE_LOW), s.unit)) return 'low';
   if (v > toUnit(s.veryHigh, s.unit)) return 'veryHigh';
   if (v > toUnit(s.high, s.unit)) return 'high';
   return 'in';
@@ -152,13 +163,13 @@ export function pumpMatch(entries: Entry[], kind: Kind, at: number, insulin?: In
 
 export type Trend = 'upFast' | 'up' | 'flat' | 'down' | 'downFast';
 
-/** Compared with the previous reading, if there is one less than 3 h older. */
+/** Compared with the previous reading, if it is 15 minutes to 3 hours older. */
 export function trend(entries: Entry[], current: Entry): Trend | null {
   const at = time(current);
   const prev = newestFirst(entries).find(
     (e) => e.kind === 'glucose' && e.id !== current.id && time(e) < at && at - time(e) <= TREND_WINDOW_MS,
   );
-  if (!prev) return null;
+  if (!prev || at - time(prev) < TREND_GAP_MS) return null;
   const d = current.value - prev.value;
   if (d >= 50) return 'upFast';
   if (d >= 15) return 'up';
@@ -215,10 +226,23 @@ export function groupByDay(entries: Entry[]): { day: string; entries: Entry[]; s
   return [...days].map(([day, list]) => ({ day, entries: list, summary: summarize(list) }));
 }
 
+/**
+ * GMI and variability mean something with a sensor only: what 14 days worn 70 % of the
+ * time give (the international consensus on time in range). `times` of its readings, oldest first.
+ */
+export function enoughForGmi(times: number[]): boolean {
+  let covered = 0;
+  for (let i = 1; i < times.length; i++) if (times[i] - times[i - 1] <= SENSOR_GAP_MS) covered += times[i] - times[i - 1];
+  return covered >= 0.7 * 14 * DAY_MS;
+}
+
 export type Stats = {
   count: number;
   avg?: number;
+  /** From the sensor readings, when there are enough of them (enoughForGmi). */
   gmi?: number;
+  /** Calendar days with a reading. */
+  days: number;
   below: number; // % of readings
   inRange: number;
   above: number;
@@ -251,14 +275,16 @@ export function stats(entries: Entry[], days: number, s: Settings, now = new Dat
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1)).getTime();
   const g = entries.filter((e) => e.kind === 'glucose' && time(e) >= start && time(e) <= now.getTime() + DAY_MS);
   const n = g.length;
-  if (!n) return { count: 0, below: 0, inRange: 0, above: 0, hypos: 0, perDay: 0 };
+  if (!n) return { count: 0, days: 0, below: 0, inRange: 0, above: 0, hypos: 0, perDay: 0 };
   const ranges = g.map((e) => classify(e.value, s));
   const hypos = ranges.filter((r) => r === 'low' || r === 'veryLow').length;
   const highs = ranges.filter((r) => r === 'high' || r === 'veryHigh').length;
   const avg = sum(g.map((e) => e.value)) / n;
   const below = Math.round((hypos / n) * 100);
   const above = Math.round((highs / n) * 100);
-  return { count: n, avg, gmi: round1(gmi(avg)), below, above, inRange: Math.max(0, 100 - below - above), hypos, perDay: round1(n / days) };
+  const sensor = g.filter((e) => isSensorId(e.id)).sort((a, b) => time(a) - time(b));
+  const estimate = enoughForGmi(sensor.map(time)) ? round1(gmi(sum(sensor.map((e) => e.value)) / sensor.length)) : undefined;
+  return { count: n, avg, gmi: estimate, days: new Set(g.map((e) => dayKey(e.at))).size, below, above, inRange: Math.max(0, 100 - below - above), hypos, perDay: round1(n / days) };
 }
 
 /* ---------- Export ---------- */

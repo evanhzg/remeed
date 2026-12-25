@@ -7,7 +7,7 @@ import { Chip, rangeColor } from '@/components/diabetes';
 import { Body, Button, Card, Display, Empty, Eyebrow, Field, goBack, Mono, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
 import { agp, RANGES, runs, wholePercents } from '@/lib/agp';
-import { agpPdf, figures, limits, periodOf, share } from '@/lib/agpPdf';
+import { agpPdf, basisOf, figures, limits, periodOf, rangeValue } from '@/lib/agpPdf';
 import { tagp } from '@/lib/agpText';
 import { saveFile } from '@/lib/backup';
 import { treatmentLine } from '@/lib/careFormat';
@@ -15,6 +15,7 @@ import { useGlucoseEntries } from '@/lib/cgmStore';
 import { dayKey, type Range } from '@/lib/diabetes';
 import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
 import { t } from '@/lib/i18n';
+import { tsafety } from '@/lib/safetyText';
 import { typeOf } from '@/lib/itemTypes';
 import { useStore } from '@/lib/store';
 
@@ -76,6 +77,7 @@ export default function GlucoseReport() {
                 <Display style={{ fontSize: 17 }}>{value}</Display>
               </Row>
             ))}
+            {a.gmi === null ? <Muted style={{ fontSize: 13 }}>{tsafety.gmiNeeds}</Muted> : null}
           </Card>
           <Card testID="agp-ranges" style={{ gap: space.sm }}>
             <Explain id="tir">
@@ -89,9 +91,10 @@ export default function GlucoseReport() {
                 <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: color(r), opacity: r === 'low' || r === 'high' ? 0.55 : 1 }} />
                 <Body style={{ flex: 1 }}>{tagp.ranges[r]}</Body>
                 <Mono style={{ color: c.muted, fontSize: 12 }}>{limits(r, unit)}</Mono>
-                <Display style={{ fontSize: 17, minWidth: 58, textAlign: 'right' }}>{share(whole[r], a.ranges[r])}</Display>
+                <Display style={{ fontSize: 17, minWidth: 58, textAlign: 'right' }}>{rangeValue(a, whole, r)}</Display>
               </Row>
             ))}
+            <Muted style={{ fontSize: 13 }}>{basisOf(a)}</Muted>
             <Muted style={{ fontSize: 13 }}>{tagp.usual}</Muted>
           </Card>
           <Card style={{ gap: space.sm }}>

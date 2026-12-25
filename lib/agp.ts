@@ -2,7 +2,7 @@
 // ranges, the 24-hour curve with its percentiles, and one small profile a day.
 // It describes what was measured and concludes nothing. Pure, no I/O.
 
-import { classify, dayKey, type Entry, gmi, type Range, type Unit } from './diabetes';
+import { classify, dayKey, enoughForGmi, type Entry, gmi, SENSOR_GAP_MS, type Range, type Unit } from './diabetes';
 import { isSensorId } from './cgm';
 
 /** The report's own ranges, the same for everybody, whatever targets the person set in the app (mg/dL). */
@@ -16,7 +16,7 @@ export const GOOD_COVERAGE = 70;
 const MIN = 60_000;
 const DAY = 86_400_000;
 /** Readings further apart than this leave a hole: FreeStyle gives one every 15 minutes, others every 5. */
-const GAP = 20 * MIN;
+const GAP = SENSOR_GAP_MS;
 const MIN_PER_BIN = 5;
 const MIN_DAYS_PER_BIN = 3;
 
@@ -28,9 +28,10 @@ export type Agp = {
   days: number;
   count: number;
   avg: number;
-  gmi: number;
-  /** Standard deviation over the mean, in %. */
-  cv: number;
+  /** Null without enough sensor data (lib/diabetes.ts enoughForGmi). */
+  gmi: number | null;
+  /** Standard deviation over the mean, in %; null like `gmi`. */
+  cv: number | null;
   /** Share of readings per range, in %, not rounded. */
   ranges: Record<Range, number>;
   /** Share of the period with sensor readings, in %. */
@@ -125,6 +126,8 @@ export function agp(entries: Entry[], days: number, unit: Unit, now: number): Ag
   }
   const coverage = source === 'sensor' ? Math.min(100, (covered / (now - start)) * 100) : null;
 
+  const enough = source === 'sensor' && enoughForGmi(list.map((e) => e.t));
+
   const byDay = new Map<string, DayProfile>();
   for (let i = 0; i < days; i++) {
     const day = dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - (days - 1) + i, 12));
@@ -137,8 +140,8 @@ export function agp(entries: Entry[], days: number, unit: Unit, now: number): Ag
     days,
     count: list.length,
     avg,
-    gmi: gmi(avg),
-    cv: (sd / avg) * 100,
+    gmi: enough ? gmi(avg) : null,
+    cv: enough ? (sd / avg) * 100 : null,
     ranges,
     coverage,
     lows: source === 'sensor' ? lowSpells(list) : null,

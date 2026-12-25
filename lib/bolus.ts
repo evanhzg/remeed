@@ -1,6 +1,7 @@
 // Bolus calculator: pure maths on the owner's own parameters. Opt-in, a suggestion only:
 // nothing here logs a dose. Glucose, target and ISF are in mg/dL (see lib/diabetes.ts).
-import { classify, type Entry, isPlausible, type Settings } from './diabetes';
+import { type Entry, isPlausible, type Settings } from './diabetes';
+import { isLow, recentLow } from './medSafety';
 
 export const BLOCKS = ['morning', 'noon', 'evening', 'night'] as const;
 export type Block = (typeof BLOCKS)[number];
@@ -85,7 +86,7 @@ export function insulinOnBoard(entries: Entry[], actionHours: number, now: Date)
   }, 0);
 }
 
-export type Warning = 'missingParams' | 'invalid' | 'hypo' | 'noGlucose' | 'capped' | 'stale';
+export type Warning = 'missingParams' | 'invalid' | 'hypo' | 'recentHypo' | 'noGlucose' | 'capped' | 'stale';
 
 export type BolusResult = {
   /** carbs / ICR */
@@ -101,6 +102,10 @@ export type BolusResult = {
   rounded: number;
   icr?: number;
   block: Block;
+  /** What was calculated before the maximum bolus cut it. */
+  uncapped?: number;
+  /** The reading that stops any suggestion. */
+  low?: Entry;
   warnings: Warning[];
 };
 
@@ -118,9 +123,10 @@ export function computeBolus(input: {
 
   // Checked first: a hypo must be flagged even when nothing else can be computed.
   if (glucose !== undefined && isPlausible('glucose', glucose)) {
-    const range = classify(glucose, diabetes);
-    if (range === 'low' || range === 'veryLow') return { ...none, warnings: ['hypo'] };
+    if (isLow(glucose, diabetes)) return { ...none, warnings: ['hypo'] };
   }
+  const low = recentLow(entries, diabetes, now);
+  if (low) return { ...none, low, warnings: ['recentHypo'] };
   if (!isComplete(bolus)) return { ...none, warnings: ['missingParams'] };
   if (
     (glucose !== undefined && !isPlausible('glucose', glucose)) ||
@@ -137,7 +143,9 @@ export function computeBolus(input: {
   const iobUsed = Math.min(iob, Math.max(0, correction));
 
   let total = Math.max(0, meal + correction - iobUsed);
+  let uncapped: number | undefined;
   if (total > bolus.maxBolus) {
+    uncapped = total;
     total = bolus.maxBolus;
     warnings.push('capped');
   }
@@ -145,5 +153,5 @@ export function computeBolus(input: {
 
   // The epsilon keeps 2.9999999 (float noise for 3) from dropping a whole step.
   const rounded = Math.floor(total / bolus.step + 1e-9) * bolus.step;
-  return { meal, correction, iob, iobUsed, total, rounded, icr, block, warnings };
+  return { meal, correction, iob, iobUsed, total, rounded, icr, block, uncapped, warnings };
 }

@@ -4,7 +4,7 @@ import { Body, Button, Card, Eyebrow, Field, Muted, Row, usePalette } from '@/co
 import { radius, space } from '@/constants/theme';
 import { tsafe, tsync } from '@/lib/i18n';
 import { useAnswer } from '@/lib/consentStore';
-import { changePassword, clearPersonalData, signOut, signOutEverywhere, unsentChanges } from '@/lib/sync';
+import { changePassword, clearPersonalData, PhotosNotErased, signOut, signOutEverywhere, unsentChanges } from '@/lib/sync';
 
 /** The stores still hold the data in memory: read everything again from storage. */
 const restart = () => window.location.reload();
@@ -41,7 +41,10 @@ export function SignOut() {
   });
   const erase = run(async () => {
     await signOut();
-    await clearPersonalData();
+    await clearPersonalData().catch((e) => {
+      if (!(e instanceof PhotosNotErased)) throw e;
+      window.alert(tsafe.notErased);
+    });
     restart();
   });
   const everywhere = run(async () => {
@@ -87,7 +90,10 @@ export function OtherAccount({ email }: { email?: string }) {
         disabled={busy}
         onPress={run(async () => {
           if (!window.confirm(tsafe.otherConfirm)) return;
-          await clearPersonalData();
+          await clearPersonalData().catch((e) => {
+            if (!(e instanceof PhotosNotErased)) throw e;
+            window.alert(tsafe.notErased);
+          });
           restart();
         })}
       />

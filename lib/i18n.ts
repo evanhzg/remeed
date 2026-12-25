@@ -158,7 +158,6 @@ const en = {
       invalid: 'Check the numbers entered.',
       hypo: 'Low glucose: no bolus. Treat the hypo first.',
       noGlucose: 'No glucose entered: no correction.',
-      capped: 'Limited to your maximum bolus. Check the numbers.',
       stale: 'Settings saved more than 6 months ago: check them with your diabetes doctor.',
     },
   },
@@ -438,7 +437,6 @@ const fr: typeof en = {
       invalid: 'Vérifiez les valeurs saisies.',
       hypo: "Glycémie basse : pas de bolus. Traitez d'abord l'hypo.",
       noGlucose: 'Pas de glycémie : aucune correction.',
-      capped: 'Limité à votre bolus maximum. Vérifiez les valeurs.',
       stale: 'Paramètres enregistrés il y a plus de 6 mois : vérifiez-les avec votre diabétologue.',
     },
   },
@@ -3101,6 +3099,7 @@ export const tmenu = isFr ? menuFr : menuEn;
 /* ---------- Compte : sécurité et confidentialité ---------- */
 
 const safeEn = {
+  notErased: 'Not everything could be erased: prescription photos may remain. Delete this site’s data in your browser’s settings.',
   signOutTitle: 'Sign out of this device?',
   signOutLocal: 'Your data is only on this device: erasing it here loses it for good. To keep it, export it first (Settings → My data).',
   signOutBody: 'Your data stays in your account. On a shared or borrowed device, erase it from here too.',
@@ -3134,6 +3133,7 @@ const safeEn = {
 };
 
 const safeFr: typeof safeEn = {
+  notErased: 'Tout n’a pas pu être effacé : des photos d’ordonnance peuvent rester. Effacez les données de ce site dans les réglages du navigateur.',
   signOutTitle: 'Se déconnecter de cet appareil ?',
   signOutLocal: "Vos données ne sont que sur cet appareil : les effacer ici les ferait perdre pour de bon. Pour les garder, exportez-les d'abord (Réglages → Mes données).",
   signOutBody: "Vos données restent dans votre compte. Sur un appareil partagé ou prêté, effacez-les aussi d'ici.",

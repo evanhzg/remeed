@@ -15,10 +15,10 @@ copy() {
     [ -f "$out/$dep.ts" ] || sed -i -E "/^import type .* from '\.\/$dep\.ts';\$/d" "$out"/*.ts
   done
 }
-copy push mayStore insist quiet pump pushPlan upcoming itemTypes reminders diabetes predict circle goals lists groceries actionToken checkin checkinToken pushOnce days dayPush prescriptions rxPush tutorPush
-copy reminder-action mayStore actionToken checkinToken reminderAction reminderLearn consume insist quiet pump pushPlan upcoming itemTypes reminders diabetes predict goals lists groceries
-copy carelink mayStore carelinkParse diabetes seal
-copy sensor mayStore sensorParse carelinkParse diabetes
-copy widget insist quiet pump widgetPrefs widgetFeed carelinkParse cgm diabetes itemTypes predict pushPlan reminders upcoming goals lists groceries
-copy circle mayStore insist quiet pump circle pushPlan upcoming itemTypes reminders diabetes predict goals lists groceries
+copy push mayStore insist quiet pump pushPlan medSafety upcoming itemTypes reminders diabetes cgm predict circle goals lists groceries actionToken checkin checkinToken pushOnce days dayPush prescriptions rxPush tutorPush
+copy reminder-action mayStore actionToken checkinToken reminderAction reminderLearn consume insist quiet pump pushPlan medSafety upcoming itemTypes reminders diabetes cgm predict goals lists groceries
+copy carelink mayStore carelinkParse diabetes cgm seal
+copy sensor mayStore sensorParse carelinkParse diabetes cgm
+copy widget insist quiet pump widgetPrefs widgetFeed carelinkParse cgm diabetes itemTypes predict pushPlan medSafety reminders upcoming goals lists groceries
+copy circle mayStore insist quiet pump circle pushPlan medSafety upcoming itemTypes reminders diabetes cgm predict goals lists groceries
 copy design stripe

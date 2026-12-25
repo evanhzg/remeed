@@ -1,10 +1,10 @@
 // The weekly review: the last 7 days beside the 7 before. Pure, descriptive
 // only: what happened and what is coming, never what to do about it.
 
+import { classify, dayKey, MIN_SHARE_READINGS } from './diabetes';
 import type { Check } from './care';
 import { type Days, glucoseOn, moodOn } from './days';
 import type { Entry, Settings } from './diabetes';
-import { classify, dayKey } from './diabetes';
 import type { Goal, Step } from './goals';
 import { DAY_MS, type Item, type See, status } from './predict';
 import { type Reminder, resolveAll, startOfDay } from './reminders';
@@ -94,7 +94,8 @@ export function weekReview(input: WeekInput): Week {
   const gp = input.diabetes ? glucoseOver(input.entries, prevDays, input.settings) : null;
   const glucose =
     gc && gp && gc.count
-      ? { tir: { cur: gc.tir, prev: gp.tir }, avg: { cur: gc.avg, prev: gp.avg }, count: gc.count, perDay: days.map((d) => glucoseOn(input.entries, d, input.settings)?.tir ?? null) }
+      ? // A share of a handful of readings is not compared with.
+        { tir: { cur: gc.tir, prev: gp.count < MIN_SHARE_READINGS ? null : gp.tir }, avg: { cur: gc.avg, prev: gp.avg }, count: gc.count, perDay: days.map((d) => glucoseOn(input.entries, d, input.settings)?.tir ?? null) }
       : null;
 
   const closedSet = new Set(input.days?.closed ?? []);

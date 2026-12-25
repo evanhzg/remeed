@@ -1,4 +1,6 @@
 import { type Href, router } from 'expo-router';
+import { formatGlucose, MIN_SHARE_READINGS } from '@/lib/diabetes';
+import { tsafety } from '@/lib/safetyText';
 import { type ReactNode, useEffect, useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 import { dropped } from '@/components/Drop';
@@ -11,7 +13,6 @@ import { size, space } from '@/constants/theme';
 import { useChecks, useHasDiabetes } from '@/lib/careStore';
 import { useGlucoseEntries } from '@/lib/cgmStore';
 import { useDays } from '@/lib/daysStore';
-import { formatGlucose } from '@/lib/diabetes';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { useGoals } from '@/lib/goalsStore';
 import { seeing } from '@/lib/itemTypes';
@@ -94,8 +95,13 @@ function Week() {
       ) : null}
 
       {w.glucose && w.glucose.tir.cur !== null ? (
-        <Section id="glucose" title={tx.glucoseTitle} value={<Display>{`${w.glucose.tir.cur} %`}</Display>} sentence={tx.tirWeek(w.glucose.tir.cur, w.glucose.tir.prev)}>
-          <WeekBars days={w.days} values={w.glucose.perDay} label={tx.tirWeek(w.glucose.tir.cur, w.glucose.tir.prev)} />
+        <Section
+          id="glucose"
+          title={tx.glucoseTitle}
+          value={<Display>{w.glucose.count < MIN_SHARE_READINGS ? `${Math.round((w.glucose.tir.cur * w.glucose.count) / 100)} / ${w.glucose.count}` : `${w.glucose.tir.cur} %`}</Display>}
+          sentence={w.glucose.count < MIN_SHARE_READINGS ? tsafety.inRangeOf(Math.round((w.glucose.tir.cur * w.glucose.count) / 100), w.glucose.count) : tx.tirWeek(w.glucose.tir.cur, w.glucose.tir.prev)}>
+          {/* Bars are percentages too, on screen and read aloud. */}
+          {w.glucose.count < MIN_SHARE_READINGS ? null : <WeekBars days={w.days} values={w.glucose.perDay} label={tx.tirWeek(w.glucose.tir.cur, w.glucose.tir.prev)} />}
           <Muted>{tx.avgWeek(num(formatGlucose(w.glucose.avg.cur!, unit)), unit, w.glucose.avg.prev === null ? null : num(formatGlucose(w.glucose.avg.prev, unit)))}</Muted>
         </Section>
       ) : null}

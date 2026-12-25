@@ -60,6 +60,11 @@ describe('trend', () => {
     expect(trend([g(180, at(10, 10)), now], now)).toBe('down');
     expect(trend([g(155, at(10, 11)), now], now)).toBe('flat');
   });
+  it('gives no arrow for two typed readings close together (B1-06)', () => {
+    expect(trend([g(30, at(10, 11, 59)), now], now)).toBeNull();
+    expect(trend([g(100, at(10, 11, 46)), g(100, at(10, 11)), now], now)).toBeNull();
+    expect(trend([g(100, at(10, 11, 45)), now], now)).toBe('upFast');
+  });
   it('is null without a recent reading', () => {
     expect(trend([g(100, at(10, 8)), now], now)).toBeNull();
     expect(trend([now, g(100, at(10, 13))], now)).toBeNull();
@@ -84,10 +89,18 @@ describe('stats', () => {
   it('covers the last N calendar days', () => {
     const r = stats([g(60, at(10, 8)), g(120, at(9, 8)), g(150, at(4, 0)), g(250, at(10, 9)), g(400, at(3, 23))], 7, S, now);
     expect(r).toMatchObject({ count: 4, avg: 145, below: 25, inRange: 50, above: 25, hypos: 1, perDay: 0.6 });
-    expect(r.gmi).toBe(Math.round(gmi(145) * 10) / 10);
+    // Typed readings: no GMI (B1-07, B10-09).
+    expect(r.gmi).toBeUndefined();
+    expect(r.days).toBe(3);
+  });
+  it('estimates GMI from 14 days of sensor, not from less', () => {
+    const sensor = (days: number) =>
+      Array.from({ length: days * 96 }, (_, i): Entry => ({ id: `cl-${i}`, kind: 'glucose', value: 145, at: new Date(now.getTime() - i * 15 * 60_000).toISOString() }));
+    expect(stats(sensor(11), 14, S, now).gmi).toBe(Math.round(gmi(145) * 10) / 10);
+    expect(stats(sensor(7), 14, S, now).gmi).toBeUndefined();
   });
   it('is empty without readings', () => {
-    expect(stats([], 14, S, now)).toEqual({ count: 0, below: 0, inRange: 0, above: 0, hypos: 0, perDay: 0 });
+    expect(stats([], 14, S, now)).toEqual({ count: 0, days: 0, below: 0, inRange: 0, above: 0, hypos: 0, perDay: 0 });
   });
 });
 

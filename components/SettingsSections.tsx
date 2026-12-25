@@ -32,7 +32,7 @@ import { hiddenTabs } from '@/lib/navPrefs';
 import { useNavPrefs } from '@/lib/navPrefsStore';
 import { LANG_KEY } from '@/lib/prefs';
 import { tco } from '@/lib/consentText';
-import { clearPersonalData, signOut, useOnline, useSync } from '@/lib/sync';
+import { clearPersonalData, PhotosNotErased, signOut, useOnline, useSync } from '@/lib/sync';
 import type { Section } from '@/lib/settingsMenu';
 
 const web = Platform.OS === 'web';
@@ -187,7 +187,10 @@ function Data() {
     if (!window.confirm(ts.confirmErase)) return;
     // Signed in, the next sync would bring everything back.
     await signOut();
-    await clearPersonalData();
+    await clearPersonalData().catch((e) => {
+      if (!(e instanceof PhotosNotErased)) throw e;
+      window.alert(tsafe.notErased);
+    });
     await eraseData();
     restart();
   });

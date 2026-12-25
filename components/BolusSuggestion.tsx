@@ -1,13 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { useNow } from '@/components/diabetes';
+import { clock, useNow } from '@/components/diabetes';
 import { Body, Button, Card, Mono, Muted, Row, usePalette } from '@/components/ui';
 import { size, space } from '@/constants/theme';
 import { computeBolus } from '@/lib/bolus';
+import { useGlucoseEntries } from '@/lib/cgmStore';
 import { formatGlucose } from '@/lib/diabetes';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { num, t } from '@/lib/i18n';
+import { tsafety } from '@/lib/safetyText';
 
 const u = (n: number) => num(Math.round(n * 100) / 100);
 const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${u(Math.abs(n))} U`;
@@ -17,11 +19,17 @@ export function BolusSuggestion({ carbs, glucose, onUse }: { carbs?: number; glu
   const c = usePalette();
   const bolus = useDiabetes((s) => s.bolus);
   const diabetes = useDiabetes((s) => s.settings);
-  const entries = useDiabetes((s) => s.entries);
+  // Sensor readings too: a low the sensor saw counts like a typed one.
+  const entries = useGlucoseEntries();
   const now = useNow();
   const [open, setOpen] = useState(false);
+  // The capped dose asked for once: the second tap fills it in.
+  const [asked, setAsked] = useState<string>();
   const r = computeBolus({ carbs, glucose, entries, bolus, diabetes, now });
-  const hypo = r.warnings.includes('hypo');
+  const hypo = r.warnings.includes('hypo') || !!r.low;
+  const capped = r.warnings.includes('capped');
+  // What the first tap was about: other numbers ask again.
+  const about = `${carbs}|${glucose}|${r.rounded}`;
   const blocked = hypo || r.warnings.includes('invalid') || r.warnings.includes('missingParams');
   const g = (v: number) => num(formatGlucose(v, diabetes.unit));
 
@@ -40,13 +48,23 @@ export function BolusSuggestion({ carbs, glucose, onUse }: { carbs?: number; glu
       {!blocked && (
         <Row style={{ gap: space.sm }}>
           <Body style={{ flex: 1, fontSize: 18 }}>{t.bolus.suggestion(u(r.rounded))}</Body>
-          {r.rounded > 0 && <Button variant="soft" label={t.bolus.use} onPress={() => onUse(r.rounded)} />}
+          {r.rounded > 0 && (
+            <Button
+              variant="soft"
+              label={capped && asked === about ? tsafety.useMax(u(r.rounded)) : t.bolus.use}
+              onPress={() => (capped && asked !== about ? setAsked(about) : onUse(r.rounded))}
+            />
+          )}
         </Row>
       )}
       {blocked && <Body style={{ color: hypo ? c.danger : c.ink }}>{t.bolus.none}</Body>}
       {r.warnings.map((w) => (
-        <Muted key={w} style={{ color: w === 'hypo' ? c.danger : w === 'noGlucose' ? c.muted : c.warn }}>
-          {t.bolus.warnings[w]}
+        <Muted key={w} style={{ color: w === 'hypo' || w === 'recentHypo' ? c.danger : w === 'noGlucose' ? c.muted : c.warn }}>
+          {w === 'recentHypo'
+            ? tsafety.recentLow(`${g(r.low!.value)} ${diabetes.unit}`, clock(r.low!.at))
+            : w === 'capped'
+              ? tsafety.capped(u(r.uncapped!), u(bolus.maxBolus))
+              : t.bolus.warnings[w]}
         </Muted>
       ))}
       {!blocked && (
@@ -73,6 +91,7 @@ export function BolusSuggestion({ carbs, glucose, onUse }: { carbs?: number; glu
           )}
         </>
       )}
+      {!r.warnings.includes('missingParams') && <Muted style={{ fontSize: 12 }}>{tsafety.limits(u(bolus.maxBolus))}</Muted>}
       <Muted style={{ fontSize: 12 }}>{t.disclaimer}</Muted>
     </Card>
   );

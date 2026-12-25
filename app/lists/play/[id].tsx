@@ -12,6 +12,7 @@ import { font, space } from '@/constants/theme';
 import { beep, unlockAudio } from '@/lib/alarm';
 import { useGlucoseEntries } from '@/lib/cgmStore';
 import { classify, formatGlucose, latest } from '@/lib/diabetes';
+import { isLow } from '@/lib/medSafety';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { num, two } from '@/lib/i18n';
 import { useLists, useListsReady } from '@/lib/listsStore';
@@ -302,7 +303,7 @@ function LiveGlucose() {
   const last = latest(entries, 'glucose');
   if (!last || now - Date.parse(last.at) > 20 * 60_000) return null;
   const range = classify(last.value, settings);
-  const low = range === 'low' || range === 'veryLow';
+  const low = isLow(last.value, settings);
   return (
     <Row testID="live-glucose" style={{ gap: 4, flexShrink: 1 }}>
       <Icon name="water" size={14} color={rangeColor(c, range)} />

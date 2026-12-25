@@ -1,4 +1,5 @@
 import { type Href, router } from 'expo-router';
+import { tsafety } from '@/lib/safetyText';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { MoodFace } from '@/components/MoodFace';
@@ -9,7 +10,7 @@ import { useCare, useChecks, useHasDiabetes } from '@/lib/careStore';
 import { useGlucoseEntries } from '@/lib/cgmStore';
 import { dayHasSomething, dosesToday, firstTomorrow, glucoseOn, isClosed, moodOn, wrapShown } from '@/lib/days';
 import { useDays } from '@/lib/daysStore';
-import { dayKey, formatGlucose } from '@/lib/diabetes';
+import { dayKey, formatGlucose, MIN_SHARE_READINGS } from '@/lib/diabetes';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { num, t } from '@/lib/i18n';
 import { useResolvedReminders } from '@/lib/remindersStore';
@@ -92,7 +93,7 @@ export function EveningWrap({ folded, onClosed }: { folded?: boolean; onClosed?:
       ) : null}
       {g ? (
         <Line icon="pulse-outline" testID="wrap-glucose">
-          <Body>{tx.inRange(g.tir)}</Body>
+          <Body>{g.count < MIN_SHARE_READINGS ? tsafety.inRangeOf(Math.round((g.tir * g.count) / 100), g.count) : tx.inRange(g.tir)}</Body>
           <Muted style={{ fontSize: 13 }}>{`${tx.average(num(formatGlucose(g.avg, settings.unit)), settings.unit)} · ${tx.readings(g.count)}`}</Muted>
         </Line>
       ) : null}
