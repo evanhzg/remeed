@@ -89,11 +89,33 @@ test('at 360 px with the largest text the tabs keep their words (R041, R101)', a
 
 test('nothing on screen forbids a pinch (R011)', async ({ page }) => {
   await seed(page);
-  for (const path of ['./', 'plan?tab=agenda', 'follow']) {
+  // Readings as a sensor gives them, so that the report draws its curve; being ill, for a bubble to open over Today.
+  await page.addInitScript(() => {
+    const entries = Array.from({ length: 480 }, (_, i) => ({ id: `cl-${i}`, kind: 'glucose', at: new Date(Date.now() - i * 900_000).toISOString(), value: 100 + (i % 60) }));
+    localStorage.setItem('remeed-diabetes', JSON.stringify({ state: { entries }, version: 0 }));
+    localStorage.setItem('remeed-care', JSON.stringify({ state: { care: { conditions: ['diabetes'], measures: [], custom: [] }, tracks: [] }, version: 0 }));
+    localStorage.setItem('remeed-modes', JSON.stringify({ state: { modes: { sick: { since: new Date().toISOString().slice(0, 10), every: 3 }, trips: [], plan: '' } }, version: 0 }));
+  });
+  const forbidding = () => page.evaluate(() => [...document.querySelectorAll('*')].filter((el) => getComputedStyle(el).touchAction === 'pan-y').length);
+  for (const [path, drawn] of [['./', 'screen'], ['plan?tab=agenda', 'screen'], ['glucose-report', 'agp-chart']] as const) {
     await page.goto(path);
-    await expect(page.getByTestId('screen').last()).toBeVisible();
-    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('*')].filter((el) => getComputedStyle(el).touchAction === 'pan-y').length), { message: path }).toBe(0);
+    await expect(page.getByTestId(drawn).last()).toBeVisible();
+    await expect.poll(forbidding, { message: path }).toBe(0);
   }
+  await page.goto('./');
+  await page.getByTestId('bubble-sick').tap();
+  await expect(page.getByTestId('sick-mode')).toBeVisible();
+  await expect.poll(forbidding, { message: 'the sheet over Today' }).toBe(0);
+});
+
+test('the design and meeds pages are named, and the legal sections sit under one heading (R089)', async ({ page }) => {
+  for (const [path, title] of [['design', 'remeed design · remeed'], ['meeds', /meeds · remeed$/]] as const) {
+    await page.goto(path);
+    await expect(page).toHaveTitle(title);
+  }
+  await page.goto('legal');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
 });
 
 test('long names of foods, goals and lists are whole at 200% (R041)', async ({ page }) => {
@@ -219,7 +241,7 @@ test('each screen has its title, one main landmark, its heading first, and takes
   await expect(tab(page, 'Stock')).toHaveAttribute('aria-selected', 'true');
 });
 
-test('Escape closes the add and log screens, "n" and "/" open and search, Enter saves (R095)', async ({ page }) => {
+test('Escape closes the add and log screens, Alt+Shift+N and Alt+Shift+S open and search, Enter saves (R095)', async ({ page }) => {
   const many = Array.from({ length: 12 }, (_, n) => item(`j${n}`, `Bocal ${n}`));
   await page.addInitScript((items) => {
     if (!localStorage.getItem('remeed-v1')) localStorage.setItem('remeed-v1', JSON.stringify({ state: { items, moves: [] }, version: 2 }));
@@ -256,6 +278,27 @@ test('Escape closes the add and log screens, "n" and "/" open and search, Enter 
   await expect(page.getByRole('heading', { level: 1, name: 'Saisie' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/\/follow$/);
+});
+
+test('a sheet asks before it drops what was typed (R095)', async ({ page }) => {
+  await page.goto('costs');
+  await button(page, /Ajouter/).first().tap();
+  const sheet = page.getByTestId('cost-form');
+  const what = sheet.getByRole('textbox', { name: 'Quoi' });
+  const asked = page.getByTestId('discard-dialog');
+  await what.fill('Consultation');
+  // Escape counts once the sheet has slid in.
+  await page.waitForTimeout(600);
+  // Escape, the × and a tap outside alike.
+  for (const [i, close] of [() => what.press('Escape'), () => sheet.getByRole('button', { name: 'Fermer' }).tap(), () => page.mouse.click(5, 5)].entries()) {
+    await close();
+    await expect(asked, `way ${i}`).toBeVisible();
+    await button(page, 'Continuer').tap();
+    await expect(what).toHaveValue('Consultation');
+  }
+  await what.fill('');
+  await what.press('Escape');
+  await expect(sheet).toBeHidden();
 });
 
 test('a stepper names what it counts when that is not a stock (R032)', async ({ page }) => {

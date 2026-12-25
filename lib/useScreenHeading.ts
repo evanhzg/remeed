@@ -41,12 +41,22 @@ if (typeof document !== 'undefined') document.addEventListener('input', (e) => e
 
 const FIELDS = 'textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="file"])';
 
+/** The fields under `root` that hold words someone typed. A search only filters: its words are not work. */
+export function typedFields(root: unknown): HTMLInputElement[] {
+  // A phone's own views have no such query: nothing is tracked there.
+  const fields = (root as HTMLElement | null)?.querySelectorAll?.<HTMLInputElement>(FIELDS) ?? [];
+  return [...fields].filter((f) => f.value !== '' && f.inputMode !== 'search' && typedIn.has(f));
+}
+
+/** Their words are saved: closing no longer drops them. */
+export const forgetTyped = (fields: HTMLInputElement[]) => fields.forEach((f) => typedIn.delete(f));
+
 /** Whether leaving could drop words: the focus is in a field that holds some, or some were typed on this screen. */
 function holdsText(header: unknown): boolean {
   const at = document.activeElement as HTMLInputElement | null;
   if (at?.matches(FIELDS) && at.value) return true;
   const screen = (header as HTMLElement | null)?.closest('[data-testid="screen"]');
-  return [...(screen?.querySelectorAll<HTMLInputElement>(FIELDS) ?? [])].some((field) => field.value !== '' && typedIn.has(field));
+  return typedFields(screen).length > 0;
 }
 
 /**
