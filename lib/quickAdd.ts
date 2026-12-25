@@ -2,6 +2,7 @@
 // Pure data and parsing: the sheet itself is components/QuickAdd.tsx.
 
 import type { InsulinType } from './diabetes';
+import { guestMay } from './nav';
 
 export type QuickAddKey = 'check' | 'glucose' | 'insulin' | 'meal' | 'reminder' | 'appointment' | 'stockItem' | 'pack' | 'listItem' | 'goal';
 export type QuickAdd = { key: QuickAddKey; group: 'health' | 'organise'; icon: string; href: string; rare?: true };
@@ -20,9 +21,9 @@ export const QUICK_ADD: QuickAdd[] = [
   { key: 'goal', group: 'organise', icon: 'flag', href: '/goals?add=1', rare: true },
 ];
 
-/** The actions that make sense for this person. */
-export const quickAdds = (has: { diabetes: boolean; checks: boolean }): QuickAdd[] =>
-  QUICK_ADD.filter((a) => (a.key === 'check' ? has.checks : a.group === 'health' ? has.diabetes : true));
+/** The actions that make sense for this person. Without an account, only those whose screen opens. */
+export const quickAdds = (has: { diabetes: boolean; checks: boolean; guest?: boolean }): QuickAdd[] =>
+  QUICK_ADD.filter((a) => (a.key === 'check' ? has.checks : a.group === 'health' ? has.diabetes : true) && (!has.guest || guestMay(a.href.split('?')[0])));
 
 export type LogFocus = 'glucose' | 'carbs' | 'insulin';
 

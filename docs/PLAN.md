@@ -157,7 +157,7 @@ A sober **Objectifs** view in Plan, next to Rappels and Listes: goals broken int
 ## 5d. Settings and theme (shipped)
 
 - **Réglages** is a menu that fits the screen (`lib/settingsMenu.ts`); each row says what it is set to and opens its page, `/settings/<section>`. On wide screens the menu stays beside the page.
-- **Theme:** light by default, chosen in the welcome screens or in Apparence; Auto follows the phone.
+- **Theme:** follows the phone by default; light or dark is chosen in the welcome screens or in Apparence.
 - **Save** stays at the bottom of every edit sheet (`SaveBar inline` inside `Sheet`).
 
 ## 5e. Security and privacy review (done 17 December 2026)

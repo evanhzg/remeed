@@ -14,6 +14,13 @@ describe('account prefs', () => {
       capitalize: false,
     });
   });
+  // D-20: nothing chosen follows the phone.
+  it('falls back to the phone for a missing or unknown theme', () => {
+    expect(cleanAccountPrefs({ tabs: [] })?.theme).toBe('auto');
+    expect(cleanAccountPrefs({ tabs: [], theme: 'sepia' })?.theme).toBe('auto');
+    expect(cleanAccountPrefs({ tabs: [], theme: 'light' })?.theme).toBe('light');
+  });
+
   it('is no record without a bar', () => {
     expect(cleanAccountPrefs(null)).toBeNull();
     expect(cleanAccountPrefs({ theme: 'dark' })).toBeNull();

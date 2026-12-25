@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { supabase } from './supabase';
+import { watchSession } from './session';
 
 /**
  * Whether someone is signed in, for what the app shows: without an account, only Plan
@@ -19,7 +19,10 @@ const saved = () => forced() || read(() => Object.keys(localStorage).some((k) =>
 export const useAccount = create<{ signedIn: boolean }>(() => ({ signedIn: saved() }));
 
 if (typeof window !== 'undefined' && !forced()) {
-  supabase.auth.onAuthStateChange((_event, session) => useAccount.setState({ signedIn: !!session }));
+  watchSession(
+    (session) => useAccount.setState({ signedIn: !!session }),
+    () => useAccount.setState({ signedIn: true }),
+  );
 }
 
 export const useSignedIn = () => useAccount((s) => s.signedIn);

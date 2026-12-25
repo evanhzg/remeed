@@ -12,6 +12,7 @@ import { AppNav } from '@/components/AppNav';
 import { ConsumeHost } from '@/components/ConsumeHost';
 import { MeedsPop } from '@/components/MeedsPop';
 import { AlarmBanner, TimerWatcher } from '@/components/GoalsTimer';
+import { GuestNotesQuestion } from '@/components/GuestNotes';
 import { PersonSync } from '@/components/PersonColors';
 import { TurnUpright } from '@/components/TurnUpright';
 import { useColorScheme } from '@/components/useColorScheme';
@@ -122,6 +123,7 @@ export default function RootLayout() {
         </Stack>
       </AppNav>
       <ConsumeHost />
+      <GuestNotesQuestion />
       <MeedsPop />
       <PersonSync />
       <TimerWatcher />

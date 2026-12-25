@@ -34,6 +34,8 @@ import { useWidgetStore } from './widgetStore';
 import { KEEP_DAYS, mergeReadings, type Reading } from './cgm';
 import { useCgm } from './cgmStore';
 import { useDiabetes } from './diabetesStore';
+import { answered, forgetAccount, signedIn, signedOut, withoutHeld } from './guestNotes';
+import { loadGuestNotes, saveGuestNotes, useGuestQuestion } from './guestNotesStore';
 import { useGoals } from './goalsStore';
 import { useLists } from './listsStore';
 import { cleanMeeds } from './meeds';
@@ -323,22 +325,58 @@ const tabs =
 let erasing = false;
 
 /** Pulled rows go into the stores. Returns what both sides now agree on. */
-function takeIn(rows: Row[], known: Known, base: Base): { known: Known; base: Base } {
+function takeIn(rows: Row[], known: Known, base: Base, held: readonly string[] = []): { known: Known; base: Base } {
   // Meeds are put together, not replaced: neither device's earnings are lost.
   const meeds = rows.find((r) => r.store === 'settings' && r.id === 'meeds' && !r.deleted);
   if (meeds) mergeMeeds(cleanMeeds(meeds.data));
   const pieces = rows.find((r) => r.store === 'settings' && r.id === 'meeds-pieces' && !r.deleted);
   if (pieces) mergePieces(cleanOpened((pieces.data as { list?: unknown } | null)?.list));
-  const plan = planPull(readLocal(), known, rows, base);
+  const plan = planPull(withoutHeld(readLocal(), held, known), known, rows, base);
   applyChanges(plan.changes);
   return { known: plan.known, base: plan.base };
 }
 
+/** This device has synced with that account before: what it holds is the account's. */
+function syncedWith(meta: string | null, userId: string): boolean {
+  try {
+    const m = JSON.parse(meta ?? 'null') as Partial<Meta> | null;
+    // `w`: it synced, then everything was brought back here on a "no".
+    return m?.userId === userId && !!(m.lastSync || m.w);
+  } catch {
+    return false;
+  }
+}
+
+/** "Add them to this account", or "leave them on this phone" (components/GuestNotes.tsx). */
+export async function answerGuestNotes(add: boolean): Promise<void> {
+  const ask = useGuestQuestion.getState().ask;
+  if (!ask) return;
+  const guest = await loadGuestNotes();
+  if (guest) await saveGuestNotes(answered(guest, ask.userId, ask.keys, add));
+  useGuestQuestion.setState({ ask: null });
+  await running?.catch(() => undefined);
+  await syncNow();
+}
+
+/** No account: what is noted from now on belongs to none (lib/guestNotes.ts). Also the first opening of a guest. */
+async function leaveAccount() {
+  const guest = await loadGuestNotes();
+  if (guest && (!guest.user || !hydrated())) return;
+  await saveGuestNotes(signedOut(guest, readLocal()));
+}
+
 async function run() {
   if (closed || erasing) return;
-  const { data } = await supabase.auth.getSession();
+  const { data, error } = await supabase.auth.getSession();
   const session = data.session;
   if (!session) {
+    // Signed in but out of reach (no network, expired token): nothing is concluded from that.
+    if (error) {
+      useSync.setState({ status: 'error', error: error.message });
+      return;
+    }
+    await leaveAccount();
+    useGuestQuestion.setState({ ask: null });
     useSync.setState({ status: 'off', email: undefined });
     return;
   }
@@ -350,6 +388,12 @@ async function run() {
     useSync.setState({ status: 'other', email: session.user.email, error: undefined });
     return;
   }
+  // Notes made without an account: held until the person has said where they go. Recorded before anything
+  // syncs: after that, the device would look like the account's own.
+  const synced = syncedWith(await AsyncStorage.getItem(META_KEY), session.user.id);
+  const { state, ask: pending, held } = signedIn(await loadGuestNotes(), session.user.id, readLocal(), synced);
+  await saveGuestNotes(state);
+  if (!pending.length) useGuestQuestion.setState({ ask: null });
   const stay = () => useSync.setState({ status: 'consent', email: session.user.email, error: undefined });
   // Someone who keeps their data on the device doesn't see it "sync" at each opening, nor every five minutes.
   const before = knownAnswer(session.user.id);
@@ -377,6 +421,8 @@ async function run() {
     return;
   }
   if (local) useSync.setState({ status: 'syncing', email: session.user.email });
+  // Only someone who agreed to store online has something to answer.
+  if (pending.length) useGuestQuestion.setState({ ask: { userId: session.user.id, keys: pending } });
   const meta = afterWithdrawal(await loadMeta(session.user.id), consent);
   let known = meta.known;
   let cursor = meta.cursor;
@@ -392,7 +438,7 @@ async function run() {
     if (from) q = q.gt('synced_at', from);
     const { data: rows, error } = await q;
     if (error) throw error;
-    ({ known, base } = takeIn(rows as Row[], known, base));
+    ({ known, base } = takeIn(rows as Row[], known, base, held));
     if (rows.length) {
       const last = rows[rows.length - 1].synced_at as string;
       if (!cursor || last > cursor) cursor = last;
@@ -408,7 +454,7 @@ async function run() {
   // from: one that someone else changed since our pull is refused, merged here, and sent again.
   for (let turn = 1; ; turn++) {
     const before = known;
-    const plan = planPush(readLocal(), known, new Date().toISOString());
+    const plan = planPush(withoutHeld(readLocal(), held, known), known, new Date().toISOString());
     const { items, rest, base: sending } = planItems(plan.rows, base);
     if (items.length) {
       base = sending;
@@ -550,7 +596,11 @@ export function startSync(): () => void {
   const every = setInterval(() => void syncNow(), 5 * 60_000);
   const { data: auth } = supabase.auth.onAuthStateChange((event) => {
     if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') void syncNow();
-    if (event === 'SIGNED_OUT') useSync.setState({ status: 'off', email: undefined });
+    if (event === 'SIGNED_OUT') {
+      useSync.setState({ status: 'off', email: undefined });
+      // Signed out from elsewhere too: the notes are recorded as that account's.
+      void syncNow();
+    }
   });
   // Stores load asynchronously: sync once they are all ready.
   const hyd = [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useLearnStore, useRx, useVisits, useEmergency, useModes, useCosts, usePouches, useDays, useNavPrefs, useWriting, useMeeds].map((s) => s.persist.onFinishHydration(() => !tabs?.reading() && hydrated() && void syncNow()));
@@ -618,12 +668,17 @@ export async function deleteAccount() {
   // The readings are data of this phone like the rest, and now exist nowhere else.
   useCgm.setState({ userId: undefined, cursor: null, status: null });
   await signOut();
+  // After the run the sign-out started, which files the notes under the account that is gone.
+  await syncNow();
+  const guest = await loadGuestNotes();
+  if (guest) await saveGuestNotes(forgetAccount(guest, data.user.id));
 }
 
 /** Signs out of this device: its notifications stop too, or they would go on showing this account's health data. */
 export async function signOut() {
   // First, while the account may still remove them. Offline, the phone's own side is enough.
   await disablePush().catch(() => undefined);
+  await leaveAccount();
   await supabase.auth.signOut({ scope: 'local' });
   await forgetTutors();
   useSync.setState({ status: 'off', email: undefined, error: undefined });
@@ -643,8 +698,13 @@ export async function signOutEverywhere() {
 /** Changes made here that the account doesn't have yet, after one more try to send them (a short one: offline, it would go on for a while). */
 export async function unsentChanges(): Promise<number> {
   await Promise.race([syncNow(), new Promise((r) => setTimeout(r, 3000))]);
-  const { data } = await supabase.auth.getSession();
+  const { data, error } = await supabase.auth.getSession();
   const raw = await AsyncStorage.getItem(META_KEY);
+  // Out of reach: counted against what this device last synced.
+  if (!data.session && error) {
+    const meta = JSON.parse(raw ?? 'null') as Meta | null;
+    return meta ? planPush(readLocal(), meta.known, '').rows.length + unsentMessages(meta.userId) : 0;
+  }
   if (!data.session || heldByOther(raw, data.session.user.id)) return 0;
   // Refused: whatever this device believed was online no longer is.
   const known = knownAnswer(data.session.user.id) === 'no' ? {} : (await loadMeta(data.session.user.id)).known;

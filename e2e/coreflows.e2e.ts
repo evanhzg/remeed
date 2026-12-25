@@ -16,8 +16,9 @@ test.describe('without an account, nothing rings, and it is said', () => {
     await field(page, 'Heure').fill('20:00');
     await expect(page.getByTestId('no-ring')).toHaveCount(1);
     await button(page, 'Enregistrer').tap();
-    const card = page.getByTestId('no-ring');
-    await expect(card).toContainText('Sans compte, vos rappels ne sonneront pas');
+    // Plan's own card, by its words: the form closing over it may still carry its one for an instant.
+    const card = page.getByTestId('no-ring').filter({ hasText: 'Sans compte, vos rappels ne sonneront pas' });
+    await expect(card).toBeVisible();
     const file = page.waitForEvent('download');
     await card.getByRole('button', { name: "Ajouter au calendrier" }).tap();
     expect((await file).suggestedFilename()).toMatch(/\.ics$/);

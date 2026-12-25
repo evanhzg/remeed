@@ -8,6 +8,7 @@ import { supabase } from './supabase';
 import { type Answer, type Outgoing, SENT } from './outbox';
 import type { Photo } from './photo';
 import type { SeenRow } from './seenText';
+import { watchSession } from './session';
 
 // The sharing circle, online: everything here talks to Supabase directly
 // (row-level security decides what comes back). Nothing in it runs signed out.
@@ -18,17 +19,9 @@ export type Me = { id: string; email?: string };
 export function useMe(): Me | null | undefined {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
   useEffect(() => {
-    let alive = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (alive) setMe(data.session ? { id: data.session.user.id, email: data.session.user.email } : null);
-    });
-    const { data } = supabase.auth.onAuthStateChange((_e, session) => {
-      setMe(session ? { id: session.user.id, email: session.user.email } : null);
-    });
-    return () => {
-      alive = false;
-      data.subscription.unsubscribe();
-    };
+    // Out of reach, it stays as it was: not signed out.
+    const subscription = watchSession((session) => setMe(session ? { id: session.user.id, email: session.user.email } : null));
+    return () => subscription.unsubscribe();
   }, []);
   return me;
 }

@@ -3,8 +3,11 @@ import { CareFollow } from '@/components/CareFollow';
 import { FollowJournal } from '@/components/FollowJournal';
 import { FollowTools } from '@/components/FollowTools';
 import { GlucoseFollow } from '@/components/GlucoseFollow';
+import { RecheckCard } from '@/components/GlucosePanel';
+import { LocalOnly } from '@/components/LocalOnly';
 import { type PageTab, PageTabs } from '@/components/PageTabs';
 import { IconButton, Screen, TopBar } from '@/components/ui';
+import { useSignedIn } from '@/lib/account';
 import { useCare, useHasDiabetes } from '@/lib/careStore';
 import { tca } from '@/lib/careText';
 import { tfl } from '@/lib/flowText';
@@ -16,10 +19,12 @@ type View = 'glucose' | 'care' | 'journal' | 'tools';
 export default function Follow() {
   const { view } = useLocalSearchParams<{ view?: string }>();
   const diabetes = useHasDiabetes();
+  const guest = !useSignedIn();
   const checks = useCare((s) => !!s.care?.measures.length || s.tracks.length > 0);
   const tabs: PageTab<View>[] = [
     ...(diabetes ? [{ key: 'glucose' as const, label: tca.glucose }] : []),
-    ...(!diabetes || checks ? [{ key: 'care' as const, label: tfl.checks }] : []),
+    // Check-ins need an account.
+    ...(!guest && (!diabetes || checks) ? [{ key: 'care' as const, label: tfl.checks }] : []),
     { key: 'journal', label: tfl.journal },
     { key: 'tools', label: tfl.tools },
   ];
@@ -31,6 +36,9 @@ export default function Follow() {
         title={t.follow}
         actions={<IconButton icon="options-outline" label={care ? tca.title : t.diabetesSettings} onPress={() => router.push((care ? '/settings/care' : '/diabetes-settings') as Href)} />}
       />
+      {/* Today carries it, and a guest has no Today. */}
+      {guest ? <RecheckCard /> : null}
+      <LocalOnly link />
       <PageTabs tabs={tabs} value={current} onChange={(key) => router.setParams({ view: key })} />
       {current === 'glucose' ? <GlucoseFollow /> : current === 'care' ? <CareFollow /> : current === 'journal' ? <FollowJournal /> : <FollowTools />}
     </Screen>

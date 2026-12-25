@@ -17,7 +17,7 @@ import { type CirclePerson, type Link, remaining, unreadCount } from '@/lib/circ
 import { presetOf } from '@/lib/circlePresets';
 import { cancelInvite, type Invitation, nameInvite } from '@/lib/circleRelationsApi';
 import { tco } from '@/lib/consentText';
-import { tcircle, ts } from '@/lib/i18n';
+import { tcircle } from '@/lib/i18n';
 import { tpe } from '@/lib/peopleText';
 import { tseen } from '@/lib/seenText';
 import { shareOrCopy } from '@/lib/shareLink';
@@ -35,7 +35,8 @@ export default function Circle() {
       {me === null && (
         <Card style={{ gap: space.md }}>
           <Muted>{tcircle.signInFirst}</Muted>
-          <Button variant="soft" icon="settings-outline" label={ts.title} onPress={() => router.push('/settings/circle' as Href)} />
+          <Muted>{tcircle.guestHint}</Muted>
+          <Button icon="log-in-outline" label={tcircle.createOrSignIn} onPress={() => router.push('/settings/account' as Href)} />
         </Card>
       )}
       {me && <Home key={me.id} me={me.id} />}

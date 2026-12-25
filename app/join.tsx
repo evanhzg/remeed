@@ -3,6 +3,7 @@ import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { type TextInput, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
 import { JoinDone } from '@/components/JoinDone';
+import { PasteInvite } from '@/components/PasteInvite';
 import { Body, Button, Card, Field, fieldText, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { canSignUp, isInviteCode } from '@/lib/circle';
@@ -34,7 +35,10 @@ export default function Join() {
       <PageHeader back title={tcircle.joinTitle} onClose={home} />
 
       {!valid ? (
-        <Body testID="join-problem">{tcircle.noCode}</Body>
+        <>
+          {code ? <Body testID="join-problem">{tcircle.noCode}</Body> : null}
+          <PasteInvite />
+        </>
       ) : joined ? (
         <JoinDone joined={joined} me={me?.id} />
       ) : (

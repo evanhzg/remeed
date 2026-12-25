@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Platform, View } from 'react-native';
+import { RecheckCard } from '@/components/GlucosePanel';
 import { CalendarPanel } from '@/components/CalendarPanel';
 import { GoalsPanel } from '@/components/GoalsPanel';
 import { useFirstOffer } from '@/components/LearnOffer';
@@ -38,11 +39,14 @@ const TAB_ICONS: Record<PlanTab, IconName> = { reminders: 'notifications-outline
 export default function Plan() {
   const { tab, add } = useLocalSearchParams<{ tab?: string; add?: string }>();
   const current: PlanTab = PLAN_TABS.find((k) => k === tab) ?? 'reminders';
+  const guest = !useSignedIn();
   const late: Partial<Record<PlanTab, number>> = { reminders: useResolvedReminders().filter((r) => r.state === 'overdue').length, goals: useLateSteps() };
   const labels: Record<PlanTab, string> = { reminders: tl.reminders, calendar: tcal.tab, lists: tl.lists, goals: tg.goals };
   return (
     <Screen>
       <TopBar title={tnav.plan} />
+      {/* Today carries it, and a guest has no Today. */}
+      {guest ? <RecheckCard /> : null}
 
       <TabPages tabs={PLAN_TABS.map((key) => ({ key, label: labels[key], icon: TAB_ICONS[key], badge: late[key] }))} value={current} onChange={(tab) => router.setParams({ tab, add: undefined })}>
         {current === 'calendar' ? <CalendarPanel /> : current === 'lists' ? <ListsPanel /> : current === 'goals' ? <GoalsPanel key={add ?? ''} adding={add === '1'} /> : <RemindersPanel />}

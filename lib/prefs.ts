@@ -2,13 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
 
-export type ThemePref = 'auto' | 'light' | 'dark';
+import { type ThemePref, validTheme } from './themePref';
+
+export { type ThemePref, validTheme };
 
 export const THEME_KEY = 'remeed-theme';
 export const LANG_KEY = 'remeed-lang';
-
-/** Light until another one is chosen (welcome screens, Réglages). */
-export const validTheme = (v: string | null | undefined): ThemePref => (v === 'dark' || v === 'auto' ? v : 'light');
 
 // Read synchronously on web so the first frame has the right colors.
 const initial = validTheme(Platform.OS === 'web' ? globalThis.localStorage?.getItem(THEME_KEY) : null);

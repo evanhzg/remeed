@@ -1,5 +1,5 @@
 import { cleanTabs, isNavId, type NavId, PRIORITY_TOPICS, type Topic } from './navPrefs';
-import type { ThemePref } from './prefs';
+import { type ThemePref, validTheme } from './themePref';
 import { isStockSort, type StockSort } from './stockView';
 
 /**
@@ -27,7 +27,7 @@ export function cleanAccountPrefs(raw: unknown): AccountPrefs | null {
     stockList: r.stockList === true,
     stockSort: isStockSort(r.stockSort) ? r.stockSort : 'urgency',
     setupDone: r.setupDone === true,
-    theme: r.theme === 'dark' || r.theme === 'auto' ? r.theme : 'light',
+    theme: validTheme(r.theme),
     capitalize: r.capitalize !== false,
   };
 }

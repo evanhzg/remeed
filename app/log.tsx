@@ -4,6 +4,7 @@ import { Platform, View } from 'react-native';
 import { BolusSuggestion } from '@/components/BolusSuggestion';
 import { EscalationCard } from '@/components/Escalation';
 import { Chip, clock } from '@/components/diabetes';
+import { LocalOnly } from '@/components/LocalOnly';
 import { MealsRow } from '@/components/Meals';
 import { draftText, logMeal, saveEntries, toastMeal, UsualMeals } from '@/components/QuickLog';
 import { Body, Button, Card, Eyebrow, Field, goBack, H2, Muted, PageHeader, Row, SaveBar, Screen, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
@@ -232,6 +233,7 @@ function LogForm({ entry, preset, focus, link, forDay }: { entry?: Entry; preset
     return (
       <Screen>
         <PageHeader title={t.quickLog.confirm} onClose={close} />
+        <LocalOnly />
         <Card style={{ gap: space.sm }} testID="link-confirm">
           {drafts.map((d) => (
             <H2 key={d.kind}>{draftText(d)}</H2>
@@ -273,6 +275,7 @@ function LogForm({ entry, preset, focus, link, forDay }: { entry?: Entry; preset
     <>
       <Screen>
         <PageHeader title={entry ? t.editLog : t.newLog} onClose={() => leave(close)} />
+        <LocalOnly />
 
         {!entry && <UsualMeals onPick={pickMeal} />}
         {show('glucose') && (

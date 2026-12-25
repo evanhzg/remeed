@@ -711,6 +711,11 @@ export const tm = isFr ? mealsFr : mealsEn;
 
 // Account and sync
 const syncEn = {
+  guestTitle: 'Notes made without an account',
+  guestBody: (who: string) => `This phone holds glucose, insulin or meal notes made without an account. Add them to ${who}?`,
+  guestAdd: 'Add them to this account',
+  guestLeave: 'Leave them on this phone',
+  guestHint: 'Added, they are stored online and seen by whoever you share your diabetes log with. Left here, they are never sent.',
   title: 'Account & sync',
   intro: 'With an account, you can keep a copy of your data online (Supabase, Germany), if you agree to it: a new phone or a computer then gets everything back. Without an account, or without your agreement, data stays on this device only.',
   email: 'Email',
@@ -735,6 +740,11 @@ const syncEn = {
 };
 
 const syncFr: typeof syncEn = {
+  guestTitle: 'Notes prises sans compte',
+  guestBody: (who: string) => `Ce téléphone garde des notes de glycémie, d’insuline ou de repas prises sans compte. Les ajouter à ${who} ?`,
+  guestAdd: 'Les ajouter à ce compte',
+  guestLeave: 'Les laisser sur ce téléphone',
+  guestHint: 'Ajoutées, elles sont enregistrées en ligne et vues par les personnes avec qui vous partagez votre suivi du diabète. Laissées ici, elles ne sont jamais envoyées.',
   title: 'Compte et synchronisation',
   intro: "Avec un compte, vous pouvez garder une copie de vos données en ligne (Supabase, en Allemagne), si vous l'acceptez : un nouveau téléphone ou un ordinateur récupère alors tout. Sans compte, ou sans votre accord, les données restent sur cet appareil.",
   email: 'E-mail',
@@ -1426,6 +1436,12 @@ const circleEn = {
   title: 'Sharing',
   intro: 'Invite someone close (family, partner, carer). You choose what they see and whether they can add things. They choose their notifications.',
   signInFirst: 'Sign in first: sharing goes through your account.',
+  guestHint: 'With an account you invite someone close and choose what they see: reminders, stock, lists, goals or your diabetes log. Nothing is shared without you.',
+  createOrSignIn: 'Create an account or sign in',
+  pasteHint: 'Paste the invitation link you were sent (text message, e-mail, chat), or open it again from that message.',
+  pasteLabel: 'Invitation link',
+  pasteGo: 'Continue',
+  pasteBad: 'This is not an invitation link. Copy the whole link from the message.',
   yourName: 'Your name',
   nameHint: 'Shown to the people in your circle.',
   needName: 'Give your name first.',
@@ -1564,6 +1580,12 @@ const circleFr: typeof circleEn = {
   title: 'Partage',
   intro: "Invitez un proche (famille, partenaire, aidant). Vous choisissez ce qu'il voit et s'il peut ajouter. Il choisit ses notifications.",
   signInFirst: "Connectez-vous d'abord : le partage passe par votre compte.",
+  guestHint: 'Avec un compte, vous invitez un proche et choisissez ce qu’il voit : rappels, stock, listes, objectifs ou suivi du diabète. Rien n’est partagé sans vous.',
+  createOrSignIn: 'Créer un compte ou se connecter',
+  pasteHint: 'Collez le lien d’invitation que vous avez reçu (SMS, e-mail, messagerie), ou rouvrez-le depuis ce message.',
+  pasteLabel: 'Lien d’invitation',
+  pasteGo: 'Continuer',
+  pasteBad: 'Ce n’est pas un lien d’invitation. Copiez le lien entier depuis le message.',
   yourName: 'Votre nom',
   nameHint: 'Visible par les personnes de votre cercle.',
   needName: "Indiquez d'abord votre nom.",
@@ -2603,7 +2625,12 @@ export const tval = isFr ? valFr : valEn;
 
 const tourEn = {
   accountTitle: 'Your account',
-  accountBody: 'Sign in or create an account for the whole app. You then choose whether your data is stored online, to find it on another device and share with the people close to you. Without an account, remeed keeps Plan and Stock on this device.',
+  haveAccount: 'I already have an account',
+  accountShort: 'For the whole app. Without one, Plan, Stock and the log stay on this device.',
+  proofs: ['Free, no ads', 'Works offline', 'No account needed: your data stays on this device'],
+  needsAccount: 'With an account',
+  ringNeedsAccount: 'Ringing needs an account',
+  accountBody: 'Sign in or create an account for the whole app. You then choose whether your data is stored online, to find it on another device and share with the people close to you. Without an account, remeed keeps Plan, Stock and your glucose and meal log, on this device only.',
   signedIn: (email: string) => `Signed in: ${email}`,
   noAccount: 'Continue without an account',
   skip: 'Skip',
@@ -2637,7 +2664,12 @@ const tourEn = {
 
 const tourFr: typeof tourEn = {
   accountTitle: 'Votre compte',
-  accountBody: "Connectez-vous ou créez un compte pour avoir toute l'app. Vous choisissez ensuite si vos données sont enregistrées en ligne, pour les retrouver sur un autre appareil et partager avec vos proches. Sans compte, remeed garde le Plan et le Stock sur cet appareil.",
+  haveAccount: "J'ai déjà un compte",
+  accountShort: "Pour toute l'app. Sans compte, Plan, Stock et suivi restent sur cet appareil.",
+  proofs: ['Gratuit, sans publicité', 'Fonctionne hors ligne', 'Sans compte : vos données restent sur cet appareil'],
+  needsAccount: 'Avec un compte',
+  ringNeedsAccount: 'Pour sonner, il faut un compte',
+  accountBody: "Connectez-vous ou créez un compte pour avoir toute l'app. Vous choisissez ensuite si vos données sont enregistrées en ligne, pour les retrouver sur un autre appareil et partager avec vos proches. Sans compte, remeed garde le Plan, le Stock et le suivi glycémie et repas, sur cet appareil seulement.",
   signedIn: (email: string) => `Connecté : ${email}`,
   noAccount: 'Continuer sans compte',
   skip: 'Passer',
@@ -3052,6 +3084,8 @@ export const two = isFr ? workoutFr : workoutEn;
 /* ---------- Réglages: the menu ---------- */
 
 const menuEn = {
+  guestRows: 'With an account: the Today page, notifications, the sensor and the widget.',
+  localOnly: 'Kept on this phone only. An account adds sync and sharing.',
   groups: { health: 'Health', display: 'Display', phone: 'Notifications and phone', people: 'Sharing and data' },
   toSpend: 'Ready to spend',
   earned: 'Your rewards',
@@ -3084,6 +3118,8 @@ const menuEn = {
 };
 
 const menuFr: typeof menuEn = {
+  guestRows: 'Avec un compte : la page Aujourd’hui, les notifications, le capteur et le widget.',
+  localOnly: 'Gardé sur ce téléphone seulement. Un compte ajoute la synchronisation et le partage.',
   groups: { health: 'Santé', display: 'Affichage', phone: 'Notifications et téléphone', people: 'Partage et données' },
   toSpend: 'À dépenser',
   earned: 'Vos récompenses',

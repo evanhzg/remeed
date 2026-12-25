@@ -23,12 +23,6 @@ test('first start: the loader gives way to the tour, and its buttons work', asyn
   await expect(page.getByTestId('stage')).toBeVisible();
 
   await button(page, "C'est parti").tap();
-  // Light unless another one is picked; the choice shows at once and stays after "Passer".
-  await expect(page.getByText('Clair ou sombre ?')).toBeVisible();
-  await expect(button(page, 'Clair')).toHaveAttribute('aria-pressed', 'true');
-  await button(page, 'Sombre').tap();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await button(page, 'Suivant').tap();
   // What they live with decides what comes next: the glucose screen for diabetes.
   await expect(page.getByText('Avec quoi vivez-vous ?')).toBeVisible();
   await button(page, 'Diabète').tap();
@@ -53,6 +47,13 @@ test('first start: the loader gives way to the tour, and its buttons work', asyn
   await expect(page.getByTestId('tour-people')).toHaveText('2 personnes, chacune sa couleur');
   await button(page, 'Retour').tap();
   await expect(page.getByText('Un rappel au bon moment')).toBeVisible();
+  await button(page, 'Suivant').tap();
+  await button(page, 'Suivant').tap();
+  // Like the phone unless another one is picked; the choice shows at once and stays after "Passer".
+  await expect(page.getByText('Clair ou sombre ?')).toBeVisible();
+  await expect(button(page, 'Auto')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Sombre').tap();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
   // Skipping lands in the app, with nothing of the demo saved, and the tour stays away.
   await button(page, 'Passer').tap();

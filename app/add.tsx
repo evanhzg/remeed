@@ -14,7 +14,7 @@ import { useSignedIn } from '@/lib/account';
 import { useReminders } from '@/lib/remindersStore';
 import { tplan } from '@/lib/planText';
 import { amountOf, anyInvalid, type Rule, RULES } from '@/lib/input';
-import { useHasDiabetes } from '@/lib/careStore';
+import { useCare, useHasDiabetes } from '@/lib/careStore';
 import { tca } from '@/lib/careText';
 import { useBasalWords } from '@/lib/usePump';
 import {
@@ -76,6 +76,9 @@ export default function Add() {
   const c = usePalette();
   const add = useStore((s) => s.add);
   const diabetes = useHasDiabetes();
+  // Not asked yet (the tour was skipped): every kind is offered, rather than hidden without a word.
+  const unsaid = useCare((s) => s.care === null);
+  const allKinds = diabetes || unsaid;
   // From a scan: the product's name, and its code to remember.
   const scanned = useLocalSearchParams<{ name?: string; code?: string; expires?: string; owner?: string }>();
   // Into someone else's stock: written there, online, never in this phone's own.
@@ -220,7 +223,7 @@ export default function Add() {
   const { leave, dialog } = useLeaveGuard(dirty);
   // A new item: Save is on as soon as the required fields are valid.
   const filled =
-    type === null ? false : type === 'medication' ? !!nameOf() && !!amountOf(f.dose) && (asNeeded || allTimes.length > 0) : type === 'sensor' || type === 'pumpSite' || type === 'insulin' ? !!nameOf() : type === 'other' || !diabetes ? !!nameOf() : true;
+    type === null ? false : type === 'medication' ? !!nameOf() && !!amountOf(f.dose) && (asNeeded || allTimes.length > 0) : type === 'sensor' || type === 'pumpSite' || type === 'insulin' ? !!nameOf() : type === 'other' || !allKinds ? !!nameOf() : true;
   // Right after one was added, the emptied form is not another item: something must be typed or chosen.
   const canSave = filled && valid && (!added.length || dirty);
 
@@ -234,7 +237,7 @@ export default function Add() {
       <PageHeader title={owner ? thh.addTo(host?.name ?? thh.someone) : t.add} onClose={() => leave(() => goBack(owner ? '/stock' : '/'))} />
       <Eyebrow>{tit.pickKind}</Eyebrow>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
-        {(diabetes || owner ? ITEM_TYPES : OTHER_TYPES).map((x) => {
+        {(allKinds || owner ? ITEM_TYPES : OTHER_TYPES).map((x) => {
           const on = x === type;
           return (
             <Pressable
@@ -257,11 +260,12 @@ export default function Add() {
               }}>
               <Ionicons name={ICON[x]} size={26} color={on ? c.onAccent : c.ink} />
               <Text style={{ fontFamily: font.textMedium, fontSize: 16, color: on ? c.onAccent : c.ink }}>{tit.types[x]}</Text>
-              <Text style={{ fontFamily: font.text, fontSize: 12, color: on ? c.onAccent : c.muted }}>{x === 'supply' && !diabetes ? tca.supplyHint : tit.typeHints[x]}</Text>
+              <Text style={{ fontFamily: font.text, fontSize: 12, color: on ? c.onAccent : c.muted }}>{x === 'supply' && !allKinds ? tca.supplyHint : tit.typeHints[x]}</Text>
             </Pressable>
           );
         })}
       </View>
+      {!diabetes && !owner ? <Button compact variant="ghost" icon="heart-outline" label={tca.missingType} onPress={() => router.push('/settings/care')} style={{ alignSelf: 'flex-start' }} /> : null}
 
       {added.length ? <Muted role="status" testID="added">{tsv.added(added[added.length - 1])}</Muted> : null}
       {type && (
@@ -415,7 +419,7 @@ export default function Add() {
           {type === 'supply' && (
             <>
               <Field onSubmitEditing={submit} label={tit.supplyName} value={f.name} onChangeText={set('name')} autoFocus />
-              {diabetes && chips(
+              {allKinds && chips(
                 SUPPLIES.map((k) => {
                   const tpl = TEMPLATES.find((x) => x.key === k)!;
                   return <Chip key={k} label={tName(tpl.name)} on={f.supply === k} onPress={() => patch({ supply: k, name: tName(tpl.name), perDay: String(tpl.usagePerDay ?? '') })} />;

@@ -45,9 +45,9 @@ describe('sectionOf with a chosen bar', () => {
 
 describe('guestMay', () => {
   it('opens Plan, Stock and what they lead to without an account', () => {
-    for (const p of ['/plan', '/stock', '/groceries', '/lists/abc', '/goals/x', '/item/1', '/reminder', '/add', '/settings/account', '/legal', '/welcome', '/circle', '/connect', '/meeds']) expect(guestMay(p)).toBe(true);
+    for (const p of ['/plan', '/stock', '/groceries', '/lists/abc', '/goals/x', '/item/1', '/reminder', '/add', '/settings/account', '/legal', '/welcome', '/circle', '/connect', '/meeds', '/follow', '/log', '/meals', '/diabetes-settings']) expect(guestMay(p)).toBe(true);
   });
   it('keeps the rest for an account', () => {
-    for (const p of ['/', '/follow', '/log', '/meals', '/thread/item:1', '/diabetes-settings']) expect(guestMay(p)).toBe(false);
+    for (const p of ['/', '/thread/item:1', '/check', '/report']) expect(guestMay(p)).toBe(false);
   });
 });
