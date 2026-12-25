@@ -96,10 +96,11 @@ function useTrip(): Bubble | null {
   const today = dayOf(useNow(60_000).getTime());
   const trip = useModes((s) => currentTrip(s.modes?.trips ?? [], today));
   const items = useStore((s) => s.items);
+  const moves = useStore((s) => s.moves);
   const entries = useDiabetes((s) => s.entries);
   const until = trip ? Math.round((Date.parse(`${trip.from}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000) : Infinity;
   const near = until <= 14;
-  const missing = useMemo(() => (trip && near ? packing(items, entries, tripDays(trip), trip.margin, Date.now()).filter((r) => r.missing > 0).length : 0), [trip, near, items, entries]);
+  const missing = useMemo(() => (trip && near ? packing(items, entries, moves, tripDays(trip), trip.margin, Date.now()).filter((r) => r.missing > 0).length : 0), [trip, near, items, entries, moves]);
   if (!trip || !near) return null;
   return { id: 'trip', icon: 'airplane-outline', color: 'teal', label: tto.trip(trip.name, until, missing), full: `${tmo.tripCard(until, trip.name)}. ${tmo.tripCardHint(missing)}`, href: '/travel', route: 'travel' };
 }

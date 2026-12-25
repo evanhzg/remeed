@@ -134,6 +134,6 @@ describe('lists', () => {
     const rx = item({ id: 'b', qty: 50, details: { rxEnd: '2027-01-15' } });
     const fine = item({ id: 'c', qty: 50 });
     const food = item({ id: 'd', type: 'other', qty: 0 });
-    expect(tripItems([low, rx, fine, food], [], now).map((l) => [l.item.id, l.why])).toEqual([['a', 'low'], ['b', 'rx']]);
+    expect(tripItems([low, rx, fine, food], [], [], now).map((l) => [l.item.id, l.why])).toEqual([['a', 'low'], ['b', 'rx']]);
   });
 });

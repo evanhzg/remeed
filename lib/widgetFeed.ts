@@ -6,7 +6,7 @@ import { cgmTrend, type Reading } from './cgm';
 import { classify, dayKey, DEFAULT_SETTINGS, type Entry, formatGlucose, type Range, type Settings, trend } from './diabetes';
 import { dayIn, dueSteps, type Goal, type Step } from './goals';
 import { resolveItem, typeOf } from './itemTypes';
-import { type Item, status } from './predict';
+import { type Item, type StockMove, status } from './predict';
 import { usesPump } from './pump';
 import { offsetMs } from './pushPlan';
 import { CHECK_IN, hasAt, isRoutine, type Reminder, resolveAll, shiftReminder } from './reminders';
@@ -52,6 +52,7 @@ export type FeedInput = {
   lang: 'fr' | 'en';
   reminders: Reminder[];
   items: Item[];
+  moves?: StockMove[];
   entries: Entry[];
   readings: Reading[];
   settings?: Partial<Settings>;
@@ -114,7 +115,10 @@ export function buildFeed(input: FeedInput): Feed {
     ...i,
     lastChangedAt: i.lastChangedAt === undefined ? undefined : shift(i.lastChangedAt),
     expiresAt: i.expiresAt === undefined ? undefined : shift(i.expiresAt),
+    createdAt: i.createdAt === undefined ? i.createdAt : shift(i.createdAt),
+    countedAt: i.countedAt === undefined ? undefined : shift(i.countedAt),
   }));
+  const moves = (input.moves ?? []).map((m) => ({ ...m, at: shift(m.at) }));
   const reminders = input.reminders.map((r) => shiftReminder(r, shiftIso));
 
   // Glucose: the newest of the sensor and the log.
@@ -161,7 +165,7 @@ export function buildFeed(input: FeedInput): Feed {
 
   // Stock: what needs buying or changing soon, most urgent first.
   const stock = items
-    .map((i) => ({ i, s: status(resolveItem(i, entries, now), now) }))
+    .map((i) => ({ i, s: status(resolveItem(i, entries, moves, now), now) }))
     .filter(({ s }) => s.level !== 'ok')
     .sort((a, b) => (a.s.level === b.s.level ? (a.s.dueAt ?? Infinity) - (b.s.dueAt ?? Infinity) : a.s.level === 'now' ? -1 : 1))
     .slice(0, 3)

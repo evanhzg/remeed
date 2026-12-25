@@ -8,8 +8,9 @@ import { Body, Eyebrow, Icon, levelColors, Mono, Row, usePalette } from '@/compo
 import { font, radius, size, space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { tit, tName, tsv } from '@/lib/i18n';
-import { typeOf } from '@/lib/itemTypes';
-import { type Item } from '@/lib/predict';
+import { seeing, typeOf } from '@/lib/itemTypes';
+import { type Item, type StockMove } from '@/lib/predict';
+import { useStore } from '@/lib/store';
 import { groupStock, STOCK_SORTS, type StockGroup, type StockSort } from '@/lib/stockView';
 
 export const groupTitle = (g: StockGroup, sort: StockSort): string => {
@@ -43,12 +44,14 @@ export function SortChips({ value, onChange }: { value: StockSort; onChange: (s:
 }
 
 /** Everything in plain rows: a colour dot, the name, how much is left. No cards, no buttons. `hrefOf`: someone else's stock, opened there. */
-export function StockList({ items, sort, hrefOf }: { items: Item[]; sort: StockSort; hrefOf?: (id: string) => string }) {
+export function StockList({ items, sort, hrefOf, moves: theirs }: { items: Item[]; sort: StockSort; hrefOf?: (id: string) => string; moves?: StockMove[] }) {
   const c = usePalette();
   const log = useDiabetes((s) => s.entries);
   const entries = hrefOf ? [] : log;
   const [now] = useState(() => Date.now());
-  const groups = groupStock(items, sort, now);
+  const mine = useStore((s) => s.moves);
+  const moves = theirs ?? mine;
+  const groups = groupStock(items, sort, now, seeing(entries, moves, now));
   return (
     <View style={{ gap: space.lg }}>
       {groups.map((g) => (
@@ -60,7 +63,7 @@ export function StockList({ items, sort, hrefOf }: { items: Item[]; sort: StockS
             </Row>
           ) : null}
           {g.items.map((i) => {
-            const info = cardInfo(i, entries, now);
+            const info = cardInfo(i, entries, moves, now);
             const { fg } = levelColors(c, info.level);
             const meta = [[i.brand, i.variant].filter(Boolean).join(' '), sort !== 'type' ? tit.types[typeOf(i)] : '', sort !== 'category' ? i.category : '', info.sub].filter(Boolean).join(' · ');
             return (

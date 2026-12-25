@@ -15,6 +15,7 @@ import { t, tcircle, tcs, tnav, tName, tpk, tsv } from '@/lib/i18n';
 import { useNavPrefs } from '@/lib/navPrefsStore';
 import { boxWord } from '@/lib/packs';
 import { type Item, sortByUrgency } from '@/lib/predict';
+import { seeing } from '@/lib/itemTypes';
 import { tscan } from '@/lib/scanText';
 import { tseen } from '@/lib/seenText';
 import { stockSummary } from '@/lib/stockView';
@@ -101,13 +102,14 @@ export function SharedStock({ host, me, sides }: { host: Host; me: string; sides
   const name = stock.name || host.name || tcircle.someone;
   const ready = stock.status === 'ready';
   const told = useNoteSeen(host.id, me, ['stock'], ready);
-  const sorted = sortByUrgency(items);
-  const attention = sorted.filter((i) => cardInfo(i, []).level !== 'ok');
+  const see = seeing([], stock.moves, Date.now());
+  const sorted = sortByUrgency(items, Date.now(), see);
+  const attention = sorted.filter((i) => cardInfo(i, [], stock.moves).level !== 'ok');
   const groups = [
     { key: 'due', label: tsv.toDo, items: attention },
     { key: 'ok', label: tsv.fine, items: sorted.filter((i) => !attention.includes(i)) },
   ].filter((g) => g.items.length > 0);
-  const { total, low } = stockSummary(items);
+  const { total, low } = stockSummary(items, Date.now(), see);
   const add = () => router.push(`/add?owner=${host.id}` as Href);
 
   return (
@@ -131,7 +133,7 @@ export function SharedStock({ host, me, sides }: { host: Host; me: string; sides
         {!ready ? null : total === 0 ? (
           <Empty icon="cube-outline" title={thh.empty} action={editor ? <Button icon="add" label={thh.addTo(name)} onPress={add} /> : undefined} />
         ) : list ? (
-          <StockList items={items} sort={sort} hrefOf={(id) => sharedItemPath(host.id, id)} />
+          <StockList items={items} moves={stock.moves} sort={sort} hrefOf={(id) => sharedItemPath(host.id, id)} />
         ) : (
           groups.map((g) => (
             <View key={g.key} style={{ gap: space.sm }}>
@@ -148,6 +150,8 @@ export function SharedStock({ host, me, sides }: { host: Host; me: string; sides
                       item={i}
                       shared={{
                         href: sharedItemPath(host.id, i.id),
+                        moves: stock.moves,
+                        count: editor ? (n) => n !== i.qty && void stock.change(i.id, Math.round((n - i.qty) * 1000) / 1000, { reason: 'correct' }) : undefined,
                         change: editor ? (delta, boxes) => void stock.change(i.id, delta, boxes ? { boxes } : undefined) : undefined,
                         send: g.key === 'due' && editor && stock.listFor(i) ? <SendToHost stock={stock} item={i} /> : undefined,
                       }}

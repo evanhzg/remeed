@@ -20,15 +20,16 @@ export function PharmacyTrip() {
   const c = usePalette();
   const items = useStore((s) => s.items);
   const entries = useDiabetes((s) => s.entries);
+  const moves = useStore((s) => s.moves);
   const lists = useLists((s) => s.lists);
   const rows = useLists((s) => s.entries);
   const planned = useReminders((s) => s.reminders.some((r) => r.preset === TRIP_PRESET && r.enabled));
   const list = useRx((s) => s.list);
   const now = Date.now();
   const today = dayOf(now);
-  const lines = tripItems(items, entries, now);
+  const lines = tripItems(items, entries, moves, now);
   // The next pick-ups, shown from a week before the trip.
-  const next = planTrip(list ?? [], items, entries, now);
+  const next = planTrip(list ?? [], items, entries, moves, now);
   const trip = next && next.day <= addDays(now, GROUP_DAYS) ? next : null;
   if (lines.length === 0 && !trip) return null;
   const ids = lists.filter((l) => l.kind === 'pharmacy').map((l) => l.id);

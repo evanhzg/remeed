@@ -6,7 +6,7 @@
 
 import { type Entry, isPlausible } from './diabetes';
 import { dayOf, resolveItem } from './itemTypes';
-import { effectiveUsage, type Item } from './predict';
+import { effectiveUsage, type Item, type StockMove } from './predict';
 
 export type Trip = { id: string; name: string; from: string; to: string; tz?: string; margin: number };
 /** One check of a sick day: only what was noted. */
@@ -145,13 +145,16 @@ export function currentTrip(trips: Trip[], today: string): Trip | undefined {
 
 export type PackRow = { itemId: string; need: number; have: number; missing: number };
 /** What each stock item with a known pace needs for the trip, with the margin, and what is missing. */
-export function packing(items: Item[], entries: Entry[], days: number, margin: number, now: number): PackRow[] {
+export function packing(items: Item[], entries: Entry[], moves: StockMove[], days: number, margin: number, now: number): PackRow[] {
   const rows: PackRow[] = [];
   for (const item of items) {
-    const usage = effectiveUsage(resolveItem(item, entries, now));
+    const seen = resolveItem(item, entries, moves, now);
+    const usage = effectiveUsage(seen);
     if (!usage) continue;
     const need = Math.max(1, Math.ceil(usage * days * margin - 1e-9));
-    rows.push({ itemId: item.id, need, have: item.qty, missing: Math.max(0, need - item.qty) });
+    // An opened pen or box still counts as one.
+    const have = Math.ceil(seen.qty);
+    rows.push({ itemId: item.id, need, have, missing: Math.max(0, need - have) });
   }
   return rows.sort((a, b) => b.missing - a.missing);
 }

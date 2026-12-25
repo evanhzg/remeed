@@ -5,9 +5,9 @@ import type { Item } from './predict';
 import type { Move } from './store';
 
 /** What a change replaced on its item. */
-export type Replaced = { lastChangedAt?: number; openedAt?: number; sites?: string[]; site?: string };
+export type Replaced = { countedAt?: number; lastChangedAt?: number; openedAt?: number; sites?: string[]; site?: string };
 
-const DATES = ['lastChangedAt', 'openedAt'] as const;
+const DATES = ['lastChangedAt', 'openedAt', 'countedAt'] as const;
 type Stock = { items: Item[]; moves: Move[] };
 
 /**
@@ -21,9 +21,9 @@ function retime({ items, moves }: Stock, move: Move, at: number | undefined): St
   let item = items.find((i) => i.id === move.itemId);
   if (!item) return { items, moves };
   for (const k of DATES) {
-    const now = k === 'openedAt' ? item.details?.openedAt : item.lastChangedAt;
+    const now = k === 'openedAt' ? item.details?.openedAt : item[k];
     const next = at ?? was[k];
-    if (now === move.at) item = k === 'openedAt' ? { ...item, details: { ...item.details, openedAt: next } } : { ...item, lastChangedAt: next };
+    if (now === move.at) item = k === 'openedAt' ? { ...item, details: { ...item.details, openedAt: next } } : { ...item, [k]: next };
     else moves = moves.map((m) => (m.id !== move.id && m.itemId === move.itemId && m.was?.[k] === move.at ? { ...m, was: { ...m.was, [k]: next } } : m));
   }
   // The site comes off only while it is still the last one noted.

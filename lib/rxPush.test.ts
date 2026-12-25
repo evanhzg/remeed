@@ -1,4 +1,7 @@
+// The push function runs in UTC; so do these tests.
+process.env.TZ = 'UTC';
 import { describe, expect, it } from 'vitest';
+import type { Item } from './predict';
 import type { Rx } from './prescriptions';
 import { planRxPushes } from './rxPush';
 
@@ -15,6 +18,13 @@ describe('the trip push', () => {
   });
   it('one prescription: which pick-up it is', () => {
     expect(utc([rx('Asthme')], '2027-01-10T10:00:00')).toEqual([{ key: 'rx:Asthme:2027-01-10', title: 'Passage à la pharmacie', body: "Asthme : délivrance 1 sur 6 possible dès aujourd'hui.", url: '/prescriptions' }]);
+  });
+  it("counts an item's days on the phone's clock, as its moves", () => {
+    // Counted at 00:30 on the 6th in Paris, still the 5th in UTC.
+    const m: Item = { id: 'm', name: 'M', icon: 'cube', unit: 'u', qty: 7, minQty: 0, leadDays: 2, createdAt: 1, countedAt: Date.parse('2027-01-05T23:30:00Z'), usagePerDay: 1, type: 'other' };
+    const list = [rx('A', { from: '2027-01-12', items: ['m'] }), rx('B', { from: '2027-01-13', items: ['m'] })];
+    // One left: it lasts to the 13th, so both are picked up then.
+    expect(planRxPushes({ now: Date.parse('2027-01-12T10:00:00Z'), tz: 'Europe/Paris', lang: 'fr', list, items: [m], entries: [] })).toEqual([]);
   });
   it('several: one push, and it says when one is the last', () => {
     const p = utc([rx('A'), rx('B', { from: '2027-01-12', fills: 1 })], '2027-01-12T10:00:00');

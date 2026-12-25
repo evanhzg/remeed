@@ -1,7 +1,7 @@
 // The simple stock list: how it is sorted and grouped. Pure, unit-tested.
 
 import { ITEM_TYPES, type ItemType, typeOf } from './itemTypes';
-import { type Item, sortByUrgency, status } from './predict';
+import { type Item, type See, sortByUrgency, status } from './predict';
 
 export const STOCK_SORTS = ['urgency', 'diabetes', 'type', 'low', 'new', 'category'] as const;
 export type StockSort = (typeof STOCK_SORTS)[number];
@@ -32,8 +32,8 @@ export const categoriesOf = (items: Item[]): string[] =>
   [...new Set(items.map((i) => i.category).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b));
 
 /** Items split for the list. Empty groups are left out. */
-export function groupStock(items: Item[], sort: StockSort, now: number = Date.now()): StockGroup[] {
-  const urgent = sortByUrgency(items, now);
+export function groupStock(items: Item[], sort: StockSort, now: number = Date.now(), see?: See): StockGroup[] {
+  const urgent = sortByUrgency(items, now, see);
   const one = (list: Item[]): StockGroup[] => (list.length ? [{ key: 'all', items: list }] : []);
   switch (sort) {
     case 'urgency':
@@ -63,6 +63,6 @@ export function groupStock(items: Item[], sort: StockSort, now: number = Date.no
 export const isStockSort = (v: unknown): v is StockSort => (STOCK_SORTS as readonly unknown[]).includes(v);
 
 /** Counts for the list's summary line. */
-export function stockSummary(items: Item[], now: number = Date.now()): { total: number; low: number } {
-  return { total: items.length, low: items.filter((i) => status(i, now).level !== 'ok').length };
+export function stockSummary(items: Item[], now: number = Date.now(), see: See = (i) => i): { total: number; low: number } {
+  return { total: items.length, low: items.filter((i) => status(see(i), now).level !== 'ok').length };
 }

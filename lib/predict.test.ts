@@ -51,8 +51,8 @@ describe('status', () => {
   });
 
   it('warns for stock run-out using leadDays even on change items', () => {
-    const site = base({ qty: 4, minQty: 0, changeEveryDays: 3, lastChangedAt: NOW, leadDays: 14 });
-    expect(status(site, NOW)).toMatchObject({ level: 'soon', reason: 'runout' }); // 12 days of stock < 14
+    const site = base({ qty: 4, minQty: 0, changeEveryDays: 3, lastChangedAt: NOW, leadDays: 15 });
+    expect(status(site, NOW)).toMatchObject({ level: 'soon', reason: 'runout' }); // the one in place (3 days) + 4 spares (12 days)
   });
 
   it('uses the earliest of run-out, change and expiry', () => {
