@@ -14,7 +14,7 @@ export function ListSendButton({ item, short }: { item: Item; short?: boolean })
   const c = usePalette();
   const [other, setOther] = useState(false);
   const lists = useLists((s) => s.lists);
-  const kind = listKindFor(typeOf(item));
+  const kind = listKindFor(typeOf(item), item.name);
   const pending = useLists((s) => pendingFor(s.entries, s.lists.filter((l) => l.kind === 'groceries' || l.kind === 'pharmacy').map((l) => l.id), item.id));
   if (pending) return <Button compact variant={short ? 'soft' : 'ghost'} icon="checkmark" label={tl.onList} style={short && { flexGrow: 1 }} onPress={() => router.push(`/lists/${pending.listId}`)} />;
   const target = sortLists(lists).find((l) => l.kind === kind);

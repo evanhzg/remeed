@@ -15,7 +15,7 @@ const fr = {
   pick: (label: string) => `Icône ${label}`,
   brand: 'Marque',
   variant: 'Type',
-  variantHint: 'paquet de 40 g, bouteille de 1 L…',
+  variantHint: 'taille 4, paquet de 40…',
   sets: {
     food: 'Alimentation',
     drinks: 'Boissons',
@@ -46,7 +46,7 @@ const en: typeof fr = {
   pick: (label) => `${label} icon`,
   brand: 'Brand',
   variant: 'Type',
-  variantHint: '40 g pouch, 1 L bottle…',
+  variantHint: 'size 4, pack of 40…',
   sets: {
     food: 'Food',
     drinks: 'Drinks',

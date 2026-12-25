@@ -8,7 +8,7 @@ import { DateField, ExpiryField } from '@/components/DateField';
 import { TimeField } from '@/components/Reminders';
 import { Body, Button, Eyebrow, Field, Muted, Row, SaveBar, Screen, useDirty, useLeaveGuard, usePalette, type IconName, PageHeader, goBack, pressedState } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
-import { isFr, num as fmtNum, t, tcs, tit, tName, tpush, tsv, tval } from '@/lib/i18n';
+import { isFr, num as fmtNum, t, tcs, tit, tName, tpush, tsv, tval, unitFor, showTime } from '@/lib/i18n';
 import { NoRing, PushPrompt } from '@/components/PushPrompt';
 import { useSignedIn } from '@/lib/account';
 import { useReminders } from '@/lib/remindersStore';
@@ -204,7 +204,7 @@ export default function Add() {
     const id = add(tpl, name, qty, extra);
     if (remind && type === 'medication' && !asNeeded) {
       const reminders = useReminders.getState();
-      intakeReminders({ id, name, unit: extra.unit }, extra.details!, reminders.reminders, now, now, fmtNum).forEach((r) => reminders.add(r));
+      intakeReminders({ id, name, unit: extra.unit }, extra.details!, reminders.reminders, now, now, fmtNum, unitFor).forEach((r) => reminders.add(r));
     }
     if (another) next(name);
     else router.replace(`/item/${id}`);
@@ -349,7 +349,7 @@ export default function Add() {
                     {times.length > 0 &&
                       chips(
                         times.map((hm) => (
-                          <Chip key={hm} label={`${hm}  ✕`} on onPress={() => setTimes(times.filter((x) => x !== hm))} />
+                          <Chip key={hm} label={`${showTime(hm)}  ✕`} on onPress={() => setTimes(times.filter((x) => x !== hm))} />
                         )),
                       )}
                     <Row style={{ alignItems: 'flex-start' }}>
@@ -439,7 +439,7 @@ export default function Add() {
                 {qtyField()}
               </Row>
               <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                <Field onSubmitEditing={submit} label={tic.brand} value={f.brand} onChangeText={set('brand')} placeholder="Fleur du Pays" maxLength={60} />
+                <Field onSubmitEditing={submit} label={tic.brand} value={f.brand} onChangeText={set('brand')} maxLength={60} />
                 <Field onSubmitEditing={submit} label={tic.variant} value={f.variant} onChangeText={set('variant')} placeholder={tic.variantHint} maxLength={60} />
               </Row>
             </>

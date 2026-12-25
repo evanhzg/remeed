@@ -1,6 +1,9 @@
 // Who saw what (public.share_views): its words, and the little date math.
 import type { Scope } from './circle';
-import { isFr } from './i18n';
+import { dateLocale, isFr, HM } from './i18n';
+
+// The French words take a French region's dates, whatever the app's language is set to.
+const frLocale = isFr ? dateLocale : 'fr-FR';
 
 export type SeenRow = { member_id: string; scope: Scope; seen_at: string };
 
@@ -19,7 +22,7 @@ export function lastSeen(rows: SeenRow[], member: string, scopes: Scope[]): { at
 /** "today at 14:10", "yesterday at 09:00", "on 3 December at 18:30", on this device's calendar. */
 function when(iso: string, now: Date, locale: string, w: { today: string; yesterday: string; on: (day: string) => string; at: (day: string, time: string) => string }) {
   const d = new Date(iso);
-  const time = d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  const time = d.toLocaleTimeString(locale, locale.startsWith('fr') ? { hour: '2-digit', minute: '2-digit' } : HM);
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
   const day =
     d.toDateString() === now.toDateString()
@@ -37,15 +40,15 @@ const en = {
   /** On the member's side, above the owner's space. */
   told: (owner: string): string => `${owner} can see when you open their space.`,
   never: 'Not opened yet',
-  seen: (iso: string, now = new Date()): string => `Seen ${when(iso, now, 'en-GB', enDays)}`,
-  scope: (label: string, iso: string | undefined, now = new Date()): string => `${label}: ${iso ? when(iso, now, 'en-GB', enDays) : 'not opened yet'}`,
+  seen: (iso: string, now = new Date()): string => `Seen ${when(iso, now, dateLocale, enDays)}`,
+  scope: (label: string, iso: string | undefined, now = new Date()): string => `${label}: ${iso ? when(iso, now, dateLocale, enDays) : 'not opened yet'}`,
 };
 
 const fr: typeof en = {
   told: (owner) => `${owner} voit quand vous ouvrez son espace.`,
   never: 'Pas encore ouvert',
-  seen: (iso, now = new Date()) => `Vu ${when(iso, now, 'fr-FR', frDays)}`,
-  scope: (label, iso, now = new Date()) => `${label} : ${iso ? when(iso, now, 'fr-FR', frDays) : 'pas encore ouvert'}`,
+  seen: (iso, now = new Date()) => `Vu ${when(iso, now, frLocale, frDays)}`,
+  scope: (label, iso, now = new Date()) => `${label} : ${iso ? when(iso, now, frLocale, frDays) : 'pas encore ouvert'}`,
 };
 
 export const seenWords = { en, fr };

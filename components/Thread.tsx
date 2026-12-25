@@ -25,12 +25,12 @@ import { ConsentFirst } from '@/components/Consent';
 import { tco } from '@/lib/consentText';
 import { useOnline } from '@/lib/sync';
 import { dayKey } from '@/lib/diabetes';
-import { dateLocale, num, tcircle, t, th, tl } from '@/lib/i18n';
+import { dateLocale, num, tcircle, t, th, tl, HM } from '@/lib/i18n';
 import { tic } from '@/lib/iconsText';
 import { type Photo, photoUri, pickImage, shrinkPhoto } from '@/lib/photo';
 import { parseTime } from '@/lib/reminders';
 
-const when = (iso: string) => new Date(iso).toLocaleString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (iso: string) => new Date(iso).toLocaleString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short', ...HM });
 
 /** A local date and time → ISO, or null when incomplete. */
 function toIso(day: string, time: string): string | null {

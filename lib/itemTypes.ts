@@ -405,9 +405,11 @@ export function intakeReminders(
   now: number,
   anchor: number,
   fmt: (n: number) => string = String,
+  /** The dose unit as it goes beside the dose: "2 tablets". */
+  word: (n: number, unit: string) => string = (_, unit) => unit,
 ): Omit<Reminder, 'id'>[] {
   const every = Math.max(1, Math.round(d.everyDays ?? 1));
-  const dose = d.dose ? ` · ${fmt(d.dose)}${d.doseUnit ? ` ${d.doseUnit}` : ''}` : '';
+  const dose = d.dose ? ` · ${fmt(d.dose)}${d.doseUnit ? ` ${word(d.dose, d.doseUnit)}` : ''}` : '';
   return [...new Set(d.times ?? [])]
     .sort()
     .filter((time) => !existing.some((r) => r.preset === `med:${item.id}:${time}`))

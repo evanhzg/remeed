@@ -79,6 +79,8 @@ const UNITS: Record<string, string> = {
 const NUM = String.raw`(\d+(?:[.,]\d+)?)`;
 const UNIT = String.raw`(kg|mg|gr|g|ml|cl|l)`;
 const toNum = (s: string) => Number(s.replace(',', '.'));
+/** What things are sold in. */
+const PACKS = 'bo[iî]tes?|paquets?|bouteilles?|packs?|sachets?|pots?|briques?|barquettes?|tubes?|rouleaux?|box(?:es)?|packets?|bottles?|cans?|bags?|jars?';
 
 /** "2 lait", "lait x2", "500 g farine", "farine 500g" → quantity, unit and text. */
 /** "lait" → "Lait": the first letter only, the rest as typed. "iPhone" and "2 lait" are left as they are. */
@@ -86,6 +88,39 @@ export function capitalizeFirst(text: string): string {
   const m = /^(\s*)(\p{Ll})(\p{Lu})?/u.exec(text);
   if (!m || m[3]) return text;
   return m[1] + m[2].toLocaleUpperCase() + text.slice(m[1].length + 1);
+}
+
+/** A task or an exercise keeps its words: "3 rue Pasteur" and "Rendre 20 €" are not a quantity and a price. */
+export const isShopList = (kind: ListKind | undefined) => kind !== 'todo' && kind !== 'workout';
+
+/** What was typed, read the way this list reads it. */
+export const readEntry = (kind: ListKind | undefined, input: string): Parsed => (isShopList(kind) ? parseEntry(input) : { text: input.trim().replace(/\s+/g, ' ') });
+
+/**
+ * "tomates, oignons, ail" on a groceries or pharmacy list: one row each. A comma between two
+ * digits is a decimal one ("lait 1,5 L"), and a price keeps its own.
+ */
+export function splitList(kind: ListKind | undefined, input: string): string[] {
+  if (kind !== 'groceries' && kind !== 'pharmacy') return [input];
+  const parts = input.split(/\s*(?:[;\n]|,(?!\d)|(?<!\d),)\s*/).filter(Boolean);
+  return parts.length ? parts : [input];
+}
+
+/**
+ * The open entry that already asks for the same thing, counted the same way: typing it again adds
+ * to it. One with a note, a brand or a type of its own is left alone.
+ */
+export function sameEntry(all: ListItem[], listId: string, like: Parsed, cat?: string): ListItem | undefined {
+  const name = normalize(like.text);
+  return all.find((e) => e.listId === listId && !e.done && !e.home && !e.session && !e.note && !e.brand && !e.variant && normalize(e.text) === name && normalize(e.unit ?? '') === normalize(like.unit ?? '') && (e.cat ?? '') === (cat ?? ''));
+}
+
+/** The counts added up. The price of a weight or a volume is the whole line's, so it adds up too. */
+export function mergedPatch(e: ListItem, more: Parsed): Partial<ListItem> {
+  const sum = (a: number, b: number) => Math.round((a + b) * 1000) / 1000;
+  const qty = e.unit ? (e.qty !== undefined && more.qty !== undefined ? sum(e.qty, more.qty) : (e.qty ?? more.qty)) : sum(e.qty ?? 1, more.qty ?? 1);
+  const price = more.price === undefined ? e.price : e.unit && e.price !== undefined ? e.price + more.price : more.price;
+  return { qty, ...(price === undefined ? {} : { price }) };
 }
 
 export function parseEntry(input: string): Parsed {
@@ -106,6 +141,17 @@ function parseAmount(s: string): Parsed {
     return unit ? { text: clean, qty: n, unit: UNITS[unit.toLowerCase()] } : { text: clean, qty: n };
   };
   let m: RegExpExecArray | null;
+  // lait 6x1L, 6 x 1,5 L d'eau: six of them, of that size.
+  if ((m = new RegExp(`^(?:(.+?) )?${NUM} ?[x×] ?${NUM} ?${UNIT}(?: (.+))?$`, 'i').exec(s))) {
+    const text = [m[1], m[5]].filter(Boolean).join(' ').replace(/^(de |d['’] ?|of )/i, '');
+    const n = toNum(m[2]);
+    if (text && n > 0) return { text, qty: n, unit: `× ${m[3]} ${UNITS[m[4].toLowerCase()]}` };
+  }
+  // une douzaine d'œufs, a dozen eggs, une demi-douzaine
+  if ((m = /^(?:(?:une?|a) )?(demi[- ]|half a )?(?:douzaine|dozen) (?:de |d['’] ?|of )?(.+)$/i.exec(s))) return { text: m[2], qty: m[1] ? 6 : 12 };
+  // 2 boîtes de pois chiches, farine 2 paquets
+  if ((m = new RegExp(`^(\\d{1,3}) (${PACKS}) (?:de |d['’] ?|of )?(.+)$`, 'i').exec(s))) return { text: m[3], qty: Number(m[1]), unit: m[2] };
+  if ((m = new RegExp(`^(.+?) (\\d{1,3}) (${PACKS})$`, 'i').exec(s))) return { text: m[1], qty: Number(m[2]), unit: m[3] };
   // 500 g farine, 1,5L lait
   if ((m = new RegExp(`^${NUM} ?${UNIT} (.+)$`, 'i').exec(s))) return done(m[3], m[1], m[2]);
   // 2x lait, 2 × lait
@@ -178,7 +224,7 @@ export function keepPrices(kept: Record<string, number> | undefined, gone: ListI
 
 /* ---------- Aisles ---------- */
 
-export const AISLES = ['produce', 'fresh', 'pantry', 'drinks', 'hygiene', 'pharmacy', 'other'] as const;
+export const AISLES = ['produce', 'fresh', 'pantry', 'drinks', 'hygiene', 'pharmacy', 'pets', 'other'] as const;
 export type Aisle = (typeof AISLES)[number];
 
 /** Lower case, no accents, words singular. */
@@ -197,14 +243,14 @@ export function normalize(s: string): string {
 // One entry per comma, written plainly: `normalize` handles accents and plurals.
 const KEYWORDS: Record<Exclude<Aisle, 'other'>, string> = {
   produce:
-    'fruit, légume, pomme, poire, banane, orange, citron, clémentine, mandarine, fraise, framboise, cerise, raisin, pêche, abricot, prune, melon, pastèque, ananas, mangue, kiwi, avocat, tomate, salade, laitue, carotte, courgette, aubergine, poivron, concombre, oignon, ail, échalote, pomme de terre, patate, champignon, épinard, brocoli, chou, poireau, haricot vert, radis, courge, potiron, persil, basilic, coriandre, menthe, gingembre,' +
+    'fruit, légume, pomme, poire, banane, orange, citron, clémentine, mandarine, fraise, framboise, cerise, raisin, pêche, abricot, prune, melon, pastèque, ananas, mangue, kiwi, avocat, tomate, salade, laitue, carotte, courgette, aubergine, poivron, concombre, oignon, ail, échalote, pomme de terre, patate, champignon, épinard, brocoli, chou, poireau, haricot vert, radis, courge, figue, potiron, persil, basilic, coriandre, menthe, gingembre,' +
     'apple, pear, banana, lemon, lime, strawberry, grape, peach, tomato, lettuce, carrot, zucchini, pepper, cucumber, onion, garlic, potato, mushroom, spinach, broccoli, cabbage, vegetable',
   fresh:
-    'lait, yaourt, yogourt, fromage, beurre, crème, oeuf, jambon, poulet, viande, boeuf, porc, veau, steak, saucisse, lardon, dinde, poisson, saumon, crevette, tofu, pâte à tarte, pâte fraîche, mozzarella, emmental, comté, camembert, skyr, compote fraîche, surgelé, glace,' +
+    'lait, yaourt, yogourt, fromage, beurre, crème, oeuf, jambon, poulet, viande, boeuf, porc, veau, steak, saucisse, lardon, dinde, poisson, saumon, crevette, tofu, pâte à tarte, pâte fraîche, mozzarella, emmental, comté, camembert, skyr, compote fraîche, surgelé, glace, feuille de brick, brick, pâte filo, houmous,' +
     'milk, yogurt, yoghurt, cheese, butter, cream, egg, ham, chicken, meat, beef, pork, sausage, bacon, turkey, fish, salmon, shrimp, frozen, ice cream',
   pantry:
-    'pâte, riz, farine, sucre, sel, poivre, huile, vinaigre, pain, biscotte, céréale, flocon, avoine, muesli, café, thé, tisane, chocolat, biscuit, gâteau, confiture, miel, nutella, conserve, thon, sardine, lentille, pois chiche, haricot, semoule, quinoa, sauce, moutarde, mayonnaise, ketchup, épice, soupe, chips, compote, levure, bouillon, noix, amande, lait de coco,' +
-    'pasta, rice, flour, sugar, salt, oil, vinegar, bread, cereal, oats, coffee, tea, chocolate, cookie, jam, honey, can, tuna, lentil, bean, spice, soup, nut, peanut butter, coconut milk',
+    'pâte, riz, farine, sucre, sel, poivre, huile, vinaigre, pain, biscotte, céréale, flocon, avoine, muesli, café, thé, tisane, chocolat, biscuit, gâteau, confiture, miel, nutella, conserve, thon, sardine, lentille, pois chiche, haricot, semoule, quinoa, sauce, moutarde, mayonnaise, ketchup, épice, soupe, chips, compote, levure, bouillon, noix, amande, lait de coco, datte, vermicelle, boulghour, couscous, harissa, olive, raisin sec, maïs, eau de fleur d oranger,' +
+    'date, vermicelli, bulgur, olive, hummus, pasta, rice, flour, sugar, salt, oil, vinegar, bread, cereal, oats, coffee, tea, chocolate, cookie, jam, honey, can, tuna, lentil, bean, spice, soup, nut, peanut butter, coconut milk',
   drinks:
     'eau, jus, soda, coca, cola, limonade, sirop, bière, vin, champagne, cidre, boisson, lait d amande, lait d avoine, lait de soja,' +
     'water, juice, apple juice, orange juice, beer, wine, drink, lemonade',
@@ -212,8 +258,11 @@ const KEYWORDS: Record<Exclude<Aisle, 'other'>, string> = {
     'savon, shampooing, shampoing, gel douche, dentifrice, brosse à dent, déodorant, rasoir, coton, serviette hygiénique, tampon, couche, lingette, papier toilette, mouchoir, essuie tout, lessive, liquide vaisselle, éponge, sac poubelle, nettoyant, javel,' +
     'soap, shampoo, toothpaste, toothbrush, deodorant, razor, diaper, wipes, toilet paper, tissue, detergent, sponge, trash bag, bleach',
   pharmacy:
-    'doliprane, paracétamol, ibuprofène, aspirine, médicament, ordonnance, pansement, désinfectant, sérum, vitamine, bandelette, lancette, aiguille, insuline, capteur, cathéter, glucagon, glucose, sucre de raisin, pharmacie, crème solaire,' +
+    'doliprane, paracétamol, ibuprofène, aspirine, médicament, ordonnance, pansement, désinfectant, sérum, vitamine, bandelette, lancette, aiguille, insuline, capteur, cathéter, glucagon, glucose, sucre de raisin, pharmacie, crème solaire, patch, compresse,' +
     'medicine, prescription, bandage, plaster, vitamin, test strip, lancet, needle, insulin, sensor, sunscreen, ibuprofen, paracetamol',
+  pets:
+    'croquette chat, croquette chien, croquette pour chat, croquette pour chien, litière, pâtée, nourriture chat, nourriture chien, friandise chat, friandise chien,' +
+    'cat food, dog food, cat litter, kibble, pet food',
 };
 
 const TABLE: [string, Aisle][] = (Object.entries(KEYWORDS) as [Aisle, string][]).flatMap(([aisle, words]) =>
@@ -304,8 +353,8 @@ export function remember(history: string[], text: string): string[] {
 }
 
 /** Past entries of this list matching what is typed, minus what is already on it. */
-export function suggest(history: string[], open: Pick<ListItem, 'text'>[], typed: string, max = 8): string[] {
-  const q = normalize(parseEntry(typed).text);
+export function suggest(history: string[], open: Pick<ListItem, 'text'>[], typed: string, max = 8, kind?: ListKind): string[] {
+  const q = normalize(readEntry(kind, typed).text);
   const taken = new Set(open.map((e) => normalize(e.text)));
   return history
     .filter((h) => {
@@ -350,9 +399,10 @@ export const restockBoxes = (e: Pick<ListItem, 'qty' | 'unit'>, box?: { size: nu
 
 /* ---------- Which list a stock item goes to ---------- */
 
-/** Medical items go to the pharmacy list, everything else to the groceries. */
-export function listKindFor(type: string): Extract<ListKind, 'pharmacy' | 'groceries'> {
-  return type === 'medication' || type === 'insulin' || type === 'sensor' || type === 'pumpSite' || type === 'supply' ? 'pharmacy' : 'groceries';
+/** Medical items go to the pharmacy list, everything else to the groceries. An "Other" one goes by its name (a patch). */
+export function listKindFor(type: string, name?: string): Extract<ListKind, 'pharmacy' | 'groceries'> {
+  const medical = type === 'medication' || type === 'insulin' || type === 'sensor' || type === 'pumpSite' || type === 'supply';
+  return medical || (name && aisleOf(name) === 'pharmacy') ? 'pharmacy' : 'groceries';
 }
 
 /** Does the person have anything that is bought at the pharmacy? */

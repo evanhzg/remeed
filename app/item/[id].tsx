@@ -34,7 +34,7 @@ import { useToast } from '@/lib/toast';
 import { ListSendButton } from '@/components/ListSendButton';
 import { useLists } from '@/lib/listsStore';
 import { listKindFor } from '@/lib/lists';
-import { isFr, num as fmtNum, t, tcs, tit, tName, tpk, ts, tsv, tval } from '@/lib/i18n';
+import { isFr, num as fmtNum, t, tcs, tit, tName, tpk, ts, tsv, tval, unitFor, showTime, dateLocale, num, HM } from '@/lib/i18n';
 import { amountOf, anyInvalid, type Rule, RULES } from '@/lib/input';
 import { categoriesOf, cleanCategory, MAX_CATEGORY } from '@/lib/stockView';
 import { boxSuggestion, derivedBefore, intakeReminders, medicationUsage, nextSite, posologyUsage, resolveItem, sitesFor, typeOf, upcomingIntakes, usageFromNow, dayOf } from '@/lib/itemTypes';
@@ -245,7 +245,7 @@ function MyItem({ id }: { id: string }) {
   // Intake reminders follow what was just saved, and say so.
   const followReminders = (details: NonNullable<Item['details']>, name: string, unit: string) => {
     const store = useReminders.getState();
-    const change = reconcileIntakes(item, { name: item.name, unit: item.unit, details: { ...item.details, startDay: base?.form.startDay || item.details?.startDay } }, { name, unit, details }, store.reminders, Date.now(), fmtNum);
+    const change = reconcileIntakes(item, { name: item.name, unit: item.unit, details: { ...item.details, startDay: base?.form.startDay || item.details?.startDay } }, { name, unit, details }, store.reminders, Date.now(), fmtNum, unitFor);
     if (!reconciles(change)) return 0;
     change.remove.forEach(store.remove);
     change.update.forEach((u) => store.update(u.id, u.patch));
@@ -263,7 +263,7 @@ function MyItem({ id }: { id: string }) {
     setBase((b) => (b ? { ...b, form: { ...b.form, usagePerDay: next.usagePerDay } } : b));
     const added = followReminders(details, form.name?.trim() || item.name, form.unit?.trim() || item.unit);
     const store = useReminders.getState();
-    const made = intakeReminders({ id: item.id, name: form.name?.trim() || item.name }, details, store.reminders, Date.now(), item.createdAt, fmtNum);
+    const made = intakeReminders({ id: item.id, name: form.name?.trim() || item.name }, details, store.reminders, Date.now(), item.createdAt, fmtNum, unitFor);
     made.forEach((r) => store.add(r));
     const count = made.length + added;
     setRemindersMsg(count ? tit.remindersDone(count) : tit.remindersUpToDate);
@@ -276,7 +276,7 @@ function MyItem({ id }: { id: string }) {
     setTaps((n) => n + 1);
   };
   const fmt = (ts: number) =>
-    new Date(ts).toLocaleString(isFr ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    new Date(ts).toLocaleString(dateLocale, { day: 'numeric', month: 'short', ...HM });
 
   return (
     <Screen>
@@ -338,11 +338,11 @@ function MyItem({ id }: { id: string }) {
 
           <BoxRestock item={item} />
 
-          {listKindFor(type) === 'pharmacy' ? <ItemRx itemId={item.id} /> : null}
+          {listKindFor(type, item.name) === 'pharmacy' ? <ItemRx itemId={item.id} /> : null}
 
           {item.qty <= 0 && (
             <View style={{ gap: space.sm }}>
-              <Muted>{tcs.outOfStock(lists.find((l) => l.kind === listKindFor(type))?.name ?? tcs.pharmacy)}</Muted>
+              <Muted>{tcs.outOfStock(lists.find((l) => l.kind === listKindFor(type, item.name))?.name ?? tcs.pharmacy)}</Muted>
               <Row>
                 <ListSendButton item={item} />
               </Row>
@@ -355,7 +355,7 @@ function MyItem({ id }: { id: string }) {
               <Card style={{ gap: space.sm }}>
                 {intakes.map((k) => (
                   <Row key={k.reminder.id} testID="intake" style={{ justifyContent: 'space-between' }}>
-                    <Mono>{k.time}</Mono>
+                    <Mono>{showTime(k.time)}</Mono>
                     {k.state === 'taken' && <Button compact variant="ghost" icon="arrow-undo" label={tcs.notYet} onPress={() => uncompleteReminder(k.reminder)} />}
                     <Pill text={k.state === 'taken' ? tcs.taken_ : k.state === 'late' ? tcs.late : tcs.due} level={k.state === 'taken' ? 'ok' : k.state === 'late' ? 'now' : 'soon'} />
                   </Row>
@@ -408,8 +408,7 @@ function MyItem({ id }: { id: string }) {
                       })()}
                     </Mono>
                     <Mono style={{ color: m.delta < 0 ? c.ink : c.success }}>
-                      {m.reason === 'change' ? '↻ ' : ''}
-                      {m.delta > 0 ? `+${m.delta}` : m.delta}
+                      {m.reason === 'change' ? t.changedMove(num(m.delta)) : m.delta > 0 ? `+${num(m.delta)}` : num(m.delta)}
                       {m.boxes ? ` · ${m.boxes} ${boxWord(item.box?.label, m.boxes, tpk.words)}` : ''}
                     </Mono>
                   </MoveRow>
@@ -431,7 +430,7 @@ function MyItem({ id }: { id: string }) {
               <ExpiryField label={tscan.field} value={form.expiry ?? ''} onChange={set('expiry')} />
             </Row>
             <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-              <Field label={tic.brand} value={form.brand} onChangeText={set('brand')} placeholder="Fleur du Pays" maxLength={60} />
+              <Field label={tic.brand} value={form.brand} onChangeText={set('brand')} maxLength={60} />
               <Field label={tic.variant} value={form.variant} onChangeText={set('variant')} placeholder={tic.variantHint} maxLength={60} />
             </Row>
             <IconField value={form.icon === autoIcon ? undefined : form.icon} auto={autoIcon} onChange={(n) => set('icon')(n ?? autoIcon)} />

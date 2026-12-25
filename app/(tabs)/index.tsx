@@ -18,7 +18,7 @@ import { useRangeTint } from '@/components/useRangeTint';
 import { WorkoutToday } from '@/components/WorkoutToday';
 import { useHasDiabetes } from '@/lib/careStore';
 import { useDesign } from '@/lib/designStore';
-import { isFr, t, ttoday } from '@/lib/i18n';
+import { isFr, t, ttoday, dateLocale } from '@/lib/i18n';
 import { drawnLayout, groupsOf, sizeOf, type TodayBlock } from '@/lib/todayLayout';
 import { useTodayLayout } from '@/lib/todayStore';
 
@@ -48,7 +48,7 @@ export default function Today() {
   const diabetes = useHasDiabetes();
   const tint = useRangeTint(diabetes);
   const layout = drawnLayout(useTodayLayout(), useDesign());
-  const long = new Date().toLocaleDateString(isFr ? 'fr-FR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const long = new Date().toLocaleDateString(dateLocale, { weekday: 'long', day: 'numeric', month: 'long' });
   // "Mercredi 16 décembre": only the first letter is a capital in French.
   const date = long.charAt(0).toUpperCase() + long.slice(1);
 

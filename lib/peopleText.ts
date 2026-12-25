@@ -1,7 +1,7 @@
 // Words of the circle's pages: the people, one person, and inviting.
 import type { Scope } from './circle';
 import type { Choice, Relation } from './circlePresets';
-import { dateLocale, isFr } from './i18n';
+import { dateLocale, isFr, HM } from './i18n';
 
 const en = {
   title: 'My circle',
@@ -134,7 +134,7 @@ const en = {
 
   /* Réglages → Partage */
   openCircle: 'Open my circle',
-  date: (iso: string) => new Date(iso).toLocaleString(dateLocale, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }),
+  date: (iso: string) => new Date(iso).toLocaleString(dateLocale, { day: 'numeric', month: 'long', ...HM }),
 };
 
 const fr: typeof en = {
@@ -263,7 +263,7 @@ const fr: typeof en = {
   someone: 'Quelqu’un',
 
   openCircle: 'Ouvrir mon cercle',
-  date: (iso) => new Date(iso).toLocaleString(dateLocale, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }),
+  date: (iso) => new Date(iso).toLocaleString(dateLocale, { day: 'numeric', month: 'long', ...HM }),
 };
 
 export const peopleWords = { en, fr };

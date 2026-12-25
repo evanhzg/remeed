@@ -17,7 +17,7 @@ import { myShareIn, names, ownerRecords, type Rec, useMe, watchOwner, writeRecor
 import { withReadings, type Reading } from '@/lib/cgm';
 import { DEFAULT_SETTINGS, dayKey, type Entry, formatGlucose, latest, type Settings } from '@/lib/diabetes';
 import type { Goal, Step } from '@/lib/goals';
-import { basalWords, dateLocale, num, t, tcircle, th, tk, tName, tpk, ts, two } from '@/lib/i18n';
+import { basalWords, dateLocale, num, t, tcircle, th, tk, tName, tpk, ts, two, HM } from '@/lib/i18n';
 import { usesPump } from '@/lib/pump';
 import { tseen } from '@/lib/seenText';
 import { euros } from '@/lib/costsText';
@@ -38,7 +38,7 @@ import { blocksOf, exerciseOf, exercisesOf, sessionsOf } from '@/lib/workout';
 import { dayText, exerciseText } from '@/lib/workoutText';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-const clock = (at: string | number) => new Date(at).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' });
+const clock = (at: string | number) => new Date(at).toLocaleTimeString(dateLocale, HM);
 
 /** Someone's shared space, read online (never copied into this phone's own stores). With `goal`, that shared goal alone. */
 export default function OwnerSpace() {

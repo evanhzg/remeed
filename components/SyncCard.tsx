@@ -8,7 +8,7 @@ import { space } from '@/constants/theme';
 import { useAccount, useSignedIn } from '@/lib/account';
 import { recallConsent, useAnswer } from '@/lib/consentStore';
 import { storedUser } from '@/lib/session';
-import { dateLocale, tauth, tsafe, tsync } from '@/lib/i18n';
+import { dateLocale, tauth, tsafe, tsync, HM } from '@/lib/i18n';
 import { deleteAccount, signIn, signUp, syncNow, useSync } from '@/lib/sync';
 import { deletionRefusal, useTutors } from '@/lib/tutorApi';
 import { isMadeAccount } from '@/lib/tutors';
@@ -34,7 +34,7 @@ function explain(e: unknown, bad: string) {
   return code === 'unreachable' ? tsync.unreachable : bad;
 }
 
-const when = (iso: string) => new Date(iso).toLocaleString(dateLocale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (iso: string) => new Date(iso).toLocaleString(dateLocale, { day: 'numeric', month: 'short', ...HM });
 
 /**
  * Who Réglages shows as signed in. `away`: the sync hasn't got to them (no network and an expired token,

@@ -303,7 +303,7 @@ export function planPushes(input: PushInput): Push[] {
         const since = Math.max(0, raw.countedAt ?? 0, ...again.filter((m) => m.itemId === item.id).map((m) => m.at));
         const n = low.daysLeft === null ? 0 : Math.floor(low.daysLeft);
         const left = low.qty <= 0 ? tx.stockOut(name) : n >= 1 ? tx.stockDays(name, n) : tx.stockQty(name, low.qty, item.unit);
-        out.push({ key: `${item.id}:low:${since}`, title: tx.stock(name), body: `${left} ${tx.stockAction}`, url: listKindFor(typeOf(item)) === 'pharmacy' ? `${BASE}lists/pharmacy` : url, category: 'stock' });
+        out.push({ key: `${item.id}:low:${since}`, title: tx.stock(name), body: `${left} ${tx.stockAction}`, url: listKindFor(typeOf(item), item.name) === 'pharmacy' ? `${BASE}lists/pharmacy` : url, category: 'stock' });
       }
 
       // An already-ended prescription is not announced: the window is what matters.

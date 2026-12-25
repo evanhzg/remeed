@@ -1,7 +1,7 @@
 // The words of Meed Tutors and Meedlings (docs/TUTORS.md). A tutor is told "vous", a Meedling "tu", in words an
 // 8-year-old can read. `agreed` is what someone says yes to, and the server records which version: another meaning
 // needs another TUTOR_TEXT_VERSION (lib/tutorText.test.ts fails until then).
-import { dateLocale, isFr } from './i18n';
+import { dateLocale, isFr, HM } from './i18n';
 import { type Band, isMadeAccount } from './tutors';
 import type { NewsKind } from './tutorPush';
 
@@ -237,7 +237,7 @@ const fr = {
   delOthers: 'Il y a un autre Meed Tutor : la suppression ne pourra être confirmée que dans 3 jours, et chacun peut l’arrêter.',
   delAsk: 'Demander la suppression',
   delAsked: (who: string, iso: string) => `Suppression demandée par ${who} le ${day(iso)}.`,
-  delFrom: (iso: string) => `Elle pourra être confirmée à partir du ${new Date(iso).toLocaleString(dateLocale, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.`,
+  delFrom: (iso: string) => `Elle pourra être confirmée à partir du ${new Date(iso).toLocaleString(dateLocale, { day: 'numeric', month: 'long', ...HM })}.`,
   delStop: 'Arrêter la suppression',
   delType: (n: string) => `Pour confirmer, écrivez son prénom : ${n}`,
   delName: 'Son prénom',
@@ -478,7 +478,7 @@ const en: typeof fr = {
   delOthers: 'There is another Meed Tutor: the deletion can only be confirmed in 3 days, and anyone can stop it.',
   delAsk: 'Ask for the deletion',
   delAsked: (who, iso) => `Deletion asked by ${who} on ${day(iso)}.`,
-  delFrom: (iso) => `It can be confirmed from ${new Date(iso).toLocaleString(dateLocale, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.`,
+  delFrom: (iso) => `It can be confirmed from ${new Date(iso).toLocaleString(dateLocale, { day: 'numeric', month: 'long', ...HM })}.`,
   delStop: 'Stop the deletion',
   delType: (n) => `To confirm, type their first name: ${n}`,
   delName: 'Their first name',

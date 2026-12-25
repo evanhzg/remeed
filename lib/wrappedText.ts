@@ -1,9 +1,9 @@
 // Words of the look back (lib/wrapped.ts): a month, a year. Warm and short;
 // what is in a picture names nothing of the person's: only counts and these words.
-import { isFr } from './i18n';
+import { isFr, dateLocale } from './i18n';
 
 const at = (day: string) => new Date(`${day}T12:00:00`);
-const enDate = (day: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }) => at(day).toLocaleDateString('en-GB', opts);
+const enDate = (day: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }) => at(day).toLocaleDateString(dateLocale, opts);
 /** "1er novembre", as French writes the first of a month. */
 const frDate = (day: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }) => at(day).toLocaleDateString('fr-FR', opts).replace(/^1(?= )/, '1er');
 const monthDay = (year: number, month: number) => `${year}-${String(month + 1).padStart(2, '0')}-15`;

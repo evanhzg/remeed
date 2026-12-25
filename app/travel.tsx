@@ -8,7 +8,7 @@ import { Body, Button, Card, Eyebrow, Field, goBack, Muted, PageHeader, Row, Scr
 import { space } from '@/constants/theme';
 import { useHasDiabetes } from '@/lib/careStore';
 import { useDiabetes } from '@/lib/diabetesStore';
-import { tName } from '@/lib/i18n';
+import { tName, showTime } from '@/lib/i18n';
 import { dayOf } from '@/lib/itemTypes';
 import { useLists } from '@/lib/listsStore';
 import { currentTrip, MARGINS, packing, shiftTime, type Trip, tripDays, validZone } from '@/lib/modes';
@@ -149,7 +149,7 @@ function TripView({ trip, onEdit }: { trip: Trip; onEdit: () => void }) {
           {timed.map((r) => {
             // At the destination it rings at r.time; back home that moment reads:
             const back = shiftTime(r.time!, trip.from, trip.tz!, home);
-            return <Body key={r.id}>{tmo.clockRow(r.title, r.time!, back.time + (back.dayShift > 0 ? tmo.nextDay : back.dayShift < 0 ? tmo.prevDay : ''))}</Body>;
+            return <Body key={r.id}>{tmo.clockRow(r.title, showTime(r.time!), showTime(back.time) + (back.dayShift > 0 ? tmo.nextDay : back.dayShift < 0 ? tmo.prevDay : ''))}</Body>;
           })}
           <Body>{tmo.doctor}</Body>
         </Card>

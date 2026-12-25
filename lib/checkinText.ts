@@ -1,16 +1,16 @@
 // Words of "Tout va bien ?" and of phones gone silent (app/allwell.tsx, components/Checkin.tsx).
-import { dateLocale, isFr } from './i18n';
+import { dateLocale, isFr, HM } from './i18n';
 
 const clock = (iso: string) => {
   const d = new Date(iso);
-  const time = d.toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' });
+  const time = d.toLocaleTimeString(dateLocale, HM);
   return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString(dateLocale, { weekday: 'long' })} ${time}`;
 };
 
 /** "à 14:10", "lundi à 14:10": after a verb. */
 const when = (iso: string) => {
   const d = new Date(iso);
-  const time = `${isFr ? 'à' : 'at'} ${d.toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' })}`;
+  const time = `${isFr ? 'à' : 'at'} ${d.toLocaleTimeString(dateLocale, HM)}`;
   return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString(dateLocale, { weekday: 'long' })} ${time}`;
 };
 

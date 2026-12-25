@@ -96,7 +96,7 @@ function MyStock({ sides }: { sides: ReactNode }) {
               <Button compact variant="soft" icon="gift-outline" label={tpk.title} onPress={() => setPacks(true)} />
               <Button compact variant="soft" icon="add" label={t.add} onPress={() => router.push('/add')} />
             </Row>
-            {items.some((i) => listKindFor(typeOf(i)) === 'pharmacy') ? (
+            {items.some((i) => listKindFor(typeOf(i), i.name) === 'pharmacy') ? (
               <Row>
                 <Button compact variant="ghost" icon="receipt-outline" label={trx.title} onPress={() => router.push('/prescriptions' as Href)} />
               </Row>

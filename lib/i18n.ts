@@ -1,5 +1,7 @@
 // Minimal FR/EN strings. Keep labels short: icons carry most of the meaning.
 
+import { unitWord } from './units';
+
 const en = {
   today: 'Today',
   stock: 'Stock',
@@ -79,8 +81,11 @@ const en = {
   dayShort: 'd',
   low: 'Low stock',
   restockSoon: 'Restock soon',
+  changeSoon: 'To change',
+  comingSoon: 'Coming soon',
   dueNow: 'Due now',
   changed: 'Changed',
+  changedMove: (n: string): string => `Changed · ${n} from stock`,
   name: 'Name',
   qty: 'Quantity',
   unit: 'Unit',
@@ -119,8 +124,8 @@ const en = {
   basalNotTaken: 'Basal insulin not taken yet',
   setLastDate: 'Set the last date',
   dueIn: (n: number) => (n < 0 ? `${-n} d late` : n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} d`),
-  dailyAt: (time: string, every: number) => (every > 1 ? `every ${every} d at ${time}` : `every day at ${time}`),
-  everyN: (n: number) => (n % 365 === 0 ? (n === 365 ? 'every year' : `every ${n / 365} years`) : n % 30 === 0 || n === 91 ? `every ${Math.round(n / 30.4)} months` : `every ${n} d`),
+  dailyAt: (time: string, every: number) => (every > 1 ? `every ${every} d at ${showTime(time)}` : `every day at ${showTime(time)}`),
+  everyN: (n: number) => (n % 365 === 0 ? (n === 365 ? 'every year' : `every ${n / 365} years`) : n === 91 || n === 182 ? `every ${Math.round(n / 30.4)} months` : `every ${n} d`),
   changeOf: (name: string) => `Change: ${name}`,
   remindersOff: 'Off',
   icsIosHint: 'In the share menu, pick “Save to Files”, then open the file and tap “Add All”. Mail or Messages to yourself work too.',
@@ -358,8 +363,11 @@ const fr: typeof en = {
   dayShort: ' j',
   low: 'Stock bas',
   restockSoon: 'À racheter',
+  changeSoon: 'À changer',
+  comingSoon: 'Bientôt',
   dueNow: 'Maintenant',
   changed: 'Changé',
+  changedMove: (n) => `Changé · ${n} du stock`,
   name: 'Nom',
   qty: 'Quantité',
   unit: 'Unité',
@@ -398,8 +406,8 @@ const fr: typeof en = {
   basalNotTaken: 'Insuline lente pas encore prise',
   setLastDate: 'Indiquez la dernière date',
   dueIn: (n) => (n < 0 ? `${-n} j de retard` : n === 0 ? "aujourd'hui" : n === 1 ? 'demain' : `dans ${n} j`),
-  dailyAt: (time, every) => (every > 1 ? `tous les ${every} j à ${time}` : `tous les jours à ${time}`),
-  everyN: (n) => (n % 365 === 0 ? (n === 365 ? 'tous les ans' : `tous les ${n / 365} ans`) : n % 30 === 0 || n === 91 ? `tous les ${Math.round(n / 30.4)} mois` : `tous les ${n} j`),
+  dailyAt: (time, every) => (every > 1 ? `tous les ${every} j à ${showTime(time)}` : `tous les jours à ${showTime(time)}`),
+  everyN: (n) => (n % 365 === 0 ? (n === 365 ? 'tous les ans' : `tous les ${n / 365} ans`) : n === 91 || n === 182 ? `tous les ${Math.round(n / 30.4)} mois` : `tous les ${n} j`),
   changeOf: (name) => `Changer : ${name}`,
   remindersOff: 'Désactivés',
   icsIosHint: 'Dans le menu de partage, choisissez « Enregistrer dans Fichiers », puis ouvrez le fichier et touchez « Ajouter tout ». Mail ou Messages à vous-même marchent aussi.',
@@ -585,7 +593,18 @@ const chosen = (() => {
 
 export const isFr = chosen ? chosen === 'fr' : !locale.toLowerCase().startsWith('en');
 export const t = isFr ? fr : en;
-export const dateLocale = isFr ? 'fr-FR' : 'en-GB';
+/** The app's language gives the words, the device's region the dates and the clock: "en-US" reads "Dec 24, 1:18 PM". */
+export const dateLocale = locale.toLowerCase().startsWith(isFr ? 'fr' : 'en') ? locale : isFr ? 'fr-FR' : 'en-GB';
+const clock12 = !!new Intl.DateTimeFormat(dateLocale, { hour: 'numeric' }).resolvedOptions().hour12;
+/** Hours and minutes: "08:05" on a 24 h clock, "8:05 AM" on a 12 h one. */
+export const HM = { hour: clock12 ? 'numeric' : '2-digit', minute: '2-digit' } as const;
+/** A stored 'HH:mm' as the device writes times: unchanged on a 24 h clock. */
+export function showTime(hm: string): string {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hm);
+  return clock12 && m ? new Date(2000, 0, 1, Number(m[1]), Number(m[2])).toLocaleTimeString(dateLocale, HM) : hm;
+}
+/** The unit beside a count, in the singular or the plural (lib/units.ts). */
+export const unitFor = (n: number | string, unit: string) => unitWord(n, unit, isFr);
 export const turnUpright = isFr ? 'Redressez votre téléphone' : 'Turn your phone upright';
 /** French writes 5,6 rather than 5.6. */
 export const num = (v: string | number) => (isFr ? String(v).replace('.', ',') : String(v));
@@ -1045,7 +1064,11 @@ const titEn = {
   rxEnd: 'Prescription ends',
   rxLead: 'Warn before the end (days)',
   notes: 'Notes',
-  perDay: (n: number, d: string, unit: string, every: number): string => `${n} × ${d} ${unit}${every > 1 ? ` / ${every} d` : '/d'}`,
+  perDay: (n: number, d: string, unit: string, every: number): string => {
+    const dose = `${d} ${unitFor(d, unit)}`.trim();
+    if (every > 1) return `${dose}${n > 1 ? `, ${n} times` : ''} every ${every} days`;
+    return n > 1 ? `${dose}, ${n} times a day` : `${dose} a day`;
+  },
   nextIntakes: (s: string): string => `Next: ${s}`,
   rxIn: (n: number): string => (n < 0 ? `Prescription ended ${-n} d ago` : n === 0 ? 'Prescription ends today' : `Prescription ends in ${n} d`),
   rxShort: (n: number): string => (n < 0 ? 'prescription over' : `prescription ends in ${n} d`),
@@ -1136,7 +1159,11 @@ const titFr: typeof titEn = {
   rxEnd: "Fin d'ordonnance",
   rxLead: 'Prévenir avant la fin (jours)',
   notes: 'Notes',
-  perDay: (n, d, unit, every) => `${n} × ${d} ${unit}${every > 1 ? ` / ${every} j` : '/j'}`,
+  perDay: (n, d, unit, every) => {
+    const dose = `${d} ${unitFor(d, unit)}`.trim();
+    if (every > 1) return `${dose}${n > 1 ? `, ${n} fois` : ''} tous les ${every} jours`;
+    return n > 1 ? `${dose}, ${n} fois par jour` : `${dose} par jour`;
+  },
   nextIntakes: (s) => `Prochaines : ${s}`,
   rxIn: (n) => (n < 0 ? `Ordonnance terminée depuis ${-n} j` : n === 0 ? "Fin d'ordonnance aujourd'hui" : `Fin d'ordonnance dans ${n} j`),
   rxShort: (n) => (n < 0 ? 'ordonnance terminée' : `fin d'ordonnance dans ${n} j`),
@@ -1307,10 +1334,10 @@ const listsEn = {
   up: 'Move up',
   down: 'Move down',
   missing: 'This list no longer exists.',
-  aisles: { produce: 'Fruit & vegetables', fresh: 'Fresh', pantry: 'Pantry', drinks: 'Drinks', hygiene: 'Hygiene & home', pharmacy: 'Pharmacy', other: 'Other' },
+  aisles: { produce: 'Fruit & vegetables', fresh: 'Fresh', pantry: 'Pantry', drinks: 'Drinks', hygiene: 'Hygiene & home', pharmacy: 'Pharmacy', pets: 'Pets', other: 'Other' },
   toGroceries: 'Add to groceries',
   onList: 'On the list',
-  inStock: (qty: number, unit: string): string => `In stock: ${qty} ${unit}`,
+  inStock: (qty: number, unit: string): string => `In stock: ${qty} ${unitFor(qty, unit)}`,
   restock: (n: number): string => `+${n} to stock`,
   restocked: 'Added to stock',
   less: 'One less',
@@ -1368,10 +1395,10 @@ const listsFr: typeof listsEn = {
   up: 'Monter',
   down: 'Descendre',
   missing: "Cette liste n'existe plus.",
-  aisles: { produce: 'Fruits et légumes', fresh: 'Frais', pantry: 'Épicerie', drinks: 'Boissons', hygiene: 'Hygiène et maison', pharmacy: 'Pharmacie', other: 'Autre' },
+  aisles: { produce: 'Fruits et légumes', fresh: 'Frais', pantry: 'Épicerie', drinks: 'Boissons', hygiene: 'Hygiène et maison', pharmacy: 'Pharmacie', pets: 'Animaux', other: 'Autre' },
   toGroceries: 'Ajouter aux courses',
   onList: 'Sur la liste',
-  inStock: (qty, unit) => `En stock : ${qty} ${unit}`,
+  inStock: (qty, unit) => `En stock : ${num(qty)} ${unitFor(qty, unit)}`,
   restock: (n) => `+${n} en stock`,
   restocked: 'Ajouté au stock',
   less: 'Un de moins',
@@ -1986,7 +2013,7 @@ const pkEn = {
   perBox: 'Units per box',
   boxName: 'Name of a box',
   suggest: (n: number): string => `Suggested: ${n}`,
-  boxOf: (word: string, n: number, unit: string): string => `1 ${word} = ${n} ${unit}`,
+  boxOf: (word: string, n: number, unit: string): string => `1 ${word} = ${n} ${unitFor(n, unit)}`,
   fewer: 'Fewer boxes',
   more: 'More boxes',
   quickAdd: 'Pack',
@@ -2007,7 +2034,7 @@ const pkEn = {
   noBox: (name: string): string => `${name}: no box size any more, skipped.`,
   noItems: 'Add an item to your stock first.',
   confirm: (n: number): string => `Add to stock (${n})`,
-  total: (n: number, unit: string): string => `+${n} ${unit}`,
+  total: (n: number, unit: string): string => `+${n} ${unitFor(n, unit)}`,
   save: 'Save pack',
   remove: 'Delete pack',
   removeConfirm: 'Tap again to delete',
@@ -2023,7 +2050,7 @@ const pkFr: typeof pkEn = {
   perBox: 'Unités par boîte',
   boxName: 'Nom du conditionnement',
   suggest: (n) => `Proposé : ${n}`,
-  boxOf: (word, n, unit) => `1 ${word} = ${n} ${unit}`,
+  boxOf: (word, n, unit) => `1 ${word} = ${n} ${unitFor(n, unit)}`,
   fewer: 'Moins de boîtes',
   more: 'Plus de boîtes',
   quickAdd: 'Pack',
@@ -2044,7 +2071,7 @@ const pkFr: typeof pkEn = {
   noBox: (name) => `${name} : plus de taille de boîte, ignoré.`,
   noItems: "Ajoutez d'abord un article au stock.",
   confirm: (n) => `Ajouter au stock (${n})`,
-  total: (n, unit) => `+${n} ${unit}`,
+  total: (n, unit) => `+${n} ${unitFor(n, unit)}`,
   save: 'Enregistrer le pack',
   remove: 'Supprimer le pack',
   removeConfirm: 'Toucher encore pour supprimer',
@@ -2490,7 +2517,7 @@ export const tpc = isFr ? personFr : personEn;
 /* ---------- Reminders ↔ stock ↔ lists ---------- */
 
 const consumeEn = {
-  taken: (n: string, unit: string): string => `Taken · −${n} ${oneOf(n, unit)}`,
+  taken: (n: string, unit: string): string => `Taken · −${n} ${unitFor(n, unit)}`,
   pharmacyPlaceholder: '1 box of test strips, plasters…',
   done: 'Done',
   emptyNow: 'out of stock',
@@ -2509,7 +2536,7 @@ const consumeEn = {
   taken_: 'Taken',
   due: 'To take',
   late: 'Late',
-  sourceReminder: (time: string): string => (time ? `Reminder ${time}` : 'Reminder'),
+  sourceReminder: (time: string): string => (time ? `Reminder ${showTime(time)}` : 'Reminder'),
   sourcePack: 'Pack',
   sourceList: (name: string): string => (name ? `List ${name}` : 'List'),
   outOfStock: (list: string): string => `Out of stock: add to the ${list} list?`,
@@ -2535,7 +2562,7 @@ const consumeEn = {
 
 const consumeFr: typeof consumeEn = {
   pharmacyPlaceholder: '1 boîte de bandelettes, pansements…',
-  taken: (n, unit) => `Pris · −${n} ${oneOf(n, unit)}`,
+  taken: (n, unit) => `Pris · −${n} ${unitFor(n, unit)}`,
   done: 'Fait',
   emptyNow: 'stock épuisé',
   undo: 'Annuler',
@@ -2551,7 +2578,7 @@ const consumeFr: typeof consumeEn = {
   taken_: 'Pris',
   due: 'À prendre',
   late: 'En retard',
-  sourceReminder: (time) => (time ? `Rappel ${time}` : 'Rappel'),
+  sourceReminder: (time) => (time ? `Rappel ${showTime(time)}` : 'Rappel'),
   sourcePack: 'Pack',
   sourceList: (name) => (name ? `Liste ${name}` : 'Liste'),
   outOfStock: (list) => `Stock épuisé : ajouter à la liste ${list} ?`,
@@ -2704,11 +2731,6 @@ const tourFr: typeof tourEn = {
 };
 
 export const ttr = isFr ? tourFr : tourEn;
-
-/** "1 comprimé", not "1 comprimés": a unit typed in the plural, for a count of one or less. Short codes ("pcs") stay. */
-function oneOf(n: string, unit: string): string {
-  return parseFloat(n.replace(',', '.')) <= 1 && unit.length > 4 ? unit.replace(/s$/i, '') : unit;
-}
 
 /* ---------- Long-acting insulin: pens or a pump ---------- */
 

@@ -6,7 +6,7 @@ import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native
 import { Icon, Mono, Muted, pressedState, Row, usePalette, type IconName } from '@/components/ui';
 import { font, radius, space, type Palette } from '@/constants/theme';
 import { classify, type Entry, formatGlucose, type Range, type Settings, type Trend } from '@/lib/diabetes';
-import { dateLocale, num, t, tpump } from '@/lib/i18n';
+import { dateLocale, num, t, tpump, HM } from '@/lib/i18n';
 import { useBasalWords } from '@/lib/usePump';
 
 export const TREND_ARROW: Record<Trend, string> = { upFast: '↑↑', up: '↗', flat: '→', down: '↘', downFast: '↓↓' };
@@ -17,7 +17,7 @@ export function rangeColor(p: Palette, range: Range) {
   return p.danger;
 }
 
-export const clock = (at: string) => new Date(at).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' });
+export const clock = (at: string) => new Date(at).toLocaleTimeString(dateLocale, HM);
 
 export function useNow(everyMs = 30_000) {
   const [now, setNow] = useState(() => new Date());

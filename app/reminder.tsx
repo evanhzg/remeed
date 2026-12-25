@@ -16,7 +16,7 @@ import { useSignedIn } from '@/lib/account';
 import { dayKey } from '@/lib/diabetes';
 import { tdose } from '@/lib/doseText';
 import { intakeUses } from '@/lib/consume';
-import { num as fmtNum, t, tappt, tcs, tName, tpush, tval } from '@/lib/i18n';
+import { num as fmtNum, t, tappt, tcs, tName, tpush, tval, showTime } from '@/lib/i18n';
 import { ALERT_AFTER, alertAfter, canAlert } from '@/lib/insist';
 import { addDays, addMonthsTo, CHECK_IN, cycleDays, DEFAULT_DURATION_MIN, DOCTOLIB_BOOK_URL, DOCTOLIB_URL, gridDay, hasAt, isOnce, isRoutine, MONTH_DAYS, parseTime, type Reminder, startOfDay, weekdaysOf } from '@/lib/reminders';
 import { tin } from '@/lib/insistText';
@@ -380,7 +380,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
               {times.length > 0 && (
                 <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
                   {times.map((hm) => (
-                    <Chip key={hm} label={`${hm}  ✕`} accessibilityLabel={tplan.removeTime(hm)} on onPress={() => setTimes(times.filter((x) => x !== hm))} />
+                    <Chip key={hm} label={`${showTime(hm)}  ✕`} accessibilityLabel={tplan.removeTime(showTime(hm))} on onPress={() => setTimes(times.filter((x) => x !== hm))} />
                   ))}
                 </Row>
               )}

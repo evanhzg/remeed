@@ -33,7 +33,7 @@ export default function Prescription() {
 
 /** `forItem`: a new one opened from a medicine, filled in with what its page already says. */
 function Form({ rx, forItem }: { rx?: Rx; forItem?: string }) {
-  const items = useStore((s) => s.items).filter((i) => listKindFor(typeOf(i)) === 'pharmacy');
+  const items = useStore((s) => s.items).filter((i) => listKindFor(typeOf(i), i.name) === 'pharmacy');
   const [from] = useState(() => (rx ? undefined : useStore.getState().items.find((i) => i.id === forItem)));
   const [start] = useState(() => ({
     name: rx?.name ?? (from ? tName(from.name) : ''),

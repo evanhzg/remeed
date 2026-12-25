@@ -102,9 +102,10 @@ function listFacts(list: List, entries: ListItem[]): string {
   const { open, home, done } = splitEntries(entries, list.id);
   if (!open.length && !home.length && !done.length) return tl.empty;
   const shop = list.kind === 'groceries' || list.kind === 'pharmacy';
-  if (!open.length) return shop ? tlx.allTaken : tl.left(0);
+  const remaining = (n: number) => (list.kind === 'todo' ? tlx.tasksLeft(n) : tl.left(n));
+  if (!open.length) return shop ? tlx.allTaken : remaining(0);
   const { left } = listTotals(open);
-  return [shop ? tlx.toGet(open.length) : tl.left(open.length), left ? euros(left) : ''].filter(Boolean).join(' · ');
+  return [shop ? tlx.toGet(open.length) : remaining(open.length), left ? euros(left) : ''].filter(Boolean).join(' · ');
 }
 
 /** Its colour fills up as things are ticked. */

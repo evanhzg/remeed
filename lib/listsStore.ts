@@ -11,7 +11,7 @@ import { boxWord } from './packs';
 import { useStore } from './store';
 import {
   addCat, addSub, type Cat, freeName, moveCat, subFor,
-  type List, type ListItem, type ListKind, listKindFor, moveOrder, needsPharmacy, PHARMACY_SEED_ID, nextOrder, type Parsed, parseEntry, pendingFor, PUT_BACK, redundantSeeds, remember, SEED_PREFIX, sortLists, type Swap, takenPatch, capitalizeFirst, keepPrices, pastPrice, priceKey } from './lists';
+  type List, type ListItem, type ListKind, listKindFor, moveOrder, needsPharmacy, PHARMACY_SEED_ID, nextOrder, type Parsed, isShopList, mergedPatch, pendingFor, readEntry, sameEntry, splitList, PUT_BACK, redundantSeeds, remember, SEED_PREFIX, sortLists, type Swap, takenPatch, capitalizeFirst, keepPrices, pastPrice, priceKey } from './lists';
 import { useWriting } from './writingPrefs';
 import { blockList, type Exercise, exercisesOf, newWeights, type Session } from './workout';
 
@@ -42,6 +42,11 @@ type State = {
   groceriesId: () => string;
   /** Adds what was typed ("2 lait"); returns the new entry's id. */
   add: (listId: string, input: string, extra?: Partial<Pick<ListItem, 'itemId' | 'qty' | 'cat'>>) => string | undefined;
+  /**
+   * What the person typed on a list: "a, b" is two rows on a shopping list, and something already
+   * on it is added to its row. Returns how many rows were written and how to take them back.
+   */
+  addTyped: (listId: string, input: string, extra?: Partial<Pick<ListItem, 'cat'>>) => { added: number; merged: ListItem[]; undo: () => void };
   edit: (id: string, patch: Partial<Pick<ListItem, 'text' | 'qty' | 'unit' | 'note' | 'ex' | 'chapter' | 'cat' | 'sub' | 'icon' | 'brand' | 'variant' | 'price'>>) => void;
   /** Categories and sub-categories: a new name follows on its entries; a removed one leaves them unsorted. */
   addCat: (listId: string, name: string) => void;
@@ -144,7 +149,7 @@ export const useLists = create<State>()(
           return found?.id ?? get().addList(isFr ? 'Courses' : 'Groceries', 'groceries');
         },
         add: (listId, input, extra) => {
-          const parsed: Parsed = parseEntry(input);
+          const parsed: Parsed = readEntry(get().lists.find((l) => l.id === listId)?.kind, input);
           if (!parsed.text) return undefined;
           if (useWriting.getState().capitalize) parsed.text = capitalizeFirst(parsed.text);
           const id = uid();
@@ -174,6 +179,34 @@ export const useLists = create<State>()(
             lists: lists.map((l) => (l.id === listId && l.updatedAt === l.createdAt ? { ...l, updatedAt: Math.max(now, l.createdAt + 1) } : l)),
           });
           return id;
+        },
+        addTyped: (listId, input, extra) => {
+          const kind = get().lists.find((l) => l.id === listId)?.kind;
+          const added: string[] = [];
+          const before: ListItem[] = [];
+          const merged: ListItem[] = [];
+          for (const part of splitList(kind, input)) {
+            const parsed = readEntry(kind, part);
+            const same = parsed.text && isShopList(kind) ? sameEntry(get().entries, listId, parsed, extra?.cat) : undefined;
+            if (same) {
+              if (!added.includes(same.id) && !before.some((e) => e.id === same.id)) before.push(same);
+              patch(same.id, mergedPatch(same, parsed));
+              merged.push(get().entries.find((e) => e.id === same.id)!);
+              continue;
+            }
+            const id = get().add(listId, part, extra);
+            if (id) added.push(id);
+          }
+          const undo = () =>
+            set({
+              entries: get()
+                .entries.filter((e) => !added.includes(e.id))
+                .map((e) => {
+                  const was = before.find((x) => x.id === e.id);
+                  return was ? { ...was, updatedAt: Date.now() } : e;
+                }),
+            });
+          return { added: added.length, merged, undo };
         },
         edit: (id, p) => patch(id, p),
         addCat: (listId, name) => patchList(listId, (l) => ({ cats: addCat(l.cats, name) })),
@@ -319,7 +352,7 @@ export const useLists = create<State>()(
         },
         addStockItem: (itemId, name, chosen) => {
           const item = useStore.getState().items.find((i) => i.id === itemId);
-          const kind = listKindFor(item ? typeOf(item) : 'other');
+          const kind = listKindFor(item ? typeOf(item) : 'other', item?.name ?? name);
           const there = pendingFor(get().entries, get().lists.filter((l) => l.kind === 'groceries' || l.kind === 'pharmacy' || l.id === chosen).map((l) => l.id), itemId);
           if (there) return there.listId;
           const listId = chosen && get().lists.some((l) => l.id === chosen) ? chosen : get().listIdOf(kind);

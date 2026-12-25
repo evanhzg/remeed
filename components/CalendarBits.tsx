@@ -13,14 +13,14 @@ import { type CalEvent, monthOf, standsOut } from '@/lib/calendar';
 import { CALENDAR_VIEWS, type CalendarView } from '@/lib/calendarStore';
 import { tcal, titleOf } from '@/lib/calendarText';
 import { useGoals } from '@/lib/goalsStore';
-import { dateLocale } from '@/lib/i18n';
+import { dateLocale, HM } from '@/lib/i18n';
 import { startOfDay } from '@/lib/reminders';
 import { useReminders } from '@/lib/remindersStore';
 import { listDate } from '@/lib/dates';
 
 export const date = (day: string, o: Intl.DateTimeFormatOptions) => new Date(startOfDay(day)).toLocaleDateString(dateLocale, o);
 export const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const clock = (at: number) => new Date(at).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' });
+const clock = (at: number) => new Date(at).toLocaleTimeString(dateLocale, HM);
 
 const VIEW_ICONS = { month: 'grid-outline', week: 'calendar-number-outline', list: 'list-outline' } as const;
 

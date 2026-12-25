@@ -1,7 +1,7 @@
 // Words of the sick-day and trip pages (lib/modes.ts).
 import { tca } from './careText';
 import { formatGlucose, type Unit } from './diabetes';
-import { dateLocale, isFr, num } from './i18n';
+import { dateLocale, isFr, num, HM } from './i18n';
 import { dayNumber, type PastSick, type SickCheck } from './modes';
 
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(dateLocale, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -204,7 +204,7 @@ const fr: typeof en = {
 
 export const tmo = isFr ? fr : en;
 
-export const sickTime = (at: number) => new Date(at).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' });
+export const sickTime = (at: number) => new Date(at).toLocaleTimeString(dateLocale, HM);
 export const dayName = (d: string) => day(d);
 
 /** "depuis mardi"; a date once the weekday would be ambiguous. */

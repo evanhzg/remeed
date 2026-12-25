@@ -17,9 +17,9 @@ import { IconField, ItemIcon } from '@/components/ItemIcon';
 import { euros } from '@/lib/costsText';
 import { productName, productOf, suggestProducts } from '@/lib/groceries';
 import { defaultIcon } from '@/lib/icons';
-import { isFr, t, tcs, tk, tl, tst } from '@/lib/i18n';
+import { isFr, t, tcs, tk, tl, tst, num } from '@/lib/i18n';
 import { tscan } from '@/lib/scanText';
-import { aisleOf, catGroups, type List, type ListItem, listTotals, normalize, parseEntry, sections, sortLists, suggest } from '@/lib/lists';
+import { aisleOf, catGroups, isShopList, type List, type ListItem, listTotals, normalize, qtyLabel, readEntry, sections, sortLists, suggest } from '@/lib/lists';
 import { tlx } from '@/lib/listsText';
 import { usePlanView } from '@/lib/planView';
 import { AISLE_ACCENT, AISLE_ICONS, catAccent, KIND_ACCENT, tintOf } from '@/lib/tint';
@@ -27,7 +27,7 @@ import { useWriting } from '@/lib/writingPrefs';
 import { useLists, useListsReady } from '@/lib/listsStore';
 import { useLiveSync } from '@/lib/liveSync';
 import { useConfirm } from '@/lib/useConfirm';
-import { clearTicked } from '@/lib/undo';
+import { clearTicked, undoable } from '@/lib/undo';
 
 const foldKey = (listId: string, name: string) => `${listId}|${name}`;
 
@@ -52,7 +52,7 @@ export default function ListScreen() {
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const { toBuy, taken } = useMemo(() => sections(all, id), [all, id]);
   const onList = [...toBuy, ...taken.filter((e) => !e.done)];
-  const chips = suggestions(history ?? [], onList.map((e) => e.text), typed, list?.kind === 'workout' || list?.kind === 'todo');
+  const chips = suggestions(history ?? [], onList.map((e) => e.text), typed, list?.kind);
 
   const back = () => goBack('/plan?tab=lists');
   if (!ready) return null;
@@ -67,8 +67,13 @@ export default function ListScreen() {
 
   if (list.kind === 'workout') return <RoutineScreen list={list} />;
 
+  const todo = list.kind === 'todo';
   const submit = (text: string) => {
-    useLists.getState().add(list.id, text, scope ? { cat: scope } : undefined);
+    const { added, merged, undo } = useLists.getState().addTyped(list.id, text, scope ? { cat: scope } : undefined);
+    // Several rows from one line, or a row that grew: said, and taken back in one tap.
+    const last = merged[merged.length - 1];
+    if (added + merged.length > 1) undoable(tlx.addedMany(added + merged.length), undo);
+    else if (last) undoable(tlx.mergedInto(last.text, qtyLabel(last, num)), undo);
     setTyped('');
     input.current?.focus();
   };
@@ -88,7 +93,7 @@ export default function ListScreen() {
       es.map((e, i) => <ListEntryRow key={e.id} entry={e} siblings={es} n={numbered ? String(i + 1) : undefined} icons={icons} last={i === es.length - 1} />)
     );
   // "2 lait" then a suggestion: the suggestion, with the 2.
-  const parsed = parseEntry(typed);
+  const parsed = readEntry(list.kind, typed);
   const withQty = (text: string) =>
     [parsed.qty && parsed.text !== typed.trim() ? `${parsed.qty}${parsed.unit ? ` ${parsed.unit}` : ''}` : '', text, parsed.price === undefined ? '' : `${parsed.price / 100} €`].filter(Boolean).join(' ');
 
@@ -99,7 +104,7 @@ export default function ListScreen() {
   const facts = !total
     ? []
     : [
-        !toBuy.length ? (shop ? tlx.allTaken : tl.left(0)) : !taken.length ? (shop ? tlx.toGet(toBuy.length) : tl.left(toBuy.length)) : shop ? tlx.toGetOf(toBuy.length, total) : tlx.leftOf(toBuy.length, total),
+        !toBuy.length ? (shop ? tlx.allTaken : todo ? tlx.tasksLeft(0) : tl.left(0)) : !taken.length ? (shop ? tlx.toGet(toBuy.length) : todo ? tlx.tasksLeft(toBuy.length) : tl.left(toBuy.length)) : shop ? tlx.toGetOf(toBuy.length, total) : tlx.leftOf(toBuy.length, total),
         !sums.priced ? '' : taken.some((e) => e.done) ? tlx.basket(euros(sums.taken), euros(sums.left)) : euros(sums.left),
         sums.priced && sums.unpriced ? tlx.unpriced(sums.unpriced) : '',
       ];
@@ -149,8 +154,8 @@ export default function ListScreen() {
           autoFocus={add === '1'}
           enterKeyHint="done"
           autoCapitalize={capitalize ? 'sentences' : 'none'}
-          accessibilityLabel={tl.addItem}
-          placeholder={scope ? tl.addTo(scope) : list.kind === 'pharmacy' ? tcs.pharmacyPlaceholder : tl.addPlaceholder}
+          accessibilityLabel={todo ? tlx.addTask : tl.addItem}
+          placeholder={scope ? tl.addTo(scope) : list.kind === 'pharmacy' ? tcs.pharmacyPlaceholder : todo ? tlx.taskPlaceholder : tl.addPlaceholder}
           placeholderTextColor={c.muted}
           style={{ flex: 1, minWidth: 0, minHeight: size.tap, borderWidth: 1, borderColor: c.lineDefault, borderRadius: radius.md, paddingHorizontal: space.md, fontFamily: font.text, fontSize: 17, color: c.ink, backgroundColor: c.bg }}
         />
@@ -181,10 +186,10 @@ export default function ListScreen() {
 
       <View testID="to-buy" style={{ gap: space.sm }}>
         <Row style={{ justifyContent: 'space-between' }}>
-          <Eyebrow>{tk.toGet}</Eyebrow>
+          <Eyebrow>{todo ? tlx.toDo : tk.toGet}</Eyebrow>
           {sorting ? <Button compact variant="soft" icon="checkmark" label={tst.reorderDone} onPress={() => setOrdering(false)} /> : toBuy.length > 0 ? <GridToggle what="entries" /> : null}
         </Row>
-        {toBuy.length === 0 && <Muted>{taken.length ? tk.nothingLeft : tl.nothing}</Muted>}
+        {toBuy.length === 0 && <Muted>{taken.length ? (todo ? tlx.allDone : tk.nothingLeft) : tl.nothing}</Muted>}
         {sorting && (
           <Reorder sections={[{ key: '', ids: toBuy.map((e) => e.id) }]} label={(x) => toBuy.find((e) => e.id === x)?.text ?? ''} noSection="" onChange={(next) => useLists.getState().arrange(list.id, next)} />
         )}
@@ -220,7 +225,7 @@ export default function ListScreen() {
           })}
       </View>
 
-      {taken.length > 0 && <Taken key={list.id} listId={list.id} entries={taken} />}
+      {taken.length > 0 && <Taken key={list.id} listId={list.id} entries={taken} todo={todo} />}
     </Screen>
   );
 }
@@ -229,7 +234,7 @@ export default function ListScreen() {
  * Already taken, under what is left. A long one arrives folded, and then stays as the person leaves it:
  * ticking never closes it under the finger.
  */
-function Taken({ listId, entries }: { listId: string; entries: ListItem[] }) {
+function Taken({ listId, entries, todo }: { listId: string; entries: ListItem[]; todo: boolean }) {
   const c = usePalette();
   const [open, setOpen] = useState(() => entries.length <= 3);
   const [since] = useState(() => Date.now());
@@ -243,7 +248,7 @@ function Taken({ listId, entries }: { listId: string; entries: ListItem[] }) {
           aria-expanded={open}
           onPress={() => setOpen(!open)}
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: size.tap }}>
-          <Eyebrow>{tlx.taken(entries.length)}</Eyebrow>
+          <Eyebrow>{todo ? tlx.doneTasks(entries.length) : tlx.taken(entries.length)}</Eyebrow>
           <Icon name={open ? 'chevron-up' : 'chevron-down'} size={16} color={c.muted} />
         </Pressable>
         {entries.some((e) => e.done) && <Button compact variant="ghost" icon="trash-outline" label={tl.clearDone} onPress={() => clearTicked(listId)} />}
@@ -305,8 +310,9 @@ type Chip = { text: string; icon?: string };
  * Empty field: what this list usually has. Typing: its past entries that match,
  * then common products (none on to-do and workout lists), each once.
  */
-function suggestions(history: string[], onList: string[], typed: string, plain: boolean, max = 8): Chip[] {
-  const own = suggest(history, onList.map((text) => ({ text })), typed, max);
+function suggestions(history: string[], onList: string[], typed: string, kind: List['kind'] | undefined, max = 8): Chip[] {
+  const plain = !isShopList(kind);
+  const own = suggest(history, onList.map((text) => ({ text })), typed, max, kind);
   const chips: Chip[] = own.map((text) => ({ text, icon: defaultIcon(text) }));
   if (!typed.trim() || plain) return chips;
   const seen = new Set(own.map((x) => productOf(x)).filter(Boolean));

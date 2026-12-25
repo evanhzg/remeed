@@ -6,7 +6,7 @@ import { Chip } from '@/components/diabetes';
 import { Body, Button, Field, Mono, Muted, usePalette } from '@/components/ui';
 import { font, radius, space } from '@/constants/theme';
 import type { Entry } from '@/lib/diabetes';
-import { dateLocale, isFr, num, t, tcs, tit, tval } from '@/lib/i18n';
+import { dateLocale, isFr, num, t, tcs, tit, tval, showTime } from '@/lib/i18n';
 import { amountOf, anyInvalid, type Rule, RULES } from '@/lib/input';
 import { useBasalWords } from '@/lib/usePump';
 import {
@@ -25,7 +25,6 @@ import {
   joinDateTime,
   nextSite,
   normTime,
-  normUnit,
   openExpiry,
   parseDay,
   pushSite,
@@ -46,22 +45,15 @@ import type { Reminder } from '@/lib/reminders';
 export const fmtDateTime = (ts: number) => {
   const d = new Date(ts);
   const day = d.toLocaleDateString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short' });
-  return `${day} ${isFr ? 'à' : 'at'} ${timeOf(ts)}`;
+  return `${day} ${isFr ? 'à' : 'at'} ${showTime(timeOf(ts))}`;
 };
 
 export const siteLabel = (id: string) => tit.sites[id] ?? id;
 
-const shortUnit = (u: string | undefined) => {
-  const n = normUnit(u);
-  if (n === 'comprime') return isFr ? 'cp' : 'tab';
-  if (n === 'gelule') return isFr ? 'gél.' : 'cap.';
-  return u ?? '';
-};
-
-/** "2 × 1 cp/j" */
+/** "1 comprimé, 2 fois par jour" */
 export function posologyText(d: Details): string | null {
   if (!d.dose || !d.times?.length) return null;
-  return tit.perDay(d.times.length, num(d.dose), shortUnit(d.doseUnit), Math.max(1, Math.round(d.everyDays ?? 1)));
+  return tit.perDay(d.times.length, num(d.dose), d.doseUnit ?? '', Math.max(1, Math.round(d.everyDays ?? 1)));
 }
 
 /* ---------- Form <-> details ---------- */
@@ -403,7 +395,7 @@ export function TypeEditor({
                 accessibilityLabel={`${hm} ✕`}
                 onPress={() => setTimes(times.filter((x) => x !== hm))}
                 style={{ minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1, borderColor: c.accent, backgroundColor: c.accent, justifyContent: 'center' }}>
-                <Text style={{ fontFamily: font.textMedium, fontSize: 14, color: c.onAccent }}>{`${hm}  ✕`}</Text>
+                <Text style={{ fontFamily: font.textMedium, fontSize: 14, color: c.onAccent }}>{`${showTime(hm)}  ✕`}</Text>
               </Pressable>
             ))}
           </Chips>

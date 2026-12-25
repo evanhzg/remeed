@@ -25,6 +25,9 @@ export function TodayStock() {
   const now = sorted.filter((i) => status(see(i)).level === 'now');
   const soon = sorted.filter((i) => status(see(i)).level === 'soon');
   const entries = useDiabetes((s) => s.entries);
+  // A device to change is not something to buy: the heading says which it is.
+  const changes = soon.filter((i) => status(see(i)).reason === 'change').length;
+  const soonTitle = !changes ? t.restockSoon : changes === soon.length ? t.changeSoon : t.comingSoon;
   const listed = new Set([...now, ...soon].map((i) => i.id));
   const upcoming = upcomingLines(items, entries, moves, listed);
   const count = new Set([...listed, ...upcoming.map((l) => l.item.id)]).size;
@@ -73,7 +76,7 @@ export function TodayStock() {
       )}
       {shownSoon.length > 0 && (
         <View style={{ gap: space.sm }}>
-          <Eyebrow n={now.length ? '02' : '01'}>{t.restockSoon}</Eyebrow>
+          <Eyebrow n={now.length ? '02' : '01'}>{soonTitle}</Eyebrow>
           {shownSoon.map((i) => <ItemCard key={i.id} item={i} />)}
         </View>
       )}
