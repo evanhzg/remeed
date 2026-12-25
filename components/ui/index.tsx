@@ -397,6 +397,7 @@ type SaveBarProps = {
   /** Adds the secondary "Annuler". */
   onCancel?: () => void;
   cancelLabel?: string;
+  cancelDisabled?: boolean;
   /** In a sheet or a card: a plain row, not pinned to the screen. */
   inline?: boolean;
   icon?: IconName;
@@ -423,10 +424,10 @@ function SaveButton({ label, icon, onPress, disabled }: { label: string; icon?: 
  * child of <Screen> it is pinned to the bottom; `inline` makes it a plain row,
  * which stays at the bottom of its sheet while the form scrolls behind it.
  */
-export function SaveBar({ onSave, disabled, label = tsb.save, onCancel, cancelLabel = tsb.cancel, inline, icon }: SaveBarProps) {
+export function SaveBar({ onSave, disabled, label = tsb.save, onCancel, cancelLabel = tsb.cancel, cancelDisabled, inline, icon }: SaveBarProps) {
   const row = (
     <Row style={{ gap: space.sm }}>
-      {onCancel ? <Button variant="soft" label={cancelLabel} onPress={onCancel} style={{ flex: 1 }} /> : null}
+      {onCancel ? <Button variant="soft" label={cancelLabel} onPress={onCancel} disabled={cancelDisabled} style={{ flex: 1 }} /> : null}
       <SaveButton label={label} icon={icon} onPress={onSave} disabled={disabled} />
     </Row>
   );

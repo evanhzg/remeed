@@ -97,6 +97,13 @@ export const findUseOnDay = (moves: Move[], reminderId: string, day: string) =>
 /** The stock was counted since `at`: the count already has what was taken then. */
 export const countedSince = (moves: Move[], itemId: string, at: number) => moves.some((m) => m.itemId === itemId && m.reason === 'correct' && m.at > at);
 
+/**
+ * Is what this ring took already in the count? Yes once the stock was counted after it: by a
+ * correction, or by `item.countedAt` (also set when a daily use is added or changed, lib/itemTypes.ts).
+ */
+export const alreadyCounted = (items: Item[], moves: Move[], itemId: string, at: number) =>
+  countedSince(moves, itemId, at) || (items.find((i) => i.id === itemId)?.countedAt ?? 0) > at;
+
 export type Use = { id: string; itemId: string; uses: number; reminderId?: string; occurrence?: string; at: number; listId?: string };
 export type Planned = { items: Item[]; moves: Move[]; move: Move };
 

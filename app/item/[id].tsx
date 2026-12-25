@@ -18,7 +18,8 @@ import { SharedItem } from '@/components/SharedItem';
 import { useMe } from '@/lib/circleApi';
 import { useNames } from '@/lib/householdApi';
 import { AmountField } from '@/components/AmountField';
-import { buildDetails, detailsValid, formChangedAt, formTimes, initDetailsForm, TypeEditor, TypeSummary } from '@/components/ItemDetails';
+import { ExpiryField } from '@/components/DateField';
+import { buildDetails, cyclic, detailsValid, formChangedAt, formTimes, initDetailsForm, TypeEditor, TypeSummary } from '@/components/ItemDetails';
 import { IconField } from '@/components/ItemIcon';
 import { Body, Button, Card, Eyebrow, Field, Mono, Muted, PageHeader, Pill, Ring, Row, SaveBar, Screen, Stepper, Title, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
@@ -34,10 +35,12 @@ import { listKindFor } from '@/lib/lists';
 import { isFr, num as fmtNum, t, tcs, tit, tName, tpk, ts, tsv, tval } from '@/lib/i18n';
 import { amountOf, anyInvalid, type Rule, RULES } from '@/lib/input';
 import { categoriesOf, cleanCategory, MAX_CATEGORY } from '@/lib/stockView';
-import { boxSuggestion, derivedBefore, intakeReminders, medicationUsage, nextSite, posologyUsage, resolveItem, sitesFor, typeOf, usageFromNow } from '@/lib/itemTypes';
+import { boxSuggestion, derivedBefore, intakeReminders, medicationUsage, nextSite, posologyUsage, resolveItem, sitesFor, typeOf, upcomingIntakes, usageFromNow, dayOf } from '@/lib/itemTypes';
+import { expiryAt } from '@/lib/expiry';
 import { boxWord } from '@/lib/packs';
 import { fill, type Item } from '@/lib/predict';
 import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
+import type { Reminder } from '@/lib/reminders';
 import { NoRing } from '@/components/PushPrompt';
 import { TEMPLATES, useStore } from '@/lib/store';
 import { changeItem, deleteItem, recountStock, stepStock } from '@/lib/undo';
@@ -48,6 +51,14 @@ import { MoveRow } from '@/components/MoveRow';
 
 /** A figure for a field: no binary tail (0.2 pens × 300 U is 60). */
 const shown = (n: number) => String(Math.round(n * 1000) / 1000);
+
+/** The form of an item. Every N days, the date shown is the next dose as its reminders will ring it. */
+function detailsForm(item: Item, reminders: Reminder[]): Record<string, string> {
+  const form = initDetailsForm(item);
+  if (!cyclic(typeOf(item), form)) return form;
+  const next = upcomingIntakes(item, reminders, Date.now(), 1)[0];
+  return next === undefined ? form : { ...form, startDay: dayOf(next) };
+}
 
 /** One of my items, or with `owner` one of someone who shares their stock with me. */
 export default function ItemScreen() {
@@ -103,7 +114,7 @@ function MyItem({ id }: { id: string }) {
       brand: item.brand ?? '',
       variant: item.variant ?? '',
       icon: item.icon,
-      ...initDetailsForm(item),
+      ...detailsForm(item, useReminders.getState().reminders),
     };
     setForm(loaded);
     setTimes(item.details?.times ?? []);
@@ -113,7 +124,7 @@ function MyItem({ id }: { id: string }) {
   const last = useRef<{ id: string; form: Record<string, string> } | null>(null);
   useEffect(() => {
     if (!item) return;
-    const next: Record<string, string> = initDetailsForm(item);
+    const next = detailsForm(item, reminders);
     const before = last.current;
     last.current = { id: item.id, form: next };
     if (before?.id !== item.id) return;
@@ -121,7 +132,7 @@ function MyItem({ id }: { id: string }) {
     if (!Object.keys(moved).length) return;
     setForm((f) => ({ ...f, ...moved }));
     setBase((b) => (b ? { ...b, form: { ...b.form, ...moved } } : b));
-  }, [item?.id, item?.lastChangedAt, item?.details]);
+  }, [item?.id, item?.lastChangedAt, item?.details, item?.expiresAt, reminders]);
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/stock'));
   const dirty = useDirty(base, { form, times }) && !!base;
@@ -216,6 +227,8 @@ function MyItem({ id }: { id: string }) {
       brand: form.brand?.trim() || undefined,
       variant: form.variant?.trim() || undefined,
       icon: form.icon || item.icon,
+      // The same day as stored: the moment stays.
+      expiresAt: item.expiresAt && form.expiry === dayOf(item.expiresAt) ? item.expiresAt : expiryAt(form.expiry),
     };
     const typed = timed ? formChangedAt(form, item.lastChangedAt) : undefined;
     if (typed) patch.lastChangedAt = typed;
@@ -228,7 +241,7 @@ function MyItem({ id }: { id: string }) {
   // Intake reminders follow what was just saved, and say so.
   const followReminders = (details: NonNullable<Item['details']>, name: string, unit: string) => {
     const store = useReminders.getState();
-    const change = reconcileIntakes(item, { name: item.name, unit: item.unit, details: item.details ?? {} }, { name, unit, details }, store.reminders, Date.now(), fmtNum);
+    const change = reconcileIntakes(item, { name: item.name, unit: item.unit, details: { ...item.details, startDay: base?.form.startDay || item.details?.startDay } }, { name, unit, details }, store.reminders, Date.now(), fmtNum);
     if (!reconciles(change)) return 0;
     change.remove.forEach(store.remove);
     change.update.forEach((u) => store.update(u.id, u.patch));
@@ -301,7 +314,7 @@ function MyItem({ id }: { id: string }) {
 
       {part === 'stock' ? (
         <>
-          <TypeSummary item={item} type={type} resolved={resolved} entries={entries} now={now} />
+          <TypeSummary item={item} type={type} resolved={resolved} entries={entries} reminders={reminders} now={now} />
 
           <Row style={{ flexWrap: 'wrap' }}>
             <Stepper value={item.qty} unit={item.unit} onMinus={() => tap(-1)} onPlus={() => tap(1)} onSet={(n) => recountStock(item.id, n)} lastCount={!!info.estimate} />
@@ -407,6 +420,9 @@ function MyItem({ id }: { id: string }) {
             <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
               <Field label={t.name} value={form.name} onChangeText={set('name')} />
               <Field label={t.unit} value={form.unit} onChangeText={set('unit')} />
+            </Row>
+            <Row style={{ alignItems: 'flex-start' }}>
+              <ExpiryField label={tscan.field} value={form.expiry ?? ''} onChange={set('expiry')} />
             </Row>
             <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
               <Field label={tic.brand} value={form.brand} onChangeText={set('brand')} placeholder="Fleur du Pays" maxLength={60} />

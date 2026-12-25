@@ -4,21 +4,22 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useNoteSeen } from '@/components/CircleSeen';
 import { cardInfo, ItemCard } from '@/components/ItemCard';
 import { ScanSheet } from '@/components/ScanSheet';
-import { SortChips, StockList, ViewToggle } from '@/components/StockList';
+import { SortChips, StockList, StockSearch, ViewToggle } from '@/components/StockList';
 import { Body, Button, Card, Empty, Eyebrow, IconButton, Mono, Muted, Row, Screen, TopBar, useIsDesktop, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { type Host, sharedItemPath } from '@/lib/household';
 import { type SharedStock as Stock, useSharedStock } from '@/lib/householdApi';
 import { useHousehold } from '@/lib/householdStore';
 import { thh } from '@/lib/householdText';
+import { useHasDiabetes } from '@/lib/careStore';
 import { t, tcircle, tcs, tnav, tName, tpk, tsv } from '@/lib/i18n';
 import { useNavPrefs } from '@/lib/navPrefsStore';
 import { boxWord } from '@/lib/packs';
 import { type Item, sortByUrgency } from '@/lib/predict';
-import { seeing } from '@/lib/itemTypes';
+import { seeing, typeOf } from '@/lib/itemTypes';
 import { tscan } from '@/lib/scanText';
 import { tseen } from '@/lib/seenText';
-import { stockSummary } from '@/lib/stockView';
+import { DIABETES_TYPES, SEARCH_ABOVE, searchStock, stockSummary } from '@/lib/stockView';
 
 /** "Le mien / Chez Ana": whose stock the tab shows. */
 export function StockSides({ hosts, side }: { hosts: Host[]; side: string | null }) {
@@ -95,7 +96,9 @@ export function SharedStock({ host, me, sides }: { host: Host; me: string; sides
   const c = usePalette();
   const desk = useIsDesktop();
   const list = useNavPrefs((p) => p.stockList);
-  const sort = useNavPrefs((p) => p.stockSort);
+  const chosen = useNavPrefs((p) => p.stockSort);
+  const mineToo = useHasDiabetes();
+  const [query, setQuery] = useState('');
   const stock = useSharedStock(host.id, me);
   const [scan, setScan] = useState(false);
   const { items, editor } = stock;
@@ -103,7 +106,13 @@ export function SharedStock({ host, me, sides }: { host: Host; me: string; sides
   const ready = stock.status === 'ready';
   const told = useNoteSeen(host.id, me, ['stock'], ready);
   const see = seeing([], stock.moves, Date.now());
-  const sorted = sortByUrgency(items, Date.now(), see);
+  // Their stock may hold diabetes things even when I have none.
+  const diabetes = mineToo || items.some((i) => DIABETES_TYPES.includes(typeOf(i)));
+  const sort = chosen === 'diabetes' && !diabetes ? 'urgency' : chosen;
+  const long = items.length > SEARCH_ABOVE;
+  const q = long ? query.trim() : '';
+  const found = searchStock(items, q, tName);
+  const sorted = sortByUrgency(found, Date.now(), see);
   const attention = sorted.filter((i) => cardInfo(i, [], stock.moves).level !== 'ok');
   const groups = [
     { key: 'due', label: tsv.toDo, items: attention },
@@ -127,13 +136,15 @@ export function SharedStock({ host, me, sides }: { host: Host; me: string; sides
               <View style={{ flex: 1 }} />
               {editor ? <Button compact variant="soft" icon="add" label={t.add} onPress={add} /> : null}
             </Row>
-            {list && <SortChips value={sort} onChange={(k) => useNavPrefs.getState().setStockSort(k)} />}
+            {long ? <StockSearch value={query} onChange={setQuery} /> : null}
+            {list && <SortChips value={sort} diabetes={diabetes} onChange={(k) => useNavPrefs.getState().setStockSort(k)} />}
+            {q && !found.length ? <Muted>{tsv.noMatch(q)}</Muted> : null}
           </View>
         ) : null}
         {!ready ? null : total === 0 ? (
           <Empty icon="cube-outline" title={thh.empty} action={editor ? <Button icon="add" label={thh.addTo(name)} onPress={add} /> : undefined} />
         ) : list ? (
-          <StockList items={items} moves={stock.moves} sort={sort} hrefOf={(id) => sharedItemPath(host.id, id)} />
+          <StockList items={found} moves={stock.moves} sort={sort} hrefOf={(id) => sharedItemPath(host.id, id)} change={editor ? (id, delta) => void stock.change(id, delta) : undefined} />
         ) : (
           groups.map((g) => (
             <View key={g.key} style={{ gap: space.sm }}>

@@ -7,12 +7,13 @@ import { PacksSheet } from '@/components/Packs';
 import { PouchesTab, useToPutBack } from '@/components/Pouches';
 import { ScanSheet } from '@/components/ScanSheet';
 import { SharedStock, StockSides } from '@/components/SharedStock';
-import { SortChips, StockList, ViewToggle } from '@/components/StockList';
-import { Button, Empty, Eyebrow, IconButton, Mono, Row, Screen, TopBar, useIsDesktop, usePalette } from '@/components/ui';
+import { SortChips, StockList, StockSearch, ViewToggle } from '@/components/StockList';
+import { Button, Empty, Eyebrow, IconButton, Mono, Muted, Row, Screen, TopBar, useIsDesktop, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
-import { t, tnav, tpk, tsv } from '@/lib/i18n';
+import { t, tName, tnav, tpk, tsv } from '@/lib/i18n';
+import { useHasDiabetes } from '@/lib/careStore';
 import { tpo } from '@/lib/pouchesText';
-import { stockSummary } from '@/lib/stockView';
+import { SEARCH_ABOVE, searchStock, stockSummary } from '@/lib/stockView';
 import { tscan } from '@/lib/scanText';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { sortByUrgency } from '@/lib/predict';
@@ -50,7 +51,14 @@ function MyStock({ sides }: { sides: ReactNode }) {
   const sorted = sortByUrgency(items, Date.now(), see);
   const desk = useIsDesktop();
   const list = useNavPrefs((p) => p.stockList);
-  const sort = useNavPrefs((p) => p.stockSort);
+  const chosen = useNavPrefs((p) => p.stockSort);
+  const diabetes = useHasDiabetes();
+  const sort = chosen === 'diabetes' && !diabetes ? 'urgency' : chosen;
+  const [query, setQuery] = useState('');
+  const long = items.length > SEARCH_ABOVE;
+  const q = long ? query.trim() : '';
+  const found = searchStock(items, q, tName);
+  const shown = searchStock(sorted, q, tName);
   const { pack, tab } = useLocalSearchParams<{ pack?: string; tab?: string }>();
   const part = tab === 'pouches' ? 'pouches' : 'stock';
   const toPut = useToPutBack();
@@ -63,10 +71,10 @@ function MyStock({ sides }: { sides: ReactNode }) {
     router.setParams({ pack: undefined });
   }, [pack]);
   // What needs buying or changing first, then the rest.
-  const attention = sorted.filter((i) => cardInfo(i, entries, moves).level !== 'ok');
+  const attention = shown.filter((i) => cardInfo(i, entries, moves).level !== 'ok');
   const groups = [
     { key: 'due', label: tsv.toDo, items: attention },
-    { key: 'ok', label: tsv.fine, items: sorted.filter((i) => !attention.includes(i)) },
+    { key: 'ok', label: tsv.fine, items: shown.filter((i) => !attention.includes(i)) },
   ].filter((g) => g.items.length > 0);
   const count = list ? tsv.summary(items.length, stockSummary(items, Date.now(), see).low) : tnav.items(sorted.length);
 
@@ -85,13 +93,15 @@ function MyStock({ sides }: { sides: ReactNode }) {
               <Button compact variant="soft" icon="gift-outline" label={tpk.title} onPress={() => setPacks(true)} />
               <Button compact variant="soft" icon="add" label={t.add} onPress={() => router.push('/add')} />
             </Row>
-            {list && <SortChips value={sort} onChange={(k) => useNavPrefs.getState().setStockSort(k)} />}
+            {long ? <StockSearch value={query} onChange={setQuery} /> : null}
+            {list && <SortChips value={sort} diabetes={diabetes} onChange={(k) => useNavPrefs.getState().setStockSort(k)} />}
+            {q && !shown.length ? <Muted>{tsv.noMatch(q)}</Muted> : null}
           </View>
         )}
         {part === 'pouches' ? null : sorted.length === 0 ? (
           <Empty icon="cube-outline" scene="blister" title={t.emptyStock} action={<Button icon="add" label={t.addFirst} onPress={() => router.push('/add')} />} />
         ) : list ? (
-          <StockList items={items} sort={sort} />
+          <StockList items={found} sort={sort} />
         ) : (
           groups.map((g) => (
             <View key={g.key} style={{ gap: space.sm }}>

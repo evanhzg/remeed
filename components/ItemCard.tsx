@@ -10,6 +10,8 @@ import { useDiabetes } from '@/lib/diabetesStore';
 import { thh } from '@/lib/householdText';
 import { num, t, tit, tName } from '@/lib/i18n';
 import { nextSite, openExpiry, resolveItem, rxState, sitesFor, typeOf } from '@/lib/itemTypes';
+import { longDay } from '@/lib/careFormat';
+import { tscan } from '@/lib/scanText';
 import { daysUntil, fill, type Item, type Level, type StockMove, status } from '@/lib/predict';
 import { estimateLine, orderText, tes } from '@/lib/estimateText';
 import { useStore } from '@/lib/store';
@@ -37,7 +39,7 @@ export function statusLabel(item: Item, now = Date.now()): string {
 const RANK: Record<Level, number> = { ok: 0, soon: 1, now: 2 };
 
 /** The most useful line for each kind of item. */
-export function cardInfo(raw: Item, entries: Parameters<typeof resolveItem>[1], moves: StockMove[], now = Date.now()): { pill: string; level: Level; sub: string | null; estimate: string | null } {
+export function cardInfo(raw: Item, entries: Parameters<typeof resolveItem>[1], moves: StockMove[], now = Date.now()): { pill: string; level: Level; sub: string | null; estimate: string | null; expiry: string | null } {
   const item = resolveItem(raw, entries, moves, now);
   const s = status(item, now);
   const type = typeOf(raw);
@@ -45,7 +47,7 @@ export function cardInfo(raw: Item, entries: Parameters<typeof resolveItem>[1], 
   let pill = statusLabel(item, now);
   let level = s.level;
   let sub: string | null = raw.changeEveryDays ? `↻ ${raw.changeEveryDays}${t.dayShort}` : null;
-  if ((type === 'sensor' || type === 'pumpSite') && s.nextChangeAt) {
+  if (type !== 'insulin' && type !== 'medication' && s.nextChangeAt) {
     sub = [tit.cardChange(fmtShort(s.nextChangeAt)), s.spareDays !== null && s.reorderAt !== null && item.qty > 0 ? orderText(s.reorderAt, now) : null].filter(Boolean).join(' · ');
   } else if (type === 'insulin') {
     const open = openExpiry(d);
@@ -64,7 +66,7 @@ export function cardInfo(raw: Item, entries: Parameters<typeof resolveItem>[1], 
   }
   // Below the minimum kept in stock: the pill says it's low, the line how long it lasts.
   if (s.reason === 'low' && s.level === 'soon' && s.daysLeft !== null) sub = [s.spareDays !== null ? tes.spares(Math.floor(s.spareDays)) : lasts(item, s.daysLeft), sub].filter(Boolean).join(' · ');
-  return { pill, level, sub, estimate: estimateLine(item, now) };
+  return { pill, level, sub, estimate: estimateLine(item, now), expiry: raw.expiresAt ? tscan.expiry(longDay(raw.expiresAt)) : null };
 }
 
 const fmtShort = (ts: number) => fmtDateTime(ts);
@@ -120,7 +122,7 @@ export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCa
                 </Body>
                 {item.private ? <PrivateMark /> : null}
               </Row>
-              <Muted numberOfLines={2} style={{ fontSize: 13, lineHeight: 18 }}>{[info.pill, info.estimate, info.sub ?? (item.brand || item.variant)].filter(Boolean).join(' · ')}</Muted>
+              <Muted numberOfLines={2} style={{ fontSize: 13, lineHeight: 18 }}>{[info.pill, info.expiry, info.estimate, info.sub ?? (item.brand || item.variant)].filter(Boolean).join(' · ')}</Muted>
             </View>
           </Pressable>
           <Stepper value={item.qty} unit={item.unit} onMinus={() => stepStock(item.id, -1)} onPlus={() => stepStock(item.id, 1)} onSet={onSet} lastCount={!!info.estimate} />
@@ -150,6 +152,7 @@ export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCa
           ) : null}
           <Pill text={info.pill} level={info.level} />
           {info.sub ? <Mono numberOfLines={2} style={{ color: c.muted, fontSize: 12 }}>{info.sub}</Mono> : null}
+          {info.expiry ? <Mono testID="card-expiry" style={{ color: c.muted, fontSize: 12 }}>{info.expiry}</Mono> : null}
           {info.estimate ? <Mono testID="estimate" style={{ color: c.muted, fontSize: 12 }}>{info.estimate}</Mono> : null}
         </View>
         <Icon name="chevron-forward" size={18} color={c.muted} />
