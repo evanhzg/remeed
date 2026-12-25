@@ -6,7 +6,7 @@ import type { Check } from './care';
 import { type Days, glucoseOn, moodOn } from './days';
 import type { Entry, Settings } from './diabetes';
 import type { Goal, Step } from './goals';
-import { DAY_MS, type Item, status } from './predict';
+import { DAY_MS, type Item, type See, status } from './predict';
 import { type Reminder, resolveAll, startOfDay } from './reminders';
 import { closedRhythm, onTimeRhythm, type Rhythm, windowDays } from './rhythm';
 
@@ -40,6 +40,8 @@ export type WeekInput = {
   diabetes: boolean;
   checks: Check[];
   items: Item[];
+  /** How each item is looked at (`resolveItem`). */
+  see?: See;
   reminders: Reminder[];
   goals: Goal[];
   steps: Step[];
@@ -110,7 +112,7 @@ export function weekReview(input: WeekInput): Week {
 
   const horizon = now + 7 * DAY_MS;
   const runout = input.items
-    .map((i) => ({ id: i.id, name: i.name, at: status(i, now).runOutAt }))
+    .map((i) => ({ id: i.id, name: i.name, at: status(input.see?.(i) ?? i, now).runOutAt }))
     .filter((x): x is { id: string; name: string; at: number } => x.at !== null && x.at <= horizon)
     .sort((a, b) => a.at - b.at);
 

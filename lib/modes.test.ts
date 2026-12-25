@@ -5,7 +5,7 @@ import { sickSummary } from './modesText';
 
 process.env.TZ = 'Europe/Paris';
 
-const item = (id: string, extra: Partial<Item>): Item => ({ id, name: id, icon: 'cube', unit: 'pcs', qty: 0, minQty: 1, leadDays: 3, createdAt: 1, type: 'other', ...extra });
+const item = (id: string, extra: Partial<Item>): Item => ({ id, name: id, icon: 'cube', unit: 'pcs', qty: 0, minQty: 1, leadDays: 3, createdAt: Date.now(), type: 'other', ...extra });
 
 describe('trips', () => {
   it('counts both ends, and finds the trip under way or next', () => {
@@ -23,6 +23,7 @@ describe('trips', () => {
   it('packs daily use × days × margin, and says what is missing', () => {
     const rows = packing(
       [item('strips', { usagePerDay: 4, qty: 50 }), item('sensor', { type: 'sensor', changeEveryDays: 10, qty: 1 }), item('cream', { qty: 2 })],
+      [],
       [],
       10,
       2,

@@ -3,20 +3,21 @@ import { Pressable, View } from 'react-native';
 import { Body, Card, Eyebrow, Muted, Pill, Row } from '@/components/ui';
 import { size, space } from '@/constants/theme';
 import { t, tit, tName, tup } from '@/lib/i18n';
-import type { Item, Level } from '@/lib/predict';
+import type { Item, Level, StockMove } from '@/lib/predict';
+import { tes } from '@/lib/estimateText';
 import type { Entry } from '@/lib/diabetes';
 import { lowStock, OPEN_SOON_DAYS, openDue, rxDue } from '@/lib/upcoming';
 
 export type UpcomingLine = { key: string; item: Item; text: string; level: Level };
 
 /** `listed` are the items Today already shows as cards: their low stock isn't repeated here. */
-export function upcomingLines(items: Item[], entries: Entry[], listed: Set<string>, now = Date.now()): UpcomingLine[] {
+export function upcomingLines(items: Item[], entries: Entry[], moves: StockMove[], listed: Set<string>, now = Date.now()): UpcomingLine[] {
   const out: UpcomingLine[] = [];
   for (const item of items) {
-    const low = listed.has(item.id) ? null : lowStock(item, entries, now);
+    const low = listed.has(item.id) ? null : lowStock(item, entries, moves, now);
     if (low) {
-      const text = low.daysLeft === null || item.qty <= 0 ? t.low : t.daysLeft(Math.floor(low.daysLeft));
-      out.push({ key: `${item.id}:low`, item, text, level: item.qty <= 0 ? 'now' : 'soon' });
+      const text = low.daysLeft === null || item.qty <= 0 ? t.low : tes.days(Math.floor(low.daysLeft));
+      out.push({ key: `${item.id}:low`, item, text, level: low.qty <= 0 ? 'now' : 'soon' });
     }
     const rx = rxDue(item, now);
     if (rx) out.push({ key: `${item.id}:rx`, item, text: tit.rxIn(rx.daysLeft), level: rx.level });

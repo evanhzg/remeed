@@ -3,7 +3,7 @@ import { bookDay, cleanRx, nextFill, pickBoxes, pickUp, planTrip, type Rx, tripT
 import type { Item } from './predict';
 
 const rx = (id: string, o: Partial<Rx> = {}): Rx => ({ id, name: id, from: '2027-01-10', fills: 6, done: 0, every: 28, items: [], ...o });
-const item = (id: string, qty: number, usagePerDay?: number): Item => ({ id, name: id, icon: 'cube', unit: 'pcs', qty, minQty: 0, leadDays: 7, createdAt: 1, type: 'supply', usagePerDay }) as Item;
+const item = (id: string, qty: number, usagePerDay?: number): Item => ({ id, name: id, icon: 'cube', unit: 'pcs', qty, minQty: 0, leadDays: 7, createdAt: Date.parse('2027-01-10T08:00:00'), type: 'supply', usagePerDay }) as Item;
 const at = (day: string, hour = '10:00') => new Date(`${day}T${hour}:00`).getTime();
 
 describe('pick-ups', () => {
@@ -37,26 +37,26 @@ describe('booking the next appointment', () => {
 describe('one trip', () => {
   const now = at('2027-01-05');
   it('nothing to pick up: no trip', () => {
-    expect(planTrip([], [], [], now)).toBeNull();
-    expect(planTrip([rx('a', { fills: 1, done: 1, last: '2027-01-01' })], [], [], now)).toBeNull();
+    expect(planTrip([], [], [], [], now)).toBeNull();
+    expect(planTrip([rx('a', { fills: 1, done: 1, last: '2027-01-01' })], [], [], [], now)).toBeNull();
   });
   it('groups what opens within a week of the first, on the last day', () => {
-    const t = planTrip([rx('c', { from: '2027-01-18' }), rx('b', { from: '2027-01-14' }), rx('a')], [], [], now)!;
+    const t = planTrip([rx('c', { from: '2027-01-18' }), rx('b', { from: '2027-01-14' }), rx('a')], [], [], [], now)!;
     expect(t.day).toBe('2027-01-14');
     expect(t.fills.map((f) => f.rx.id)).toEqual(['a', 'b']);
   });
   it('does not wait when a covered item would run out', () => {
-    const t = planTrip([rx('a', { items: ['x'] }), rx('b', { from: '2027-01-14' })], [item('x', 6, 1)], [], now)!;
+    const t = planTrip([rx('a', { items: ['x'] }), rx('b', { from: '2027-01-14' })], [item('x', 6, 1)], [], [], now)!;
     expect(t).toMatchObject({ day: '2027-01-10', short: [] });
     expect(t.fills.map((f) => f.rx.id)).toEqual(['a']);
   });
   it('says what runs out before anything can be picked up', () => {
-    const t = planTrip([rx('a', { items: ['x'] })], [item('x', 2, 1)], [], now)!;
+    const t = planTrip([rx('a', { items: ['x'] })], [item('x', 2, 1)], [], [], now)!;
     expect(t.day).toBe('2027-01-10');
     expect(t.short.map((i) => i.id)).toEqual(['x']);
   });
   it('a late one is for today, with all that opened since', () => {
-    const t = planTrip([rx('a', { from: '2026-12-01' }), rx('b', { from: '2027-01-04' }), rx('c', { from: '2027-01-06' })], [], [], now)!;
+    const t = planTrip([rx('a', { from: '2026-12-01' }), rx('b', { from: '2027-01-04' }), rx('c', { from: '2027-01-06' })], [], [], [], now)!;
     expect(t.day).toBe('2027-01-05');
     expect(t.fills.map((f) => f.rx.id)).toEqual(['a', 'b']);
   });
@@ -65,9 +65,9 @@ describe('one trip', () => {
 describe('the push', () => {
   const list = [rx('a'), rx('b', { from: '2027-01-14' })];
   it('waits for the day of the trip, then keeps one key', () => {
-    expect(tripToday(list, [], [], at('2027-01-10'))).toBeNull();
-    expect(tripToday(list, [], [], at('2027-01-14'))?.key).toBe('rx:b:2027-01-14');
-    expect(tripToday(list, [], [], at('2027-01-20'))?.key).toBe('rx:b:2027-01-14');
+    expect(tripToday(list, [], [], [], at('2027-01-10'))).toBeNull();
+    expect(tripToday(list, [], [], [], at('2027-01-14'))?.key).toBe('rx:b:2027-01-14');
+    expect(tripToday(list, [], [], [], at('2027-01-20'))?.key).toBe('rx:b:2027-01-14');
   });
 });
 

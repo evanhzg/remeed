@@ -21,6 +21,7 @@ import { num, t, ttoday } from '@/lib/i18n';
 import { sortLists } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
 import { sortByUrgency, status } from '@/lib/predict';
+import { useSee } from '@/lib/useSee';
 import { isPouchReminder } from '@/lib/pouches';
 import { CHECK_IN, needsAttention } from '@/lib/reminders';
 import { useResolvedReminders } from '@/lib/remindersStore';
@@ -167,8 +168,9 @@ function useReminderFact(): Fact {
 function usePharmacy(): Fact {
   const items = useStore((s) => s.items);
   const entries = useDiabetes((s) => s.entries);
+  const moves = useStore((s) => s.moves);
   const list = useLists((s) => s.lists.find((l) => l.kind === 'pharmacy')?.id);
-  const lines = tripItems(items, entries, Date.now());
+  const lines = tripItems(items, entries, moves, Date.now());
   return { icon: 'medkit-outline', value: lines.length ? tx.buy(lines.length) : tx.fine, sub: lines[0]?.item.name, href: list ? `/lists/${list}` : '/groceries' };
 }
 
@@ -190,10 +192,12 @@ function useStockFact(): Fact {
   const c = usePalette();
   const items = useStore((s) => s.items);
   const entries = useDiabetes((s) => s.entries);
-  const sorted = sortByUrgency(items).filter((i) => status(i).level !== 'ok');
-  const later = upcomingLines(items, entries, new Set(sorted.map((i) => i.id)));
+  const moves = useStore((s) => s.moves);
+  const see = useSee();
+  const sorted = sortByUrgency(items, Date.now(), see).filter((i) => status(see(i)).level !== 'ok');
+  const later = upcomingLines(items, entries, moves, new Set(sorted.map((i) => i.id)));
   const n = new Set([...sorted.map((i) => i.id), ...later.map((l) => l.item.id)]).size;
-  return { icon: 'cube-outline', value: n ? tx.items(n) : tx.fine, sub: (sorted[0] ?? later[0]?.item)?.name, color: sorted.some((i) => status(i).level === 'now') ? c.danger : undefined, href: '/stock' };
+  return { icon: 'cube-outline', value: n ? tx.items(n) : tx.fine, sub: (sorted[0] ?? later[0]?.item)?.name, color: sorted.some((i) => status(see(i)).level === 'now') ? c.danger : undefined, href: '/stock' };
 }
 
 const FACT: Record<TodayBlock, () => Fact> = { glucose: useGlucose, care: useCareFact, reminders: useReminderFact, pharmacy: usePharmacy, workout: useWorkout, goals: useGoalFact, stock: useStockFact };

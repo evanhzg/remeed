@@ -186,11 +186,11 @@ export function moveSource(m: Move, reminders: Reminder[], listName: (id: string
 export type TripLine = { item: Item; why: 'low' | 'rx' };
 
 /** Pharmacy items to buy: low on stock, or with a prescription to renew. One line per item (low first). */
-export function tripItems(items: Item[], entries: Entry[], now: number): TripLine[] {
+export function tripItems(items: Item[], entries: Entry[], moves: Move[], now: number): TripLine[] {
   const out: TripLine[] = [];
   for (const item of items) {
     if (listKindFor(typeOf(item)) !== 'pharmacy') continue;
-    if (lowStock(item, entries, now)) out.push({ item, why: 'low' });
+    if (lowStock(item, entries, moves, now)) out.push({ item, why: 'low' });
     else if (rxDue(item, now)) out.push({ item, why: 'rx' });
   }
   return out;
