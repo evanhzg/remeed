@@ -197,6 +197,35 @@ test("someone else's history is asked for a page at a time (R051)", async ({ pag
   await expect(lines).toHaveCount(50);
 });
 
+test('"See more" stays while the next page is read, and a late answer is dropped (R051)', async ({ page }) => {
+  await device(page);
+  await server(page, [...ofAna(), ...Array.from({ length: 50 }, (_, i) => row(HOST, 'move', { id: `h${i}`, itemId: 'gauze', delta: -1, reason: 'use', at: Date.now() - (i + 1) * 86_400_000 }))]);
+  // Reads of the history can be held, then let go in any order.
+  const held: { limit: string; go: () => void }[] = [];
+  let hold = false;
+  await page.route(/records\?.*data-%3E%3EitemId=eq/, async (route) => {
+    if (hold && route.request().method() === 'GET') await new Promise<void>((go) => held.push({ limit: new URL(route.request().url()).searchParams.get('limit')!, go }));
+    await route.fallback();
+  });
+  await page.goto(`item/gauze?owner=${HOST}`);
+  const lines = page.getByTestId('move-by');
+  await expect(lines).toHaveCount(3);
+  hold = true;
+  // A change: the first page is read again, slowly.
+  await button(page, /^−1 Compresses/).tap();
+  await expect.poll(() => held.map((h) => h.limit)).toEqual(['23']);
+  await button(page, 'Voir plus').tap();
+  await expect(lines).toHaveCount(23);
+  await expect(button(page, 'Voir plus')).toBeVisible();
+  await expect.poll(() => held.map((h) => h.limit)).toEqual(['23', '43']);
+  const done = page.waitForResponse((r) => r.url().includes('limit=23'));
+  held[1].go();
+  await expect.poll(async () => lines.count()).toBe(23);
+  held[0].go();
+  await done;
+  await expect(button(page, 'Voir plus')).toBeVisible();
+});
+
 test('a low-stock notification opens the item: who changed it, the count and the threshold', async ({ page }) => {
   await device(page);
   const s = await server(page, [

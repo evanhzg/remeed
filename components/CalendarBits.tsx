@@ -199,8 +199,8 @@ export function DayCell({ day, events, dim, selected, today, weekday, titles, on
         <View aria-hidden style={{ alignSelf: 'stretch', gap: 1, paddingHorizontal: 2, paddingBottom: 2 }}>
           {marks.slice(0, CELL_TITLES).map((e) => (
             <Body key={e.key} numberOfLines={2} testID="cell-title" style={{ fontSize: 13, lineHeight: 16, paddingLeft: 3, borderLeftWidth: 2, borderLeftColor: filled ? c.onAccent : colorOf(c, e), color: filled ? c.onAccent : c.ink, opacity: e.done ? 0.55 : 1, textDecorationLine: e.done ? 'line-through' : 'none' }}>
-              {/* A cell is narrow: a run-out or a change is the item's name, its colour says the rest. */}
-              {e.kind === 'runout' || e.kind === 'change' ? tName(e.title) : titleOf(e)}
+              {/* A cell is narrow: a change is the item's name alone, a run-out keeps a short word to tell them apart. */}
+              {e.kind === 'runout' ? tcal.runsOutShort(tName(e.title)) : e.kind === 'change' ? tName(e.title) : titleOf(e)}
             </Body>
           ))}
           {marks.length > CELL_TITLES ? <Mono style={{ fontSize: 13, color: filled ? c.onAccent : c.muted }}>{`+${marks.length - CELL_TITLES}`}</Mono> : null}

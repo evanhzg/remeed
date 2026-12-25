@@ -1,7 +1,7 @@
 import { AmountField } from '@/components/AmountField';
 import { amountOf, RULES } from '@/lib/input';
 import { type Href, router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Paged } from '@/components/Flow';
 import { BoxRestock } from '@/components/BoxRestock';
@@ -25,6 +25,7 @@ import type { Move } from '@/lib/store';
 
 const HISTORY_FIRST = 3;
 const HISTORY_PAGE = 20;
+const NO_HISTORY = { asked: 0, moves: [] };
 const back = () => goBack('/stock');
 const amount = (s: string) => amountOf(s) ?? null;
 
@@ -45,17 +46,24 @@ function Signed({ owner, id, me }: { owner: string; id: string; me: string }) {
   const stock = useSharedStock(owner, me);
   const { editor } = stock;
   const item = stock.items.find((i) => i.id === id);
-  const [moves, setMoves] = useState<Move[]>([]);
+  // Kept with how many were asked for: "full" only means something against that.
+  const [{ asked, moves }, setHistory] = useState<{ asked: number; moves: Move[] }>(NO_HISTORY);
+  const turn = useRef(0);
   const who = useNames(moves.map((m) => m.by));
   const qty = item?.qty;
   const ready = stock.status === 'ready';
   const told = useNoteSeen(owner, me, ['stock'], ready);
   // Only what the screen shows and one page ahead: this is read again after every change.
   const [limit, setLimit] = useState(HISTORY_FIRST + HISTORY_PAGE);
-  const history = useCallback(() => sharedMoves(owner, id, limit).then(setMoves, () => setMoves([])), [owner, id, limit]);
+  const history = useCallback(() => {
+    // An answer overtaken by a later question is dropped.
+    const mine = ++turn.current;
+    const keep = (rows: Move[]) => void (mine === turn.current && setHistory({ asked: limit, moves: rows }));
+    return sharedMoves(owner, id, limit).then(keep, () => keep([]));
+  }, [owner, id, limit]);
   // Read again whenever the quantity changed, here or elsewhere.
   useEffect(() => {
-    if (!ready) return setMoves([]);
+    if (!ready) return setHistory(NO_HISTORY);
     const timer = setTimeout(() => void history(), 300);
     return () => clearTimeout(timer);
   }, [ready, qty, history]);
@@ -144,7 +152,7 @@ function Signed({ owner, id, me }: { owner: string; id: string; me: string }) {
         <View style={{ gap: space.sm }}>
           <Eyebrow>{t.history}</Eyebrow>
           <Card style={{ gap: space.sm }}>
-            <Paged items={moves} first={HISTORY_FIRST} page={HISTORY_PAGE} full={moves.length >= limit} onMore={(shown) => setLimit((l) => Math.max(l, shown + HISTORY_PAGE))}>
+            <Paged items={moves} first={HISTORY_FIRST} page={HISTORY_PAGE} full={moves.length >= asked} onMore={(shown) => setLimit((l) => Math.max(l, shown + HISTORY_PAGE))}>
               {(mv) => <MoveBy key={mv.id} move={mv} item={item} name={mv.by === me ? thh.you : mv.by ? who[mv.by] : name} />}
             </Paged>
           </Card>

@@ -119,7 +119,21 @@ test('a month cell shows the appointment before what runs out, each by its name 
   });
   await page.setViewportSize({ width: 900, height: 900 });
   await page.goto('plan?tab=calendar');
-  await expect(page.getByTestId('calendar-month').getByTestId('cell-title')).toHaveText(['Cardiologue', 'Boîte 1']);
+  await expect(page.getByTestId('calendar-month').getByTestId('cell-title')).toHaveText(['Cardiologue', 'Fin : Boîte 1']);
+});
+
+test('a change and a run-out of the same item read differently in a month cell (R111)', async ({ page }) => {
+  await stock(page, [{ ...pills(1)[0], name: 'Libre 3', qty: 0, changeEveryDays: 14, lastChangedAt: Date.now() - 14 * 86_400_000 }]);
+  await page.addInitScript(() => {
+    const d = new Date();
+    d.setHours(23, 0, 0, 0);
+    const reminders = [{ id: 'c', kind: 'change', title: 'Capteur', itemId: 'p0', at: d.toISOString(), everyDays: 14, enabled: true }];
+    localStorage.setItem('remeed-reminders', JSON.stringify({ state: { reminders, dismissed: [] }, version: 1 }));
+  });
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.goto('plan?tab=calendar');
+  const today = page.getByTestId('calendar-month').locator('[aria-pressed="true"]');
+  await expect(today.getByTestId('cell-title')).toHaveText(['Fin : Libre 3', 'Libre 3']);
 });
 
 test('the glucose chart never prints one time over another (R107)', async ({ page }) => {
