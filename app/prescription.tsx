@@ -7,10 +7,10 @@ import { DateField } from '@/components/DateField';
 import { Body, Button, Field, FieldLabel, goBack, Muted, PageHeader, Row, SaveBar, Screen, Stepper, useDirty, useLeaveGuard } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
 import { tName } from '@/lib/i18n';
-import { dayOf, typeOf } from '@/lib/itemTypes';
+import { badDay, dayOf, typeOf } from '@/lib/itemTypes';
 import { listKindFor } from '@/lib/lists';
 import { type Photo, photoUri, pickImage, shrinkPhoto } from '@/lib/photo';
-import { cleanRx, DEFAULT_EVERY, MAX_FILLS, type Rx } from '@/lib/prescriptions';
+import { cleanRx, DEFAULT_EVERY, defaultUntil, MAX_FILLS, type Rx } from '@/lib/prescriptions';
 import { deleteRxPhoto, getRxPhoto, putRxPhoto } from '@/lib/rxPhotos';
 import { useRx } from '@/lib/rxStore';
 import { trx } from '@/lib/rxText';
@@ -18,29 +18,34 @@ import { useStore } from '@/lib/store';
 import { useConfirm } from '@/lib/useConfirm';
 
 const EVERY = [28, 30, 90];
+const LEADS = [0, 3, 7, 14];
 const close = () => goBack('/prescriptions' as Href);
 
 /** Add or edit a prescription: /prescription?id= edits one. */
 export default function Prescription() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, item } = useLocalSearchParams<{ id?: string; item?: string }>();
   const [ready, setReady] = useState(useRx.persist.hasHydrated());
   useEffect(() => useRx.persist.onFinishHydration(() => setReady(true)), []);
   const rx = useRx((s) => s.list?.find((r) => r.id === id));
   if (!ready) return null;
-  return <Form key={rx?.id ?? 'new'} rx={rx} />;
+  return <Form key={rx?.id ?? 'new'} rx={rx} forItem={item} />;
 }
 
-function Form({ rx }: { rx?: Rx }) {
+/** `forItem`: a new one opened from a medicine, filled in with what its page already says. */
+function Form({ rx, forItem }: { rx?: Rx; forItem?: string }) {
   const items = useStore((s) => s.items).filter((i) => listKindFor(typeOf(i)) === 'pharmacy');
+  const [from] = useState(() => (rx ? undefined : useStore.getState().items.find((i) => i.id === forItem)));
   const [start] = useState(() => ({
-    name: rx?.name ?? '',
-    by: rx?.by ?? '',
+    name: rx?.name ?? (from ? tName(from.name) : ''),
+    by: rx?.by ?? from?.details?.prescriber ?? '',
+    until: rx?.until ?? from?.details?.rxEnd ?? '',
+    lead: rx?.lead,
     fills: rx?.fills ?? 6,
     done: rx?.done ?? 0,
     from: rx?.from ?? dayOf(Date.now()),
     last: rx?.last ?? dayOf(Date.now()),
     every: String(rx?.every ?? DEFAULT_EVERY),
-    items: rx?.items ?? ([] as string[]),
+    items: rx?.items ?? (from ? [from.id] : ([] as string[])),
   }));
   const [f, setF] = useState(start);
   const [confirm, press] = useConfirm();
@@ -63,8 +68,8 @@ function Form({ rx }: { rx?: Rx }) {
 
   const every = Number(f.every);
   // The same checks as the synced record: what can't be read back is not saved.
-  const next = cleanRx({ list: [{ id: rx?.id ?? 'new', name: f.name.trim(), by: f.by.trim(), from: f.from, fills: f.fills, done: f.done, last: f.done > 0 ? f.last : undefined, every, items: f.items }] })?.[0];
-  const ok = !!next && !!next.name && Number.isInteger(every) && next.every === every && next.done === f.done;
+  const next = cleanRx({ list: [{ id: rx?.id ?? 'new', name: f.name.trim(), by: f.by.trim(), from: f.from, fills: f.fills, done: f.done, last: f.done > 0 ? f.last : undefined, every, items: f.items, until: f.until || undefined, lead: f.lead }] })?.[0];
+  const ok = !!next && !!next.name && Number.isInteger(every) && next.every === every && next.done === f.done && !badDay(f.until);
   const save = async () => {
     if (!ok) return;
     const id = useRx.getState().save({ ...next, id: rx?.id });
@@ -100,6 +105,10 @@ function Form({ rx }: { rx?: Rx }) {
           <Stepper value={f.done} onMinus={() => set({ done: Math.max(0, f.done - 1) })} onPlus={() => set({ done: Math.min(f.fills, f.done + 1) })} />
         </Row>
         <Row>{f.done > 0 ? <DateField label={trx.last} value={f.last} onChange={(last) => set({ last })} /> : <DateField label={trx.first} value={f.from} onChange={(from) => set({ from })} />}</Row>
+        {/* A year from the first pick-up until another day is given. */}
+        <Row>
+          <DateField label={trx.until} value={f.until || (badDay(f.from) || !f.from ? '' : defaultUntil(f.from))} onChange={(until) => set({ until })} />
+        </Row>
         <View style={{ gap: space.sm }}>
           <Field label={trx.every} value={f.every} onChangeText={(v) => set({ every: v })} keyboardType="number-pad" maxLength={3} />
           <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
@@ -107,6 +116,15 @@ function Form({ rx }: { rx?: Rx }) {
               <Chip key={n} label={trx.days(n)} on={every === n} onPress={() => set({ every: String(n) })} />
             ))}
           </Row>
+        </View>
+        <View testID="rx-lead" style={{ gap: space.sm }}>
+          <FieldLabel>{trx.lead}</FieldLabel>
+          <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+            {[undefined, ...LEADS].map((n) => (
+              <Chip key={n ?? 'week'} label={n === undefined ? trx.leadDefault : trx.leadDays(n)} on={f.lead === n} onPress={() => set({ lead: n })} />
+            ))}
+          </Row>
+          <Muted style={{ fontSize: 13 }}>{trx.leadHint}</Muted>
         </View>
         {items.length ? (
           <View testID="rx-items" style={{ gap: space.sm }}>
@@ -148,7 +166,8 @@ function Form({ rx }: { rx?: Rx }) {
             }
           />
         ) : null}
-        <SaveBar onSave={() => void save()} disabled={!ok || !dirty} />
+        {/* One filled in from a medicine can be saved as it is. */}
+        <SaveBar onSave={() => void save()} disabled={!ok || (!dirty && !from)} />
       </Screen>
       <PhotoViewer photo={viewing && photo ? photo : null} onClose={() => setViewing(false)} />
       {dialog}
