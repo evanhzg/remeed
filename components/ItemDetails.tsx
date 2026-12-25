@@ -110,7 +110,8 @@ export function formTimes(f: Form, times: string[]): string[] {
 export const cyclic = (type: ItemType, f: Form) => type === 'medication' && (amountOf(f.everyDays, RULES.days) ?? 1) > 1;
 
 /** Can this type's fields be saved as typed? Each shows its own reason. */
-export function detailsValid(type: ItemType, f: Form): boolean {
+/** `covered`: a record gives the end date, and the typed one is not shown. */
+export function detailsValid(type: ItemType, f: Form, covered = false): boolean {
   const bad = (time: string | undefined) => !!time?.trim() && !normTime(time);
   const timed = type === 'sensor' || type === 'pumpSite';
   const numbers: [string | undefined, Rule][] =
@@ -121,7 +122,7 @@ export function detailsValid(type: ItemType, f: Form): boolean {
         : type === 'medication'
           ? [[f.dose, RULES.dose], [f.strength, RULES.dose], [f.everyDays, RULES.days], [f.rxLeadDays, RULES.lead]]
           : [];
-  const dates = timed ? [f.lastDay] : type === 'insulin' ? [f.openedDay] : type === 'medication' ? [f.endDate, f.rxEnd] : [];
+  const dates = timed ? [f.lastDay] : type === 'insulin' ? [f.openedDay] : type === 'medication' ? [f.endDate, ...(covered ? [] : [f.rxEnd])] : [];
   return !anyInvalid(...numbers) && ![...dates, f.expiry, ...(cyclic(type, f) ? [f.startDay] : [])].some(badDay) && !(timed && bad(f.lastTime)) && !(type === 'medication' && bad(f.newTime));
 }
 
@@ -281,7 +282,7 @@ export function TypeEditor({
   setTimes: (t: string[]) => void;
   onReminders: () => void;
   remindersMsg: string | null;
-  /** The prescription: a record covers it (its end and author are the record's), it was typed here before records, or neither. */
+  /** The prescription: a record covers it, an end date was typed here before records, or neither. */
   rx?: 'record' | 'typed' | 'none';
 }) {
   const words = useBasalWords();
@@ -415,7 +416,7 @@ export function TypeEditor({
           <DateField label={tit.endDate} value={form.endDate ?? ''} onChange={set('endDate')} />
         </View>
         {cyclic(type, form) ? <DateField label={tit.startDay} value={form.startDay ?? ''} onChange={set('startDay')} /> : null}
-        {rx === 'typed' ? <Field label={tit.prescriber} value={form.prescriber} onChangeText={set('prescriber')} /> : null}
+        {rx !== 'record' ? <Field label={tit.prescriber} value={form.prescriber} onChangeText={set('prescriber')} /> : null}
         {rx === 'none' ? null : (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, alignItems: 'flex-end' }}>
             {rx === 'typed' ? <DateField label={tit.rxEnd} value={form.rxEnd ?? ''} onChange={set('rxEnd')} /> : null}
@@ -423,7 +424,7 @@ export function TypeEditor({
           </View>
         )}
         <Field label={tit.notes} value={form.notes} onChangeText={set('notes')} multiline />
-        <Button variant="soft" icon="notifications-outline" label={tit.createReminders} onPress={onReminders} disabled={!formTimes(form, times).length || !detailsValid(type, form)} />
+        <Button variant="soft" icon="notifications-outline" label={tit.createReminders} onPress={onReminders} disabled={!formTimes(form, times).length || !detailsValid(type, form, rx === 'record')} />
         {remindersMsg ? <Muted>{remindersMsg}</Muted> : !formTimes(form, times).length ? <Muted>{tit.noTimes}</Muted> : null}
         <Muted>{tit.disclaimer}</Muted>
       </View>

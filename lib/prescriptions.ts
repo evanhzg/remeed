@@ -25,7 +25,7 @@ export type Rx = {
   items: string[];
   /** Last day it is valid (YYYY-MM-DD); not set: VALID_MONTHS after `from` (validUntil). */
   until?: string;
-  /** Days of notice before a pick-up; not set: Today shows it a week ahead and the push waits for the day. */
+  /** Days of notice before a pick-up, for the push; past a week, Today shows it that early too. */
   lead?: number;
 };
 
@@ -78,7 +78,12 @@ export function defaultUntil(from: string): string {
   const last = new Date(y, m - 1 + VALID_MONTHS + 1, 0).getDate();
   return dayOf(new Date(y, m - 1 + VALID_MONTHS, Math.min(d, last), 12).getTime());
 }
-export const validUntil = (rx: Pick<Rx, 'from' | 'until'>): string => rx.until ?? defaultUntil(rx.from);
+export function validUntil(rx: Pick<Rx, 'from' | 'until' | 'done' | 'last' | 'every'>): string {
+  if (rx.until) return rx.until;
+  // With pick-ups already done, `from` may only be the day it was typed in: count from the first one known.
+  const first = rx.done > 0 && rx.last ? addDays(rx.last, -rx.every * (rx.done - 1)) : rx.from;
+  return defaultUntil(first < rx.from ? first : rx.from);
+}
 /** Past its validity: nothing more can be picked up with it. */
 export const lapsed = (rx: Rx, today: string) => today > validUntil(rx);
 /** Still has pick-ups, and its validity ends within WARN_DAYS. */
@@ -102,14 +107,14 @@ export function isLastFill(rx: Rx, today: string): boolean {
 
 /**
  * The day this prescription stops giving anything: what it gives is used up, or its validity ends.
- * A pick-up not done yet counts from today at the earliest.
+ * Counted from the day the next pick-up opens, so it stays put while that one is overdue. Once that
+ * count is past with pick-ups still left, only the validity ends it.
  */
 export function endsOn(rx: Rx, today: string): string {
   const left = rx.fills - rx.done;
-  const due = dueDay(rx);
-  const covered = left > 0 ? addDays(Date.parse(`${due > today ? due : today}T12:00:00`), rx.every * left) : addDays(rx.last ?? rx.from, rx.every);
+  const covered = left > 0 ? addDays(dueDay(rx), rx.every * left) : addDays(rx.last ?? rx.from, rx.every);
   const until = validUntil(rx);
-  return covered < until ? covered : until;
+  return covered < until && !(left > 0 && covered < today) ? covered : until;
 }
 
 /** Days kept to get an appointment before the prescription ends. */
@@ -195,8 +200,8 @@ export function planTrip(list: Rx[], items: Item[], entries: Entry[], moves: Sto
   return { day, fills, short: outs(fills).filter((o) => o.day < day).map((o) => o.item) };
 }
 
-/** Is the trip close enough to be on Today: a week ahead, or the longest notice asked by one of them. */
-export const tripShown = (trip: Trip, now: number) => trip.day <= addDays(now, Math.max(...trip.fills.map((f) => f.rx.lead ?? GROUP_DAYS)));
+/** Is the trip close enough to be on Today: a week ahead, or earlier when one of them asks for more notice. */
+export const tripShown = (trip: Trip, now: number) => trip.day <= addDays(now, Math.max(GROUP_DAYS, ...trip.fills.map((f) => f.rx.lead ?? 0)));
 
 /**
  * The push for the trip: on its day, and once before it when one of its prescriptions asks for

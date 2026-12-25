@@ -46,8 +46,11 @@ export const useRx = create<State>()(
 );
 
 // Whatever changed the records or the stock (a form, a pick-up, the sync), the medicines say the same.
-function link(before?: Rx[] | null) {
-  for (const { id, details } of rxLinks(useStore.getState().items, useRx.getState().list ?? [], dayOf(Date.now()), before ?? [])) useStore.getState().update(id, { details });
+function link() {
+  // No list yet (not read, or never one on this device) says nothing of what another device wrote.
+  const { list } = useRx.getState();
+  if (!list) return;
+  for (const { id, details } of rxLinks(useStore.getState().items, list, dayOf(Date.now()))) useStore.getState().update(id, { details });
 }
-useRx.subscribe((s, prev) => s.list !== prev.list && link(prev.list));
+useRx.subscribe((s, prev) => s.list !== prev.list && link());
 useStore.subscribe((s, prev) => s.items !== prev.items && link());

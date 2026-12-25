@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bookDay, cleanRx, defaultUntil, endsOn, endsSoon, isLastFill, lapsed, lastUnits, nextFill, pickBoxes, pickUp, planTrip, type Rx, tripShown, tripToday, validUntil } from './prescriptions';
 import { rxLinks } from './rxLink';
+import { rxDue } from './upcoming';
 import type { Item } from './predict';
 
 const rx = (id: string, o: Partial<Rx> = {}): Rx => ({ id, name: id, from: '2027-01-10', fills: 6, done: 0, every: 28, items: [], ...o });
@@ -129,8 +130,8 @@ describe('validity', () => {
   });
   it('ends with its supply or its validity, the earlier', () => {
     expect(endsOn(rx('a', { fills: 3 }), '2027-01-05')).toBe('2027-04-04');
-    // Not picked up yet in May: the three are still to come.
-    expect(endsOn(rx('a', { fills: 3 }), '2027-05-01')).toBe('2027-07-24');
+    // Three not picked up, past the day they would have run out: the validity is what ends it.
+    expect(endsOn(rx('a', { fills: 3 }), '2027-05-01')).toBe('2028-01-10');
     expect(endsOn(rx('a', { until: '2027-02-01' }), '2027-01-05')).toBe('2027-02-01');
   });
 });
@@ -160,11 +161,16 @@ describe('the medicines a prescription covers', () => {
   const med = (id: string, details = {}) => ({ ...item(id, 5), type: 'medication', details }) as Item;
   const list = [rx('a', { fills: 3, items: ['m'], by: 'Dr A' })];
   it('take its end and author, whatever was typed on them', () => {
-    expect(rxLinks([med('m', { rxEnd: '2027-01-22', dose: 1 }), med('other', { rxEnd: '2027-02-02' })], list, '2027-01-05')).toEqual([{ id: 'm', details: { rxEnd: '2027-04-04', dose: 1, prescriber: 'Dr A' } }]);
-    expect(rxLinks([med('m', { rxEnd: '2027-04-04', prescriber: 'Dr A' })], list, '2027-01-05')).toEqual([]);
+    expect(rxLinks([med('m', { rxEnd: '2027-01-22', prescriber: 'Dr B' }), med('other', { rxEnd: '2027-02-02' })], list, '2027-01-05')).toEqual([{ id: 'm', details: { rxEnd: '2027-01-22', prescriber: 'Dr B', recordEnd: '2027-04-04' } }]);
+    expect(rxLinks([med('m', { recordEnd: '2027-04-04' })], list, '2027-01-05')).toEqual([]);
   });
-  it('lose it with the record or the link', () => {
-    expect(rxLinks([med('m', { rxEnd: '2027-04-04' })], [], '2027-01-05', list)).toEqual([{ id: 'm', details: { rxEnd: undefined } }]);
+  // F-4: a typed date is never lost.
+  it('give the typed date back with the record or the link gone', () => {
+    const covered = med('m', { rxEnd: '2027-03-01', recordEnd: '2027-04-04' });
+    const [freed] = rxLinks([covered], [], '2027-01-05');
+    expect(freed.details).toMatchObject({ rxEnd: '2027-03-01', recordEnd: undefined });
+    expect(rxDue(covered, at('2027-03-25'))?.rxEnd).toBe('2027-04-04');
+    expect(rxDue({ ...covered, details: freed.details }, at('2027-02-25'))?.rxEnd).toBe('2027-03-01');
   });
 });
 
@@ -173,5 +179,33 @@ describe('the quantity asked for without a box size', () => {
     const moves = [{ itemId: 'a', reason: 'restock', delta: 28, at: 1 }, { itemId: 'a', reason: 'restock', delta: 14, at: 2 }, { itemId: 'a', reason: 'use', delta: -1, at: 3 }];
     expect(lastUnits('a', moves)).toBe('14');
     expect(lastUnits('b', moves)).toBe('');
+  });
+});
+
+// Review of #126.
+describe('pick-ups typed in after the fact', () => {
+  // F-1: added on 25 December 2026, last pick-up 10 January 2025; `from` is the entry day.
+  const typed = rx('old', { from: '2026-12-25', done: 1, last: '2025-01-10' });
+  it('count the validity from the earliest pick-up known', () => {
+    expect(validUntil(typed)).toBe('2026-01-10');
+    expect(nextFill(typed, '2026-12-25')).toBeNull();
+    expect(validUntil(rx('a', { from: '2027-01-05', done: 3, last: '2027-01-05', every: 30 }))).toBe('2027-11-06');
+  });
+});
+
+describe('an overdue pick-up', () => {
+  // F-3: weekly, one left, opened on 1 February.
+  const weekly = rx('w', { fills: 4, done: 3, last: '2027-01-25', every: 7 });
+  it('does not move the end a day each day', () => {
+    expect(['2027-02-01', '2027-02-02', '2027-02-08'].map((d) => endsOn(weekly, d))).toEqual(['2027-02-08', '2027-02-08', '2027-02-08']);
+    expect(['2027-02-09', '2027-03-20'].map((d) => endsOn(weekly, d))).toEqual(['2028-01-10', '2028-01-10']);
+  });
+});
+
+// F-8.
+describe('a short notice', () => {
+  it('never shows the trip later than a week ahead', () => {
+    const now = at('2027-01-05');
+    for (const lead of [0, 3]) expect(tripShown(planTrip([rx('a', { lead })], [], [], [], now)!, now)).toBe(true);
   });
 });

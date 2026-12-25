@@ -19,7 +19,7 @@ export function ItemRx({ itemId }: { itemId: string }) {
         const due = nextFill(rx, today);
         return (
           <View key={rx.id} style={{ gap: 4 }}>
-            <Body>{rx.name}</Body>
+            <Body>{rx.by ? `${rx.name} · ${rx.by}` : rx.name}</Body>
             {due ? <Muted>{`${trx.fill(rx.done + 1, rx.fills)} · ${due <= today ? trx.today : trx.from(due)}`}</Muted> : null}
             <Muted>{lapsed(rx, today) ? trx.lapsed(validUntil(rx)) : due ? validity(endsOn(rx, today), validUntil(rx), endsSoon(rx, today)) : trx.over}</Muted>
           </View>

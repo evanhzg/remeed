@@ -4,13 +4,13 @@ import { Image, Pressable, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
 import { PhotoViewer } from '@/components/PhotoViewer';
 import { DateField } from '@/components/DateField';
-import { Body, Button, Field, FieldLabel, goBack, Muted, PageHeader, Row, SaveBar, Screen, Stepper, useDirty, useLeaveGuard } from '@/components/ui';
+import { Body, Button, Field, FieldLabel, goBack, Muted, PageHeader, Row, SaveBar, Screen, Stepper, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
 import { tName } from '@/lib/i18n';
 import { badDay, dayOf, typeOf } from '@/lib/itemTypes';
 import { listKindFor } from '@/lib/lists';
 import { type Photo, photoUri, pickImage, shrinkPhoto } from '@/lib/photo';
-import { cleanRx, DEFAULT_EVERY, defaultUntil, MAX_FILLS, type Rx } from '@/lib/prescriptions';
+import { cleanRx, DEFAULT_EVERY, MAX_FILLS, type Rx, validUntil } from '@/lib/prescriptions';
 import { deleteRxPhoto, getRxPhoto, putRxPhoto } from '@/lib/rxPhotos';
 import { useRx } from '@/lib/rxStore';
 import { trx } from '@/lib/rxText';
@@ -38,7 +38,8 @@ function Form({ rx, forItem }: { rx?: Rx; forItem?: string }) {
   const [start] = useState(() => ({
     name: rx?.name ?? (from ? tName(from.name) : ''),
     by: rx?.by ?? from?.details?.prescriber ?? '',
-    until: rx?.until ?? from?.details?.rxEnd ?? '',
+    // A date already past is the last prescription's, not the one being added.
+    until: rx?.until ?? ((from?.details?.rxEnd ?? '') >= dayOf(Date.now()) ? from!.details!.rxEnd! : ''),
     lead: rx?.lead,
     fills: rx?.fills ?? 6,
     done: rx?.done ?? 0,
@@ -48,6 +49,7 @@ function Form({ rx, forItem }: { rx?: Rx; forItem?: string }) {
     items: rx?.items ?? (from ? [from.id] : ([] as string[])),
   }));
   const [f, setF] = useState(start);
+  const c = usePalette();
   const [confirm, press] = useConfirm();
   // The photo as saved here (undefined while it is read), and as it will be: null removes it.
   const [savedPhoto, setSavedPhoto] = useState<Photo | null | undefined>(rx ? undefined : null);
@@ -67,9 +69,13 @@ function Form({ rx, forItem }: { rx?: Rx; forItem?: string }) {
   const { leave, dialog } = useLeaveGuard(dirty);
 
   const every = Number(f.every);
+  // What the validity field shows: the day given, else the one the record would get.
+  const counted = f.done > 0 ? f.last : f.from;
+  const until = f.until || (!counted || badDay(counted) || !f.from || badDay(f.from) ? '' : validUntil({ from: f.from, done: f.done, last: f.done > 0 ? f.last : undefined, every: every || DEFAULT_EVERY }));
+  const tooEarly = !!until && !badDay(until) && !!counted && !badDay(counted) && until < counted;
   // The same checks as the synced record: what can't be read back is not saved.
   const next = cleanRx({ list: [{ id: rx?.id ?? 'new', name: f.name.trim(), by: f.by.trim(), from: f.from, fills: f.fills, done: f.done, last: f.done > 0 ? f.last : undefined, every, items: f.items, until: f.until || undefined, lead: f.lead }] })?.[0];
-  const ok = !!next && !!next.name && Number.isInteger(every) && next.every === every && next.done === f.done && !badDay(f.until);
+  const ok = !!next && !!next.name && Number.isInteger(every) && next.every === every && next.done === f.done && !badDay(f.until) && !tooEarly;
   const save = async () => {
     if (!ok) return;
     const id = useRx.getState().save({ ...next, id: rx?.id });
@@ -106,9 +112,16 @@ function Form({ rx, forItem }: { rx?: Rx; forItem?: string }) {
         </Row>
         <Row>{f.done > 0 ? <DateField label={trx.last} value={f.last} onChange={(last) => set({ last })} /> : <DateField label={trx.first} value={f.from} onChange={(from) => set({ from })} />}</Row>
         {/* A year from the first pick-up until another day is given. */}
-        <Row>
-          <DateField label={trx.until} value={f.until || (badDay(f.from) || !f.from ? '' : defaultUntil(f.from))} onChange={(until) => set({ until })} />
-        </Row>
+        <View style={{ gap: 4 }}>
+          <Row>
+            <DateField label={trx.until} value={until} onChange={(v) => set({ until: v })} />
+          </Row>
+          {tooEarly ? (
+            <Muted role="alert" style={{ color: c.danger, fontSize: 13 }}>
+              {f.done > 0 ? trx.untilBeforeLast : trx.untilBeforeFirst}
+            </Muted>
+          ) : null}
+        </View>
         <View style={{ gap: space.sm }}>
           <Field label={trx.every} value={f.every} onChangeText={(v) => set({ every: v })} keyboardType="number-pad" maxLength={3} />
           <Row style={{ flexWrap: 'wrap', gap: space.sm }}>

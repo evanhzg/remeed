@@ -135,8 +135,9 @@ function Prepare({ trip }: { trip: Trip }) {
   const add = () => {
     for (const { item, boxes } of missing) {
       const { addStockItem, edit } = useLists.getState();
-      addStockItem(item.id, tName(item.name), useLists.getState().listIdOf('pharmacy'));
-      const entry = useLists.getState().entries.find((e) => e.itemId === item.id && e.unit);
+      const listId = addStockItem(item.id, tName(item.name), useLists.getState().listIdOf('pharmacy'));
+      // The one just added, never a ticked one from an earlier trip.
+      const entry = useLists.getState().entries.find((e) => !e.done && e.itemId === item.id && e.listId === listId && e.unit);
       if (entry && boxes) edit(entry.id, { qty: boxes, unit: boxWord(item.box!.label, boxes, tpk.words) });
     }
   };

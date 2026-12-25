@@ -186,7 +186,7 @@ function MyItem({ id }: { id: string }) {
     [form.leadDays, RULES.lead],
     [form.boxSize, RULES.box],
   ];
-  const valid = !anyInvalid(...numbers) && detailsValid(type, form);
+  const valid = !anyInvalid(...numbers) && detailsValid(type, form, covered);
   const suggested = boxSuggestion(item);
   // Without one of its own: the one its name gives, else its kind's.
   const autoIcon = defaultIcon(form.name ?? item.name) ?? TEMPLATES.find((x) => x.type === type)?.icon ?? 'cube-outline';
@@ -421,7 +421,7 @@ function MyItem({ id }: { id: string }) {
       ) : (
         <>
           <Card style={{ gap: space.lg }}>
-            <TypeEditor type={type} form={form} set={set} times={times} setTimes={setTimes} onReminders={createReminders} remindersMsg={remindersMsg} rx={covered ? 'record' : item.details?.rxEnd || item.details?.prescriber ? 'typed' : 'none'} />
+            <TypeEditor type={type} form={form} set={set} times={times} setTimes={setTimes} onReminders={createReminders} remindersMsg={remindersMsg} rx={covered ? 'record' : item.details?.rxEnd ? 'typed' : 'none'} />
             {remindersMsg ? <NoRing list={resolvedReminders.filter((r) => r.preset?.startsWith(`med:${item.id}:`))} many /> : null}
             <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
               <Field label={t.name} value={form.name} onChangeText={set('name')} />
