@@ -1,7 +1,8 @@
 name: Preview
 
 # Every push to a working branch goes straight to https://dev.remeed.fr, without waiting
-# for the tests (they run on the pull request). The last push wins.
+# for the tests (they run on the pull request). The last push wins. Each branch also gets a
+# site of its own, https://dev.remeed.fr/b/<slug>/, which no other branch replaces (preview-branch.yml).
 on:
   push:
     branches-ignore: [main, old-address]
@@ -9,6 +10,8 @@ on:
 
 permissions:
   contents: read
+  # Only for what preview-upload.yml may do for a branch's site (the list of pull requests); not used here.
+  pull-requests: read
 
 concurrency:
   group: preview

@@ -86,12 +86,13 @@ const TOKEN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export const isToken = (v: unknown): v is string => typeof v === 'string' && TOKEN.test(v);
 export const connectLink = (origin: string, token: string) => `${origin.replace(/\/+$/, '')}/connect?with=${token}`;
 
-/** The token in a scanned code; null for any other code. The address itself is never opened. */
+/** The token in a scanned code; null for any other code. The address itself is never opened.
+ * A branch's own site on dev.remeed.fr makes its links in its folder (/b/<slug>/connect, lib/site.ts). */
 export function tokenIn(scanned: string): string | null {
   try {
     const url = new URL(scanned.trim());
     const token = url.searchParams.get('with');
-    return url.pathname.replace(/\/+$/, '') === '/connect' && isToken(token) ? token : null;
+    return /^(\/b\/[a-z0-9-]+)?\/connect$/.test(url.pathname.replace(/\/+$/, '')) && isToken(token) ? token : null;
   } catch {
     return null;
   }

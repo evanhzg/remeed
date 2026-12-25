@@ -48,8 +48,12 @@ describe('the QR code', () => {
     expect(connectLink('https://remeed.fr/', T)).toBe(`https://remeed.fr/connect?with=${T}`);
     expect(tokenIn(connectLink('https://remeed.fr', T))).toBe(T);
   });
+  it("is read back from a branch's own site on dev.remeed.fr", () => {
+    expect(tokenIn(connectLink('https://dev.remeed.fr/b/persona-pr7-first-run', T))).toBe(T);
+    expect(tokenIn(`https://dev.remeed.fr/b/fix-a-9f0c4f/connect/?with=${T}`)).toBe(T);
+  });
   it('any other code is not one', () => {
-    for (const c of ['', '3400935955838', `https://remeed.fr/join?code=${T}`, 'https://remeed.fr/connect?with=1', 'https://remeed.fr/connect', T]) expect(tokenIn(c)).toBeNull();
+    for (const c of ['', '3400935955838', `https://remeed.fr/join?code=${T}`, 'https://remeed.fr/connect?with=1', 'https://remeed.fr/connect', `https://remeed.fr/b/connect?with=${T}`, `https://remeed.fr/x/connect?with=${T}`, `https://remeed.fr/b/x/y/connect?with=${T}`, T]) expect(tokenIn(c)).toBeNull();
   });
 });
 

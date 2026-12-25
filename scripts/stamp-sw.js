@@ -17,6 +17,42 @@ const dist = path.join(__dirname, '..', 'dist');
   console.log(`version ${version} (${build})`);
 }
 
+// A branch's own preview (PREVIEW_BASE="/b/<branch>", .github/workflows/preview-branch.yml): Expo
+// puts its bundles in that folder (app.config.js), not what comes from public/. The page's links,
+// the manifests and the service worker follow, so the folder is an app of its own: its own worker,
+// scope and home-screen icon, never in the way of the one at the root.
+const base = process.env.PREVIEW_BASE ?? '';
+{
+  if (base && (!/^\/b\/[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(base) || !process.env.PREVIEW)) throw new Error(`stamp-sw: PREVIEW_BASE "${base}" is not "/b/<branch>" of a preview build`);
+  const at = path.join(dist, 'index.html');
+  const page = fs.readFileSync(at, 'utf8');
+  const scripts = [...page.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
+  // A build cache from another base path would leave the bundles where the page doesn't look.
+  if (!scripts.length || scripts.some((src) => !src.startsWith(`${base}/_expo/`))) throw new Error(`stamp-sw: the bundles are not under "${base}/", see app.config.js`);
+  if (base) {
+    let n = 0;
+    const moved = page
+      .replace(/(["'])\/(?=manifest|flat\/|apple-touch-icon|icon-|sw\.js)/g, (_, q) => (n++, `${q}${base}/`))
+      .replace("scope: '/'", () => (n++, `scope: '${base}/'`));
+    // The three links, the icon switch's six and the service worker's two.
+    if (n !== 11) throw new Error(`stamp-sw: index.html has changed, ${n} of its paths moved to "${base}/" instead of 11`);
+    fs.writeFileSync(at, moved);
+    const inBase = (u) => (typeof u === 'string' && u.startsWith('/') ? base + u : u);
+    for (const f of ['manifest.webmanifest', 'manifest-flat.webmanifest']) {
+      const file = path.join(dist, f);
+      const m = JSON.parse(fs.readFileSync(file, 'utf8'));
+      // Its own id: installed next to the root's (or another branch's), not instead of it.
+      for (const k of ['id', 'start_url', 'scope']) m[k] = inBase(m[k]);
+      for (const icon of m.icons ?? []) icon.src = inBase(icon.src);
+      for (const s of m.shortcuts ?? []) {
+        s.url = inBase(s.url);
+        for (const icon of s.icons ?? []) icon.src = inBase(icon.src);
+      }
+      fs.writeFileSync(file, JSON.stringify(m, null, 2) + '\n');
+    }
+  }
+}
+
 // A preview build (dev.remeed.fr): PREVIEW="branch · commit" names it apart from the
 // real app, on the home screen and with a small tag on the page. Before anything is hashed.
 const preview = (process.env.PREVIEW ?? '').replace(/[^\p{L}\p{N} ·./_-]/gu, '').slice(0, 60);
@@ -141,14 +177,15 @@ const version = hash.digest('hex').slice(0, 12);
 const swPath = path.join(dist, 'sw.js');
 const source = fs.readFileSync(swPath, 'utf8');
 // Browsers leave [ ] unescaped in request URLs; the cache keys must match.
-const urls = precache.map((f) => '/' + encodeURI(f).replace(/%5B/g, '[').replace(/%5D/g, ']'));
+const urls = precache.map((f) => `${base}/` + encodeURI(f).replace(/%5B/g, '[').replace(/%5D/g, ']'));
 const out = source
   .replace("const VERSION = 'dev';", `const VERSION = '${version}';`)
+  .replace("const BASE = '/';", `const BASE = '${base}/';`)
   // For the reader an older cache holds (keepReader in sw.js).
   .replace("const READER = '';", `const READER = '${createHash('sha256').update(fs.readFileSync(path.join(dist, 'zxing_reader.wasm'))).digest('hex')}';`)
   .replace('const PRECACHE = [];', `const PRECACHE = ${JSON.stringify(urls)};`)
   // The same server the app talks to (checked above): "Fait" from a notification goes there.
   .replace("const API = '';", `const API = 'https://${api}';`);
-if (out === source || !out.includes(`const API = 'https://${api}';`) || out.includes("const READER = '';")) throw new Error('stamp-sw: placeholders not found in sw.js');
+if (out === source || !out.includes(`const API = 'https://${api}';`) || !out.includes(`const BASE = '${base}/';`) || out.includes("const READER = '';")) throw new Error('stamp-sw: placeholders not found in sw.js');
 fs.writeFileSync(swPath, out);
 console.log(`sw.js ${version}: ${urls.length} files precached`);

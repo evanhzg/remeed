@@ -1,11 +1,13 @@
 import { Platform } from 'react-native';
+import { inApp } from './site';
 
 /**
  * Without a built-in detector (iPhone, most computers), codes are read by a WebAssembly file of
  * about 1 MB served by remeed itself, never fetched from elsewhere. The service worker keeps it
  * once it has been fetched (public/sw.js), so a scan also works with no network.
  */
-export const READER_URL = '/zxing_reader.wasm';
+// In the app's folder: a branch's preview lives under /b/<branch>/ (lib/site.ts).
+export const READER_URL = inApp('/zxing_reader.wasm');
 
 const needed = () => Platform.OS === 'web' && typeof window !== 'undefined' && !('BarcodeDetector' in globalThis);
 

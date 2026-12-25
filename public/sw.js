@@ -6,11 +6,18 @@ const READER = '';
 // The account's server (Supabase), where "Fait" and "Plus tard" are sent from a notification.
 const API = '';
 
+// The app's folder: '/', or '/b/<branch>/' for a branch's own preview on dev.remeed.fr (scripts/stamp-sw.js).
 const BASE = '/';
 const SHELL = BASE + 'index.html';
-// Cache Storage is shared by every app on the origin: only touch our own.
-const PREFIX = 'remeed-';
+// Cache Storage is shared by every app on the origin: only touch our own. A branch's preview
+// names its caches after its folder ("remeed@b/<branch>/<version>"): not "remeed-", which the
+// root's worker clears, today's and every older one.
+const PREFIX = BASE === '/' ? 'remeed-' : 'remeed@' + BASE.slice(1);
 const CACHE = PREFIX + VERSION;
+/** One of our own caches, from an older version. */
+const outdated = (key) => key.startsWith(PREFIX) && key !== CACHE;
+/** In this app's folder. At the root, the branches' previews (/b/<branch>/) have their own workers and are left to them. */
+const mine = (pathname) => pathname.startsWith(BASE) && (BASE !== '/' || !pathname.startsWith('/b/'));
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -25,7 +32,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     keepReader()
       .then(() => caches.keys())
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter(outdated).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -38,7 +45,7 @@ async function keepReader() {
   try {
     const url = BASE + 'zxing_reader.wasm';
     for (const name of await caches.keys()) {
-      if (!name.startsWith(PREFIX) || name === CACHE) continue;
+      if (!outdated(name)) continue;
       const hit = await (await caches.open(name)).match(url, { ignoreVary: true });
       if (!hit) continue;
       const sum = await crypto.subtle.digest('SHA-256', await hit.clone().arrayBuffer());
@@ -63,7 +70,7 @@ async function fromCache(key) {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== self.location.origin || !url.pathname.startsWith(BASE)) return;
+  if (request.method !== 'GET' || url.origin !== self.location.origin || !mine(url.pathname)) return;
   // On dev.remeed.fr the account's data and the preview's live file come from the same address: never kept here.
   if (/^\/((auth|rest|realtime|functions)\/v1|_live)\//.test(url.pathname)) return;
 
@@ -105,7 +112,7 @@ self.addEventListener('push', (event) => {
   // "Tout va bien ?": its two answers, and the token they use.
   const check = msg.check && typeof msg.check.token === 'string' ? { token: msg.check.token } : null;
   if (check && Array.isArray(msg.actions)) actions.push(...msg.actions.filter((a) => a && (a.action === 'check-ok' || a.action === 'check-help') && typeof a.title === 'string').slice(0, 2));
-  event.waitUntil(
+  const ring = () =>
     self.registration.showNotification(msg.title || 'remeed', {
       body: msg.body || '',
       tag: msg.tag,
@@ -115,9 +122,32 @@ self.addEventListener('push', (event) => {
       // A call for help stays on screen until it is seen.
       ...(msg.loud === true ? { requireInteraction: true, renotify: !!msg.tag, vibrate: [400, 200, 400, 200, 400] } : {}),
       ...(actions.length ? { actions: actions.map((a) => ({ action: a.action, title: a.title })) } : {}),
-    }).then(() => (check ? tellServer('arrived', check.token) : null)),
-  );
+    }).then(() => (check ? tellServer('arrived', check.token) : null));
+  event.waitUntil(siteGone().then((gone) => (gone ? leave() : ring())));
 });
+
+/**
+ * A branch's preview whose site was taken away (preview-cleanup.yml): its worker and push address
+ * stay on the phone, and the dev server goes on sending to them. A tap would open a missing page.
+ * Only a clear "not found" for this very file counts: offline or any other answer, the message shows.
+ * Never at the root (remeed.fr, dev.remeed.fr).
+ */
+async function siteGone() {
+  if (BASE === '/') return false;
+  try {
+    // Not long: the message waits for the answer. Too slow is taken as "still there".
+    return (await fetch(BASE + 'sw.js', { cache: 'no-store', signal: AbortSignal.timeout(3000) })).status === 404;
+  } catch {
+    return false;
+  }
+}
+
+/** Lets go of the push address and of this worker: nothing more comes, nothing is shown. */
+async function leave() {
+  const sub = await self.registration.pushManager.getSubscription();
+  if (sub) await sub.unsubscribe().catch(() => undefined);
+  await self.registration.unregister();
+}
 
 /** Hands a token to the reminder-action function, with this device's push address, which it is tied to. null: no answer, or refused. */
 async function tellServer(action, token) {
@@ -156,17 +186,19 @@ async function answerCheck(action, check, url) {
   return sending;
 }
 
-/** One of our own pages, never another site's. */
+/** One of our own pages, never another site's. The server names them from the root ("/plan"): a branch's preview finds them in its folder. */
 function ownPage(path) {
   const asked = new URL(path || BASE, self.location.origin);
-  return asked.origin === self.location.origin && asked.pathname.startsWith(BASE) ? asked.href : self.location.origin + BASE;
+  if (asked.origin !== self.location.origin) return self.location.origin + BASE;
+  if (!asked.pathname.startsWith(BASE)) asked.pathname = BASE + asked.pathname.slice(1);
+  return mine(asked.pathname) ? asked.href : self.location.origin + BASE;
 }
 
 /** Shows a page in the open app if there is one, else opens it. */
 function show(path) {
   const url = ownPage(path);
   return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-    const open = list.find((c) => c.url.startsWith(self.location.origin + BASE));
+    const open = list.find((c) => c.url.startsWith(self.location.origin) && mine(new URL(c.url).pathname));
     if (open) return open.focus().then((c) => (c && 'navigate' in c ? c.navigate(url) : c));
     return self.clients.openWindow(url);
   });

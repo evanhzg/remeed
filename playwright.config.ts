@@ -4,6 +4,8 @@ import { defineConfig, devices } from '@playwright/test';
 // (not *.spec.ts, which vitest would pick up).
 const CI = !!process.env.CI;
 const PORT = Number(process.env.E2E_PORT) || 4317;
+// A branch's own preview, built with PREVIEW_BASE and served from its folder (e2e/serve.mjs).
+const BASE = (process.env.E2E_BASE ?? '').replace(/\/+$/, '');
 
 export default defineConfig({
   testDir: './e2e',
@@ -16,7 +18,7 @@ export default defineConfig({
   reporter: CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     // Relative paths ("./stock") stay under the app's base path.
-    baseURL: `http://localhost:${PORT}/`,
+    baseURL: `http://localhost:${PORT}${BASE}/`,
     locale: 'fr-FR',
     timezoneId: 'Europe/Paris',
     // The service worker would answer behind the tests' request blocking.
@@ -33,7 +35,7 @@ export default defineConfig({
   webServer: {
     // CI tests the build job's dist/ instead of building again.
     command: process.env.E2E_SKIP_BUILD ? 'node e2e/serve.mjs' : 'npm run build:web && node e2e/serve.mjs',
-    url: `http://localhost:${PORT}/`,
+    url: `http://localhost:${PORT}${BASE}/`,
     reuseExistingServer: !CI,
     timeout: 300_000,
     env: { EXPO_OFFLINE: '1' },

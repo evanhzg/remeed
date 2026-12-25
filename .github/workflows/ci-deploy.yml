@@ -115,7 +115,7 @@ jobs:
   e2e-preview:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15  # two builds: the preview's, then a branch site's
     steps:
       - uses: actions/checkout@v4
         with:
@@ -135,6 +135,16 @@ jobs:
       - run: npm run build:web && npm run e2e -- --project=android roadmap
         env:
           E2E_SKIP_BUILD: '1'
+          EXPO_OFFLINE: '1'
+          PREVIEW: e2e
+          EXPO_PUBLIC_SUPABASE_URL: https://dev.remeed.fr
+          EXPO_PUBLIC_SUPABASE_KEY: e2e
+      # A branch's own site (preview-branch.yml): built for its folder and served from it.
+      - run: npm run build:web && npm run e2e -- --project=android branch-site roadmap
+        env:
+          E2E_SKIP_BUILD: '1'
+          E2E_BASE: /b/e2e
+          PREVIEW_BASE: /b/e2e
           EXPO_OFFLINE: '1'
           PREVIEW: e2e
           EXPO_PUBLIC_SUPABASE_URL: https://dev.remeed.fr
