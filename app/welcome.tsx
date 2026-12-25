@@ -244,7 +244,7 @@ export default function Welcome() {
   };
 
   // What is shown here but not there without an account.
-  const accountOnly: Partial<Record<Step, boolean>> = { glucose: !guestMay('/log'), feel: !guestMay('/check'), circle: true };
+  const accountOnly: Partial<Record<Step, string>> = { feel: ttr.needsAccount, reminders: ttr.ringNeedsAccount, circle: ttr.needsAccount };
   // On a short phone the sign-in form needs the room of the picture, so "Create my account" shows.
   const short = useWindowDimensions().height < 760 && step === 'account' && !signedIn;
 
@@ -256,7 +256,7 @@ export default function Welcome() {
         {!signedIn && accountOnly[step] ? (
           <Row testID="tour-account-only" style={{ gap: space.xs }}>
             <Icon name="person-circle-outline" size={16} color={c.muted} />
-            <Muted style={{ fontSize: 13 }}>{ttr.needsAccount}</Muted>
+            <Muted style={{ fontSize: 13 }}>{accountOnly[step]}</Muted>
           </Row>
         ) : null}
         {step === 'topics' && existing ? <Muted>{tsu.existing}</Muted> : null}

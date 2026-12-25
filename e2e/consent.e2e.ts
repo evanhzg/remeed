@@ -59,6 +59,7 @@ async function server(page: Page, start: Consent, { rows = [] as ReturnType<type
     s.seen.push({ method: req.method(), path: url.pathname + url.search, body: req.postData() ?? '' });
     const json = (body: unknown, status = 200, more = {}) => route.fulfill({ status, headers: { ...cors, ...more }, contentType: 'application/json', body: JSON.stringify(body) });
     const now = new Date().toISOString();
+    if (url.pathname === '/auth/v1/token') return json(session);
     if (url.pathname === '/rest/v1/rpc/consent_state') return json(s.consent);
     if (url.pathname === '/rest/v1/rpc/consent_give') {
       s.consent = { ...s.consent, given: true, version: 1, at: now };
@@ -127,21 +128,80 @@ test('before an answer, nothing of the person leaves; the question comes by itse
   expect(said(s.seen)).not.toContain('Stylos');
 });
 
-// R037: what a guest noted goes with them into the account they make.
-test('the glucose and meals noted without an account are carried into it on agreeing', async ({ page }) => {
-  await device(page);
+// D-19: a guest's notes stay on the phone; signing in never sends them without a yes.
+async function guestNotes(page: Page) {
   await page.addInitScript(() => {
     if (localStorage.getItem('remeed-diabetes')) return;
     localStorage.setItem('remeed-diabetes', JSON.stringify({ state: { entries: [{ id: 'g1', kind: 'glucose', value: 112, at: '2026-12-20T08:00:00.000Z', note: 'invité glycémie' }] }, version: 0 }));
     localStorage.setItem('remeed-meals', JSON.stringify({ state: { foods: [{ id: 'f1', name: 'Pain invité', carbs: 25 }], meals: [] }, version: 0 }));
   });
+}
+const sentData = (s: { seen: Seen[] }) => said(s.seen.filter((r) => r.method === 'POST' && DATA.test(r.path)));
+
+test('notes made without an account are not sent to an existing account until asked, and can stay on the phone', async ({ page }) => {
+  await device(page);
+  await guestNotes(page);
+  const s = await server(page, AGREED, { rows: [row('theirs', 'Capteurs du compte')] });
+  await page.goto('stock');
+  const ask = page.getByTestId('guest-notes');
+  await expect(ask).toContainText('moi@test.invalid');
+  // The rest of the device syncs meanwhile; the notes don't, even after another opening.
+  await expect.poll(() => sentData(s)).toContain('Stylos à moi');
+  await page.reload();
+  await expect(ask).toBeVisible();
+  await back(page);
+  expect(said(s.seen)).not.toContain('invité');
+
+  await ask.getByRole('button', { name: 'Les laisser sur ce téléphone' }).tap();
+  await expect(ask).toHaveCount(0);
+  await back(page);
+  await page.reload();
+  await back(page);
+  await expect(ask).toHaveCount(0);
+  expect(said(s.seen)).not.toContain('invité');
+  expect(await local(page)).toContain('invité glycémie');
+});
+
+test('the glucose and meals noted without an account are carried into it on saying so', async ({ page }) => {
+  await device(page);
+  await guestNotes(page);
   const s = await server(page, UNANSWERED);
   await page.goto('stock');
   await page.getByRole('checkbox').tap();
   await button(page, 'Accepter et synchroniser').tap();
-  const sent = () => said(s.seen.filter((r) => r.method === 'POST' && DATA.test(r.path)));
-  await expect.poll(sent).toContain('invité glycémie');
-  expect(sent()).toContain('Pain invité');
+  await page.getByTestId('guest-notes').getByRole('button', { name: 'Les ajouter à ce compte' }).tap();
+  await expect.poll(() => sentData(s)).toContain('invité glycémie');
+  expect(sentData(s)).toContain('Pain invité');
+});
+
+test('refusing online storage sends none of the guest notes, and keeps them', async ({ page }) => {
+  await device(page);
+  await guestNotes(page);
+  const s = await server(page, UNANSWERED);
+  await page.goto('stock');
+  await button(page, 'Garder sur cet appareil').tap();
+  await expect(page.getByTestId('consent-terms')).toHaveCount(0);
+  await back(page);
+  await expect(page.getByTestId('guest-notes')).toHaveCount(0);
+  expect(said(s.seen)).not.toContain('invité');
+  expect(await local(page)).toContain('invité glycémie');
+  expect(await local(page)).toContain('Pain invité');
+});
+
+// R094: signing up in the middle of the tour asks the storage question over it, without losing the link.
+test('a link opened on a first visit is still where the tour ends after signing in during it', async ({ page }) => {
+  await server(page, UNANSWERED);
+  await page.goto('plan?tab=lists');
+  await expect(page).toHaveURL(/\/welcome$/);
+  await page.goto('welcome?at=account');
+  await page.getByRole('textbox', { name: 'E-mail', exact: true }).fill('moi@test.invalid');
+  await page.getByRole('textbox', { name: /Mot de passe/ }).fill('0123456789ab');
+  await button(page, 'Se connecter').tap();
+  await expect(page.getByTestId('consent-terms')).toBeVisible();
+  await button(page, 'Garder sur cet appareil').tap();
+  await expect(page.getByTestId('consent-terms')).toHaveCount(0);
+  await button(page, 'Passer').tap();
+  await expect(page).toHaveURL(/\/plan\?tab=lists$/);
 });
 
 test('agreeing needs the box, then everything is sent', async ({ page }) => {

@@ -7,7 +7,7 @@ import { goBack, Muted, PageHeader, Screen, useIsDesktop } from '@/components/ui
 import { space } from '@/constants/theme';
 import { useSignedIn } from '@/lib/account';
 import { tmenu, ts } from '@/lib/i18n';
-import { isSection } from '@/lib/settingsMenu';
+import { guestRow, isSection } from '@/lib/settingsMenu';
 
 /** One page of Réglages. On a wide screen the menu stays beside it. */
 export default function SettingsSection() {
@@ -17,7 +17,7 @@ export default function SettingsSection() {
   const Body = known ? SECTION[section] : undefined;
   const guest = !useSignedIn();
   // A link to the page of something a guest does not have: say so, with the way in.
-  const absent = guest && (section === 'today' || section === 'nav');
+  const absent = guest && known && !guestRow(section);
   return (
     <Screen>
       <PageHeader back title={desk || !known ? ts.title : tmenu.rows[section]} onClose={() => goBack(desk ? '/' : '/settings')} />

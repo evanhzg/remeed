@@ -710,6 +710,11 @@ export const tm = isFr ? mealsFr : mealsEn;
 
 // Account and sync
 const syncEn = {
+  guestTitle: 'Notes made without an account',
+  guestBody: (who: string) => `This phone holds glucose, insulin or meal notes made without an account. Add them to ${who}?`,
+  guestAdd: 'Add them to this account',
+  guestLeave: 'Leave them on this phone',
+  guestHint: 'Added, they are stored online and seen by whoever you share your diabetes log with. Left here, they are never sent.',
   title: 'Account & sync',
   intro: 'With an account, you can keep a copy of your data online (Supabase, Germany), if you agree to it: a new phone or a computer then gets everything back. Without an account, or without your agreement, data stays on this device only.',
   email: 'Email',
@@ -734,6 +739,11 @@ const syncEn = {
 };
 
 const syncFr: typeof syncEn = {
+  guestTitle: 'Notes prises sans compte',
+  guestBody: (who: string) => `Ce téléphone garde des notes de glycémie, d’insuline ou de repas prises sans compte. Les ajouter à ${who} ?`,
+  guestAdd: 'Les ajouter à ce compte',
+  guestLeave: 'Les laisser sur ce téléphone',
+  guestHint: 'Ajoutées, elles sont enregistrées en ligne et vues par les personnes avec qui vous partagez votre suivi du diabète. Laissées ici, elles ne sont jamais envoyées.',
   title: 'Compte et synchronisation',
   intro: "Avec un compte, vous pouvez garder une copie de vos données en ligne (Supabase, en Allemagne), si vous l'acceptez : un nouveau téléphone ou un ordinateur récupère alors tout. Sans compte, ou sans votre accord, les données restent sur cet appareil.",
   email: 'E-mail',
@@ -2598,6 +2608,7 @@ const tourEn = {
   accountShort: 'For the whole app. Without one, Plan, Stock and the log stay on this device.',
   proofs: ['Free, no ads', 'Works offline', 'No account needed: your data stays on this device'],
   needsAccount: 'With an account',
+  ringNeedsAccount: 'Ringing needs an account',
   accountBody: 'Sign in or create an account for the whole app. You then choose whether your data is stored online, to find it on another device and share with the people close to you. Without an account, remeed keeps Plan, Stock and your glucose and meal log, on this device only.',
   signedIn: (email: string) => `Signed in: ${email}`,
   noAccount: 'Continue without an account',
@@ -2636,6 +2647,7 @@ const tourFr: typeof tourEn = {
   accountShort: "Pour toute l'app. Sans compte, Plan, Stock et suivi restent sur cet appareil.",
   proofs: ['Gratuit, sans publicité', 'Fonctionne hors ligne', 'Sans compte : vos données restent sur cet appareil'],
   needsAccount: 'Avec un compte',
+  ringNeedsAccount: 'Pour sonner, il faut un compte',
   accountBody: "Connectez-vous ou créez un compte pour avoir toute l'app. Vous choisissez ensuite si vos données sont enregistrées en ligne, pour les retrouver sur un autre appareil et partager avec vos proches. Sans compte, remeed garde le Plan, le Stock et le suivi glycémie et repas, sur cet appareil seulement.",
   signedIn: (email: string) => `Connecté : ${email}`,
   noAccount: 'Continuer sans compte',

@@ -57,7 +57,8 @@ export function AppNav({ children }: { children: ReactNode }) {
   const navKey = useRootNavigationState()?.key;
   const params = useGlobalSearchParams();
   useEffect(() => {
-    if (prefsReady && navKey && seen < ONBOARDING_VERSION && path !== '/welcome' && !opensFirst(path)) {
+    if (prefsReady && navKey && seen < ONBOARDING_VERSION && path !== '/welcome' && path !== '/consent' && !opensFirst(path)) {
+      // /consent is the tour's own question, over it: neither left nor kept.
       // Where the link pointed: the tour goes there when it ends.
       keepEntry(entryHref(path, params));
       router.replace('/welcome');

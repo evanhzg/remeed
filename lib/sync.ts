@@ -34,6 +34,8 @@ import { useWidgetStore } from './widgetStore';
 import { KEEP_DAYS, mergeReadings, type Reading } from './cgm';
 import { useCgm } from './cgmStore';
 import { useDiabetes } from './diabetesStore';
+import { pendingNotes, withoutHeld } from './guestNotes';
+import { loadGuestNotes, saveGuestNotes, useGuestQuestion } from './guestNotesStore';
 import { useGoals } from './goalsStore';
 import { useLists } from './listsStore';
 import { cleanMeeds } from './meeds';
@@ -323,15 +325,37 @@ const tabs =
 let erasing = false;
 
 /** Pulled rows go into the stores. Returns what both sides now agree on. */
-function takeIn(rows: Row[], known: Known, base: Base): { known: Known; base: Base } {
+function takeIn(rows: Row[], known: Known, base: Base, held: readonly string[] = []): { known: Known; base: Base } {
   // Meeds are put together, not replaced: neither device's earnings are lost.
   const meeds = rows.find((r) => r.store === 'settings' && r.id === 'meeds' && !r.deleted);
   if (meeds) mergeMeeds(cleanMeeds(meeds.data));
   const pieces = rows.find((r) => r.store === 'settings' && r.id === 'meeds-pieces' && !r.deleted);
   if (pieces) mergePieces(cleanOpened((pieces.data as { list?: unknown } | null)?.list));
-  const plan = planPull(readLocal(), known, rows, base);
+  const plan = planPull(withoutHeld(readLocal(), held, known), known, rows, base);
   applyChanges(plan.changes);
   return { known: plan.known, base: plan.base };
+}
+
+/** This device has synced with that account before: what it holds is the account's. */
+function syncedWith(meta: string | null, userId: string): boolean {
+  try {
+    const m = JSON.parse(meta ?? 'null') as Partial<Meta> | null;
+    // `w`: it synced, then everything was brought back here on a "no".
+    return m?.userId === userId && !!(m.lastSync || m.w);
+  } catch {
+    return false;
+  }
+}
+
+/** "Add them to this account", or "leave them on this phone" (components/GuestNotes.tsx). */
+export async function answerGuestNotes(add: boolean): Promise<void> {
+  const ask = useGuestQuestion.getState().ask;
+  if (!ask) return;
+  const guest = await loadGuestNotes();
+  await saveGuestNotes({ owner: ask.userId, kept: add ? guest.kept : [...new Set([...guest.kept, ...ask.keys])] });
+  useGuestQuestion.setState({ ask: null });
+  await running?.catch(() => undefined);
+  await syncNow();
 }
 
 async function run() {
@@ -339,6 +363,7 @@ async function run() {
   const { data } = await supabase.auth.getSession();
   const session = data.session;
   if (!session) {
+    useGuestQuestion.setState({ ask: null });
     useSync.setState({ status: 'off', email: undefined });
     return;
   }
@@ -350,6 +375,15 @@ async function run() {
     useSync.setState({ status: 'other', email: session.user.email, error: undefined });
     return;
   }
+  // Notes made without an account: held until the person has said where they go. Settled at once when
+  // there are none, so that what is noted while signed in is never asked about.
+  const guest = await loadGuestNotes();
+  const pending = pendingNotes(guest, session.user.id, readLocal(), syncedWith(await AsyncStorage.getItem(META_KEY), session.user.id));
+  if (!pending.length && guest.owner !== session.user.id) await saveGuestNotes({ ...guest, asking: undefined, owner: session.user.id });
+  // Kept before anything syncs: after that, the device would look like the account's own.
+  if (pending.length && guest.asking !== session.user.id) await saveGuestNotes({ ...guest, asking: session.user.id });
+  const held = [...guest.kept, ...pending];
+  if (!pending.length) useGuestQuestion.setState({ ask: null });
   const stay = () => useSync.setState({ status: 'consent', email: session.user.email, error: undefined });
   // Someone who keeps their data on the device doesn't see it "sync" at each opening, nor every five minutes.
   const before = knownAnswer(session.user.id);
@@ -377,6 +411,8 @@ async function run() {
     return;
   }
   if (local) useSync.setState({ status: 'syncing', email: session.user.email });
+  // Only someone who agreed to store online has something to answer.
+  if (pending.length) useGuestQuestion.setState({ ask: { userId: session.user.id, keys: pending } });
   const meta = afterWithdrawal(await loadMeta(session.user.id), consent);
   let known = meta.known;
   let cursor = meta.cursor;
@@ -392,7 +428,7 @@ async function run() {
     if (from) q = q.gt('synced_at', from);
     const { data: rows, error } = await q;
     if (error) throw error;
-    ({ known, base } = takeIn(rows as Row[], known, base));
+    ({ known, base } = takeIn(rows as Row[], known, base, held));
     if (rows.length) {
       const last = rows[rows.length - 1].synced_at as string;
       if (!cursor || last > cursor) cursor = last;
@@ -408,7 +444,7 @@ async function run() {
   // from: one that someone else changed since our pull is refused, merged here, and sent again.
   for (let turn = 1; ; turn++) {
     const before = known;
-    const plan = planPush(readLocal(), known, new Date().toISOString());
+    const plan = planPush(withoutHeld(readLocal(), held, known), known, new Date().toISOString());
     const { items, rest, base: sending } = planItems(plan.rows, base);
     if (items.length) {
       base = sending;

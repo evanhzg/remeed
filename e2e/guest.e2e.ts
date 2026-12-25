@@ -49,6 +49,36 @@ test('without an account: a glucose value and a meal are noted, and said to stay
   await expect(page.getByRole('button', { name: /^Semaine/ })).toHaveCount(0);
 });
 
+// #118 for guests: a very low reading gets the hypo card, the escalation, and the recheck where they can see it.
+test('without an account: a low gets the hypo card, the emergency numbers, and the recheck on Plan and Follow', async ({ page }) => {
+  await page.goto('plan');
+  await page.goto('log?focus=glucose');
+  await field(page, /^Glycémie/).fill('48');
+  await button(page, 'Enregistrer').tap();
+  await expect(page.getByText('15 g de sucre rapide', { exact: false }).first()).toBeVisible();
+  await expect(page.getByTestId('escalation')).toContainText('glucagon');
+  await expect(button(page, 'Appeler le 15')).toBeVisible();
+  await button(page, 'OK').tap();
+  const recheck = page.getByText(/^Recontrôle dans \d+:\d\d$/);
+  await page.goto('plan');
+  await expect(recheck).toBeVisible();
+  await page.goto('follow');
+  await expect(recheck).toBeVisible();
+});
+
+test('without an account: "Erase all data" erases the glucose and meals noted', async ({ page }) => {
+  await page.goto('plan');
+  await page.evaluate(() => {
+    localStorage.setItem('remeed-diabetes', JSON.stringify({ state: { entries: [{ id: 'g1', kind: 'glucose', value: 112, at: '2026-12-20T08:00:00.000Z', note: 'invité glycémie' }] }, version: 0 }));
+    localStorage.setItem('remeed-meals', JSON.stringify({ state: { foods: [{ id: 'f1', name: 'Pain invité', carbs: 25 }], meals: [] }, version: 0 }));
+  });
+  await page.goto('settings/data');
+  page.on('dialog', (d) => void d.accept());
+  await button(page, 'Effacer toutes les données').tap();
+  // The app reloads once erased: a read in the middle of that says nothing.
+  await expect.poll(() => page.evaluate(() => JSON.stringify(localStorage)).catch(() => 'invité')).not.toContain('invité');
+});
+
 test('without an account: the circle says what sharing is and offers to sign in', async ({ page }) => {
   await page.goto('circle');
   await expect(page.getByText('Avec un compte, vous invitez un proche')).toBeVisible();
@@ -65,6 +95,12 @@ test('without an account: Réglages lists only what the app has', async ({ page 
   await page.goto('settings/nav');
   await expect(page.getByTestId('nav-settings')).toHaveCount(0);
   await expect(button(page, 'Se connecter')).toBeVisible();
+  // Nor by a saved link to a section the menu hides.
+  for (const section of ['push', 'sensor', 'widget']) {
+    await page.goto(`settings/${section}`);
+    await expect(button(page, 'Se connecter')).toBeVisible();
+    await expect(page.getByText('Avec un compte', { exact: false }).first()).toBeVisible();
+  }
 });
 
 test('without an account: remeed design leads to what meeds are, without a count', async ({ page }) => {
@@ -131,6 +167,11 @@ test.describe('the welcome tour', () => {
     await page.goto('./');
     await button(page, "J'ai déjà un compte").tap();
     await expect(button(page, 'Créer mon compte')).toBeInViewport({ ratio: 1 });
+  });
+
+  test('the tour says that reminders only ring with an account', async ({ page }) => {
+    await page.goto('welcome?at=reminders');
+    await expect(page.getByTestId('tour-account-only')).toContainText('Pour sonner, il faut un compte');
   });
 
   test('a link opened on a first visit is where the tour ends', async ({ page }) => {
