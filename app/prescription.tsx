@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
 import { PhotoViewer } from '@/components/PhotoViewer';
-import { DateField } from '@/components/Reminders';
+import { DateField } from '@/components/DateField';
 import { Body, Button, Field, FieldLabel, goBack, Muted, PageHeader, Row, SaveBar, Screen, Stepper, useDirty, useLeaveGuard } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
 import { tName } from '@/lib/i18n';

@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Href, router } from 'expo-router';
-import { createElement, useState } from 'react';
+import { useState } from 'react';
 import { Linking, Platform, Pressable, Switch, View } from 'react-native';
 import { Fold, FoldCard } from '@/components/Flow';
 import { ItemIcon } from '@/components/ItemIcon';
@@ -314,49 +314,6 @@ export function ReminderMore({ id }: { id: string }) {
       </Pressable>
       {mine.length ? <Button compact variant="ghost" icon="calendar-outline" label={t.addToCalendar} onPress={() => runExport(mine, `remeed-${id}.ics`)} style={{ alignSelf: 'flex-start' }} /> : null}
     </Card>
-  );
-}
-
-/** A day picker: the browser's date input on web, YYYY-MM-DD text on native. */
-export function DateField({ label, value, onChange, onFocus, onBlur, max }: { label: string; value: string; onChange: (day: string) => void; onFocus?: () => void; onBlur?: () => void; max?: string }) {
-  const c = usePalette();
-  // A date that can't be read says so instead of being dropped.
-  const error = badDay(value) ? tval.date : null;
-  if (Platform.OS !== 'web')
-    return (
-      <ErrorUnder error={error}>
-        {(tied) => <Field label={label} value={value} onChangeText={onChange} onFocus={onFocus} onBlur={onBlur} keyboardType="numbers-and-punctuation" placeholder="2026-12-31" {...tied} />}
-      </ErrorUnder>
-    );
-  return (
-    <ErrorUnder error={error}>
-      {(tied) => (
-        <View style={{ gap: 6, flex: 1, minWidth: 140 }}>
-          <Mono style={{ fontSize: 11, color: c.muted, textTransform: 'uppercase', letterSpacing: 1 }}>{label}</Mono>
-          {createElement('input', {
-            type: 'date',
-            'aria-label': label,
-            ...tied,
-            value,
-            max,
-            onChange: (e: { target: { value: string } }) => onChange(e.target.value),
-            onFocus,
-            onBlur,
-            style: {
-              minHeight: size.tap,
-              padding: `0 ${space.md}px`,
-              borderRadius: radius.md,
-              border: `1px solid ${c.lineDefault}`,
-              background: c.surface,
-              color: c.ink,
-              fontSize: 16,
-              fontFamily: font.text,
-              colorScheme: 'light dark',
-            },
-          })}
-        </View>
-      )}
-    </ErrorUnder>
   );
 }
 

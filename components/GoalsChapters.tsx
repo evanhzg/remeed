@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { fmtDay, ProgressBar, Sheet } from '@/components/GoalsBits';
-import { DateField } from '@/components/Reminders';
+import { DateField } from '@/components/DateField';
 import { Body, Button, Field, Icon, Mono, Muted, Row, SaveBar, usePalette } from '@/components/ui';
 import { font, size, space } from '@/constants/theme';
 import { foldKey, useChapterFold } from '@/lib/chapterFold';

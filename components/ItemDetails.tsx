@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 import { AmountField } from '@/components/AmountField';
-import { DateField, TimeField } from '@/components/Reminders';
+import { DateField } from '@/components/DateField';
+import { TimeField } from '@/components/Reminders';
 import { Chip } from '@/components/diabetes';
 import { Body, Button, Field, Mono, Muted, usePalette } from '@/components/ui';
 import { font, radius, space } from '@/constants/theme';
