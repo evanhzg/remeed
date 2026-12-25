@@ -34,7 +34,7 @@ import { useWidgetStore } from './widgetStore';
 import { KEEP_DAYS, mergeReadings, type Reading } from './cgm';
 import { useCgm } from './cgmStore';
 import { useDiabetes } from './diabetesStore';
-import { pendingNotes, withoutHeld } from './guestNotes';
+import { answered, signedIn, signedOut, withoutHeld } from './guestNotes';
 import { loadGuestNotes, saveGuestNotes, useGuestQuestion } from './guestNotesStore';
 import { useGoals } from './goalsStore';
 import { useLists } from './listsStore';
@@ -352,10 +352,17 @@ export async function answerGuestNotes(add: boolean): Promise<void> {
   const ask = useGuestQuestion.getState().ask;
   if (!ask) return;
   const guest = await loadGuestNotes();
-  await saveGuestNotes({ owner: ask.userId, kept: add ? guest.kept : [...new Set([...guest.kept, ...ask.keys])] });
+  if (guest) await saveGuestNotes(answered(guest, ask.userId, ask.keys, add));
   useGuestQuestion.setState({ ask: null });
   await running?.catch(() => undefined);
   await syncNow();
+}
+
+/** No account: what is noted from now on belongs to none (lib/guestNotes.ts). Also the first opening of a guest. */
+async function leaveAccount() {
+  const guest = await loadGuestNotes();
+  if (guest && (!guest.user || !hydrated())) return;
+  await saveGuestNotes(signedOut(guest, readLocal()));
 }
 
 async function run() {
@@ -363,6 +370,7 @@ async function run() {
   const { data } = await supabase.auth.getSession();
   const session = data.session;
   if (!session) {
+    await leaveAccount();
     useGuestQuestion.setState({ ask: null });
     useSync.setState({ status: 'off', email: undefined });
     return;
@@ -375,14 +383,11 @@ async function run() {
     useSync.setState({ status: 'other', email: session.user.email, error: undefined });
     return;
   }
-  // Notes made without an account: held until the person has said where they go. Settled at once when
-  // there are none, so that what is noted while signed in is never asked about.
-  const guest = await loadGuestNotes();
-  const pending = pendingNotes(guest, session.user.id, readLocal(), syncedWith(await AsyncStorage.getItem(META_KEY), session.user.id));
-  if (!pending.length && guest.owner !== session.user.id) await saveGuestNotes({ ...guest, asking: undefined, owner: session.user.id });
-  // Kept before anything syncs: after that, the device would look like the account's own.
-  if (pending.length && guest.asking !== session.user.id) await saveGuestNotes({ ...guest, asking: session.user.id });
-  const held = [...guest.kept, ...pending];
+  // Notes made without an account: held until the person has said where they go. Recorded before anything
+  // syncs: after that, the device would look like the account's own.
+  const synced = syncedWith(await AsyncStorage.getItem(META_KEY), session.user.id);
+  const { state, ask: pending, held } = signedIn(await loadGuestNotes(), session.user.id, readLocal(), synced);
+  await saveGuestNotes(state);
   if (!pending.length) useGuestQuestion.setState({ ask: null });
   const stay = () => useSync.setState({ status: 'consent', email: session.user.email, error: undefined });
   // Someone who keeps their data on the device doesn't see it "sync" at each opening, nor every five minutes.
@@ -586,7 +591,11 @@ export function startSync(): () => void {
   const every = setInterval(() => void syncNow(), 5 * 60_000);
   const { data: auth } = supabase.auth.onAuthStateChange((event) => {
     if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') void syncNow();
-    if (event === 'SIGNED_OUT') useSync.setState({ status: 'off', email: undefined });
+    if (event === 'SIGNED_OUT') {
+      useSync.setState({ status: 'off', email: undefined });
+      // Signed out from elsewhere too: the notes are recorded as that account's.
+      void syncNow();
+    }
   });
   // Stores load asynchronously: sync once they are all ready.
   const hyd = [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useLearnStore, useRx, useVisits, useEmergency, useModes, useCosts, usePouches, useDays, useNavPrefs, useWriting, useMeeds].map((s) => s.persist.onFinishHydration(() => !tabs?.reading() && hydrated() && void syncNow()));
@@ -660,6 +669,7 @@ export async function deleteAccount() {
 export async function signOut() {
   // First, while the account may still remove them. Offline, the phone's own side is enough.
   await disablePush().catch(() => undefined);
+  await leaveAccount();
   await supabase.auth.signOut({ scope: 'local' });
   await forgetTutors();
   useSync.setState({ status: 'off', email: undefined, error: undefined });

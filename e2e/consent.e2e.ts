@@ -132,6 +132,8 @@ test('before an answer, nothing of the person leaves; the question comes by itse
 async function guestNotes(page: Page) {
   await page.addInitScript(() => {
     if (localStorage.getItem('remeed-diabetes')) return;
+    // Opened without an account first, as a guest's phone was.
+    localStorage.setItem('remeed-guest-notes', '{}');
     localStorage.setItem('remeed-diabetes', JSON.stringify({ state: { entries: [{ id: 'g1', kind: 'glucose', value: 112, at: '2026-12-20T08:00:00.000Z', note: 'invité glycémie' }] }, version: 0 }));
     localStorage.setItem('remeed-meals', JSON.stringify({ state: { foods: [{ id: 'f1', name: 'Pain invité', carbs: 25 }], meals: [] }, version: 0 }));
   });
@@ -186,6 +188,72 @@ test('refusing online storage sends none of the guest notes, and keeps them', as
   expect(said(s.seen)).not.toContain('invité');
   expect(await local(page)).toContain('invité glycémie');
   expect(await local(page)).toContain('Pain invité');
+});
+
+test('someone signed in before this existed is not asked about their own log', async ({ page }) => {
+  await device(page);
+  await page.addInitScript(() => {
+    if (localStorage.getItem('remeed-diabetes')) return;
+    localStorage.setItem('remeed-diabetes', JSON.stringify({ state: { entries: [{ id: 'g1', kind: 'glucose', value: 112, at: '2026-12-20T08:00:00.000Z', note: 'mon journal' }] }, version: 0 }));
+  });
+  const s = await server(page, UNANSWERED);
+  await page.goto('stock');
+  await page.getByRole('checkbox').tap();
+  await button(page, 'Accepter et synchroniser').tap();
+  await expect.poll(() => sentData(s)).toContain('mon journal');
+  await expect(page.getByTestId('guest-notes')).toHaveCount(0);
+});
+
+/** Signed in and synced, then "sign out without erasing", then a value noted as a guest. */
+async function signedOutWithANote(page: Page) {
+  // Several openings of the app in one test.
+  test.slow();
+  await page.goto('settings/account');
+  await button(page, 'Se déconnecter').tap();
+  await button(page, 'Se déconnecter sans effacer').tap();
+  await expect(page.getByRole('textbox', { name: 'E-mail', exact: true })).toBeVisible();
+  await page.goto('log?focus=glucose');
+  await page.getByRole('textbox', { name: /^Glycémie/ }).fill('137');
+  await button(page, 'Enregistrer').tap();
+  await expect.poll(() => local(page)).toContain('137');
+  await page.goto('settings/account');
+  await page.getByRole('textbox', { name: 'E-mail', exact: true }).fill('moi@test.invalid');
+  await page.getByRole('textbox', { name: /Mot de passe/ }).fill('0123456789ab');
+  await button(page, 'Se connecter').tap();
+}
+
+test('a value noted after signing out is asked about, even by the same account', async ({ page }) => {
+  await device(page);
+  const s = await server(page, AGREED);
+  await page.goto('stock');
+  await expect.poll(() => sentData(s)).toContain('Stylos à moi');
+  await signedOutWithANote(page);
+  const ask = page.getByTestId('guest-notes');
+  await expect(ask).toBeVisible();
+  await back(page);
+  expect(sentData(s)).not.toContain('137');
+  await ask.getByRole('button', { name: 'Les laisser sur ce téléphone' }).tap();
+  await back(page);
+  expect(sentData(s)).not.toContain('137');
+});
+
+test('a value noted after signing out never goes to another account by itself', async ({ page }) => {
+  await device(page);
+  const other = '00000000-0000-4000-8000-00000000000c';
+  const s = await server(page, AGREED);
+  await page.goto('stock');
+  await expect.poll(() => sentData(s)).toContain('Stylos à moi');
+  await page.route(/\/auth\/v1\/token/, (route) =>
+    route.fulfill({
+      headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+      contentType: 'application/json',
+      body: JSON.stringify({ ...session, access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: other, role: 'authenticated', exp })}.x`, user: { ...session.user, id: other, email: 'autre@test.invalid' } }),
+    }),
+  );
+  await signedOutWithANote(page);
+  await expect(page.getByTestId('other-account')).toBeVisible();
+  await back(page);
+  expect(sentData(s)).not.toContain('137');
 });
 
 // R094: signing up in the middle of the tour asks the storage question over it, without losing the link.
