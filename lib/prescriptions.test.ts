@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bookDay, cleanRx, defaultUntil, endsOn, endsSoon, isLastFill, lapsed, lastUnits, nextFill, pickBoxes, pickUp, planTrip, type Rx, tripShown, tripToday, validUntil } from './prescriptions';
+import { addDays } from './reminders';
 import { rxLinks } from './rxLink';
 import { rxDue } from './upcoming';
 import type { Item } from './predict';
@@ -207,5 +208,25 @@ describe('a short notice', () => {
   it('never shows the trip later than a week ahead', () => {
     const now = at('2027-01-05');
     for (const lead of [0, 3]) expect(tripShown(planTrip([rx('a', { lead })], [], [], [], now)!, now)).toBe(true);
+  });
+});
+
+// Re-review of #126, F-9.
+describe('the validity stays put', () => {
+  it('whatever the pick-ups, taken early or not', () => {
+    let a = rx('a', { from: '2027-01-10', every: 30, fills: 13 });
+    let day = '2027-01-10';
+    for (let i = 0; i < 12; i++) {
+      a = pickUp(a, day);
+      expect(validUntil(a)).toBe('2028-01-10');
+      day = addDays(Date.parse(`${day}T12:00:00`), 28);
+    }
+  });
+  it('also for a record stored before it was written down', () => {
+    // As main stored it: picked up every 28 days of 30.
+    expect(validUntil(rx('a', { from: '2027-01-10', every: 30, done: 4, last: '2027-04-04' }))).toBe('2028-01-10');
+  });
+  it('is never before the latest pick-up when they span over a year', () => {
+    expect(validUntil(rx('a', { from: '2027-06-01', every: 90, done: 6, fills: 8, last: '2027-06-01' }))).toBe('2027-06-01');
   });
 });

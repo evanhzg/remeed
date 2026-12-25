@@ -296,3 +296,17 @@ test('a validity before the first pick-up cannot be saved, and says why', async 
   await page.getByLabel("Valable jusqu'au").fill('2027-12-31');
   await expect(button(page, 'Enregistrer')).toBeEnabled();
 });
+
+// Re-review of #126, F-10.
+test('a covered medicine says the author of the record, not the one typed on it', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('seeded')) return;
+    localStorage.setItem('seeded', '1');
+    const item = { id: 'm', name: 'Ventoline', icon: 'cube', unit: 'pcs', qty: 40, minQty: 1, leadDays: 2, createdAt: 1, type: 'medication', details: { prescriber: 'Dr B' } };
+    localStorage.setItem('remeed-v1', JSON.stringify({ state: { items: [item], moves: [] }, version: 2 }));
+  });
+  await page.addInitScript((v) => localStorage.setItem('remeed-prescriptions', v), seed([rx('Asthme', { by: 'Dr A', items: ['m'] })]));
+  await page.goto('item/m');
+  await expect(page.getByTestId('item-rx')).toContainText('Dr A');
+  await expect(page.getByText('Dr B')).toHaveCount(0);
+});

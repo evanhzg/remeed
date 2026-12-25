@@ -216,7 +216,8 @@ export function TypeSummary({ item, type, resolved, entries, reminders, now }: {
     if (next.length) lines.push({ text: tit.nextIntakes(next.map(fmtDateTime).join(' · ')) });
     const rx = rxState(d, now);
     if (rx) lines.push({ text: tit.rxIn(rx.daysLeft) });
-    if (d.prescriber) lines.push({ text: d.prescriber });
+    // Covered by a record, its own author is the one said (ItemRx).
+    if (d.prescriber && !d.recordEnd) lines.push({ text: d.prescriber });
     if (p && !sameUnit(d.doseUnit, item.unit) && !d.strength) lines.push({ text: tit.unitMismatch });
     lines.push({ text: tit.disclaimer });
   }

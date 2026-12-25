@@ -80,9 +80,13 @@ export function defaultUntil(from: string): string {
 }
 export function validUntil(rx: Pick<Rx, 'from' | 'until' | 'done' | 'last' | 'every'>): string {
   if (rx.until) return rx.until;
-  // With pick-ups already done, `from` may only be the day it was typed in: count from the first one known.
-  const first = rx.done > 0 && rx.last ? addDays(rx.last, -rx.every * (rx.done - 1)) : rx.from;
-  return defaultUntil(first < rx.from ? first : rx.from);
+  const last = rx.done > 0 ? rx.last : undefined;
+  // A latest pick-up no later than `from`: they were typed in afterwards, and `from` is only the day of
+  // typing, so count back to the first. Otherwise `from` is the start, however early the next ones were.
+  const start = last && last <= rx.from ? addDays(last, -rx.every * (rx.done - 1)) : rx.from;
+  const end = defaultUntil(start);
+  // It was valid on the day of the latest pick-up, at least.
+  return last && last > end ? last : end;
 }
 /** Past its validity: nothing more can be picked up with it. */
 export const lapsed = (rx: Rx, today: string) => today > validUntil(rx);
@@ -133,8 +137,11 @@ export function bookDay(rx: Rx, now: number): string | null {
   return day > tomorrow ? day : tomorrow;
 }
 
-/** A pick-up done on this day. Nothing changes when none is left. */
-export const pickUp = (rx: Rx, day: string): Rx => (rx.done >= rx.fills ? rx : { ...rx, done: rx.done + 1, last: day });
+/**
+ * A pick-up done on this day. Nothing changes when none is left. The validity is written down as it
+ * stood before, so that pick-ups never move it.
+ */
+export const pickUp = (rx: Rx, day: string): Rx => (rx.done >= rx.fills ? rx : { ...rx, until: validUntil(rx), done: rx.done + 1, last: day });
 
 /**
  * What a pick-up may add to the stock, to be confirmed: the covered items sold by the box, with as
