@@ -230,44 +230,86 @@ test('notifications refused: it says where to allow them, without a button that 
 });
 
 // F-13: no network and an access token past its hour is out of reach, not signed out.
-test('offline with an expired token, Réglages still says who is signed in and lets them sign out', async ({ page }) => {
+const AWAY = "Hors d'atteinte : la synchro reprendra au retour du réseau.";
+
+/** Signed in as A, the token past its hour and the auth server out of reach. `answer`: what the device remembers about online storage. */
+async function awayDevice(page: Page, answer?: object) {
   await page.clock.install();
   await device(page, A, A);
   await server(page);
   await page.route(/supabase\.co\/auth\//, (route) => route.abort());
-  await page.addInitScript((key) => {
-    const kept = JSON.parse(localStorage.getItem(key) ?? 'null');
-    if (kept) localStorage.setItem(key, JSON.stringify({ ...kept, expires_at: Math.floor(Date.now() / 1000) - 60 }));
-  }, SESSION_KEY);
-  // Supabase retries for half a minute before it says it cannot renew: that half minute is played.
-  const wait = async (done: () => Promise<boolean>) => {
-    for (let i = 0; i < 80 && !(await done()); i++) {
-      await page.clock.runFor(1000);
-      await page.waitForTimeout(50);
-    }
-  };
-  const away = "Hors d'atteinte : la synchro reprendra au retour du réseau.";
+  await page.addInitScript(
+    ([key, kept]) => {
+      const session = JSON.parse(localStorage.getItem(key!) ?? 'null');
+      if (session) localStorage.setItem(key!, JSON.stringify({ ...session, expires_at: Math.floor(Date.now() / 1000) - 60 }));
+      if (kept) localStorage.setItem('consent-answer', kept);
+    },
+    [SESSION_KEY, answer ? JSON.stringify({ userId: A, state: answer }) : null] as const,
+  );
+}
+
+/** Supabase retries for half a minute before it says it cannot renew: that half minute is played. */
+async function wait(page: Page, done: () => Promise<boolean>) {
+  for (let i = 0; i < 80 && !(await done()); i++) {
+    await page.clock.runFor(1000);
+    await page.waitForTimeout(50);
+  }
+}
+
+test('offline with an expired token, Réglages still says who is signed in and lets them sign out', async ({ page }) => {
+  await awayDevice(page);
 
   await page.goto('settings');
   const account = page.getByRole('link', { name: /^Compte, / }).first();
   // At once, before Supabase has given up.
   await expect(account).toHaveAccessibleName('Compte, b@test.invalid');
-  await wait(() => page.getByText(away).isVisible());
-  await expect(page.getByText(away)).toBeVisible();
+  await wait(page, () => page.getByText(AWAY).isVisible());
+  await expect(page.getByText(AWAY)).toBeVisible();
 
   await account.tap();
   await expect(page.getByText('Connecté : b@test.invalid')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'E-mail', exact: true })).toHaveCount(0);
   await button(page, 'Se déconnecter').tap();
   const asked = page.getByTestId('sign-out');
-  await wait(() => asked.isVisible());
+  await wait(page, () => asked.isVisible());
   // No remembered "yes": not to be promised that the account has it.
   await expect(asked).toContainText('Vos données ne sont que sur cet appareil');
   await button(page, 'Se déconnecter sans effacer').tap();
   const form = page.getByRole('textbox', { name: 'E-mail', exact: true });
-  await wait(() => form.isVisible());
+  await wait(page, () => form.isVisible());
   await expect(form).toBeVisible();
   await expect(button(page, 'Se déconnecter')).toHaveCount(0);
+});
+
+test('offline with an expired token after refusing online storage, nothing is said to be waiting to sync', async ({ page }) => {
+  await awayDevice(page, { ...AGREED, given: false, stored: false });
+  await page.goto('settings');
+  const account = page.getByRole('link', { name: /^Compte, / }).first();
+  const local = 'Compte, b@test.invalid';
+  await expect(account).toContainText('Connecté : vos données restent sur cet appareil');
+  // Past the point where Supabase gives up.
+  for (let i = 0; i < 40; i++) {
+    await page.clock.runFor(1000);
+    await page.waitForTimeout(50);
+  }
+  await expect(account).toHaveAccessibleName(local);
+  await expect(account).toContainText('Connecté : vos données restent sur cet appareil');
+  await expect(page.getByText(AWAY)).toHaveCount(0);
+  await account.tap();
+  await expect(page.getByText('Connecté : b@test.invalid')).toBeVisible();
+  await expect(button(page, 'Se déconnecter')).toBeVisible();
+  await expect(page.getByText(AWAY)).toHaveCount(0);
+  await expect(page.getByText('Synchronisation…')).toHaveCount(0);
+});
+
+test('offline with an expired token, agreed but never synced, signing out warns that nothing was sent', async ({ page }) => {
+  await awayDevice(page, AGREED);
+  await page.addInitScript(() => localStorage.removeItem('remeed-sync'));
+  await page.goto('settings/account');
+  await button(page, 'Se déconnecter').tap();
+  const asked = page.getByTestId('sign-out');
+  await wait(page, () => asked.isVisible());
+  await expect(asked).toContainText('pas encore dans votre compte');
 });
 
 test('signed out, Réglages shows the sign-in form', async ({ page }) => {

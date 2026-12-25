@@ -1,4 +1,4 @@
-import { type ComponentRef, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import type { TextInput } from 'react-native';
 import { OtherAccount, PasswordChange, SignOut } from '@/components/AccountSafety';
 import { QuickSignIn, SignInOptions } from '@/components/QuickSignIn';
@@ -6,6 +6,8 @@ import { CodeEntry } from '@/components/Tutors';
 import { Body, Button, Card, Eyebrow, Field, fieldText, Muted, Row, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { useAccount, useSignedIn } from '@/lib/account';
+import { recallConsent, useAnswer } from '@/lib/consentStore';
+import { storedUser } from '@/lib/session';
 import { dateLocale, tauth, tsafe, tsync } from '@/lib/i18n';
 import { deleteAccount, signIn, signUp, syncNow, useSync } from '@/lib/sync';
 import { deletionRefusal, useTutors } from '@/lib/tutorApi';
@@ -36,7 +38,8 @@ const when = (iso: string) => new Date(iso).toLocaleString(dateLocale, { day: 'n
 
 /**
  * Who Réglages shows as signed in. `away`: the sync hasn't got to them (no network and an expired token,
- * or not read yet), so the address is the stored session's. That is not signed out.
+ * or not read yet), so the address is the stored session's. That is not signed out. `kept`: away, and the
+ * remembered answer is not a "yes" to online storage, so nothing is waiting to sync.
  */
 export function useShownAccount() {
   const sync = useSync();
@@ -44,13 +47,19 @@ export function useShownAccount() {
   const stored = useAccount((s) => s.email);
   const reached = sync.status !== 'off' && !!sync.email;
   const email = reached ? sync.email : signedIn ? stored : undefined;
-  return { ...sync, email, away: !reached && !!email };
+  const away = !reached && !!email;
+  const answer = useAnswer();
+  useEffect(() => {
+    // The sync, which recalls it, stops before that when it can't renew the session.
+    if (away) void storedUser().then((u) => u && recallConsent(u.id));
+  }, [away]);
+  return { ...sync, email, away, kept: away && (answer === 'no' || answer === 'ask') };
 }
 
 /** Réglages: sign in or out, and the sync state. */
 export function SyncCard() {
   const c = usePalette();
-  const { status, email, lastSync, away } = useShownAccount();
+  const { status, email, lastSync, away, kept } = useShownAccount();
   const { state: tutors } = useTutors();
   const minor = !!tutors?.open && !!tutors.me && tutors.me.band !== 'adult';
   const made = isMadeAccount(email);
@@ -75,7 +84,7 @@ export function SyncCard() {
       <Card style={{ gap: space.md }}>
         <Eyebrow>{tsync.title}</Eyebrow>
         <Body>{made ? ttu.signedAs : tsync.signedInAs(email)}</Body>
-        <Muted>{status === 'error' ? tsync.away : tsync.syncing}</Muted>
+        {kept ? null : <Muted>{status === 'error' ? tsync.away : tsync.syncing}</Muted>}
         <SignOut away />
       </Card>
     );
