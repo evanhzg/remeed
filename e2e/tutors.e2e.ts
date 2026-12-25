@@ -103,7 +103,7 @@ test.describe('closed', () => {
       await expect(page.getByText(/Meed Tutor|Meedling/)).toHaveCount(0);
       for (const path of ['tutors', 'tutors/new', `tutors/child?id=${K}`]) {
         await page.goto(path);
-        await expect(page.getByText('404')).toBeVisible();
+        await expect(page.getByText('Page introuvable')).toBeVisible();
       }
       expect(await page.evaluate(() => localStorage.getItem('tutors-state'))).toBeNull();
     });
@@ -117,7 +117,7 @@ test.describe('closed', () => {
     await page.waitForTimeout(300);
     await expect(button(page, "J’ai un code")).toHaveCount(0);
     await page.goto(`meedling#${CODE}`);
-    await expect(page.getByText('404')).toBeVisible();
+    await expect(page.getByText('Page introuvable')).toBeVisible();
   });
 });
 
