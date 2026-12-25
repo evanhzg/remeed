@@ -202,7 +202,7 @@ test('Escape closes the add and log screens, "n" and "/" open and search, Enter 
   await page.getByRole('heading', { level: 1 }).waitFor();
   await page.keyboard.press('n');
   await expect(page).toHaveURL(/\/log$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Nouvelle saisie' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Saisie' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/\/follow$/);
 });

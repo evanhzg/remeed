@@ -283,7 +283,7 @@ function LogForm({ entry, preset, focus, link, forDay }: { entry?: Entry; preset
             <Field label={`${t.glucose} (${settings.unit})`} value={glucose} onChangeText={setGlucose} inputMode="decimal" autoFocus={!entry && focus === 'glucose'} onSubmitEditing={() => save()} style={big} />
           </Row>
         )}
-        <Row style={{ alignItems: 'flex-end' }}>
+        <Row style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
           {show('carbs') && <Field label={`${t.carbs} (g)`} value={carbs} onChangeText={typeCarbs} inputMode="decimal" autoFocus={!entry && focus === 'carbs'} onSubmitEditing={() => save()} style={big} />}
           {show('insulin') && <Field label={`${t.insulin} (U)`} value={units} onChangeText={(text) => { setUnits(text); setSuggested(null); }} inputMode="decimal" autoFocus={!entry && focus === 'insulin'} onSubmitEditing={() => save()} style={big} />}
         </Row>
