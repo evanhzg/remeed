@@ -26,6 +26,12 @@ import { guestMay, isModalPath, isTabPath, sectionOf, tabOf, type TabPath } from
 const GUEST_TABS = ['stock', 'plan'] as const;
 const GUEST_DIABETES_TABS = ['stock', 'plan', 'follow'] as const;
 
+/**
+ * The words of the bottom bar grow with the text size only as far as their place allows: a bar has a fifth of the
+ * screen for each, and "Aujourd'hui" cut in two reads worse than at its usual size.
+ */
+const TAB_WORD = Platform.OS === 'web' ? ('min(0.8125rem, max(13px, 3.5vw))' as unknown as number) : 13;
+
 type Tab = { href: TabPath; label: string; icon: IconName; iconOn: IconName };
 
 /** Frosted bar on the web (content scrolls under it); react-native-web passes it through. */
@@ -241,7 +247,7 @@ export function AppNav({ children }: { children: ReactNode }) {
                 <Icon name="log-in-outline" size={22} color={c.accentText} />
               </View>
               {tiny ? null : (
-                <Text style={{ fontFamily: font.textMedium, fontSize: 13, textAlign: 'center', color: c.accentText }}>{tnav.signIn}</Text>
+                <Text style={{ fontFamily: font.textMedium, fontSize: TAB_WORD, textAlign: 'center', color: c.accentText }}>{tnav.signIn}</Text>
               )}
             </Pressable>
           </>
@@ -280,7 +286,7 @@ function TabBtn({ label, icon, iconOn, on, selected, tiny, tap, onPress, onLayou
           <Icon name={on ? iconOn : icon} size={22} color={on ? c.accentText : c.muted} />
         </GummyIcon>
       </View>
-      {tiny ? null : <Text style={{ fontFamily: on ? font.textSemi : font.textMedium, fontSize: 13, textAlign: 'center', color: on ? c.ink : c.muted }}>{label}</Text>}
+      {tiny ? null : <Text style={{ fontFamily: on ? font.textSemi : font.textMedium, fontSize: TAB_WORD, textAlign: 'center', color: on ? c.ink : c.muted }}>{label}</Text>}
     </Pressable>
   );
 }
