@@ -4,11 +4,11 @@ import { isFr } from './i18n';
 
 const fr = {
   icon: 'Icône',
-  change: "Changer l'icône",
+  change: "Changer l’icône",
   title: 'Choisir une icône',
   search: 'Chercher une icône',
   auto: 'Automatique',
-  autoHint: "Celle que son nom donne, s'il y en a une.",
+  autoHint: "Celle que son nom donne, s’il y en a une.",
   dot: 'Pastille',
   dotHint: 'Sa pastille de couleur, sans icône.',
   none: 'Aucune icône ne correspond.',

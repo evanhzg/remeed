@@ -297,7 +297,7 @@ export default function Add() {
                 <AmountField onSubmitEditing={submit} label={type === 'sensor' ? tit.wearDays : t.changeEvery} value={f.changeEveryDays ?? changeDefault} onChangeText={set('changeEveryDays')} rule={{ ...RULES.cycle, required: true }} />
                 {qtyField()}
               </Row>
-              <Muted>{isFr ? 'Posé maintenant : modifiable sur la fiche.' : 'Placed now: editable on the item screen.'}</Muted>
+              <Muted>{isFr ? 'Posé maintenant : modifiable sur la fiche.' : 'Placed now: editable on the item screen.'}</Muted>
             </>
           )}
 

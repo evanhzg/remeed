@@ -50,7 +50,7 @@ const fr: typeof en = {
   shared: 'Partagé avec vous',
   can: (scope, role, name) => {
     const edit = role === 'editor';
-    if (scope === 'diabetes') return `Vous voyez le suivi glycémie et insuline de ${name}. En lecture seule : personne d'autre n'y écrit.`;
+    if (scope === 'diabetes') return `Vous voyez le suivi glycémie et insuline de ${name}. En lecture seule : personne d’autre n’y écrit.`;
     if (scope === 'reminders') return edit ? 'Vous voyez les rappels et rendez-vous, vous pouvez en ajouter, les cocher et en discuter.' : 'Vous voyez les rappels et rendez-vous, et vous pouvez en discuter.';
     if (scope === 'stock') return edit ? 'Vous voyez le stock, vous pouvez ajouter des articles, changer les quantités et en discuter.' : 'Vous voyez le stock et vous pouvez en discuter.';
     if (scope === 'lists') return edit ? 'Vous voyez les listes, vous pouvez y ajouter, cocher et en discuter.' : 'Vous voyez les listes et vous pouvez en discuter.';
@@ -60,31 +60,31 @@ const fr: typeof en = {
   choose: 'Choisissez ce dont vous voulez des nouvelles. Rien n’est activé sans votre choix, et vous pourrez le changer dans Mon cercle.',
   alerts: (name) => `${name} peut aussi choisir de vous prévenir si un rappel reste sans réponse. Il faut pour cela que les notifications soient activées sur votre appareil.`,
   pushWhy: 'Activez-les pour recevoir ce que vous avez choisi ici.',
-  install: "Sur iPhone, les notifications demandent l'app installée : touchez Partager, puis « Sur l'écran d'accueil ». Ouvrez remeed depuis son icône, connectez-vous avec le même e-mail et activez les notifications.",
-  open: (name) => `Ouvrir l'espace de ${name}`,
+  install: "Sur iPhone, les notifications demandent l’app installée : touchez Partager, puis « Sur l’écran d’accueil ». Ouvrez remeed depuis son icône, connectez-vous avec le même e-mail et activez les notifications.",
+  open: (name) => `Ouvrir l’espace de ${name}`,
 
   hintTitle: 'Pour commencer',
-  hintDone: '« Fait » coche un rappel.',
+  hintDone: '« Fait » coche un rappel.',
   hintStock: '− et + changent le stock.',
   hintLists: 'Touchez une case pour cocher une ligne.',
   hintGoals: 'Touchez une étape pour la cocher.',
-  hintTalk: (name) => `La bulle à côté d'un élément ouvre sa discussion avec ${name}.`,
-  hintRead: 'Rien à toucher ici : la page se met à jour toute seule.',
+  hintTalk: (name) => `La bulle à côté d’un élément ouvre sa discussion avec ${name}.`,
+  hintRead: 'Rien à toucher ici : la page se met à jour toute seule.',
   gotIt: 'Compris',
 
-  noReminders: (name) => `${name} n'a pas encore de rappel.`,
-  noStock: (name) => `${name} n'a pas encore d'article en stock.`,
-  noLists: (name) => `${name} n'a pas encore de liste.`,
+  noReminders: (name) => `${name} n’a pas encore de rappel.`,
+  noStock: (name) => `${name} n’a pas encore d’article en stock.`,
+  noLists: (name) => `${name} n’a pas encore de liste.`,
 
   homeTitle: 'Votre cercle',
   homeBody: 'Ce qu’on partage avec vous est dans Mon cercle, aussi accessible par Réglages → Partage.',
-  homeOpen: (name) => `Voir l'espace de ${name}`,
+  homeOpen: (name) => `Voir l’espace de ${name}`,
   circles: 'Mon cercle',
   invited: 'J’ai été invité·e',
 
   joined: (name) => `${name} a rejoint votre cercle.`,
   tell: (name) => `Prévenir ${name} si un rappel reste sans réponse`,
-  tellHow: 'Dans un rappel à heure fixe : « Me relancer », puis « Prévenir aussi ».',
+  tellHow: 'Dans un rappel à heure fixe : « Me relancer », puis « Prévenir aussi ».',
 };
 
 export const tcw = isFr ? fr : en;

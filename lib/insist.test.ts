@@ -113,8 +113,8 @@ describe('telling a relative', () => {
     expect(late).toMatchObject([{ scope: 'diabetes' }]);
     expect(alertPush(late[0], { id: 'o', name: 'Evan' }, 'fr', true)).toEqual({
       key: 'circle:o:undone:b:2026-12-15',
-      title: 'Evan : toujours pas noté',
-      body: 'Insuline basale, prévu à 23:30. Un message ou un appel ?',
+      title: 'Evan : toujours pas noté',
+      body: 'Insuline basale, prévu à 23:30. Un message ou un appel ?',
       url: '/circle/o',
     });
   });
@@ -138,7 +138,7 @@ describe('the delay before a relative is told, and "it is done"', () => {
     const done = { ...r, lastDone: iso('2026-12-15T22:45:00') };
     const [a] = planSettled(input(t, done));
     expect(a).toMatchObject({ to: ['ana'], key: 'undone:p:2026-12-15', time: '21:00' });
-    expect(settledPush(a, { id: 'o', name: 'Evan' }, 'fr', false)).toMatchObject({ key: 'circle:o:settled:p:2026-12-15', title: "Evan : c'est fait", url: '/circle/o' });
+    expect(settledPush(a, { id: 'o', name: 'Evan' }, 'fr', false)).toMatchObject({ key: 'circle:o:settled:p:2026-12-15', title: "Evan : c’est fait", url: '/circle/o' });
     expect(planSettled(input(t, r))).toEqual([]);
     expect(planSettled(input(t, { ...r, later: { day: '2026-12-15' } }))).toEqual([]);
     expect(planSettled(input(t, { ...r, lastDone: iso('2026-12-14T21:05:00') }))).toEqual([]);
@@ -206,7 +206,7 @@ describe('a reminder once, at a set moment', () => {
     expect(keys({ reminders: [call], now: paris('2026-12-15T09:31:00') })).toEqual(['call:2026-12-15:2']);
     expect(keys({ reminders: [{ ...call, lastDone: new Date(paris('2026-12-15T09:10:00')).toISOString() }], now: paris('2026-12-15T09:31:00') })).toEqual([]);
     const told = planAlerts({ now: paris('2026-12-15T10:31:00'), tz: 'Europe/Paris', reminders: [call], entries: [] });
-    expect(alertPush(told[0], { id: 'o', name: 'Evan' }, 'fr', false).body).toBe('Appeler Marc, prévu à 09:00. Un message ou un appel ?');
+    expect(alertPush(told[0], { id: 'o', name: 'Evan' }, 'fr', false).body).toBe('Appeler Marc, prévu à 09:00. Un message ou un appel ?');
   });
   it('not the next day, and never on another day', () => {
     expect(keys({ reminders: [{ ...call, insist: undefined }], now: paris('2026-12-16T09:00:30') })).toEqual([]);

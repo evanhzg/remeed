@@ -9,12 +9,12 @@ const flat = (a: typeof agreedFr) => JSON.stringify({ ...a, declareBox: a.declar
 describe('the texts agreed to', () => {
   it('are the ones recorded: another meaning needs another TUTOR_TEXT_VERSION', () => {
     const print = createHash('sha256').update(flat(agreedFr) + flat(agreedEn)).digest('hex').slice(0, 16);
-    expect({ version: TUTOR_TEXT_VERSION, print }).toEqual({ version: 1, print: '781fd165bc481b7c' });
+    expect({ version: TUTOR_TEXT_VERSION, print }).toEqual({ version: 1, print: '5686bef289424768' });
   });
   it('say about a child what the ordinary consent says: read this one again when that one changes', () => {
     expect(CONSENT_VERSION).toBe(1);
     const all = flat(agreedFr);
-    for (const w of ['Francfort', 'HDS', 'chiffrement de bout en bout', 'ni publicité, ni vente', 'questionnaires', 'ordonnances', "carte d'urgence", 'capteur', 'messages et photos', '15 ans']) expect(all).toContain(w);
+    for (const w of ['Francfort', 'HDS', 'chiffrement de bout en bout', 'ni publicité, ni vente', 'questionnaires', 'ordonnances', "carte d’urgence", 'capteur', 'messages et photos', '15 ans']) expect(all).toContain(w);
   });
   it('call the declaration what it is', () => {
     expect(agreedFr.declareNote.join(' ')).toMatch(/une déclaration, pas une preuve.*justificatif pourra vous être demandé/);

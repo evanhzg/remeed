@@ -28,8 +28,8 @@ const fr: typeof en = {
   why: {
     access: 'Cette discussion n’est plus partagée avec vous.',
     consent: 'L’enregistrement en ligne est coupé pour cet espace.',
-    long: 'Ce message ne peut pas partir tel quel : trop long, ou son rappel est trop loin.',
-    photos: 'Cet espace a trop de photos : supprimez-en d’anciennes d’abord.',
+    long: 'Ce message ne peut pas partir tel quel : trop long, ou son rappel est trop loin.',
+    photos: 'Cet espace a trop de photos : supprimez-en d’anciennes d’abord.',
     lost: 'Sa photo n’est plus sur cet appareil.',
     other: 'Le serveur l’a refusé.',
   },

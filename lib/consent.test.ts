@@ -153,6 +153,6 @@ describe('the text', () => {
   it('is the one people agreed to: another meaning needs another CONSENT_VERSION', async () => {
     const { consentEn, consentFr } = await import('./consentText');
     const print = createHash('sha256').update(JSON.stringify([consentFr.terms, consentEn.terms])).digest('hex').slice(0, 16);
-    expect({ version: CONSENT_VERSION, print }).toEqual({ version: 1, print: '3f78dff6a3b0ec0b' });
+    expect({ version: CONSENT_VERSION, print }).toEqual({ version: 1, print: 'd8332e5a065a9bff' });
   });
 });

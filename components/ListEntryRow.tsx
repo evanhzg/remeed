@@ -48,7 +48,7 @@ export function ListEntryRow({ entry, siblings, n, icons, last }: Props) {
   const taken = entry.done || home;
   const swap = swapOf(entry);
   const sub = home ? c.ink2 : c.muted;
-  const name = home ? `${entry.text}, ${th.label}` : swap ? `${entry.text}, ${tk.kinds[swap.kind]} : ${swap.text}` : entry.text;
+  const name = home ? `${entry.text}, ${th.label}` : swap ? `${entry.text}, ${tk.kinds[swap.kind]} : ${swap.text}` : entry.text;
 
   const take = (picked?: Swap) => {
     setAsking(false);

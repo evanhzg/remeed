@@ -90,7 +90,7 @@ function Form({ entry, checks }: { entry?: Check; checks: Check[] }) {
           <Button
             variant="danger"
             icon="trash-outline"
-            label={confirm ? `${tca.deleteCheck} ?` : tca.deleteCheck}
+            label={confirm ? `${tca.deleteCheck} ?` : tca.deleteCheck}
             onPress={() =>
               press(() => {
                 remove(entry.id);

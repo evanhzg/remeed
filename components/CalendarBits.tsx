@@ -234,7 +234,7 @@ export function DayList({ day, events, today, compact, narrow, plain }: { day: s
           <Eyebrow>{day === today && !plain ? `${tcal.today} · ${full}` : name}</Eyebrow>
         )}
         {mv?.drag && !mv.drag.live && mv.drag.e.day !== day && (
-          <Button compact variant="soft" icon="arrow-down" label={tcal.putHere} accessibilityLabel={`${tcal.putHere} : ${name}`} onPress={() => mv.drop(day)} style={{ marginLeft: 'auto' }} />
+          <Button compact variant="soft" icon="arrow-down" label={tcal.putHere} accessibilityLabel={`${tcal.putHere} : ${name}`} onPress={() => mv.drop(day)} style={{ marginLeft: 'auto' }} />
         )}
       </Row>
       {lines.length ? card(lines) : compact || folded.length ? null : <Muted>{tcal.nothing}</Muted>}
@@ -325,7 +325,7 @@ export function Daily({ events }: { events: CalEvent[] }) {
   return (
     <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
       <Icon aria-hidden name="repeat" size={16} color={c.muted} />
-      <Muted style={{ fontSize: 13, flexShrink: 1 }}>{`${tcal.daily} : ${[...seen.values()].map((e) => `${titleOf(e)} ${e.at !== undefined ? clock(e.at) : ''}`.trim()).join(' · ')}`}</Muted>
+      <Muted style={{ fontSize: 13, flexShrink: 1 }}>{`${tcal.daily} : ${[...seen.values()].map((e) => `${titleOf(e)} ${e.at !== undefined ? clock(e.at) : ''}`.trim()).join(' · ')}`}</Muted>
     </Row>
   );
 }

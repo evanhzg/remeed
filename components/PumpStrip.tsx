@@ -64,7 +64,7 @@ export function PumpStrip() {
           <Pressable
             key={f.key}
             accessibilityRole="button"
-            accessibilityLabel={`${f.label} : ${f.key === 'suspended' ? '' : f.value}`.replace(/ : $/, '')}
+            accessibilityLabel={`${f.label} : ${f.key === 'suspended' ? '' : f.value}`.replace(/ : $/, '')}
             aria-expanded={f.key === open}
             onPress={() => setOpen(f.key === open ? null : f.key)}
             style={({ pressed }) => ({ flex: 1, minHeight: size.tap, alignItems: 'center', gap: 4, paddingVertical: space.xs, borderRadius: radius.md, backgroundColor: pressed || f.key === open ? c.bgMuted : 'transparent' })}>
@@ -79,7 +79,7 @@ export function PumpStrip() {
           </Pressable>
         ))}
       </View>
-      {told ? <Muted style={{ fontSize: 13, textAlign: 'center' }}>{told.key === 'suspended' ? told.label : `${told.label} : ${told.value}`}</Muted> : null}
+      {told ? <Muted style={{ fontSize: 13, textAlign: 'center' }}>{told.key === 'suspended' ? told.label : `${told.label} : ${told.value}`}</Muted> : null}
     </View>
   );
 }

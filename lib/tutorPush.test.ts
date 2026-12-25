@@ -23,7 +23,7 @@ describe('what a tutor or a Meedling is told', () => {
     expect(newsLine(n('joined'), 'fr')).toBe('Alex est maintenant Meed Tutor de Léa.');
   });
   it('still reads when a name is missing', () => {
-    expect(newsLine(n('left', false, { actor: '', minor: '' }), 'fr')).toBe("Quelqu'un n'est plus Meed Tutor de votre enfant.");
+    expect(newsLine(n('left', false, { actor: '', minor: '' }), 'fr')).toBe("Quelqu’un n’est plus Meed Tutor de votre enfant.");
   });
 });
 

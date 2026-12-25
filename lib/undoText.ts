@@ -21,11 +21,11 @@ const en = {
 
 const fr: typeof en = {
   undo: 'Annuler',
-  stock: (name, n, unit) => `${name} : ${signed(n)} ${unit}`,
-  changed: (name) => `${name} : changé`,
-  counted: (name, n, unit) => `${name} : ${num(n)} ${unit} comptés`,
+  stock: (name, n, unit) => `${name} : ${signed(n)} ${unit}`,
+  changed: (name) => `${name} : changé`,
+  counted: (name, n, unit) => `${name} : ${num(n)} ${unit} comptés`,
   yesterday: 'C’était hier',
-  deleted: (name) => `${name} : supprimé`,
+  deleted: (name) => `${name} : supprimé`,
   cleared: (n) => (n > 1 ? `${n} cochés vidés` : '1 coché vidé'),
   trip: 'Voyage supprimé',
   result: 'Résultat supprimé',

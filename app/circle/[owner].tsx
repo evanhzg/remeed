@@ -361,7 +361,7 @@ function Lists({ name, owner, me, share, lists, entries, write }: { name: string
                     icon={e.done ? 'checkbox' : atHome ? 'home' : 'square-outline'}
                     // A replaced entry shows its two lines beside the box instead.
                     label={swap ? undefined : text}
-                    accessibilityLabel={atHome ? `${text}, ${th.label}` : swap ? `${text}, ${tk.kinds[swap.kind]} : ${swap.text}` : text}
+                    accessibilityLabel={atHome ? `${text}, ${th.label}` : swap ? `${text}, ${tk.kinds[swap.kind]} : ${swap.text}` : text}
                     disabled={!editor}
                     accessibilityState={{ checked: e.done }}
                     onPress={() => {

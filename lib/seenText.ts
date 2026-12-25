@@ -34,7 +34,7 @@ function when(iso: string, now: Date, locale: string, w: { today: string; yester
 }
 
 const enDays = { today: 'today', yesterday: 'yesterday', on: (day: string) => `on ${day}`, at: (day: string, time: string) => `${day} at ${time}` };
-const frDays = { today: "aujourd'hui", yesterday: 'hier', on: (day: string) => `le ${day}`, at: (day: string, time: string) => `${day} à ${time}` };
+const frDays = { today: "aujourd’hui", yesterday: 'hier', on: (day: string) => `le ${day}`, at: (day: string, time: string) => `${day} à ${time}` };
 
 const en = {
   /** On the member's side, above the owner's space. */
@@ -48,7 +48,7 @@ const fr: typeof en = {
   told: (owner) => `${owner} voit quand vous ouvrez son espace.`,
   never: 'Pas encore ouvert',
   seen: (iso, now = new Date()) => `Vu ${when(iso, now, frLocale, frDays)}`,
-  scope: (label, iso, now = new Date()) => `${label} : ${iso ? when(iso, now, frLocale, frDays) : 'pas encore ouvert'}`,
+  scope: (label, iso, now = new Date()) => `${label} : ${iso ? when(iso, now, frLocale, frDays) : 'pas encore ouvert'}`,
 };
 
 export const seenWords = { en, fr };

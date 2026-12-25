@@ -20,10 +20,10 @@ const en = {
 
 const fr: typeof en = {
   days: (n) => (n <= 0 ? 'sans doute épuisé' : `≈ ${t.daysLeft(n)}`),
-  left: (n, unit) => `estimation : ≈ ${num(n)} ${unit} restants`,
+  left: (n, unit) => `estimation : ≈ ${num(n)} ${unit} restants`,
   ago: (n) => (n <= 0 ? 'compté aujourd’hui' : n === 1 ? 'compté hier' : `compté il y a ${n} jours`),
   recount: 'Recompter',
-  spares: (n) => (n <= 0 ? 'aucune réserve' : n === 1 ? 'réserve : 1 jour' : `réserve : ${n} jours`),
+  spares: (n) => (n <= 0 ? 'aucune réserve' : n === 1 ? 'réserve : 1 jour' : `réserve : ${n} jours`),
   orderBy: (ts) => `à commander avant le ${day(ts)}`,
   orderNow: 'à commander maintenant',
   typeCount: (unit) => `Saisir le nombre (${unit})`,

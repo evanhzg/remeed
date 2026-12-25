@@ -114,8 +114,8 @@ function CatEditor({ list, cat, first, last, open, onToggle, onRenamed }: { list
           <Body numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.textMedium }}>{cat.name}</Body>
           <Text style={{ fontFamily: font.mono, fontSize: 12, color: c.muted }}>{tl.subCount(subs.length)}</Text>
         </Pressable>
-        <Button compact variant="ghost" icon="arrow-up" accessibilityLabel={`${tl.up} : ${cat.name}`} disabled={first} onPress={() => s.moveCat(list.id, cat.name, -1)} />
-        <Button compact variant="ghost" icon="arrow-down" accessibilityLabel={`${tl.down} : ${cat.name}`} disabled={last} onPress={() => s.moveCat(list.id, cat.name, 1)} />
+        <Button compact variant="ghost" icon="arrow-up" accessibilityLabel={`${tl.up} : ${cat.name}`} disabled={first} onPress={() => s.moveCat(list.id, cat.name, -1)} />
+        <Button compact variant="ghost" icon="arrow-down" accessibilityLabel={`${tl.down} : ${cat.name}`} disabled={last} onPress={() => s.moveCat(list.id, cat.name, 1)} />
       </Row>
       {open && (
         <View style={{ gap: space.md, paddingLeft: space.lg }}>

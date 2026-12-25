@@ -151,7 +151,7 @@ function PersonCard({ me, person: p, color }: { me: string; person: CirclePerson
 function Line({ title, text }: { title: string; text: string }) {
   return (
     <Body style={{ fontSize: 14, lineHeight: 20 }}>
-      <Body style={{ fontSize: 14, fontFamily: font.textSemi }}>{title} : </Body>
+      <Body style={{ fontSize: 14, fontFamily: font.textSemi }}>{title} : </Body>
       {text}
     </Body>
   );

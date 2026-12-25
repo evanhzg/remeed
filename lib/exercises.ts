@@ -67,7 +67,7 @@ export const EXERCISES: Known[] = [
   { id: 'quad', group: 'stretch', fr: 'Étirement quadriceps', en: 'Quad stretch', ex: time(1, 30, 0, each) },
   { id: 'hip-flexor', group: 'stretch', fr: 'Étirement des hanches', en: 'Hip flexor stretch', ex: time(1, 30, 0, each) },
   { id: 'chest', group: 'stretch', fr: 'Étirement pectoraux', en: 'Chest stretch', ex: time(1, 30, 0) },
-  { id: 'child', group: 'stretch', fr: "Posture de l'enfant", en: "Child's pose", ex: time(1, 45, 0) },
+  { id: 'child', group: 'stretch', fr: "Posture de l’enfant", en: "Child's pose", ex: time(1, 45, 0) },
   { id: 'neck', group: 'stretch', fr: 'Étirement de la nuque', en: 'Neck stretch', ex: time(1, 20, 0, each) },
 ];
 

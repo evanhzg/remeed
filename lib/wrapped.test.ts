@@ -98,7 +98,7 @@ describe('a period cut by the start of use', () => {
   it('says since when', () => {
     const r = recap(late, NOVEMBER);
     expect(r).toMatchObject({ cut: true, since: nov(12), ongoing: false });
-    expect(pagesOf(r, wrappedFr)[0].lines[0]).toBe('Vous notez depuis le 12 novembre : voici ce qu’il y a depuis ce jour-là.');
+    expect(pagesOf(r, wrappedFr)[0].lines[0]).toBe('Vous notez depuis le 12 novembre : voici ce qu’il y a depuis ce jour-là.');
     expect(pagesOf(r, wrappedFr)[0].picture?.eyebrow).toBe('Novembre 2026, à partir du 12');
   });
   it('never presents a few weeks as a year', () => {
@@ -271,7 +271,7 @@ describe('the measures', () => {
     expect(page.big).toBe('3');
     expect(page.picture).toBeUndefined();
     expect(JSON.stringify(page)).not.toContain('7 U');
-    expect(page.lines).toEqual(['Humeur : 3 sur 5 en moyenne, notée 2 jours.', 'Douleur : 6 sur 10 en moyenne, notée 1 jour.', '1 saisie d’insuline.', '1 questionnaire rempli.']);
+    expect(page.lines).toEqual(['Humeur : 3 sur 5 en moyenne, notée 2 jours.', 'Douleur : 6 sur 10 en moyenne, notée 1 jour.', '1 saisie d’insuline.', '1 questionnaire rempli.']);
   });
   it('leaves glucose and insulin out without diabetes, and the page out with nothing', () => {
     const h = health({ ...base, diabetes: false }, NOVEMBER)!;

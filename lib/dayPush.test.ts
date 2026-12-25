@@ -23,7 +23,7 @@ describe('the choice', () => {
 
 describe('the evening push', () => {
   it('comes at 21:00 Paris time, not at 21:00 UTC', () => {
-    expect(planDayPushes(input({}))).toEqual([{ key: 'day:close:2026-12-15', title: 'Clôturer la journée ?', body: "Un coup d'œil à ce qui a été fait aujourd'hui.", url: '/' }]);
+    expect(planDayPushes(input({}))).toEqual([{ key: 'day:close:2026-12-15', title: 'Clôturer la journée ?', body: "Un coup d’œil à ce qui a été fait aujourd’hui.", url: '/' }]);
     expect(keys({ now: paris('2026-12-15T20:59:00') })).toEqual([]);
   });
 

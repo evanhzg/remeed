@@ -11,11 +11,11 @@ import { type AlertPrefs, quietAt } from './quiet';
 const TEXT = {
   fr: {
     title: 'Passage à la pharmacie',
-    one: (name: string, n: number, of: number, when: string) => `${name} : délivrance ${n} sur ${of} possible dès ${when}.`,
-    many: (names: string, when?: string) => `À récupérer en un seul passage${when ? `, dès ${when}` : ''} : ${names}.`,
-    today: "aujourd'hui",
+    one: (name: string, n: number, of: number, when: string) => `${name} : délivrance ${n} sur ${of} possible dès ${when}.`,
+    many: (names: string, when?: string) => `À récupérer en un seul passage${when ? `, dès ${when}` : ''} : ${names}.`,
+    today: "aujourd’hui",
     day: (d: string, m: string) => `le ${d}/${m}`,
-    last: " C'est la dernière : pensez au prochain rendez-vous.",
+    last: " C’est la dernière : pensez au prochain rendez-vous.",
   },
   en: {
     title: 'Pharmacy trip',

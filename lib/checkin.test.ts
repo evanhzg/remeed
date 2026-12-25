@@ -42,8 +42,8 @@ describe('who is notified', () => {
   const night = { start: NOW - 60 * MIN, end: NOW + 60 * MIN, on: true };
 
   it('a question to the person, with its answers; the answer to who asked', () => {
-    expect(plan([row()])).toEqual([{ to: 'paul', key: 'check:q:ask', title: 'Ana vous demande : tout va bien ?', q: 'q', loud: undefined }]);
-    expect(plan([row({ state: 'ok', answered_at: ago(0) })])).toMatchObject([{ to: 'ana', key: 'check:q:ok', title: 'Paul : tout va bien', q: undefined }]);
+    expect(plan([row()])).toEqual([{ to: 'paul', key: 'check:q:ask', title: 'Ana vous demande : tout va bien ?', q: 'q', loud: undefined }]);
+    expect(plan([row({ state: 'ok', answered_at: ago(0) })])).toMatchObject([{ to: 'ana', key: 'check:q:ok', title: 'Paul : tout va bien', q: undefined }]);
   });
   it('nothing old, and a backup run plans the same key', () => {
     expect(plan([row({ asked_at: ago(16) })])).toEqual([]);

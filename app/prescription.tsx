@@ -175,7 +175,7 @@ function Form({ rx, forItem }: { rx?: Rx; forItem?: string }) {
           <Button
             variant="danger"
             icon="trash-outline"
-            label={confirm ? `${trx.remove} ?` : trx.remove}
+            label={confirm ? `${trx.remove} ?` : trx.remove}
             onPress={() =>
               press(() => {
                 useRx.getState().remove(rx.id);

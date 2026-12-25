@@ -17,7 +17,7 @@ describe('the trip push', () => {
     expect(utc([rx('Asthme')], '2027-01-10T22:00:00')).toEqual([]);
   });
   it('one prescription: which pick-up it is', () => {
-    expect(utc([rx('Asthme')], '2027-01-10T10:00:00')).toEqual([{ key: 'rx:Asthme:2027-01-10', title: 'Passage à la pharmacie', body: "Asthme : délivrance 1 sur 6 possible dès aujourd'hui.", url: '/prescriptions' }]);
+    expect(utc([rx('Asthme')], '2027-01-10T10:00:00')).toEqual([{ key: 'rx:Asthme:2027-01-10', title: 'Passage à la pharmacie', body: "Asthme : délivrance 1 sur 6 possible dès aujourd’hui.", url: '/prescriptions' }]);
   });
   it("counts an item's days on the phone's clock, as its moves", () => {
     // Counted at 00:30 on the 6th in Paris, still the 5th in UTC.
@@ -29,7 +29,7 @@ describe('the trip push', () => {
   it('several: one push, and it says when one is the last', () => {
     const p = utc([rx('A'), rx('B', { from: '2027-01-12', fills: 1 })], '2027-01-12T10:00:00');
     expect(p).toHaveLength(1);
-    expect(p[0].body).toBe("À récupérer en un seul passage : A, B. C'est la dernière : pensez au prochain rendez-vous.");
+    expect(p[0].body).toBe("À récupérer en un seul passage : A, B. C’est la dernière : pensez au prochain rendez-vous.");
   });
 });
 
@@ -37,6 +37,6 @@ describe('the trip push', () => {
 describe('notice before the day', () => {
   it('says from which day', () => {
     const p = utc([rx('Asthme', { from: '2027-01-20', lead: 10 })], '2027-01-10T10:00:00');
-    expect(p[0]).toMatchObject({ key: 'rx:Asthme:2027-01-20:ahead', body: 'Asthme : délivrance 1 sur 6 possible dès le 20/01.' });
+    expect(p[0]).toMatchObject({ key: 'rx:Asthme:2027-01-20:ahead', body: 'Asthme : délivrance 1 sur 6 possible dès le 20/01.' });
   });
 });

@@ -10,13 +10,13 @@ type Words = Record<NewsKind, { mine: (who: string) => string; other: (who: stri
 
 const fr: Words = {
   joined: { mine: (w) => `${w} est maintenant ton Meed Tutor.`, other: (w, m) => `${w} est maintenant Meed Tutor de ${m}.` },
-  left: { mine: (w) => `${w} n'est plus ton Meed Tutor.`, other: (w, m) => `${w} n'est plus Meed Tutor de ${m}.` },
-  opened: { mine: () => 'Un téléphone vient d’être relié à ton compte.', other: (_, m) => `Un téléphone vient d'être relié au compte de ${m}.` },
+  left: { mine: (w) => `${w} n’est plus ton Meed Tutor.`, other: (w, m) => `${w} n’est plus Meed Tutor de ${m}.` },
+  opened: { mine: () => 'Un téléphone vient d’être relié à ton compte.', other: (_, m) => `Un téléphone vient d’être relié au compte de ${m}.` },
   code: { mine: (w) => `${w} a créé un code pour relier un téléphone à ton compte.`, other: (w, m) => `${w} a créé un code pour relier un téléphone au compte de ${m}.` },
   code_all: { mine: (w) => `${w} a déconnecté tes appareils et créé un nouveau code.`, other: (w, m) => `${w} a déconnecté les appareils de ${m} et créé un nouveau code.` },
-  consent_yes: { mine: (w) => `${w} a accepté l'enregistrement en ligne de tes données.`, other: (w, m) => `${w} a accepté l'enregistrement en ligne des données de ${m}.` },
-  consent_no: { mine: (w) => `${w} a arrêté l'enregistrement en ligne de tes données.`, other: (w, m) => `${w} a arrêté l'enregistrement en ligne des données de ${m}.` },
-  delete_asked: { mine: (w) => `${w} a demandé la suppression de ton compte.`, other: (w, m) => `${w} a demandé la suppression du compte de ${m}. Vous pouvez l'arrêter.` },
+  consent_yes: { mine: (w) => `${w} a accepté l’enregistrement en ligne de tes données.`, other: (w, m) => `${w} a accepté l’enregistrement en ligne des données de ${m}.` },
+  consent_no: { mine: (w) => `${w} a arrêté l’enregistrement en ligne de tes données.`, other: (w, m) => `${w} a arrêté l’enregistrement en ligne des données de ${m}.` },
+  delete_asked: { mine: (w) => `${w} a demandé la suppression de ton compte.`, other: (w, m) => `${w} a demandé la suppression du compte de ${m}. Vous pouvez l’arrêter.` },
   delete_cancelled: { mine: (w) => `${w} a annulé la suppression de ton compte.`, other: (w, m) => `${w} a annulé la suppression du compte de ${m}.` },
   deleted: { mine: () => 'Ton compte a été supprimé.', other: (_, m) => `Le compte de ${m} a été supprimé.` },
 };
@@ -36,7 +36,7 @@ const en: Words = {
 
 /** One line of what happened. In the app the reader may be the one who did it (`me`). */
 export function newsLine(n: Pick<TutorNews, 'mine' | 'kind' | 'minor' | 'actor'>, lang: 'fr' | 'en'): string {
-  const someone = lang === 'fr' ? "Quelqu'un" : 'Someone';
+  const someone = lang === 'fr' ? "Quelqu’un" : 'Someone';
   const w = (lang === 'fr' ? fr : en)[n.kind];
   return n.mine ? w.mine(n.actor || someone) : w.other(n.actor || someone, n.minor || (lang === 'fr' ? 'votre enfant' : 'your child'));
 }

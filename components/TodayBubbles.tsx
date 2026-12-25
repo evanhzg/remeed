@@ -64,7 +64,7 @@ function useCheckin(): Bubble | null {
   const late = mine.some((q) => q.stand === 'late');
   const ok = mine.every((q) => q.stand === 'ok');
   const names = mine.map((q) => q.name).join(', ');
-  return { id: 'checkin', icon: ok ? 'heart' : 'heart-outline', color: late ? 'clay' : ok ? 'sage' : 'ochre', label: ok ? tto.fine(names) : tto.asked(names), full: `${tok.title} ${mine.map((q) => `${q.name} : ${q.line}`).join('. ')}`, href: '/allwell', route: 'allwell' };
+  return { id: 'checkin', icon: ok ? 'heart' : 'heart-outline', color: late ? 'clay' : ok ? 'sage' : 'ochre', label: ok ? tto.fine(names) : tto.asked(names), full: `${tok.title} ${mine.map((q) => `${q.name} : ${q.line}`).join('. ')}`, href: '/allwell', route: 'allwell' };
 }
 
 /** What was done today, to close the day. */
