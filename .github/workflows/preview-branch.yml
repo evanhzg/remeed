@@ -1,0 +1,95 @@
+name: Preview branch
+
+# Every push to a working branch also goes to a site of its own, https://dev.remeed.fr/b/<slug>/
+# (scripts/preview-site.js names it), so that each open pull request can be tried while others move
+# on. https://dev.remeed.fr itself still shows the latest push (preview.yml). The site goes away when
+# its pull request is closed or its branch deleted (preview-cleanup.yml).
+on:
+  push:
+    branches-ignore: [main, old-address]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # The page at /b/ lists the open pull requests.
+  pull-requests: read
+
+# Only an older push of the same branch is cancelled: the branches don't hold one another back.
+# preview-cleanup.yml shares it, so a site is never put back while it is being taken away.
+concurrency:
+  group: preview-branch-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      slug: ${{ steps.slug.outputs.slug }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - id: slug
+        run: echo "slug=$(node scripts/preview-site.js slug "$BRANCH")" >> "$GITHUB_OUTPUT"
+        env:
+          BRANCH: ${{ github.ref_name }}
+      - run: npm ci
+      # In its folder (app.config.js, scripts/stamp-sw.js): its own pages, manifest and service worker.
+      - run: PREVIEW="$BRANCH · $(git rev-parse --short HEAD)" npm run build:web
+        env:
+          BRANCH: ${{ github.ref_name }}
+          PREVIEW_BASE: /b/${{ steps.slug.outputs.slug }}
+          EXPO_OFFLINE: '1'
+          # The dev database, never the real one (scripts/stamp-sw.js checks it).
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.DEV_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_KEY: ${{ secrets.DEV_SUPABASE_KEY }}
+          EXPO_PUBLIC_VAPID_KEY: ${{ secrets.DEV_VAPID_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-branch
+          path: dist
+          include-hidden-files: true
+          retention-days: 1
+      - run: echo "https://dev.remeed.fr/b/${{ steps.slug.outputs.slug }}/" >> "$GITHUB_STEP_SUMMARY"
+
+  # As in preview.yml: some of GitHub's machines can't reach the server, so up to four of them try.
+  upload:
+    needs: build
+    uses: ./.github/workflows/preview-upload.yml
+    secrets: inherit
+    with:
+      slug: ${{ needs.build.outputs.slug }}
+      artifact: preview-branch
+
+  upload-2:
+    needs: [build, upload]
+    if: needs.upload.outputs.done != 'true'
+    uses: ./.github/workflows/preview-upload.yml
+    secrets: inherit
+    with:
+      slug: ${{ needs.build.outputs.slug }}
+      artifact: preview-branch
+
+  upload-3:
+    needs: [build, upload-2]
+    if: needs.upload-2.outputs.done != 'true'
+    uses: ./.github/workflows/preview-upload.yml
+    secrets: inherit
+    with:
+      slug: ${{ needs.build.outputs.slug }}
+      artifact: preview-branch
+
+  upload-4:
+    needs: [build, upload-3]
+    if: needs.upload-3.outputs.done != 'true'
+    uses: ./.github/workflows/preview-upload.yml
+    secrets: inherit
+    with:
+      slug: ${{ needs.build.outputs.slug }}
+      artifact: preview-branch
+      last: true

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 import { Body, Button, Card, Eyebrow, Field, H2, Mono, Muted, Row, usePalette } from '@/components/ui';
 import { font, space } from '@/constants/theme';
 import { NAME_MAX, type Scope, validName } from '@/lib/circle';
@@ -8,6 +8,7 @@ import { clock, type ConnectRequest, TAG_MAX, typedTag, validTag } from '@/lib/c
 import { type Blocked, blockedPeople, setTag, unblock } from '@/lib/connectApi';
 import { tcn } from '@/lib/connectText';
 import { tcircle } from '@/lib/i18n';
+import { SITE } from '@/lib/site';
 import { type Connect, useLeft } from '@/lib/useConnect';
 
 /** Said by screen readers at each change of step, and never shown: the page says it in its own way. */
@@ -167,4 +168,4 @@ export function BigCode({ code }: { code: string }) {
   );
 }
 
-export const ORIGIN = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://remeed.fr';
+export const ORIGIN = SITE;

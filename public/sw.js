@@ -4,11 +4,17 @@ const PRECACHE = [];
 // The account's server (Supabase), where "Fait" and "Plus tard" are sent from a notification.
 const API = '';
 
+// The app's folder: '/', or '/b/<branch>/' for a branch's own preview on dev.remeed.fr (scripts/stamp-sw.js).
 const BASE = '/';
 const SHELL = BASE + 'index.html';
-// Cache Storage is shared by every app on the origin: only touch our own.
-const PREFIX = 'remeed-';
+// Cache Storage is shared by every app on the origin: only touch our own. A branch's preview
+// names its caches after its folder ("remeed-b/<branch>/<version>"), which the root's never are.
+const PREFIX = 'remeed-' + BASE.slice(1);
 const CACHE = PREFIX + VERSION;
+/** One of our own caches, from an older version. Not one of a branch's preview, whose names go on with a "/". */
+const outdated = (key) => key.startsWith(PREFIX) && key !== CACHE && !key.slice(PREFIX.length).includes('/');
+/** In this app's folder. At the root, the branches' previews (/b/<branch>/) have their own workers and are left to them. */
+const mine = (pathname) => pathname.startsWith(BASE) && (BASE !== '/' || !pathname.startsWith('/b/'));
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -23,7 +29,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(PREFIX) && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter(outdated).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -40,7 +46,7 @@ async function fromCache(key) {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== self.location.origin || !url.pathname.startsWith(BASE)) return;
+  if (request.method !== 'GET' || url.origin !== self.location.origin || !mine(url.pathname)) return;
   // On dev.remeed.fr the account's data and the preview's live file come from the same address: never kept here.
   if (/^\/((auth|rest|realtime|functions)\/v1|_live)\//.test(url.pathname)) return;
 
@@ -132,17 +138,19 @@ async function answerCheck(action, check, url) {
   return sending;
 }
 
-/** One of our own pages, never another site's. */
+/** One of our own pages, never another site's. The server names them from the root ("/plan"): a branch's preview finds them in its folder. */
 function ownPage(path) {
   const asked = new URL(path || BASE, self.location.origin);
-  return asked.origin === self.location.origin && asked.pathname.startsWith(BASE) ? asked.href : self.location.origin + BASE;
+  if (asked.origin !== self.location.origin) return self.location.origin + BASE;
+  if (!asked.pathname.startsWith(BASE)) asked.pathname = BASE + asked.pathname.slice(1);
+  return mine(asked.pathname) ? asked.href : self.location.origin + BASE;
 }
 
 /** Shows a page in the open app if there is one, else opens it. */
 function show(path) {
   const url = ownPage(path);
   return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-    const open = list.find((c) => c.url.startsWith(self.location.origin + BASE));
+    const open = list.find((c) => c.url.startsWith(self.location.origin) && mine(new URL(c.url).pathname));
     if (open) return open.focus().then((c) => (c && 'navigate' in c ? c.navigate(url) : c));
     return self.clients.openWindow(url);
   });

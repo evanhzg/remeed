@@ -4,6 +4,7 @@ import { Platform, View } from 'react-native';
 import { Button, Muted, usePalette } from '@/components/ui';
 import { radius } from '@/constants/theme';
 import { tscan } from '@/lib/scanText';
+import { inApp } from '@/lib/site';
 
 /**
  * Without a built-in detector (iPhone), the reader is a WebAssembly file served
@@ -14,7 +15,7 @@ function prepareDecoder(): Promise<void> {
   if (Platform.OS !== 'web' || 'BarcodeDetector' in globalThis) return Promise.resolve();
   decoder ??= import('barcode-detector')
     .then((m) => {
-      m.prepareZXingModule({ overrides: { locateFile: (file: string, prefix: string) => (file.endsWith('.wasm') ? '/zxing_reader.wasm' : prefix + file) } });
+      m.prepareZXingModule({ overrides: { locateFile: (file: string, prefix: string) => (file.endsWith('.wasm') ? inApp('/zxing_reader.wasm') : prefix + file) } });
     })
     .catch(() => undefined);
   return decoder;

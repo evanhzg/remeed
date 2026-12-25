@@ -3,6 +3,7 @@
 #   sh setup-dev.sh prepare     folders and port 80
 #   sh setup-dev.sh key         reads the password's fingerprint on standard input (64 hex characters)
 #   sh setup-dev.sh https       certificate, then the full config (DNS and key first)
+#   sh setup-dev.sh branches    the branches' own sites (/b/<slug>/): their folder, then the full config again
 #   sh setup-dev.sh db          its database (needs the folder dev-db too); run again after changing dev-db
 #   sh setup-dev.sh db-keys     prints what ~/.config/remeed/dev.env holds: send it to that file, not to the screen
 # Only files of dev.remeed.fr are written. The config is tested first, and undone when nginx refuses it.
@@ -28,7 +29,7 @@ apply() {
 
 case "${1:-}" in
   prepare)
-    install -d -o deploy -g deploy -m 755 /var/www/dev.remeed.fr
+    install -d -o deploy -g deploy -m 755 /var/www/dev.remeed.fr /var/www/dev-branches
     install -d -m 755 /var/www/letsencrypt /var/www/dev-lock
     install -m 644 "$here/dev-lock.html" /var/www/dev-lock/index.html
     # The port 80 block alone: the rest needs the certificate.
@@ -48,6 +49,13 @@ case "${1:-}" in
     certbot certonly --non-interactive --webroot -w /var/www/letsencrypt --cert-name dev.remeed.fr -d dev.remeed.fr \
       --keep-until-expiring --deploy-hook "systemctl reload nginx"
     install -m 644 "$here/dev-lock.html" /var/www/dev-lock/index.html
+    install -m 644 "$here/nginx-dev.conf" "$site"
+    apply
+    ;;
+  branches)
+    # Beside /var/www/dev.remeed.fr, not in it: an upload there deletes what it doesn't have (scripts/preview.sh).
+    install -d -o deploy -g deploy -m 755 /var/www/dev-branches
+    [ -f /etc/letsencrypt/live/dev.remeed.fr/fullchain.pem ] || { echo "run https first"; exit 1; }
     install -m 644 "$here/nginx-dev.conf" "$site"
     apply
     ;;

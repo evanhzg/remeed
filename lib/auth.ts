@@ -2,6 +2,7 @@ import type { UserIdentity } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
 import { authOptions, NO_OPTIONS, type AuthOptions, type ProviderId, safeReturn } from './authCore';
+import { BASE } from './site';
 import { SUPABASE_KEY, SUPABASE_URL, supabase } from './supabase';
 
 export type { ProviderId } from './authCore';
@@ -26,7 +27,7 @@ export function loadAuthOptions() {
 /** Passkeys need a browser that has them (every current one) and a secure page. */
 export const passkeysHere = () => Platform.OS === 'web' && typeof window !== 'undefined' && !!window.PublicKeyCredential && window.isSecureContext;
 
-const origin = () => (Platform.OS === 'web' ? window.location.origin : 'https://remeed.fr');
+const origin = () => (Platform.OS === 'web' ? window.location.origin + BASE : 'https://remeed.fr');
 
 /**
  * Off to the provider's page, then back to /auth, which finishes and returns to `back`.

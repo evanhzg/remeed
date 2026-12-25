@@ -57,9 +57,19 @@ rsync -az --delete dist/ deploy@YOUR_VPS_IP:/var/www/remeed.fr/
 
 ## The preview: dev.remeed.fr
 
-Changes are tried there before they go to remeed.fr. Every push to any branch but `main` (and `old-address`) builds the app and puts it on https://dev.remeed.fr, **without** typecheck or tests (`.github/workflows/preview.yml`). The last push wins; the tag at the top of the page names the branch and commit. Merging to `main` is still what updates remeed.fr, after all the tests.
+Changes are tried there before they go to remeed.fr. Every push to any branch but `main` (and `old-address`) builds the app and puts it on https://dev.remeed.fr, **without** typecheck or tests (`.github/workflows/preview.yml`). The last push wins there (each branch also keeps a site of its own, below); the tag at the top of the page names the branch and commit. Merging to `main` is still what updates remeed.fr, after all the tests.
 
 Quicker still, from a computer holding the deploy key: `npm run preview` builds the folder as it is, uncommitted changes included, and uploads it.
+
+### One site per branch
+
+Each branch also gets a site of its own, which no other branch replaces: **https://dev.remeed.fr/b/&lt;slug&gt;/** (`.github/workflows/preview-branch.yml`), so every open pull request can be tried at once. The slug is the branch's name when it is already short and plain (`persona-pr7-first-run` → `/b/persona-pr7-first-run/`); any other name is made lower case with dashes, cut to 40 letters, and gets six characters of its hash (`fix/Sign-in` → `/b/fix-sign-in-9f0c4f/`), so two branches never share a folder (`scripts/preview-site.js`). https://dev.remeed.fr/b/ lists the open pull requests and their sites.
+
+- Each one is built for its folder (`PREVIEW_BASE=/b/<slug>`, `app.config.js`): its links, its manifest (its own `id`, `start_url` and `scope`: it installs next to dev.remeed.fr, not over it) and its service worker, whose scope and caches are its folder's (`scripts/stamp-sw.js`, `public/sw.js`). The root's service worker leaves `/b/` alone.
+- Only an older push of the same branch is cancelled. The account, the database and `/_live/roadmap.json` are dev.remeed.fr's, shared by all.
+- The sites live in `/var/www/dev-branches/b/<slug>/` on the server, beside `/var/www/dev.remeed.fr/` rather than in it (an upload there deletes what it doesn't have). `sh deploy/setup-dev.sh branches` makes that folder and installs the config (`deploy/nginx-dev.conf`: each folder's unknown paths answer with its own `index.html`). Until then the uploads only warn.
+- A site goes away when its pull request is closed or merged, or its branch deleted; once a day, those untouched for 14 days that no open pull request comes from (`.github/workflows/preview-cleanup.yml`, `scripts/preview-cleanup.sh`). Nothing else is ever removed: `scripts/preview.sh` only deletes a folder of `/b/` by its checked name.
+- From a computer: `npm run preview -- branch` builds and uploads the branch's own site.
 
 A preview also has a page the real app never gets: **Roadmap** (at the top of Réglages, or `/roadmap`), with where the work stands and what to test. `metro.config.js` hides it from every other build and `scripts/stamp-sw.js` checks that. It reads `https://dev.remeed.fr/_live/roadmap.json`, uploaded on its own (the deploys leave `_live/` alone); without it, the copy in `dev/roadmap-snapshot.json`.
 

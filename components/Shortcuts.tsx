@@ -5,13 +5,14 @@ import { Body, Button, Card, H2, Muted, Row } from '@/components/ui';
 import { font, space } from '@/constants/theme';
 import { t } from '@/lib/i18n';
 import { quickLink } from '@/lib/quickLink';
+import { SITE } from '@/lib/site';
 
 /** Réglages → Raccourcis: ready-made links into the log, and how to put one on the phone. */
 export function Shortcuts() {
   const s = t.quickLog.shortcuts;
   const { usual } = useUsualMeals();
   const [copied, setCopied] = useState('');
-  const origin = typeof location === 'undefined' ? 'https://remeed.fr' : location.origin;
+  const origin = SITE;
   const links = [
     { name: s.glucose, url: quickLink(origin, { focus: 'glucose' }) },
     { name: s.carbs, url: quickLink(origin, { focus: 'carbs' }) },
