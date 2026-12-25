@@ -10,7 +10,7 @@ const row = (page: Page, name: string) => page.getByTestId('reminder-row').filte
 
 const addMedicine = async (page: Page, name: string, time: string) => {
   await page.goto('add');
-  await button(page, /^Médicament/).tap();
+  await button(page, /Médicament/).tap();
   await field(page, 'Nom').fill(name);
   await field(page, 'Heure').fill(time);
 };
@@ -93,7 +93,7 @@ test('R015: the coming list says the month, and the year of another one', async 
   await appointment(page, 'Vétérinaire', '2027-03-09', '10:00');
   await appointment(page, 'Dentiste', '2028-01-15', '10:00');
   await page.goto('plan?tab=calendar');
-  await button(page, 'Liste').tap();
+  await button(page, 'À venir').tap();
   await page.goto('plan');
   await expect(row(page, 'Vétérinaire')).toContainText('9 mars');
   await expect(row(page, 'Dentiste')).toContainText('2028');
@@ -102,7 +102,7 @@ test('R015: the coming list says the month, and the year of another one', async 
 test('R015: the calendar list heads each day with its month', async ({ page }) => {
   await appointment(page, 'Vétérinaire', '2027-03-09', '10:00');
   await page.goto('plan?tab=calendar');
-  await button(page, 'Liste').tap();
+  await button(page, 'À venir').tap();
   await expect(page.getByText('Mardi 9 mars', { exact: true })).toBeVisible();
 });
 
@@ -164,7 +164,7 @@ const goalWithSteps = async (page: Page) => {
     const step = (id: string, title: string, order: number) => ({ id, goalId: 'g', title, kind: 'check', due: '2027-01-12', order, createdAt: at, updatedAt: at });
     localStorage.setItem(
       'remeed-goals',
-      JSON.stringify({ state: { goals: [{ id: 'g', title: 'Voyage', accent: 'blue', order: 0, createdAt: at, updatedAt: at }], steps: [step('a', 'Billets', 0), step('b', 'Hôtel', 1), step('c', 'Valise', 2), step('d', 'Passeport', 3)] }, version: 0 }),
+      JSON.stringify({ state: { goals: [{ id: 'g', title: 'Voyage', accent: 'blue', order: 0, createdAt: at, updatedAt: at }], steps: [step('a', 'Billets', 0), step('b', 'Hôtel', 1), step('c', 'Valise', 2), step('d', 'Passeport', 3)] }, version: 1 }),
     );
   });
 };
@@ -187,7 +187,7 @@ test('R103: Today shows three low items and the rest on demand', async ({ page }
     if (localStorage.getItem('remeed-v1')) return;
     const now = Date.parse('2027-01-12T09:00:00Z');
     const items = Array.from({ length: 9 }, (_, i) => ({ id: `i${i}`, name: `Article ${i}`, icon: 'cube-outline', type: 'other', unit: 'boîtes', qty: 0, minQty: 1, leadDays: 3, createdAt: now }));
-    localStorage.setItem('remeed-v1', JSON.stringify({ state: { items, moves: [] }, version: 1 }));
+    localStorage.setItem('remeed-v1', JSON.stringify({ state: { items, moves: [] }, version: 2 }));
   });
   await page.goto('./');
   const all = button(page, /Voir les 6 autres|6 autres/);
@@ -201,7 +201,7 @@ test('R108: with many items, the reminder form searches them', async ({ page }) 
   await page.addInitScript(() => {
     if (localStorage.getItem('remeed-v1')) return;
     const items = Array.from({ length: 40 }, (_, i) => ({ id: `i${i}`, name: `Article ${i}`, icon: 'cube-outline', type: 'other', unit: 'boîtes', qty: 5, minQty: 1, leadDays: 3 }));
-    localStorage.setItem('remeed-v1', JSON.stringify({ state: { items, moves: [] }, version: 1 }));
+    localStorage.setItem('remeed-v1', JSON.stringify({ state: { items, moves: [] }, version: 2 }));
   });
   await page.goto('reminder');
   await expect(page.getByTestId('stock-picker').getByRole('button')).toHaveCount(1);
