@@ -48,6 +48,11 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      # A failing shard does not stop the others: all the failures show in one run.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -65,17 +70,45 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       # Chromium only: WebKit is much heavier to install (run it locally).
       - run: npx playwright install --with-deps chromium
-      - run: npm run e2e -- --project=android
+      - run: npm run e2e -- --project=android --shard=${{ matrix.shard }}/4 --reporter=list,blob
         env:
           E2E_SKIP_BUILD: '1'
+      # Passing shards too: the merged report covers every test.
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: ${{ !cancelled() }}
+        with:
+          name: blob-report-${{ matrix.shard }}
+          path: blob-report
+          retention-days: 7
+          # A re-run of the job replaces its report.
+          overwrite: true
+
+  # One HTML report out of the shards' reports, with the traces of failed tests.
+  # The deploy does not wait for it.
+  e2e-report:
+    needs: e2e
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: blob-report-*
+          path: all-blob-reports
+          merge-multiple: true
+      - run: npx playwright merge-reports --reporter=html ./all-blob-reports
+      - uses: actions/upload-artifact@v4
         with:
           name: playwright-report
-          path: |
-            playwright-report
-            test-results
+          path: playwright-report
           retention-days: 7
+          overwrite: true
 
   # What only dev.remeed.fr has (the roadmap), built as a preview. A job of its own, which the
   # deploy does not wait for: a page of the preview never holds back remeed.fr.
