@@ -35,7 +35,6 @@ import { isDirty } from '@/lib/dirty';
 import { InDrop, leaveWith } from '@/lib/dropStore';
 import { num, tnav, tsb, tsv } from '@/lib/i18n';
 import { say } from '@/lib/announce';
-import { useTextScale } from '@/lib/textScale';
 import { useEscape, useScreenHeading } from '@/lib/useScreenHeading';
 import type { Level } from '@/lib/predict';
 import type { SceneId } from '@/lib/scene3d';
