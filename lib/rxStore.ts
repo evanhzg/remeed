@@ -1,7 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { dayOf } from './itemTypes';
 import { cleanRx, pickUp, type Rx } from './prescriptions';
+import { rxLinks } from './rxLink';
+import { useStore } from './store';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
@@ -41,3 +44,13 @@ export const useRx = create<State>()(
     },
   ),
 );
+
+// Whatever changed the records or the stock (a form, a pick-up, the sync), the medicines say the same.
+function link() {
+  // No list yet (not read, or never one on this device) says nothing of what another device wrote.
+  const { list } = useRx.getState();
+  if (!list) return;
+  for (const { id, details } of rxLinks(useStore.getState().items, list, dayOf(Date.now()))) useStore.getState().update(id, { details });
+}
+useRx.subscribe((s, prev) => s.list !== prev.list && link());
+useStore.subscribe((s, prev) => s.items !== prev.items && link());

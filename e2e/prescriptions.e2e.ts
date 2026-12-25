@@ -149,3 +149,183 @@ test('a pick-up offers its boxes for the stock: as many as last time, to confirm
   await page.getByTestId('undo-toast').getByRole('button', { name: 'Annuler' }).tap();
   await expect.poll(qty).toEqual([5, 5, 5]);
 });
+
+// R030 (B10-10): a prescription of January 2025 with 1 of 6 fills done, two years on.
+test('a lapsed prescription is said so, and offers no pick-up', async ({ page }) => {
+  await page.addInitScript((v) => localStorage.setItem('remeed-prescriptions', v), seed([rx('Ancienne', { from: '2025-01-10', done: 1, last: '2025-01-10' })]));
+  await page.goto('prescriptions');
+  const card = page.getByTestId('rx-card');
+  await expect(card).toContainText('Plus valable depuis le 10 janvier 2026');
+  await expect(page.getByTestId('rx-trip')).toHaveCount(0);
+  await expect(button(page, "Récupérée aujourd'hui")).toHaveCount(0);
+});
+
+test('one that ends soon is said on Today, and the date can be changed', async ({ page }) => {
+  await page.addInitScript((v) => localStorage.getItem('remeed-prescriptions') ?? localStorage.setItem('remeed-prescriptions', v), seed([rx('Asthme', { from: '2027-03-01', until: '2027-02-01' }), rx('Peau', { id: 'p', from: '2027-01-12', until: '2027-02-01' })]));
+  await page.goto('');
+  await expect(page.getByTestId('pharmacy-trip')).toContainText("Peau : Valable jusqu'au 1 février 2027 : prenez rendez-vous avant.");
+  await page.goto('prescription?id=p');
+  await page.getByLabel("Valable jusqu'au").fill('2027-12-31');
+  await button(page, 'Enregistrer').tap();
+  await expect(page.getByTestId('rx-card').filter({ hasText: 'Peau' })).toContainText("valable jusqu'au 31 décembre 2027");
+});
+
+// R060 (B2-12): no box size on the medicine.
+test('a pick-up of a medicine with no box size asks how many, and adds them', async ({ page }) => {
+  await page.addInitScript((v) => localStorage.setItem('remeed-prescriptions', v), seed([rx('TDAH', { items: ['m'] })]));
+  await page.goto('prescriptions');
+  await button(page, "Récupérée aujourd'hui").tap();
+  const ask = page.getByTestId('rx-boxes');
+  await expect(button(page, 'Ajouter au stock')).toBeDisabled();
+  await ask.getByLabel('Ventoline : quantité reçue (pcs)').fill('28');
+  await button(page, 'Ajouter au stock').tap();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('remeed-v1')!).state.items[0].qty)).toBe(68);
+});
+
+// R076 (B2-11, B10-12): one record, reached from the medicine and from Stock.
+test('the medicine and Stock lead to the prescription, which gives the medicine its end date', async ({ page }) => {
+  test.slow(); // several full page loads
+  await page.goto('stock');
+  await button(page, 'Vos ordonnances').tap();
+  await expect(page).toHaveURL(/prescriptions$/);
+  await page.goto('item/m');
+  await button(page, "Ajouter l'ordonnance").tap();
+  await expect(page.getByLabel('Nom', { exact: true })).toHaveValue('Ventoline');
+  await expect(page.getByTestId('rx-items').getByRole('button', { name: 'Ventoline' })).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Enregistrer').tap();
+  await expect(page).not.toHaveURL(/prescription\?/);
+  await page.goto('item/m');
+  await expect(page.getByTestId('item-rx')).toContainText("Délivrance 1 sur 6 · aujourd'hui");
+  await expect(page.getByTestId('item-rx')).toContainText("Fin d'ordonnance le 29 juin 2027, à la dernière délivrance (valable jusqu'au 12 janvier 2028).");
+  // Six times 28 days from today.
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('remeed-v1')!).state.items[0].details?.recordEnd)).toBe('2027-06-29');
+  await button(page, 'Détails').tap();
+  await expect(page.getByLabel("Fin d'ordonnance")).toHaveCount(0);
+});
+
+// R097 (B10-11): notice ahead, and what to take to the pharmacy.
+test('a notice of 14 days shows the trip early, with what to ask for and bring', async ({ page }) => {
+  await page.addInitScript((v) => localStorage.getItem('remeed-prescriptions') ?? localStorage.setItem('remeed-prescriptions', v), seed([rx('Asthme', { from: '2027-01-22', items: ['m'] })]));
+  await page.goto('');
+  await expect(page.getByTestId('pharmacy-trip')).toHaveCount(0);
+  await page.goto('prescription?id=Asthme');
+  await button(page, '14 jours avant').tap();
+  await button(page, 'Enregistrer').tap();
+  await expect(page).toHaveURL(/prescriptions$/);
+  await button(page, 'Préparer le passage').tap();
+  const prep = page.getByTestId('rx-prepare');
+  await expect(prep).toContainText('Ventoline');
+  await expect(prep).toContainText("L'ordonnance : Asthme");
+  await expect(prep).toContainText('Carte Vitale');
+  await button(page, 'Ajouter à ma liste Pharmacie').tap();
+  await expect(button(page, 'Ouvrir la liste')).toBeVisible();
+  await page.goto('');
+  await expect(page.getByTestId('pharmacy-trip')).toContainText('dès le vendredi 22 janvier');
+});
+
+// Review of #126, F-1: the tester's old pick-up, typed into the form.
+test('an old pick-up typed into the form makes a lapsed prescription', async ({ page }) => {
+  await page.goto('prescription');
+  await page.getByLabel('Nom', { exact: true }).fill('Ancienne');
+  await page.getByTestId('rx-done').getByRole('button', { name: '+1' }).tap();
+  await page.getByLabel('Dernière délivrance le').fill('2025-01-10');
+  await expect(page.getByLabel("Valable jusqu'au")).toHaveValue('2026-01-10');
+  await button(page, 'Enregistrer').tap();
+  await expect(page.getByTestId('rx-card')).toContainText('Plus valable depuis le 10 janvier 2026');
+  await expect(button(page, "Récupérée aujourd'hui")).toHaveCount(0);
+});
+
+// F-2: last month's line is ticked off.
+test('the boxes go on the new line of the list, not on a ticked one', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('remeed-lists')) return;
+    const item = { id: 'm', name: 'Ventoline', icon: 'cube', unit: 'pcs', qty: 5, minQty: 1, leadDays: 2, createdAt: 1, type: 'medication', box: { size: 30 } };
+    const moves = [{ id: 'mv', itemId: 'm', delta: 90, reason: 'restock', at: 1767000000000, boxes: 3 }];
+    localStorage.setItem('remeed-v1', JSON.stringify({ state: { items: [item], moves }, version: 2 }));
+    const list = { id: 'ph', name: 'Pharmacie', kind: 'pharmacy', createdAt: 1, updatedAt: 1 };
+    const old = { id: 'old', listId: 'ph', itemId: 'm', text: 'Ventoline', qty: 2, unit: 'boîtes', done: true, doneAt: 1, createdAt: 1, updatedAt: 1, order: 0 };
+    localStorage.setItem('remeed-lists', JSON.stringify({ state: { lists: [list], entries: [old] }, version: 0 }));
+  });
+  await page.addInitScript((v) => localStorage.setItem('remeed-prescriptions', v), seed([rx('Asthme', { items: ['m'] })]));
+  await page.goto('prescriptions');
+  await button(page, 'Préparer le passage').tap();
+  await button(page, 'Ajouter à ma liste Pharmacie').tap();
+  const entries = () => page.evaluate(() => (JSON.parse(localStorage.getItem('remeed-lists')!).state.entries as { done: boolean; qty: number }[]).map((e) => [e.done, e.qty]).sort());
+  await expect.poll(entries).toEqual([[false, 3], [true, 2]]);
+});
+
+// F-4, F-5, F-6.
+test('a typed end date comes back when the record goes, and a past one is not carried into a new record', async ({ page }) => {
+  test.slow();
+  const details = () => page.evaluate(() => JSON.parse(localStorage.getItem('remeed-v1')!).state.items[0].details);
+  await page.addInitScript(() => {
+    // Over the one of beforeEach, once.
+    if (localStorage.getItem('seeded')) return;
+    localStorage.setItem('seeded', '1');
+    const item = { id: 'm', name: 'Ventoline', icon: 'cube', unit: 'pcs', qty: 40, minQty: 1, leadDays: 2, createdAt: 1, type: 'medication', details: { rxEnd: '2026-12-01' } };
+    localStorage.setItem('remeed-v1', JSON.stringify({ state: { items: [item], moves: [] }, version: 2 }));
+  });
+  await page.goto('item/m');
+  await button(page, "Ajouter l'ordonnance").tap();
+  await expect(page.getByLabel("Valable jusqu'au")).toHaveValue('2028-01-12');
+  await button(page, 'Enregistrer').tap();
+  await expect(page).not.toHaveURL(/prescription\?/);
+  await expect.poll(details).toEqual({ rxEnd: '2026-12-01', recordEnd: '2027-06-29' });
+  await page.goto('prescriptions');
+  await button(page, 'Modifier Ventoline').tap();
+  await button(page, 'Supprimer cette ordonnance').tap();
+  await page.waitForTimeout(CONFIRM_MS);
+  await button(page, 'Supprimer cette ordonnance ?').tap();
+  await expect.poll(details).toEqual({ rxEnd: '2026-12-01' });
+});
+
+test('a medicine with nothing typed still offers the prescriber', async ({ page }) => {
+  await page.goto('item/m');
+  await button(page, 'Détails').tap();
+  await expect(page.getByLabel('Prescripteur')).toBeVisible();
+  await expect(page.getByLabel("Fin d'ordonnance")).toHaveCount(0);
+});
+
+// F-7.
+test('a validity before the first pick-up cannot be saved, and says why', async ({ page }) => {
+  await page.goto('prescription');
+  await page.getByLabel('Nom', { exact: true }).fill('Asthme');
+  await page.getByLabel("Valable jusqu'au").fill('2027-01-01');
+  await expect(page.getByRole('alert')).toContainText('précède la première délivrance');
+  await expect(button(page, 'Enregistrer')).toBeDisabled();
+  await page.getByLabel("Valable jusqu'au").fill('2027-12-31');
+  await expect(button(page, 'Enregistrer')).toBeEnabled();
+});
+
+// Re-review of #126, F-10.
+test('a covered medicine says the author of the record, not the one typed on it', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('seeded')) return;
+    localStorage.setItem('seeded', '1');
+    const item = { id: 'm', name: 'Ventoline', icon: 'cube', unit: 'pcs', qty: 40, minQty: 1, leadDays: 2, createdAt: 1, type: 'medication', details: { prescriber: 'Dr B' } };
+    localStorage.setItem('remeed-v1', JSON.stringify({ state: { items: [item], moves: [] }, version: 2 }));
+  });
+  await page.addInitScript((v) => localStorage.setItem('remeed-prescriptions', v), seed([rx('Asthme', { by: 'Dr A', items: ['m'] })]));
+  await page.goto('item/m');
+  await expect(page.getByTestId('item-rx')).toContainText('Dr A');
+  await expect(page.getByText('Dr B')).toHaveCount(0);
+});
+
+// Third review of #126, F-11: the validity a pick-up wrote down follows an edit of the dates.
+test('renewing a prescription by editing it, or correcting a date, moves the validity', async ({ page }) => {
+  await page.addInitScript((v) => localStorage.getItem('remeed-prescriptions') ?? localStorage.setItem('remeed-prescriptions', v), seed([rx('Asthme', { id: 'rx-1' })]));
+  await page.goto('prescriptions');
+  await button(page, "Récupérée aujourd'hui").tap();
+  await button(page, 'Modifier Asthme').tap();
+  const until = page.getByLabel("Valable jusqu'au");
+  await expect(until).toHaveValue('2028-01-12');
+  // The latest date was mistyped: typed in afterwards, it counts from there.
+  await page.getByLabel('Dernière délivrance le').fill('2026-03-01');
+  await expect(until).toHaveValue('2027-03-01');
+  // Renewed: nothing done yet, a new first date.
+  await page.getByTestId('rx-done').getByRole('button', { name: '−1' }).tap();
+  await page.getByLabel('Première délivrance possible dès le').fill('2027-07-10');
+  await expect(until).toHaveValue('2028-07-10');
+  await button(page, 'Enregistrer').tap();
+  await expect(page.getByTestId('rx-card')).toContainText("10 juillet 2028");
+});

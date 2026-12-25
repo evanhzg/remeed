@@ -32,3 +32,11 @@ describe('the trip push', () => {
     expect(p[0].body).toBe("À récupérer en un seul passage : A, B. C'est la dernière : pensez au prochain rendez-vous.");
   });
 });
+
+// R097: asked to be told ten days before.
+describe('notice before the day', () => {
+  it('says from which day', () => {
+    const p = utc([rx('Asthme', { from: '2027-01-20', lead: 10 })], '2027-01-10T10:00:00');
+    expect(p[0]).toMatchObject({ key: 'rx:Asthme:2027-01-20:ahead', body: 'Asthme : délivrance 1 sur 6 possible dès le 20/01.' });
+  });
+});

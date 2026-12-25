@@ -3,6 +3,8 @@ import { dateLocale, isFr } from './i18n';
 
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(dateLocale, { weekday: 'long', day: 'numeric', month: 'long' });
 
+const longDay = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(dateLocale, { day: 'numeric', month: 'long', year: 'numeric' });
+
 const en = {
   title: 'Your prescriptions',
   add: 'Add a prescription',
@@ -29,7 +31,30 @@ const en = {
   addBoxes: 'Add to my stock',
   notNow: 'Not now',
   added: 'Stock updated',
-  byHand: (names: string): string => `To update yourself, no box size set: ${names}.`,
+  addQtyHint: 'Check what was dispensed.',
+  qty: (name: string, unit: string): string => `${name}: how many received (${unit})`,
+  until: 'Valid until',
+  untilBeforeFirst: 'This is before the first pick-up: check the two dates.',
+  untilBeforeLast: 'This is before the latest pick-up: check the two dates.',
+  lastsUntil: (end: string, until: string): string => `Its pick-ups last until ${longDay(end)} (valid until ${longDay(until)}).`,
+  validUntil: (d: string): string => `Valid until ${longDay(d)}`,
+  lapsed: (d: string): string => `No longer valid since ${longDay(d)}: it takes a new prescription.`,
+  endsSoon: (d: string): string => `Valid until ${longDay(d)}: book the doctor before then.`,
+  lead: 'Warn me before a pick-up',
+  leadDays: (n: number): string => (n === 0 ? 'On the day' : `${n} days before`),
+  leadDefault: 'A week ahead on Today',
+  leadHint: 'A notification goes out that early. Today shows the trip a week ahead, or earlier for a longer notice.',
+  prepare: 'Prepare the trip',
+  ask: 'To ask for',
+  boxes: (name: string, n: number, word: string): string => `${name}: ${n} ${word}`,
+  bring: 'To bring',
+  bringRx: (names: string): string => `The prescription: ${names}`,
+  bringCards: 'Your health insurance card and top-up insurance card',
+  toList: 'Add to my pharmacy list',
+  openList: 'Open the list',
+  onItem: 'Prescription',
+  open: 'Open the prescriptions',
+  addFor: 'Add the prescription',
   edit: 'Edit',
   editOne: (name: string): string => `Edit ${name}`,
   name: 'Name',
@@ -81,7 +106,30 @@ const fr: typeof en = {
   addBoxes: 'Ajouter au stock',
   notNow: 'Pas maintenant',
   added: 'Stock mis à jour',
-  byHand: (names) => `À mettre à jour vous-même, sans taille de boîte : ${names}.`,
+  addQtyHint: 'Vérifiez ce qui a été délivré.',
+  qty: (name, unit) => `${name} : quantité reçue (${unit})`,
+  until: "Valable jusqu'au",
+  untilBeforeFirst: 'Cette date précède la première délivrance : vérifiez les deux dates.',
+  untilBeforeLast: 'Cette date précède la dernière délivrance : vérifiez les deux dates.',
+  lastsUntil: (end, until) => `Fin d'ordonnance le ${longDay(end)}, à la dernière délivrance (valable jusqu'au ${longDay(until)}).`,
+  validUntil: (d) => `Valable jusqu'au ${longDay(d)}`,
+  lapsed: (d) => `Plus valable depuis le ${longDay(d)} : il faut une nouvelle ordonnance.`,
+  endsSoon: (d) => `Valable jusqu'au ${longDay(d)} : prenez rendez-vous avant.`,
+  lead: 'Me prévenir avant une délivrance',
+  leadDays: (n) => (n === 0 ? 'Le jour même' : `${n} jours avant`),
+  leadDefault: "Une semaine avant sur Aujourd'hui",
+  leadHint: "Une notification part à ce moment. Aujourd'hui montre le passage une semaine avant, ou plus tôt pour un délai plus long.",
+  prepare: 'Préparer le passage',
+  ask: 'À demander',
+  boxes: (name, n, word) => `${name} : ${n} ${word}`,
+  bring: 'À apporter',
+  bringRx: (names) => `L'ordonnance : ${names}`,
+  bringCards: 'Carte Vitale et carte de mutuelle',
+  toList: 'Ajouter à ma liste Pharmacie',
+  openList: 'Ouvrir la liste',
+  onItem: 'Ordonnance',
+  open: 'Ouvrir les ordonnances',
+  addFor: "Ajouter l'ordonnance",
   edit: 'Modifier',
   editOne: (name) => `Modifier ${name}`,
   name: 'Nom',
@@ -108,3 +156,6 @@ const fr: typeof en = {
 };
 
 export const trx = isFr ? fr : en;
+
+/** The record's end as its medicines show it, then its validity when that is later. */
+export const validity = (end: string, until: string, soon: boolean): string => (soon ? trx.endsSoon(until) : end < until ? trx.lastsUntil(end, until) : trx.validUntil(until));

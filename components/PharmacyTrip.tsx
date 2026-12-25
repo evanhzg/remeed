@@ -10,7 +10,7 @@ import { pendingFor } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
 import { useReminders } from '@/lib/remindersStore';
 import { dayOf } from '@/lib/itemTypes';
-import { GROUP_DAYS, planTrip } from '@/lib/prescriptions';
+import { endsSoon, planTrip, tripShown, validUntil } from '@/lib/prescriptions';
 import { useRx } from '@/lib/rxStore';
 import { trx } from '@/lib/rxText';
 import { useStore } from '@/lib/store';
@@ -30,8 +30,10 @@ export function PharmacyTrip() {
   const lines = tripItems(items, entries, moves, now);
   // The next pick-ups, shown from a week before the trip.
   const next = planTrip(list ?? [], items, entries, moves, now);
-  const trip = next && next.day <= addDays(now, GROUP_DAYS) ? next : null;
-  if (lines.length === 0 && !trip) return null;
+  const trip = next && tripShown(next, now) ? next : null;
+  // Prescriptions about to stop being valid, whether or not a pick-up is close.
+  const ending = (list ?? []).filter((rx) => endsSoon(rx, today));
+  if (lines.length === 0 && !trip && !ending.length) return null;
   const ids = lists.filter((l) => l.kind === 'pharmacy').map((l) => l.id);
   const missing = lines.filter((l) => !pendingFor(rows, ids, l.item.id));
 
@@ -63,6 +65,9 @@ export function PharmacyTrip() {
             <Mono style={{ color: c.muted, fontSize: 12 }}>{trx.fill(rx.done + 1, rx.fills)}</Mono>
           </Row>
         ))}
+        {ending.map((rx) => (
+          <Muted key={rx.id}>{`${rx.name} : ${trx.endsSoon(validUntil(rx))}`}</Muted>
+        ))}
         {lines.map((l) => (
           <Row key={l.item.id} style={{ justifyContent: 'space-between' }}>
             <Body numberOfLines={1} style={{ flex: 1 }}>
@@ -72,7 +77,7 @@ export function PharmacyTrip() {
           </Row>
         ))}
         <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-          {trip ? <Button compact variant="soft" icon="document-text-outline" label={trx.title} onPress={() => router.push('/prescriptions' as Href)} /> : null}
+          {trip || ending.length ? <Button compact variant="soft" icon="document-text-outline" label={trx.title} onPress={() => router.push('/prescriptions' as Href)} /> : null}
           {lines.length === 0 ? null : missing.length > 0 ? (
             <Button compact variant="soft" icon="add" label={tcs.addAll} onPress={addAll} />
           ) : (

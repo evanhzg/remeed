@@ -3,7 +3,7 @@
 // Days are local calendar days of the timestamps given.
 
 import type { Entry } from './diabetes';
-import { DEFAULT_OPEN_DAYS, dayOf, openExpiry, parseDay, resolveItem, rxState, typeOf } from './itemTypes';
+import { DEFAULT_OPEN_DAYS, dayOf, openExpiry, parseDay, resolveItem, rxEndOf, rxState, typeOf } from './itemTypes';
 import { DAY_MS, type Item, type StockMove, status } from './predict';
 
 /** Show an open insulin this many days before it has to be thrown away. */
@@ -28,7 +28,7 @@ export function rxDue(item: Item, now: number): { rxEnd: string; daysLeft: numbe
   if (typeOf(item) !== 'medication') return null;
   const state = rxState(item.details ?? {}, now);
   if (!state || state.level === 'ok') return null;
-  return { rxEnd: item.details!.rxEnd!, daysLeft: state.daysLeft, level: state.level };
+  return { rxEnd: rxEndOf(item.details!)!, daysLeft: state.daysLeft, level: state.level };
 }
 
 /** The open insulin container: calendar days until it must be thrown away (0 = today). */

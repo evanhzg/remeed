@@ -36,7 +36,9 @@ export type Details = {
   startDay?: string;
   endDate?: string; // YYYY-MM-DD, end of treatment
   prescriber?: string;
-  rxEnd?: string; // YYYY-MM-DD, end of the prescription
+  rxEnd?: string; // YYYY-MM-DD, end of the prescription, as typed on the item
+  /** End of the prescription record that covers the item (lib/rxLink.ts): goes first, and goes away with the record. */
+  recordEnd?: string;
   rxLeadDays?: number;
   notes?: string;
 };
@@ -383,9 +385,12 @@ export function defaultMinQty(type: 'insulin' | 'medication', d: Details, stockU
   return Math.max(1, Math.ceil(Math.round(perDay * 7 * 1000) / 1000));
 }
 
+/** The prescription's end that counts: the record's, else the typed one. */
+export const rxEndOf = (d: Details) => d.recordEnd ?? d.rxEnd;
+
 /** Days until the prescription ends (negative once over), and whether to warn. */
 export function rxState(d: Details, now: number): { daysLeft: number; level: 'ok' | 'soon' | 'now' } | null {
-  const end = endOfDay(d.rxEnd);
+  const end = endOfDay(rxEndOf(d));
   if (end === null) return null;
   const daysLeft = Math.ceil((end - now) / DAY_MS);
   const lead = d.rxLeadDays ?? DEFAULT_RX_LEAD_DAYS;
