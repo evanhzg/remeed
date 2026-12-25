@@ -256,6 +256,34 @@ test('a value noted after signing out never goes to another account by itself', 
   expect(sentData(s)).not.toContain('137');
 });
 
+// F-11: an expired token and no network is not signed out.
+test('a value logged offline with an expired token is the account’s own: sent on reconnecting, without a question', async ({ page }) => {
+  test.slow();
+  await device(page);
+  const s = await server(page, AGREED);
+  await page.goto('stock');
+  await expect.poll(() => sentData(s)).toContain('Stylos à moi');
+
+  const offline = /supabase\.co\/auth\//;
+  await page.route(offline, (route) => route.abort());
+  await page.evaluate((key) => {
+    const kept = JSON.parse(localStorage.getItem(key)!);
+    localStorage.setItem(key, JSON.stringify({ ...kept, expires_at: Math.floor(Date.now() / 1000) - 60 }));
+  }, SESSION_KEY);
+  await page.goto('log?focus=glucose');
+  // Supabase retries for half a minute before it says it cannot renew.
+  await page.waitForTimeout(35_000);
+  await expect(page.getByTestId('local-only')).toHaveCount(0);
+  await page.getByRole('textbox', { name: /^Glycémie/ }).fill('137');
+  await button(page, 'Enregistrer').tap();
+  await expect.poll(() => local(page)).toContain('137');
+
+  await page.unroute(offline);
+  await page.goto('stock');
+  await expect.poll(() => sentData(s), { timeout: 30_000 }).toContain('137');
+  await expect(page.getByTestId('guest-notes')).toHaveCount(0);
+});
+
 // R094: signing up in the middle of the tour asks the storage question over it, without losing the link.
 test('a link opened on a first visit is still where the tour ends after signing in during it', async ({ page }) => {
   await server(page, UNANSWERED);

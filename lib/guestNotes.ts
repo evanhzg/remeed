@@ -71,6 +71,12 @@ export function signedOut(before: GuestNotes | null, local: Record<string, unkno
   return { kept: s.kept, pending: [], of: { ...s.of, [s.user]: [...new Set([...(s.of[s.user] ?? []), ...mine])] } };
 }
 
+/** The account was deleted: its notes left here are in none, and are asked about like a guest's. */
+export function forgetAccount(s: GuestNotes, userId: string): GuestNotes {
+  const of = Object.fromEntries(Object.entries(s.of).filter(([user]) => user !== userId));
+  return { ...s, of, user: s.user === userId ? undefined : s.user, owner: s.owner === userId ? undefined : s.owner };
+}
+
 /** The answer to the question: add them, or leave them on this phone. */
 export const answered = (s: GuestNotes, userId: string, ask: readonly string[], add: boolean): GuestNotes => ({
   ...s,

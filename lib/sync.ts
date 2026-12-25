@@ -34,7 +34,7 @@ import { useWidgetStore } from './widgetStore';
 import { KEEP_DAYS, mergeReadings, type Reading } from './cgm';
 import { useCgm } from './cgmStore';
 import { useDiabetes } from './diabetesStore';
-import { answered, signedIn, signedOut, withoutHeld } from './guestNotes';
+import { answered, forgetAccount, signedIn, signedOut, withoutHeld } from './guestNotes';
 import { loadGuestNotes, saveGuestNotes, useGuestQuestion } from './guestNotesStore';
 import { useGoals } from './goalsStore';
 import { useLists } from './listsStore';
@@ -367,9 +367,14 @@ async function leaveAccount() {
 
 async function run() {
   if (closed || erasing) return;
-  const { data } = await supabase.auth.getSession();
+  const { data, error } = await supabase.auth.getSession();
   const session = data.session;
   if (!session) {
+    // Signed in but out of reach (no network, expired token): nothing is concluded from that.
+    if (error) {
+      useSync.setState({ status: 'error', error: error.message });
+      return;
+    }
     await leaveAccount();
     useGuestQuestion.setState({ ask: null });
     useSync.setState({ status: 'off', email: undefined });
@@ -663,6 +668,10 @@ export async function deleteAccount() {
   // The readings are data of this phone like the rest, and now exist nowhere else.
   useCgm.setState({ userId: undefined, cursor: null, status: null });
   await signOut();
+  // After the run the sign-out started, which files the notes under the account that is gone.
+  await syncNow();
+  const guest = await loadGuestNotes();
+  if (guest) await saveGuestNotes(forgetAccount(guest, data.user.id));
 }
 
 /** Signs out of this device: its notifications stop too, or they would go on showing this account's health data. */
@@ -689,8 +698,13 @@ export async function signOutEverywhere() {
 /** Changes made here that the account doesn't have yet, after one more try to send them (a short one: offline, it would go on for a while). */
 export async function unsentChanges(): Promise<number> {
   await Promise.race([syncNow(), new Promise((r) => setTimeout(r, 3000))]);
-  const { data } = await supabase.auth.getSession();
+  const { data, error } = await supabase.auth.getSession();
   const raw = await AsyncStorage.getItem(META_KEY);
+  // Out of reach: counted against what this device last synced.
+  if (!data.session && error) {
+    const meta = JSON.parse(raw ?? 'null') as Meta | null;
+    return meta ? planPush(readLocal(), meta.known, '').rows.length + unsentMessages(meta.userId) : 0;
+  }
   if (!data.session || heldByOther(raw, data.session.user.id)) return 0;
   // Refused: whatever this device believed was online no longer is.
   const known = knownAnswer(data.session.user.id) === 'no' ? {} : (await loadMeta(data.session.user.id)).known;

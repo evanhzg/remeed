@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answered, type GuestNotes, NO_NOTES, readGuestNotes, signedIn, signedOut, withoutHeld } from './guestNotes';
+import { answered, forgetAccount, type GuestNotes, NO_NOTES, readGuestNotes, signedIn, signedOut, withoutHeld } from './guestNotes';
 import { planPush } from './syncCore';
 
 const local = { 'entry/g1': { value: 58 }, 'food/f1': { name: 'Pain' }, 'item/i1': { name: 'Stylo' } };
@@ -36,6 +36,12 @@ describe('notes made without an account', () => {
     expect(signedIn(out, 'u', more, true)).toMatchObject({ ask: ['entry/g2'], held: ['entry/g2'] });
     // Another account is asked about the guest note only, and never gets the first one's.
     expect(signedIn(out, 'v', more, false)).toMatchObject({ ask: ['entry/g2'], held: ['entry/g1', 'food/f1', 'entry/g2'] });
+  });
+
+  it('a deleted account no longer owns its notes: the next one is asked about them', () => {
+    const out = signedOut(signedIn(null, 'u', local, false).state, local);
+    expect(signedIn(out, 'v', local, false)).toMatchObject({ ask: [], held: ['entry/g1', 'food/f1'] });
+    expect(signedIn(forgetAccount(out, 'u'), 'v', local, false).ask).toEqual(['entry/g1', 'food/f1']);
   });
 
   it('a question left unanswered at sign-out is put again', () => {
