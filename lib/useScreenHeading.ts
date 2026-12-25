@@ -55,13 +55,15 @@ export function useEscape(close: () => void, header: RefObject<unknown>, on = tr
         if (e.key !== 'Escape') return;
         const mine = press && !press.defaultPrevented;
         press = null;
-        if (mine) latest.current();
+        // Once this key is over: the question it may open listens for the same one.
+        if (mine) setTimeout(() => latest.current());
       };
-      document.addEventListener('keydown', down);
-      document.addEventListener('keyup', up);
+      // On the way down to the field: react-native-web's fields keep their keys from going back up.
+      document.addEventListener('keydown', down, true);
+      document.addEventListener('keyup', up, true);
       return () => {
-        document.removeEventListener('keydown', down);
-        document.removeEventListener('keyup', up);
+        document.removeEventListener('keydown', down, true);
+        document.removeEventListener('keyup', up, true);
       };
     }, [on, header]),
   );
