@@ -99,6 +99,15 @@ describe('what a saved quantity covers (review F-1)', () => {
     expect(stored().qty).toBe(qty);
   });
 
+  it('skips this morning’s dose too when the old count was later in the day (F-6)', () => {
+    start(med({ countedAt: at('2026-12-20T09:00') }));
+    edit({ details: { ...details, dose: 2 }, usagePerDay: 2 }, '2026-12-25T09:00');
+    expect(stored().qty).toBe(10);
+    expect(completeReminder(r, at('2026-12-25T08:00')).move).toBeNull();
+    // Tonight's is not in it.
+    expect(completeReminder({ ...r, id: 'r2' }, at('2026-12-25T23:00')).move).not.toBeNull();
+  });
+
   it('forgets what an undone recount covered', () => {
     start(med());
     const id = useStore.getState().recount('i', 10);
