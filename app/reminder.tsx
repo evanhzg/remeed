@@ -285,7 +285,8 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
   // Only what is on screen can hold Save back.
   const byDay = unit === 'weekdays';
   // As typed, in its unit; then what that makes in days or months.
-  const n = byDay ? undefined : amountOf(every, RULES.days);
+  // Weeks, months or years left empty mean one of them, never every day.
+  const n = byDay ? undefined : unit !== 'days' && !every.trim() ? 1 : amountOf(every, RULES.days);
   const months = n && unit === 'months' ? n : n && unit === 'years' ? n * 12 : 0;
   const everyDays = byDay ? 1 : months ? daysFor(months) : n && unit === 'weeks' ? n * 7 : n;
   const picked = byDay ? weekdaysOf({ weekdays }) : [];
@@ -327,7 +328,8 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
           weekdays: picked.length ? picked : undefined,
           everyMonths: months || undefined,
           monthDay: months && first ? (months === r?.everyMonths && first === r?.nextDue && r.monthDay ? r.monthDay : Number(first.slice(8))) : undefined,
-          nextDue: first ?? (timed ? undefined : r?.nextDue),
+          // On chosen days and without a time, the date itself is what is due: the first chosen one.
+          nextDue: picked.length && !timed ? dayKey(new Date(gridDay({ weekdays: picked }, startOfDay(first ?? today), startOfDay(first ?? today)))) : (first ?? (timed ? undefined : r?.nextDue)),
         }
       : // Once: on a day, at a time or for the whole day. Moved to another moment, it is due again.
         { title: title.trim(), at, time: undefined, everyDays: undefined, weekdays: undefined, everyMonths: undefined, monthDay: undefined, nextDue: next, ...(at !== r?.at || next !== r?.nextDue ? { enabled: true, later: undefined } : {}) };
@@ -367,7 +369,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
         <>
           <Row style={{ flexWrap: 'wrap', gap: space.md }}>
             <TimeField label={t.timeLabel} value={time} onChange={setTime} onSubmitEditing={save} />
-            {byDay ? null : <AmountField label={tplan.everyUnit[unit as Exclude<Unit, 'weekdays'>]} value={every} onChangeText={setEvery} rule={RULES.days} whyWhole={tval.wholeDays} placeholder={timed ? '1' : '—'} onSubmitEditing={save} />}
+            {byDay ? null : <AmountField label={tplan.everyUnit[unit as Exclude<Unit, 'weekdays'>]} value={every} onChangeText={setEvery} rule={RULES.days} whyWhole={tval.wholeDays} placeholder={timed || unit !== 'days' ? '1' : '—'} onSubmitEditing={save} />}
           </Row>
           {!r && kind === 'custom' ? (
             <View style={{ gap: space.sm }}>

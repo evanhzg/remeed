@@ -190,6 +190,18 @@ export function addMonthsTo(day: string | number, n: number, monthDay?: number):
   return dayKey(d);
 }
 
+/**
+ * The day of the month to keep, given the date the repeat stands on. An older app that moves the date
+ * leaves `monthDay` behind: it counts only while the date is that day, or the end of a shorter month.
+ */
+function keptDay(r: Pick<Reminder, 'monthDay'>, on: number | string): number | undefined {
+  if (!r.monthDay) return undefined;
+  const d = new Date(typeof on === 'string' ? startOfDay(on) : on);
+  const day = d.getDate();
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  return day === r.monthDay || (day === last && r.monthDay > day) ? r.monthDay : undefined;
+}
+
 type Grid = Pick<Reminder, 'everyDays' | 'everyMonths' | 'monthDay' | 'weekdays'>;
 
 /** The first day of a repeat that starts on `anchor`, on or after `from` (both local midnights). */
@@ -204,8 +216,9 @@ export function gridDay(r: Grid, anchor: number, from: number): number {
   const months = monthsOf(r);
   if (months) {
     let k = Math.max(0, Math.floor(dayDiff(anchor, from) / (31 * months)));
-    let d = startOfDay(addMonthsTo(anchor, k * months, r.monthDay));
-    while (d < from) d = startOfDay(addMonthsTo(anchor, ++k * months, r.monthDay));
+    const md = keptDay(r, anchor);
+    let d = startOfDay(addMonthsTo(anchor, k * months, md));
+    while (d < from) d = startOfDay(addMonthsTo(anchor, ++k * months, md));
     return d;
   }
   const every = Math.max(1, Math.round(r.everyDays ?? 1));
@@ -295,8 +308,9 @@ export function previousRing(r: Reminder, now: number): number | null {
   if (months) {
     if (anchor === null) return null;
     let k = Math.floor(dayDiff(anchor, today) / (28 * months)) + 1;
-    let day = startOfDay(addMonthsTo(anchor, k * months, r.monthDay));
-    while (day >= today && k > 0) day = startOfDay(addMonthsTo(anchor, --k * months, r.monthDay));
+    const md = keptDay(r, anchor);
+    let day = startOfDay(addMonthsTo(anchor, k * months, md));
+    while (day >= today && k > 0) day = startOfDay(addMonthsTo(anchor, --k * months, md));
     return at(day, time);
   }
   if (days.length) {
@@ -389,7 +403,7 @@ export function nextAppointment(r: Reminder, now: number): number | null {
   let k = 0;
   do {
     if (months) {
-      const [y, m, day] = addMonthsTo(first.getTime(), ++k * months, r.monthDay).split('-').map(Number);
+      const [y, m, day] = addMonthsTo(first.getTime(), ++k * months, keptDay(r, first.getTime())).split('-').map(Number);
       d.setFullYear(y, m - 1, day);
     } else d.setDate(d.getDate() + every);
   } while (d.getTime() <= now);
@@ -482,8 +496,9 @@ export function doneOn(r: Reminder, when: number): Partial<Reminder> {
     const after = base > done ? base : done;
     if (!months) return { lastDone, nextDue: dayKey(new Date(gridDay(r, startOfDay(base), startOfDay(addDays(after, 1))))) };
     let k = 1;
-    let next = addMonthsTo(base, months, r.monthDay);
-    while (next <= after) next = addMonthsTo(base, ++k * months, r.monthDay);
+    const md = keptDay(r, base);
+    let next = addMonthsTo(base, months, md);
+    while (next <= after) next = addMonthsTo(base, ++k * months, md);
     return { lastDone, nextDue: next };
   }
   if (every > 0) return { lastDone, nextDue: addDays(when, every) };
@@ -573,7 +588,7 @@ function rrule(r: Resolved, start: number, every: number): string {
   const months = monthsOf(r);
   if (months) {
     if (months % 12 === 0) return `RRULE:FREQ=YEARLY;INTERVAL=${months / 12}`;
-    const day = r.monthDay ?? new Date(start).getDate();
+    const day = keptDay(r, start) ?? new Date(start).getDate();
     // The 31st, where a month has no 31st, is its last day.
     const last = day > 28 ? `;BYMONTHDAY=${Array.from({ length: day - 27 }, (_, i) => 28 + i).join(',')};BYSETPOS=-1` : '';
     return `RRULE:FREQ=MONTHLY;INTERVAL=${months}${last}`;

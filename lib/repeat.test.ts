@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { calendar } from './calendar';
 import { listDate } from './dates';
 import { planPushes } from './pushPlan';
+import { staleIntakeDays } from './consume';
+import type { Item } from './predict';
+import type { Move } from './store';
 import { addMonthsTo, cycleDays, doneOn, missedRing, nextAppointment, nextRoutine, previousRing, type Reminder, resolve, toIcs } from './reminders';
 import { visitToday } from './visits';
 
@@ -65,6 +68,31 @@ describe('by the month (R069)', () => {
     const ics = (r: Reminder) => toIcs([resolve(r, { now: NOW })], { now: NOW });
     expect(ics(monthly)).toContain('RRULE:FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=28,29,30,31;BYSETPOS=-1');
     expect(ics(routine({ weekdays: [1, 5] }))).toContain('RRULE:FREQ=WEEKLY;BYDAY=MO,FR');
+  });
+});
+
+describe('a weekly medicine by chosen day (R069)', () => {
+  const item = { id: 'm', name: 'Méthotrexate', icon: 'medkit-outline', type: 'medication', unit: 'comprimés', qty: 20, minQty: 0, leadDays: 7, createdAt: local('2027-01-01T09:00:00') } as Item;
+  const mondays = routine({ itemId: 'm', uses: 1, weekdays: [1] });
+  const ticked: Move[] = [{ id: 'x', itemId: 'm', delta: -1, reason: 'use', reminderId: 'r', at: local('2027-01-11T08:00:00') }];
+
+  it('is not asked about between two of its days, only once one is missed', () => {
+    expect(staleIntakeDays(item, [mondays], ticked, local('2027-01-14T10:00:00'))).toBeNull();
+    expect(staleIntakeDays(item, [mondays], ticked, local('2027-01-21T10:00:00'))).toBe(10);
+  });
+});
+
+describe('a month day an older app left behind (R069)', () => {
+  // Saved here on the 1st, then moved to the 20th by an app that knows nothing of monthDay.
+  const moved = routine({ everyDays: 30, everyMonths: 1, monthDay: 1, nextDue: '2027-01-20' });
+
+  it('gives way to the date itself', () => {
+    expect(day(nextRoutine(moved, local('2027-01-21T10:00:00'))!)).toBe('2027-02-20');
+    expect(doneOn({ ...moved, time: undefined }, local('2027-01-20T12:00:00')).nextDue).toBe('2027-02-20');
+  });
+
+  it('still holds for the end of a shorter month', () => {
+    expect(day(nextRoutine({ ...moved, monthDay: 31, nextDue: '2027-02-28' }, local('2027-03-01T10:00:00'))!)).toBe('2027-03-31');
   });
 });
 

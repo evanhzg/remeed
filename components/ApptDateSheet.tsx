@@ -31,11 +31,13 @@ function Form({ preset, onClose }: { preset: Preset; onClose: () => void }) {
   const repeats = cycleDays(preset) > 0;
   const year = Number(day.slice(0, 4));
   const real = /^\d{4}-\d{2}-\d{2}$/.test(day) && !badDay(day) && year >= 2000 && year <= new Date().getFullYear() + 50;
-  const ok = real && (which === 'next' ? day >= today : day <= today) && (!time.trim() || !!parseTime(time));
+  // A time already gone today is no next appointment: it would be late, or filed as done, at once.
+  const clock = parseTime(time);
+  const gone = which === 'next' && day === today && !!clock && new Date().setHours(clock[0], clock[1], 0, 0) <= Date.now();
+  const ok = real && (which === 'next' ? day >= today : day <= today) && (!time.trim() || !!clock) && !gone;
   const save = () => {
     if (!ok) return;
     const { title, only: _only, ...p } = preset;
-    const clock = parseTime(time);
     const next = which === 'next' ? day : preset.everyMonths ? addMonthsTo(day, preset.everyMonths) : addDays(day, cycleDays(preset));
     useReminders.getState().add({
       ...p,
@@ -59,6 +61,7 @@ function Form({ preset, onClose }: { preset: Preset; onClose: () => void }) {
         <DateField label={which === 'next' ? tplan.next : tplan.last} value={day} onChange={setDay} max={which === 'last' ? today : undefined} />
         {which === 'next' ? <TimeField label={tplan.timeOptional} value={time} onChange={setTime} /> : null}
       </Row>
+      {gone ? <Muted role="alert">{tplan.timeGone(time)}</Muted> : null}
       {which === 'last' && real && day > today ? <Muted role="alert">{tdose.future}</Muted> : null}
       <Button icon="checkmark" label={t.save} disabled={!ok} onPress={save} />
     </View>

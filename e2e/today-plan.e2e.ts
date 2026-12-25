@@ -59,6 +59,8 @@ test("a time already gone today asks, and can be moved to tomorrow", async ({ pa
   await page.clock.setSystemTime(new Date('2027-01-12T20:30:00Z')); // 21:30
   await once(page, 'Appeler Marc', '2027-01-12', '20:30');
   await expect(page.getByTestId('past-date')).toContainText('20:30 est déjà passé');
+  // A kept one still rings by push: nothing says otherwise.
+  await expect(page.getByTestId('past-date')).not.toContainText('sonnerait');
   await expect(button(page, 'Enregistrer')).toBeDisabled();
   await button(page, 'Demain 20:30').tap();
   await expect(page.getByTestId('past-date')).toHaveCount(0);
@@ -168,6 +170,88 @@ test('R074: from the last visit, the next one is a year later; a date to come is
   await sheet.getByLabel('Dernier rendez-vous', { exact: true }).fill('2026-03-10');
   await sheet.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(row(page, 'Médecin traitant')).toContainText('10 mars');
+});
+
+const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('remeed-reminders')!).state.reminders);
+
+for (const [unit, saved, words] of [
+  ['Semaines', { everyDays: 7 }, 'tous les 7 j à 08:00'],
+  ['Mois', { everyMonths: 1 }, 'tous les mois à 08:00'],
+  ['Ans', { everyMonths: 12 }, 'tous les ans à 08:00'],
+] as const) {
+  test(`F-1: ${unit} with the number left empty means one, not every day`, async ({ page }) => {
+    await page.goto('reminder');
+    await field(page, 'Titre').fill('Pipette');
+    await button(page, 'Répéter').tap();
+    await field(page, 'Heure').fill('08:00');
+    await button(page, unit).tap();
+    await button(page, 'Enregistrer').tap();
+    await page.goto('plan');
+    await expect(row(page, 'Pipette')).toContainText(words);
+    expect((await stored(page))[0]).toMatchObject(saved);
+  });
+}
+
+test('F-5: on chosen days without a time, it is first due on one of them', async ({ page }) => {
+  await page.goto('reminder');
+  await field(page, 'Titre').fill('Poubelles');
+  await button(page, 'Répéter').tap();
+  await button(page, 'Jours choisis').tap();
+  await button(page, 'lun.').tap();
+  await button(page, 'Enregistrer').tap();
+  await page.goto('plan');
+  await expect(row(page, 'Poubelles')).toContainText('18 janv.');
+  expect((await stored(page))[0].nextDue).toBe('2027-01-18');
+});
+
+test('F-7: the suggestion sheet refuses a time already gone today', async ({ page }) => {
+  await page.goto('plan');
+  await button(page, 'Activer · Médecin traitant').tap();
+  const sheet = page.getByTestId('appt-date-sheet');
+  await sheet.getByLabel('Prochain rendez-vous', { exact: true }).fill('2027-01-12');
+  await sheet.getByLabel('Heure (facultatif)', { exact: true }).fill('08:00');
+  await expect(sheet).toContainText("08:00 est déjà passé aujourd'hui.");
+  await expect(sheet.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
+  await sheet.getByLabel('Heure (facultatif)', { exact: true }).fill('17:00');
+  await expect(sheet.getByRole('button', { name: 'Enregistrer' })).toBeEnabled();
+});
+
+test('F-9: the appointment form agrees "semaines" in French', async ({ page }) => {
+  await page.goto('reminder?kind=appointment');
+  await expect(field(page, 'Répéter toutes les N semaines')).toBeVisible();
+});
+
+const goalWithUndatedStep = async (page: Page) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('remeed-goals')) return;
+    const at = '2027-01-01T00:00:00.000Z';
+    localStorage.setItem(
+      'remeed-goals',
+      JSON.stringify({ state: { goals: [{ id: 'g', title: 'Voyage', accent: 'blue', order: 0, createdAt: at, updatedAt: at }], steps: [{ id: 'a', goalId: 'g', title: 'Billets', kind: 'check', order: 0, createdAt: at, updatedAt: at }] }, version: 1 }),
+    );
+  });
+};
+const goals = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('remeed-goals')!).state);
+
+test('F-10: a step without a date is put off in two taps', async ({ page }) => {
+  await goalWithUndatedStep(page);
+  await page.goto('goals/g');
+  await button(page, /Billets/).first().tap();
+  await button(page, 'Reporter').tap();
+  await page.getByTestId('postpone-sheet').getByRole('button', { name: /^Demain/ }).click();
+  await expect.poll(async () => (await goals(page)).steps[0].due).toBe('2027-01-13');
+});
+
+test('F-3, F-10: putting a goal off keeps the other edits, and Save writes both', async ({ page }) => {
+  await goalWithUndatedStep(page);
+  await page.goto('goals/g');
+  await button(page, /Voyage/).first().tap();
+  await field(page, 'Titre').fill('Voyage en Italie');
+  await button(page, 'Demain').tap();
+  await expect(field(page, 'Titre')).toHaveValue('Voyage en Italie');
+  expect((await goals(page)).goals[0].target).toBeUndefined();
+  await button(page, 'Enregistrer').tap();
+  await expect.poll(async () => (await goals(page)).goals[0]).toMatchObject({ title: 'Voyage en Italie', target: '2027-01-13' });
 });
 
 const goalWithSteps = async (page: Page) => {
