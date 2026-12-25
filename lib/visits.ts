@@ -88,7 +88,7 @@ export function leftOver(list: Visit[], v: Visit): Question[] {
 export function visitToday(reminders: Reminder[], list: Visit[], now: number): { state: 'soon' | 'past'; reminder: Reminder; visit: Visit } | null {
   const tomorrow = addDays(now, 1);
   const all = reminders
-    .filter((r) => r.kind === 'appointment' && r.enabled && hasAt(r))
+    .filter((r) => r.kind === 'appointment' && !r.personal && r.enabled && hasAt(r))
     .map((reminder) => {
       const start = Date.parse(reminder.at!);
       return { reminder, start, end: start + (reminder.durationMin || DEFAULT_DURATION_MIN) * 60_000, visit: visitFor(list, reminder, now, '') };
