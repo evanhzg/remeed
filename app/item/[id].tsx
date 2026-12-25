@@ -309,7 +309,7 @@ function MyItem({ id }: { id: string }) {
         ) : (
           ring
         )}
-        <View style={{ flex: 1, minWidth: 200, gap: space.sm }}>
+        <View style={{ flex: 1, minWidth: 140, gap: space.sm }}>
           <Title>{tName(item.name)}</Title>
           <Pill text={info.pill} level={info.level} />
         </View>
