@@ -71,10 +71,12 @@ function Form({ rx, forItem }: { rx?: Rx; forItem?: string }) {
   const every = Number(f.every);
   // What the validity field shows: the day given, else the one the record would get.
   const counted = f.done > 0 ? f.last : f.from;
-  const until = f.until || (!counted || badDay(counted) || !f.from || badDay(f.from) ? '' : validUntil({ from: f.from, done: f.done, last: f.done > 0 ? f.last : undefined, every: every || DEFAULT_EVERY }));
+  // The date a pick-up wrote down holds until the dates or the count are edited (a renewal, a correction).
+  const autoUntil = f.from === start.from && f.done === start.done && (f.done === 0 || f.last === start.last) ? rx?.autoUntil : undefined;
+  const until = f.until || (!counted || badDay(counted) || !f.from || badDay(f.from) ? '' : validUntil({ from: f.from, autoUntil, done: f.done, last: f.done > 0 ? f.last : undefined, every: every || DEFAULT_EVERY }));
   const tooEarly = !!until && !badDay(until) && !!counted && !badDay(counted) && until < counted;
   // The same checks as the synced record: what can't be read back is not saved.
-  const next = cleanRx({ list: [{ id: rx?.id ?? 'new', name: f.name.trim(), by: f.by.trim(), from: f.from, fills: f.fills, done: f.done, last: f.done > 0 ? f.last : undefined, every, items: f.items, until: f.until || undefined, lead: f.lead }] })?.[0];
+  const next = cleanRx({ list: [{ id: rx?.id ?? 'new', name: f.name.trim(), by: f.by.trim(), from: f.from, fills: f.fills, done: f.done, last: f.done > 0 ? f.last : undefined, every, items: f.items, until: f.until || undefined, autoUntil, lead: f.lead }] })?.[0];
   const ok = !!next && !!next.name && Number.isInteger(every) && next.every === every && next.done === f.done && !badDay(f.until) && !tooEarly;
   const save = async () => {
     if (!ok) return;

@@ -230,3 +230,14 @@ describe('the validity stays put', () => {
     expect(validUntil(rx('a', { from: '2027-06-01', every: 90, done: 6, fills: 8, last: '2027-06-01' }))).toBe('2027-06-01');
   });
 });
+
+// Third review of #126, F-11.
+describe('a validity written by a pick-up', () => {
+  it('is kept apart from a typed one, in the synced record too', () => {
+    const a = pickUp(rx('a'), '2027-01-10');
+    expect(a.until).toBeUndefined();
+    expect(a.autoUntil).toBe('2028-01-10');
+    expect(cleanRx({ list: [a] })).toEqual([a]);
+    expect(pickUp(rx('b', { until: '2027-06-01' }), '2027-01-10')).not.toHaveProperty('autoUntil');
+  });
+});

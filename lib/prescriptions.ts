@@ -25,6 +25,8 @@ export type Rx = {
   items: string[];
   /** Last day it is valid (YYYY-MM-DD); not set: VALID_MONTHS after `from` (validUntil). */
   until?: string;
+  /** The validity pickUp wrote down, so pick-ups don't move it. Not typed: an edit of the dates or the count drops it. */
+  autoUntil?: string;
   /** Days of notice before a pick-up, for the push; past a week, Today shows it that early too. */
   lead?: number;
 };
@@ -66,6 +68,7 @@ export function cleanRx(v: unknown): Rx[] | null {
       every: int(r.every, 1, MAX_EVERY) ?? DEFAULT_EVERY,
       items: Array.isArray(r.items) ? [...new Set(r.items.filter((i): i is string => typeof i === 'string' && i.length <= 64))].slice(0, MAX_ITEMS) : [],
       ...(isDay(r.until) ? { until: r.until } : {}),
+      ...(isDay(r.autoUntil) ? { autoUntil: r.autoUntil } : {}),
       ...(int(r.lead, 0, MAX_LEAD) !== null ? { lead: int(r.lead, 0, MAX_LEAD)! } : {}),
     });
   }
@@ -78,11 +81,13 @@ export function defaultUntil(from: string): string {
   const last = new Date(y, m - 1 + VALID_MONTHS + 1, 0).getDate();
   return dayOf(new Date(y, m - 1 + VALID_MONTHS, Math.min(d, last), 12).getTime());
 }
-export function validUntil(rx: Pick<Rx, 'from' | 'until' | 'done' | 'last' | 'every'>): string {
-  if (rx.until) return rx.until;
+export function validUntil(rx: Pick<Rx, 'from' | 'until' | 'autoUntil' | 'done' | 'last' | 'every'>): string {
+  if (rx.until || rx.autoUntil) return (rx.until || rx.autoUntil)!;
   const last = rx.done > 0 ? rx.last : undefined;
   // A latest pick-up no later than `from`: they were typed in afterwards, and `from` is only the day of
   // typing, so count back to the first. Otherwise `from` is the start, however early the next ones were.
+  // Accepted limit: one typed in mid-course and picked up again before the validity was written down
+  // (the version without it) looks the same as early pick-ups, and counts from the day of typing.
   const start = last && last <= rx.from ? addDays(last, -rx.every * (rx.done - 1)) : rx.from;
   const end = defaultUntil(start);
   // It was valid on the day of the latest pick-up, at least.
@@ -141,7 +146,7 @@ export function bookDay(rx: Rx, now: number): string | null {
  * A pick-up done on this day. Nothing changes when none is left. The validity is written down as it
  * stood before, so that pick-ups never move it.
  */
-export const pickUp = (rx: Rx, day: string): Rx => (rx.done >= rx.fills ? rx : { ...rx, until: validUntil(rx), done: rx.done + 1, last: day });
+export const pickUp = (rx: Rx, day: string): Rx => (rx.done >= rx.fills ? rx : { ...rx, ...(rx.until ? {} : { autoUntil: validUntil(rx) }), done: rx.done + 1, last: day });
 
 /**
  * What a pick-up may add to the stock, to be confirmed: the covered items sold by the box, with as

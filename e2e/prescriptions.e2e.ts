@@ -310,3 +310,22 @@ test('a covered medicine says the author of the record, not the one typed on it'
   await expect(page.getByTestId('item-rx')).toContainText('Dr A');
   await expect(page.getByText('Dr B')).toHaveCount(0);
 });
+
+// Third review of #126, F-11: the validity a pick-up wrote down follows an edit of the dates.
+test('renewing a prescription by editing it, or correcting a date, moves the validity', async ({ page }) => {
+  await page.addInitScript((v) => localStorage.getItem('remeed-prescriptions') ?? localStorage.setItem('remeed-prescriptions', v), seed([rx('Asthme', { id: 'rx-1' })]));
+  await page.goto('prescriptions');
+  await button(page, "Récupérée aujourd'hui").tap();
+  await button(page, 'Modifier Asthme').tap();
+  const until = page.getByLabel("Valable jusqu'au");
+  await expect(until).toHaveValue('2028-01-12');
+  // The latest date was mistyped: typed in afterwards, it counts from there.
+  await page.getByLabel('Dernière délivrance le').fill('2026-03-01');
+  await expect(until).toHaveValue('2027-03-01');
+  // Renewed: nothing done yet, a new first date.
+  await page.getByTestId('rx-done').getByRole('button', { name: '−1' }).tap();
+  await page.getByLabel('Première délivrance possible dès le').fill('2027-07-10');
+  await expect(until).toHaveValue('2028-07-10');
+  await button(page, 'Enregistrer').tap();
+  await expect(page.getByTestId('rx-card')).toContainText("10 juillet 2028");
+});
