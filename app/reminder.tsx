@@ -319,6 +319,9 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
     if (!timeOk || !past.ok || doneAhead || !datesOk || !numbersOk || (!title.trim() && kind !== 'change')) return;
     // By the month, it needs a first day to keep.
     const first = isDay(next) ? next : months ? today : undefined;
+    // Nobody chose this date: a new one left as it was offered, or days of the week chosen anew. A date
+    // picked in the field or on the calendar stays, chosen day or not.
+    const offered = next === start.next && (r ? String(picked) !== String(start.weekdays) : !day);
     const patch: Partial<Reminder> = repeat
       ? {
           title: title.trim(),
@@ -328,8 +331,8 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
           weekdays: picked.length ? picked : undefined,
           everyMonths: months || undefined,
           monthDay: months && first ? (months === r?.everyMonths && first === r?.nextDue && r.monthDay ? r.monthDay : Number(first.slice(8))) : undefined,
-          // On chosen days and without a time, the date itself is what is due: the first chosen one.
-          nextDue: picked.length && !timed ? dayKey(new Date(gridDay({ weekdays: picked }, startOfDay(first ?? today), startOfDay(first ?? today)))) : (first ?? (timed ? undefined : r?.nextDue)),
+          // On chosen days and without a time, the date itself is what is due: an offered one moves to the first chosen.
+          nextDue: picked.length && !timed && (offered || !first) ? dayKey(new Date(gridDay({ weekdays: picked }, startOfDay(first ?? today), startOfDay(first ?? today)))) : (first ?? (timed ? undefined : r?.nextDue)),
         }
       : // Once: on a day, at a time or for the whole day. Moved to another moment, it is due again.
         { title: title.trim(), at, time: undefined, everyDays: undefined, weekdays: undefined, everyMonths: undefined, monthDay: undefined, nextDue: next, ...(at !== r?.at || next !== r?.nextDue ? { enabled: true, later: undefined } : {}) };

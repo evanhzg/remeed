@@ -204,6 +204,38 @@ test('F-5: on chosen days without a time, it is first due on one of them', async
   expect((await stored(page))[0].nextDue).toBe('2027-01-18');
 });
 
+test('F-11: on chosen days, a date picked on purpose stays, also through a rename', async ({ page }) => {
+  await page.goto('reminder');
+  await field(page, 'Titre').fill('Poubelles');
+  await button(page, 'Répéter').tap();
+  await button(page, 'Jours choisis').tap();
+  await button(page, 'lun.').tap();
+  // A Wednesday.
+  await page.getByLabel('Prochaine date').fill('2027-01-20');
+  await button(page, 'Enregistrer').tap();
+  await expect.poll(async () => (await stored(page))[0]?.nextDue).toBe('2027-01-20');
+  await page.goto(`reminder?id=${(await stored(page))[0].id}`);
+  await field(page, 'Titre').fill('Poubelles jaunes');
+  await button(page, 'Enregistrer').tap();
+  await expect.poll(async () => (await stored(page))[0]).toMatchObject({ title: 'Poubelles jaunes', nextDue: '2027-01-20' });
+  // Other days chosen, the date left alone: it moves to the first of them.
+  await page.goto(`reminder?id=${(await stored(page))[0].id}`);
+  await button(page, 'jeu.').tap();
+  await button(page, 'lun.').tap();
+  await button(page, 'Enregistrer').tap();
+  await expect.poll(async () => (await stored(page))[0].nextDue).toBe('2027-01-21');
+});
+
+test('F-12: on a Friday, one postpone chip is lit for tomorrow', async ({ page }) => {
+  await page.clock.setSystemTime(new Date('2027-01-15T09:00:00Z'));
+  await goalWithUndatedStep(page);
+  await page.goto('goals/g');
+  await button(page, /Voyage/).first().tap();
+  await button(page, 'Demain').tap();
+  await expect(button(page, 'Demain')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, 'Ce week-end')).not.toHaveAttribute('aria-pressed', 'true');
+});
+
 test('F-7: the suggestion sheet refuses a time already gone today', async ({ page }) => {
   await page.goto('plan');
   await button(page, 'Activer · Médecin traitant').tap();

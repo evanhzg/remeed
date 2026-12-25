@@ -143,8 +143,9 @@ function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void }) {
         <Row style={{ flexWrap: 'wrap', gap: space.sm, alignItems: 'center' }}>
           <Muted>{tg.postpone}</Muted>
           {/* Only the date on screen: Save writes it, with whatever else was changed. */}
-          {(['tomorrow', 'weekend', 'nextWeek'] as const).map((k) => (
-            <Chip key={k} label={tg.choices[k]} on={target === postponeDay(k, localDay())} onPress={() => setTarget(postponeDay(k, localDay())!)} />
+          {/* On a Friday "tomorrow" is the weekend too: only the first that means this date is lit. */}
+          {(['tomorrow', 'weekend', 'nextWeek'] as const).map((k, i, all) => (
+            <Chip key={k} label={tg.choices[k]} on={all.findIndex((x) => postponeDay(x, localDay()) === target) === i} onPress={() => setTarget(postponeDay(k, localDay())!)} />
           ))}
         </Row>
       )}
