@@ -65,7 +65,7 @@ function VisitScreen() {
 function Page({ visit, visits, now, onDelete }: { visit: Visit; visits: Visit[]; now: number; onDelete?: () => void }) {
   const c = usePalette();
   const [text, setText] = useState('');
-  const [confirm, press] = useConfirm();
+  const [confirm, press] = useConfirm(`${tvi.remove} ?`);
   const diabetes = useHasDiabetes();
   const save = (patch: Partial<Visit>) => useVisits.getState().save({ ...visit, ...patch });
   const add = (...texts: string[]) => {

@@ -335,7 +335,7 @@ test('R108: with many items, the reminder form searches them', async ({ page }) 
   await page.goto('reminder');
   await expect(page.getByTestId('stock-picker').getByRole('button')).toHaveCount(1);
   await button(page, 'Lier un article').tap();
-  await field(page, 'Chercher un article').fill('article 37');
+  await page.getByRole('searchbox', { name: 'Chercher un article' }).fill('article 37');
   await page.getByTestId('stock-picker').getByRole('button', { name: 'Article 37' }).tap();
   await expect(page.getByTestId('stock-picker').getByRole('button')).toHaveCount(2);
 });

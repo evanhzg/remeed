@@ -38,7 +38,7 @@ export function Upcoming({ lines }: { lines: UpcomingLine[] }) {
         {lines.map((l) => (
           <Pressable key={l.key} accessibilityRole="link" onPress={() => router.push(`/item/${l.item.id}`)} style={{ minHeight: size.tap, justifyContent: 'center', paddingVertical: space.xs }}>
             <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm }}>
-              <Body numberOfLines={1} style={{ flexShrink: 1 }}>
+              <Body style={{ flexShrink: 1 }}>
                 {tName(l.item.name)}
               </Body>
               <Pill text={l.text} level={l.level} />

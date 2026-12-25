@@ -25,7 +25,7 @@ export function DateField({ label, value, onChange, onFocus, onBlur, max }: { la
     <ErrorUnder error={error}>
       {(tied) => (
         <View style={{ gap: 6, flex: 1, minWidth: 140 }}>
-          <Mono style={{ fontSize: 11, color: c.muted, textTransform: 'uppercase', letterSpacing: 1 }}>{label}</Mono>
+          <Mono style={{ fontSize: 13, color: c.muted }}>{label}</Mono>
           {createElement('input', {
             type: 'date',
             'aria-label': label,

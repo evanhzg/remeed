@@ -89,7 +89,7 @@ test('a reminder done brings a meed, once, and the account hears a number, not w
   const srv = await account(page);
   await water(page);
   await page.goto('./');
-  await button(page, 'Fait').tap();
+  await button(page, /^Fait( ·|$)/).tap();
   await expect(page.getByTestId('meeds-pop')).toContainText('+1 meed');
   await expect.poll(() => Object.values(srv.days), { timeout: 15_000 }).toEqual(['1000']);
   const told = srv.sent.filter((r) => r.path.endsWith('meeds_sync')).map((r) => r.body).join();
@@ -196,7 +196,7 @@ test('without remeed design: no count, no pop, and what was earned and opened is
   await water(page);
   await device(page, 21, { pieces: [{ id: 'carnet', at: '2026-12-01T00:00:00.000Z', cost: 60 }] }, { look: null, extra: { motif: 'carnet' }, plan: { active: false, until: null }, selling: false });
   await page.goto('./');
-  await button(page, 'Fait').tap();
+  await button(page, /^Fait( ·|$)/).tap();
   // Still remembered, without a word: it will be there with the plan.
   await expect.poll(() => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('remeed-meeds')!).state.meeds.kept).some((k) => k.startsWith('r:water')))).toBe(true);
   await expect(page.getByTestId('meeds-pop')).toHaveCount(0);

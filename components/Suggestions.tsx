@@ -42,8 +42,8 @@ function SuggestionCard({ s }: { s: Suggestion }) {
         <Icon name="close" size={18} color={c.ink2} />
       </Pressable>
       <View style={{ flex: 1, gap: 2 }}>
-        <Body numberOfLines={3} style={{ fontFamily: font.textMedium, fontSize: 15 }}>{s.title}</Body>
-        {s.hint ? <Mono style={{ color: c.ink2, fontSize: 12 }}>{s.hint}</Mono> : null}
+        <Body style={{ fontFamily: font.textMedium, fontSize: 15 }}>{s.title}</Body>
+        {s.hint ? <Mono style={{ color: c.ink2, fontSize: 13 }}>{s.hint}</Mono> : null}
       </View>
       <Button compact variant="outline" icon="add" label={t.enable} accessibilityLabel={`${t.enable} · ${s.title}`} onPress={s.add} />
     </View>

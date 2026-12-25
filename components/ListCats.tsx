@@ -82,7 +82,7 @@ function CatEditor({ list, cat, first, last, open, onToggle, onRenamed }: { list
   const subs = cat.subs ?? [];
   const [title, setTitle] = useState(cat.name);
   const [sub, setSub] = useState('');
-  const [armed, press] = useConfirm();
+  const [armed, press] = useConfirm(tl.confirmRemoveCat);
   useEffect(() => setTitle(cat.name), [cat.name]);
   const s = useLists.getState();
   const rename = () => {
@@ -111,8 +111,8 @@ function CatEditor({ list, cat, first, last, open, onToggle, onRenamed }: { list
           onPress={onToggle}
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: size.tap }}>
           <Icon name={open ? 'chevron-down' : 'chevron-forward'} size={18} color={c.muted} />
-          <Body numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.textMedium }}>{cat.name}</Body>
-          <Text style={{ fontFamily: font.mono, fontSize: 12, color: c.muted }}>{tl.subCount(subs.length)}</Text>
+          <Body style={{ flexShrink: 1, fontFamily: font.textMedium }}>{cat.name}</Body>
+          <Text style={{ fontFamily: font.mono, fontSize: 13, color: c.muted }}>{tl.subCount(subs.length)}</Text>
         </Pressable>
         <Button compact variant="ghost" icon="arrow-up" accessibilityLabel={`${tl.up} : ${cat.name}`} disabled={first} onPress={() => s.moveCat(list.id, cat.name, -1)} />
         <Button compact variant="ghost" icon="arrow-down" accessibilityLabel={`${tl.down} : ${cat.name}`} disabled={last} onPress={() => s.moveCat(list.id, cat.name, 1)} />

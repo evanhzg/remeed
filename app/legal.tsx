@@ -29,7 +29,7 @@ export default function Legal() {
       <Card style={{ gap: space.lg }}>
         {[...(!isFr && part === 'donnees' ? [PRIVACY_EN] : []), ...legal()[part]].map((s) => (
           <View key={s.title} style={{ gap: space.xs }}>
-            <Body accessibilityRole="header" style={{ fontFamily: font.textMedium }}>
+            <Body accessibilityRole="header" aria-level={2} style={{ fontFamily: font.textMedium }}>
               {s.title}
             </Body>
             {s.lines.map((l) => (

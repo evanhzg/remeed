@@ -52,7 +52,7 @@ function Form({ rx, forItem }: { rx?: Rx; forItem?: string }) {
   }));
   const [f, setF] = useState(start);
   const c = usePalette();
-  const [confirm, press] = useConfirm();
+  const [confirm, press] = useConfirm(`${trx.remove} ?`);
   // The photo as saved here (undefined while it is read), and as it will be: null removes it.
   const [savedPhoto, setSavedPhoto] = useState<Photo | null | undefined>(rx ? undefined : null);
   const [photo, setPhoto] = useState<Photo | null | undefined>(rx ? undefined : null);
@@ -103,16 +103,16 @@ function Form({ rx, forItem }: { rx?: Rx; forItem?: string }) {
   return (
     <>
       <Screen>
-        <PageHeader title={rx ? trx.editTitle : trx.add} onClose={() => leave(close)} />
+        <PageHeader title={rx ? trx.editTitle : trx.add} guarded onClose={() => leave(close)} />
         <Field label={trx.name} value={f.name} onChangeText={(name) => set({ name })} placeholder={trx.namePh} maxLength={120} />
         <Field label={trx.by} value={f.by} onChangeText={(by) => set({ by })} maxLength={120} />
         <Row testID="rx-fills" style={{ justifyContent: 'space-between' }}>
           <Body style={{ flex: 1 }}>{trx.fills}</Body>
-          <Stepper value={f.fills} onMinus={() => fills(f.fills - 1)} onPlus={() => fills(f.fills + 1)} />
+          <Stepper name={trx.fills} said={{ less: trx.stepLess(trx.fills, f.fills), more: trx.stepMore(trx.fills, f.fills), now: trx.stepNow(trx.fills, f.fills) }} value={f.fills} onMinus={() => fills(f.fills - 1)} onPlus={() => fills(f.fills + 1)} />
         </Row>
         <Row testID="rx-done" style={{ justifyContent: 'space-between' }}>
           <Body style={{ flex: 1 }}>{trx.done}</Body>
-          <Stepper value={f.done} onMinus={() => set({ done: Math.max(0, f.done - 1) })} onPlus={() => set({ done: Math.min(f.fills, f.done + 1) })} />
+          <Stepper name={trx.done} said={{ less: trx.stepLess(trx.done, f.done), more: trx.stepMore(trx.done, f.done), now: trx.stepNow(trx.done, f.done) }} value={f.done} onMinus={() => set({ done: Math.max(0, f.done - 1) })} onPlus={() => set({ done: Math.min(f.fills, f.done + 1) })} />
         </Row>
         <Row>{f.done > 0 ? <DateField label={trx.last} value={f.last} onChange={(last) => set({ last })} /> : <DateField label={trx.first} value={f.from} onChange={(from) => set({ from })} />}</Row>
         {/* A year from the first pick-up until another day is given. */}

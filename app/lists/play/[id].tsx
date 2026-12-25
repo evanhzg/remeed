@@ -155,7 +155,7 @@ function Current({ run, onLeave, onDrop }: { run: Run; onLeave: () => void; onDr
 }
 
 function Leaving({ run, onStay, onLeave, onDrop }: { run: Run; onStay: () => void; onLeave: () => void; onDrop: () => void }) {
-  const [armed, press] = useConfirm();
+  const [armed, press] = useConfirm(two.dropConfirm);
   return (
     <View style={{ gap: space.sm }}>
       <Muted>{two.leaveText}</Muted>
@@ -385,7 +385,7 @@ function Stat({ label, children }: { label: string; children: ReactNode }) {
   const c = usePalette();
   return (
     <Card style={{ flexGrow: 1, flexBasis: '45%', padding: space.md, gap: 2 }}>
-      <Muted style={{ fontSize: 12 }}>{label}</Muted>
+      <Muted style={{ fontSize: 13 }}>{label}</Muted>
       <Mono style={{ fontFamily: font.monoMedium, fontSize: 20, color: c.ink }}>{children}</Mono>
     </Card>
   );

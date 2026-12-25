@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ComponentRef, useRef, useState } from 'react';
 import { Platform, Pressable, Switch, TextInput, View } from 'react-native';
 import { ChipBar } from '@/components/Flow';
 import { Segments, Sheet } from '@/components/GoalsBits';
@@ -12,6 +12,7 @@ import { isFr, t, two } from '@/lib/i18n';
 import { type List, type ListItem, normalize } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
 import { kgInc, secInc } from '@/lib/steps';
+import { forgetTyped, typedFields } from '@/lib/useScreenHeading';
 import { formatClock, MAX_TIMER_SEC, parseDuration } from '@/lib/timers';
 import { DEFAULT_EXERCISE, type Exercise, exerciseOf, MEASURES, withMeasure } from '@/lib/workout';
 import { exerciseText } from '@/lib/workoutText';
@@ -40,12 +41,15 @@ function Picker({ listId, block }: { listId: string; block: string }) {
   const found = EXERCISES.filter((e) => (group === 'all' || e.group === group) && (!q || normalize(`${e.fr} ${e.en}`).includes(q)));
   const own = query.trim();
   const known = EXERCISES.some((e) => normalize(nameOf(e)) === q);
+  const box = useRef<ComponentRef<typeof View>>(null);
   const add = (key: string, text: string, ex: Exercise) => {
+    // What was typed has served: closing the sheet drops nothing now.
+    forgetTyped(typedFields(box.current));
     useLists.getState().addExercise(listId, text, ex, block || undefined);
     setAdded((a) => ({ ...a, [key]: (a[key] ?? 0) + 1 }));
   };
   return (
-    <View style={{ gap: space.md }}>
+    <View ref={box} style={{ gap: space.md }}>
       <TextInput
         value={query}
         onChangeText={setQuery}
@@ -137,7 +141,7 @@ function ExerciseForm({ item, blocks, onClose }: { item: ListItem; blocks: strin
         {x.measure !== 'distance' && (
           <View style={{ gap: 4 }}>
             <StepperField label={two.weight} name={two.weight} value={x.kg ?? 0} onChange={(kg) => put({ kg })} inc={kgInc} max={1000} unit="kg" />
-            <Muted style={{ fontSize: 12 }}>{two.bodyweight}</Muted>
+            <Muted style={{ fontSize: 13 }}>{two.bodyweight}</Muted>
           </View>
         )}
       </Row>

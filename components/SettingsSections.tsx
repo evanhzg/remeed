@@ -1,3 +1,4 @@
+import { savedTextSize, setTextSize } from '@/lib/textScale';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { type Href, router } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -32,6 +33,7 @@ import { hiddenTabs } from '@/lib/navPrefs';
 import { useNavPrefs } from '@/lib/navPrefsStore';
 import { LANG_KEY } from '@/lib/prefs';
 import { tco } from '@/lib/consentText';
+import { inApp, SITE } from '@/lib/site';
 import { clearPersonalData, PhotosNotErased, signOut, useOnline, useSync } from '@/lib/sync';
 import type { Section } from '@/lib/settingsMenu';
 
@@ -81,6 +83,7 @@ export const SECTION: Record<Section, () => ReactNode> = {
 
 function Look() {
   const capitalize = useWriting((s) => s.capitalize);
+  const [textSize, setSize] = useState(savedTextSize);
   const setLang = (lang: 'fr' | 'en') => void AsyncStorage.setItem(LANG_KEY, lang).then(restart);
   return (
     <>
@@ -88,6 +91,21 @@ function Look() {
         <Eyebrow>{ts.theme}</Eyebrow>
         <ThemePicker />
       </Card>
+      {/* A phone's native app follows the system's text size by itself. */}
+      {web && (
+        <Card testID="text-size" style={{ gap: space.md }}>
+          <Eyebrow>{ts.textSize}</Eyebrow>
+          <Choices
+            value={textSize}
+            options={(['normal', 'large', 'larger'] as const).map((key) => ({ key, label: ts.textSizes[key] }))}
+            onChange={(k) => {
+              setTextSize(k);
+              setSize(k);
+            }}
+          />
+          <Muted style={{ fontSize: 13 }}>{ts.textSizeHint}</Muted>
+        </Card>
+      )}
       <DesignLink text={tde.features[0].text} />
       {/* Changing language needs a page reload, so it is offered on web only. */}
       {web && (
@@ -307,7 +325,7 @@ function IconCard() {
         {(['relief', 'plat'] as const).map((k) => (
           <Pressable key={k} accessibilityRole="button" accessibilityLabel={k === 'plat' ? ttr.iconFlat : ttr.iconRelief} aria-pressed={kind === k} onPress={() => choose(k)} style={{ alignItems: 'center', gap: space.xs }}>
             <View style={{ padding: 3, borderRadius: 22, borderWidth: 2, borderColor: kind === k ? c.accent : 'transparent' }}>
-              <Image source={{ uri: k === 'plat' ? '/flat/apple-touch-icon.png' : '/apple-touch-icon.png' }} style={{ width: 76, height: 76, borderRadius: 17 }} />
+              <Image source={{ uri: inApp(k === 'plat' ? '/flat/apple-touch-icon.png' : '/apple-touch-icon.png') }} style={{ width: 76, height: 76, borderRadius: 17 }} />
             </View>
             <Body style={{ fontSize: 14, color: kind === k ? c.accentText : c.ink2 }}>{k === 'plat' ? ttr.iconFlat : ttr.iconRelief}</Body>
           </Pressable>
@@ -319,7 +337,7 @@ function IconCard() {
         variant="soft"
         icon="link-outline"
         label={copied ? ttr.iconCopied : ttr.iconCopy}
-        onPress={() => void navigator.clipboard.writeText(`${location.origin}/?icone=${kind}`).then(() => setCopied(true), () => undefined)}
+        onPress={() => void navigator.clipboard.writeText(`${SITE}/?icone=${kind}`).then(() => setCopied(true), () => undefined)}
       />
     </Card>
   );

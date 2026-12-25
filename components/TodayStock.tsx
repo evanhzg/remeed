@@ -44,7 +44,7 @@ export function TodayStock() {
         <Eyebrow>{t.stock}</Eyebrow>
         <Row style={{ gap: space.sm }}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Title style={{ fontSize: 28, lineHeight: 34 }}>
+            <Title aria-level={2} style={{ fontSize: 28, lineHeight: 34 }}>
               {count === 0 ? t.allGood : <>{t.stock}, <Mark>{count}</Mark></>}
             </Title>
             {allGood ? <Muted>{t.nothingDue}</Muted> : null}

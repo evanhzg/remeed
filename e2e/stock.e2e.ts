@@ -62,7 +62,7 @@ test('add a sensor, an insulin and a medication, count them and change the senso
   await page.reload();
   await expect(sensor.getByText('2', { exact: true })).toBeVisible();
   await tab(page, "Aujourd’hui").tap();
-  await expect(page.getByRole('heading', { name: /Tout va bien|Stock/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Tout va bien|Stock/ }).first()).toBeVisible();
 });
 
 test('deleting an item asks for a second tap', async ({ page }) => {

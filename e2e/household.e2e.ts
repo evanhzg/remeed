@@ -229,7 +229,8 @@ test('a viewer only looks', async ({ page }) => {
   await page.goto(`stock?chez=${HOST}`);
   await expect(qtyOf(page, 'Compresses')).toContainText('10 u');
   await expect(page.getByText('Vous pouvez consulter ce stock.', { exact: false })).toBeVisible();
-  for (const name of ['+1', '−1', 'Ajouter', 'Scanner', '+1 boîte (50)', 'Ajouter à Pharmacie']) await expect(button(page, name)).toHaveCount(0);
+  // The steppers, boxes and list buttons carry the item's name too (a11y.e2e.ts): matched by how they start.
+  for (const name of [/^[+−]1 /, 'Ajouter', 'Scanner', /^Ajouter à Pharmacie/]) await expect(button(page, name)).toHaveCount(0);
   await page.goto(`item/gauze?owner=${HOST}`);
   await expect(page.getByTestId('shared-qty')).toHaveText('10 u');
   await expect(button(page, 'Enregistrer')).toHaveCount(0);

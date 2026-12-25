@@ -36,12 +36,12 @@ export function AgpChart({ curve, unit }: { curve: Bin[]; unit: Unit }) {
 
   return (
     <View style={{ gap: space.xs }}>
-      <View style={{ minHeight: 20 }}>{picked ? <Mono style={{ color: c.ink, fontSize: 13 }}>{`${hour(picked.m)} · ${g(picked.p50)} (${g(picked.p25)} – ${g(picked.p75)})`}</Mono> : <Muted style={{ fontSize: 12 }}>{unit}</Muted>}</View>
+      <View style={{ minHeight: 20 }}>{picked ? <Mono style={{ color: c.ink, fontSize: 13 }}>{`${hour(picked.m)} · ${g(picked.p50)} (${g(picked.p25)} – ${g(picked.p75)})`}</Mono> : <Muted style={{ fontSize: 13 }}>{unit}</Muted>}</View>
       <View
         testID="agp-chart"
         role="img"
         aria-label={`${tagp.curve}. ${g(Math.min(...mid))} – ${g(Math.max(...mid))} ${unit}`}
-        style={[{ height: H }, Platform.OS === 'web' && ({ touchAction: 'pan-y', cursor: 'crosshair' } as object)]}
+        style={[{ height: H }, Platform.OS === 'web' && ({ touchAction: 'pan-y pinch-zoom', cursor: 'crosshair' } as object)]}
         onLayout={(e) => setW(e.nativeEvent.layout.width)}
         {...(Platform.OS === 'web'
           ? ({

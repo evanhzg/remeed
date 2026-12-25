@@ -37,7 +37,7 @@ export function BolusSuggestion({ carbs, glucose, onUse }: { carbs?: number; glu
     <Row style={{ alignItems: 'flex-start' }}>
       <View style={{ flex: 1 }}>
         <Body style={{ fontSize: 14 }}>{label}</Body>
-        {detail ? <Muted style={{ fontSize: 12, lineHeight: 16 }}>{detail}</Muted> : null}
+        {detail ? <Muted style={{ fontSize: 13, lineHeight: 16 }}>{detail}</Muted> : null}
       </View>
       <Mono>{value}</Mono>
     </Row>
@@ -91,8 +91,8 @@ export function BolusSuggestion({ carbs, glucose, onUse }: { carbs?: number; glu
           )}
         </>
       )}
-      {!r.warnings.includes('missingParams') && <Muted style={{ fontSize: 12 }}>{tsafety.limits(u(bolus.maxBolus))}</Muted>}
-      <Muted style={{ fontSize: 12 }}>{t.disclaimer}</Muted>
+      {!r.warnings.includes('missingParams') && <Muted style={{ fontSize: 13 }}>{tsafety.limits(u(bolus.maxBolus))}</Muted>}
+      <Muted style={{ fontSize: 13 }}>{t.disclaimer}</Muted>
     </Card>
   );
 }

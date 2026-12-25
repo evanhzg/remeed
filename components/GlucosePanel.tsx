@@ -32,7 +32,7 @@ function Recheck({ at }: { at: string }) {
     <Card style={{ borderColor: c.danger, backgroundColor: c.dangerSoft, gap: space.sm }}>
       <H2 color={c.danger}>{left ? t.recheckIn(mmss) : t.recheckNow}</H2>
       <Body>{t.hypoText}</Body>
-      <Muted style={{ fontSize: 12 }}>{t.disclaimer}</Muted>
+      <Muted style={{ fontSize: 13 }}>{t.disclaimer}</Muted>
       <Row>
         <Button icon="water" label={t.recheck} onPress={() => router.push('/log')} />
         <Button variant="ghost" label={t.dismiss} onPress={clear} />
@@ -44,9 +44,9 @@ function Recheck({ at }: { at: string }) {
 function Fact({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <View style={{ flex: 1, gap: 2 }}>
-      <Muted style={{ fontSize: 12 }}>{label}</Muted>
+      <Muted style={{ fontSize: 13 }}>{label}</Muted>
       <Display style={{ fontSize: 20 }}>{value}</Display>
-      {sub ? <Muted style={{ fontSize: 12 }}>{sub}</Muted> : null}
+      {sub ? <Muted style={{ fontSize: 13 }}>{sub}</Muted> : null}
     </View>
   );
 }
@@ -142,7 +142,7 @@ export function GlucosePanel() {
           )}
           {!hide('totals') && (
             <View style={{ gap: 2, ...(hide('rapid') && hide('basal') ? {} : { borderTopWidth: 1, borderTopColor: c.line, paddingTop: space.sm }) }}>
-              <Muted style={{ fontSize: 12 }}>{t.todayTotals}</Muted>
+              <Muted style={{ fontSize: 13 }}>{t.todayTotals}</Muted>
               <Mono style={{ fontSize: 14 }}>{[`${t.rapid} ${num(today.rapid)} U`, hide('basal') ? '' : `${words.basal} ${num(today.basal)} U`, `${num(today.carbs)} g`].filter(Boolean).join(' · ')}</Mono>
               {today.avg !== undefined && (
                 <Muted style={{ fontSize: 13 }}>

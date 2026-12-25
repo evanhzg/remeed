@@ -9,9 +9,9 @@ test('a saved food and a meal prefill the carbs in Saisie', async ({ page }) => 
 
   await button(page, 'Composer un repas').tap();
   await field(page, 'Nom').fill('Petit déjeuner');
-  await button(page, '+1').tap(); // half a portion per step
-  await button(page, '+1').tap();
-  await button(page, '+1').tap();
+  await button(page, /une demi-portion de plus/).tap(); // half a portion per step
+  await button(page, /une demi-portion de plus/).tap();
+  await button(page, /une demi-portion de plus/).tap();
   await expect(page.getByText('Total : 22,5 g de glucides')).toBeVisible();
   await button(page, 'Enregistrer').tap();
 

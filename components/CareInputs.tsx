@@ -22,7 +22,7 @@ export function Faces({ value, onChange }: { value: number | undefined; onChange
             onPress={() => onChange(on ? undefined : i + 1)}
             style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 6, paddingVertical: space.xs, transform: [{ scale: pressed ? 0.92 : 1 }] })}>
             <MoodFace level={i + 1} size={46} on={on} />
-            <Body numberOfLines={1} style={{ fontSize: 12, lineHeight: 16, fontFamily: on ? font.textSemi : font.text, color: on ? c.accentText : c.ink2 }}>{label}</Body>
+            <Body numberOfLines={1} style={{ fontSize: 13, lineHeight: 16, fontFamily: on ? font.textSemi : font.text, color: on ? c.accentText : c.ink2 }}>{label}</Body>
           </Pressable>
         );
       })}
@@ -64,8 +64,8 @@ export function Level({ name, value, onChange, low, high }: { name: string; valu
       </View>
       {low || high ? (
         <Row style={{ justifyContent: 'space-between' }}>
-          <Muted style={{ fontSize: 12 }}>{low}</Muted>
-          <Muted style={{ fontSize: 12 }}>{high}</Muted>
+          <Muted style={{ fontSize: 13 }}>{low}</Muted>
+          <Muted style={{ fontSize: 13 }}>{high}</Muted>
         </Row>
       ) : null}
     </View>

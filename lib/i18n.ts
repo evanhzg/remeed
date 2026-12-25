@@ -591,6 +591,8 @@ const chosen = (() => {
 
 export const isFr = chosen ? chosen === 'fr' : !locale.toLowerCase().startsWith('en');
 export const t = isFr ? fr : en;
+// Screen readers take their voice from the page's language (public/index.html sets it too, before the app).
+if (typeof document !== 'undefined') document.documentElement.lang = isFr ? 'fr' : 'en';
 /** The app's language gives the words, the device's region the dates and the clock: "en-US" reads "Dec 24, 1:18 PM". */
 export const dateLocale = locale.toLowerCase().startsWith(isFr ? 'fr' : 'en') ? locale : isFr ? 'fr-FR' : 'en-GB';
 /** The keypad writes decimals with a comma: "1,250" is one and a quarter there, a thousand elsewhere. */
@@ -616,6 +618,9 @@ const settingsEn = {
   title: 'Settings',
   back: 'Back',
   language: 'Language',
+  textSize: 'Text size',
+  textSizes: { normal: 'Normal', large: 'Large', larger: 'Larger' },
+  textSizeHint: 'On top of the size set in your browser.',
   theme: 'Theme',
   auto: 'Auto',
   light: 'Light',
@@ -645,6 +650,9 @@ const settingsFr: typeof settingsEn = {
   title: 'Réglages',
   back: 'Retour',
   language: 'Langue',
+  textSize: 'Taille du texte',
+  textSizes: { normal: 'Normale', large: 'Grande', larger: 'Très grande' },
+  textSizeHint: 'En plus de la taille réglée dans le navigateur.',
   theme: 'Thème',
   auto: 'Auto',
   light: 'Clair',
@@ -681,6 +689,9 @@ const mealsEn = {
   newFood: 'New food',
   createAndAdd: 'Create and add',
   buildMeal: 'Build a meal',
+  halfLess: (name: string, n: string) => `${name}: half a portion less (now ${n})`,
+  halfMore: (name: string, n: string) => `${name}: half a portion more (now ${n})`,
+  portionsNow: (name: string, n: string) => `${name}: portions ${n}`,
   foods: 'Foods',
   meals: 'Meals',
   name: 'Name',
@@ -707,6 +718,9 @@ const mealsFr: typeof mealsEn = {
   newFood: 'Nouvel aliment',
   createAndAdd: 'Créer et ajouter',
   buildMeal: 'Composer un repas',
+  halfLess: (name, n) => `${name} : une demi-portion de moins (portions : ${n})`,
+  halfMore: (name, n) => `${name} : une demi-portion de plus (portions : ${n})`,
+  portionsNow: (name, n) => `${name} : portions ${n}`,
   foods: 'Aliments',
   meals: 'Repas',
   name: 'Nom',
@@ -2174,8 +2188,9 @@ const stockViewEn = {
   sortBy: 'Sort by',
   search: 'Search the stock',
   noMatch: (q: string): string => `Nothing matches “${q}”.`,
-  less: (name: string): string => `Remove one: ${name}`,
-  more: (name: string): string => `Add one: ${name}`,
+  less: (name: string, left: string): string => `−1 ${name} (${left} left)`,
+  more: (name: string, left: string): string => `+1 ${name} (${left} left)`,
+  now: (name: string, left: string): string => `${name}: ${left} left`,
   another: 'Save + another',
   added: (name: string): string => `${name} added. Next one:`,
   sorts: { urgency: 'Urgency', expiry: 'Expiry', name: 'A–Z', diabetes: 'Diabetes', type: 'Type', low: 'Low stock', new: 'Newest', category: 'Category' },
@@ -2197,8 +2212,9 @@ const stockViewFr: typeof stockViewEn = {
   sortBy: 'Trier par',
   search: 'Chercher dans le stock',
   noMatch: (q) => `Rien ne correspond à « ${q} ».`,
-  less: (name) => `Retirer 1 : ${name}`,
-  more: (name) => `Ajouter 1 : ${name}`,
+  less: (name, left) => `−1 ${name} (reste ${left})`,
+  more: (name, left) => `+1 ${name} (reste ${left})`,
+  now: (name, left) => `${name} : reste ${left}`,
   another: 'Enregistrer + un autre',
   added: (name) => `${name} : ajouté. Au suivant :`,
   sorts: { urgency: 'Urgence', expiry: 'Péremption', name: 'A–Z', diabetes: 'Diabète', type: 'Type', low: 'Stock bas', new: 'Récents', category: 'Catégorie' },

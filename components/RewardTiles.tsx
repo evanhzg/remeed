@@ -32,8 +32,8 @@ function Tile({ testID, href, icon, name, title, note, color, wide }: { testID: 
         <Card testID={testID} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, backgroundColor: pressed ? c.accentSoft : c.surface }}>
           {icon}
           <View style={{ flex: 1 }}>
-            <Body numberOfLines={1} style={{ fontFamily: font.textMedium, fontSize: 15 }}>{title}</Body>
-            <Muted numberOfLines={1} style={{ fontSize: 13, color: color ?? c.muted }}>{note}</Muted>
+            <Body style={{ fontFamily: font.textMedium, fontSize: 15 }}>{title}</Body>
+            <Muted style={{ fontSize: 13, color: color ?? c.muted }}>{note}</Muted>
           </View>
         </Card>
       )}

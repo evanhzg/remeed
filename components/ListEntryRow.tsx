@@ -68,8 +68,8 @@ export function ListEntryRow({ entry, siblings, n, icons, last }: Props) {
           {[entry.brand, entry.variant].filter(Boolean).join(' · ')}
         </Body>
       ) : null}
-      {entry.price !== undefined && entry.qty !== undefined && !entry.unit ? <Mono style={{ color: sub, fontSize: 12 }}>{tlx.each(euros(entry.price))}</Mono> : null}
-      {entry.note ? <Mono style={{ color: sub, fontSize: 12 }}>{entry.note}</Mono> : null}
+      {entry.price !== undefined && entry.qty !== undefined && !entry.unit ? <Mono style={{ color: sub, fontSize: 13 }}>{tlx.each(euros(entry.price))}</Mono> : null}
+      {entry.note ? <Mono style={{ color: sub, fontSize: 13 }}>{entry.note}</Mono> : null}
     </View>
   );
   const icon = entry.icon ?? (icons ? defaultIcon(entry.text) : undefined);
@@ -79,7 +79,7 @@ export function ListEntryRow({ entry, siblings, n, icons, last }: Props) {
     count || price !== undefined ? (
       <View style={{ alignItems: 'flex-end' }}>
         {count ? <Mono style={{ color: sub }}>{count}</Mono> : null}
-        {price !== undefined ? <Mono testID="entry-price" style={{ color: sub, fontSize: 12 }}>{euros(price)}</Mono> : null}
+        {price !== undefined ? <Mono testID="entry-price" style={{ color: sub, fontSize: 13 }}>{euros(price)}</Mono> : null}
       </View>
     ) : null;
 
@@ -144,9 +144,9 @@ export function ListEntryRow({ entry, siblings, n, icons, last }: Props) {
         <Row style={{ gap: space.sm, flexWrap: 'wrap', paddingLeft: 38 }}>
           <Pressable accessibilityRole="link" onPress={() => router.push(`/item/${stock.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: size.tap }}>
             <Icon name="cube-outline" size={16} color={c.muted} />
-            <Mono style={{ color: sub, fontSize: 12 }}>{tl.inStock(stock.qty, stock.unit)}</Mono>
+            <Mono style={{ color: sub, fontSize: 13 }}>{tl.inStock(stock.qty, stock.unit)}</Mono>
           </Pressable>
-          {entry.done && (entry.restockedAt ? <Mono style={{ color: c.success, fontSize: 12 }}>✓ {tl.restocked}</Mono> : <Restock entry={entry} stock={stock} />)}
+          {entry.done && (entry.restockedAt ? <Mono style={{ color: c.success, fontSize: 13 }}>✓ {tl.restocked}</Mono> : <Restock entry={entry} stock={stock} />)}
         </Row>
       )}
       {editing && <Editor entry={entry} siblings={siblings} close={() => setEditing(false)} askSwap={() => setAsking(true)} />}
@@ -187,8 +187,8 @@ export function ListEntryTile({ entry, siblings, icons }: Props) {
           {icon ? <ItemIcon name={icon} size={24} /> : <Icon name="ellipse-outline" size={22} color={c.muted} />}
         </View>
         <Body numberOfLines={3} style={{ fontSize: 14, lineHeight: 18 }}>{entry.text}</Body>
-        {more ? <Mono numberOfLines={2} style={{ color: c.muted, fontSize: 11 }}>{more}</Mono> : null}
-        {price !== undefined ? <Mono testID="entry-price" style={{ color: c.muted, fontSize: 11 }}>{euros(price)}</Mono> : null}
+        {more ? <Mono numberOfLines={2} style={{ color: c.muted, fontSize: 13 }}>{more}</Mono> : null}
+        {price !== undefined ? <Mono testID="entry-price" style={{ color: c.muted, fontSize: 13 }}>{euros(price)}</Mono> : null}
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -278,7 +278,7 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
   const at = siblings?.findIndex((e) => e.id === entry.id) ?? -1;
 
   return (
-    <Sheet open title={entry.text} onClose={() => leave(close)} testID="entry-sheet">
+    <Sheet open title={entry.text} guarded onClose={() => leave(close)} testID="entry-sheet">
     <View style={{ gap: space.md }}>
       <Row>
         <Field label={todo ? tlx.task : tl.text} value={text} onChangeText={setText} onSubmitEditing={save} />

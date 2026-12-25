@@ -34,7 +34,7 @@ export function ListsPanel() {
       {lists.length === 0 ? (
         <Empty icon="list-outline" scene="circle" title={tl.noLists} />
       ) : (
-        <Row style={{ justifyContent: 'space-between' }}>
+        <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm }}>
           <Eyebrow>{tplan.lists(lists.length)}</Eyebrow>
           <GridToggle what="lists" />
         </Row>
@@ -121,10 +121,10 @@ function ListCard({ list, tile }: { list: List; tile: boolean }) {
   const disc = <Disc icon={list.icon ?? LIST_ICONS[list.kind]} accent={accent} size={44} />;
   const words = (
     <View style={{ flex: tile ? undefined : 1, gap: 4 }}>
-      <Body style={{ fontSize: 17, fontFamily: font.textMedium }} numberOfLines={tile ? 2 : 1}>
+      <Body style={{ fontSize: 17, fontFamily: font.textMedium }}>
         {list.name}
       </Body>
-      <Mono style={{ color: c.ink2, fontSize: 12 }}>{facts}</Mono>
+      <Mono style={{ color: c.ink2, fontSize: 13 }}>{facts}</Mono>
     </View>
   );
   const end = over ? <Icon name="checkmark-circle" size={22} color={c.success} /> : <Icon name="chevron-forward" size={18} color={c.ink2} />;

@@ -33,7 +33,7 @@ export default function MeedsPage() {
   }, [plan]);
   return (
     <Screen>
-      <PageHeader back scrollTitle={t.meeds.name} onClose={() => goBack('/settings')} />
+      <PageHeader back name={t.meeds.name} scrollTitle={t.meeds.name} onClose={() => goBack('/settings')} />
       <View testID="meeds-balance" style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
         <MeedMark size={56} />
         <Title style={{ flex: 1, fontSize: 32, lineHeight: 38 }}>{plan ? t.meeds.count(n) : t.meeds.name}</Title>

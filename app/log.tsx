@@ -285,7 +285,7 @@ function LogForm({ entry, preset, focus, link, forDay }: { entry?: Entry; preset
   return (
     <>
       <Screen>
-        <PageHeader title={entry ? t.editLog : t.newLog} onClose={() => leave(close)} />
+        <PageHeader title={entry ? t.editLog : t.newLog} guarded onClose={() => leave(close)} />
         <LocalOnly />
 
         {!entry && <UsualMeals onPick={pickMeal} />}
@@ -296,7 +296,7 @@ function LogForm({ entry, preset, focus, link, forDay }: { entry?: Entry; preset
             </ErrorUnder>
           </Row>
         )}
-        <Row style={{ alignItems: 'flex-end' }}>
+        <Row style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
           {show('carbs') && (
             <ErrorUnder error={refusal('carbs', carbs)}>
               {(tied) => <Field {...tied} label={`${t.carbs} (g)`} value={carbs} onChangeText={typeCarbs} inputMode="decimal" autoFocus={!entry && focus === 'carbs'} onSubmitEditing={() => save()} style={big} />}

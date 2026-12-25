@@ -65,7 +65,7 @@ export function Stage3D({ scene, count, tint, pokes = 0, rest, onReady }: Stage3
   return (
     <View style={{ flex: 1 }}>
       {/* A new canvas per theme: a disposed WebGL context can't be used again. */}
-      <canvas key={`${dark}${reduced}`} ref={canvas} aria-hidden data-testid="stage" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', touchAction: 'pan-y', cursor: 'grab' }} />
+      <canvas key={`${dark}${reduced}`} ref={canvas} aria-hidden data-testid="stage" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', touchAction: 'pan-y pinch-zoom', cursor: 'grab' }} />
     </View>
   );
 }

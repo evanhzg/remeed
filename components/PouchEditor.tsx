@@ -86,7 +86,7 @@ export function PouchEditor({ pouch, pouches, items, onDone }: { pouch?: Pouch; 
 
   return (
     <Screen>
-      <PageHeader back title={pouch ? tpo.editTitle : tpo.newTitle} onClose={() => leave(() => onDone())} />
+      <PageHeader back title={pouch ? tpo.editTitle : tpo.newTitle} guarded onClose={() => leave(() => onDone())} />
 
       <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <Field label={tpo.name} value={name} onChangeText={setName} placeholder={tpo.namePh} maxLength={MAX_NAME} />
@@ -101,7 +101,7 @@ export function PouchEditor({ pouch, pouches, items, onDone }: { pouch?: Pouch; 
             <Button compact variant="soft" icon="checkmark-done" label={tpo.suggestAdd} disabled={full} onPress={() => take(offers)} />
           </Row>
         ) : null}
-        {stock.length > FIRST ? <Row><Field bare label={tpo.search} value={q} onChangeText={setQ} autoComplete="off" /></Row> : null}
+        {stock.length > FIRST ? <Row><Field bare label={tpo.search} value={q} onChangeText={setQ} autoComplete="off" inputMode="search" enterKeyHint="search" /></Row> : null}
         {!stock.length || !found.length ? (
           <Muted>{stock.length ? tpo.noFind : tpo.noStock}</Muted>
         ) : (

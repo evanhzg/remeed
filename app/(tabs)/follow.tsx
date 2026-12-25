@@ -34,7 +34,7 @@ export default function Follow() {
     <Screen>
       <TopBar
         title={t.follow}
-        actions={<IconButton icon="options-outline" label={care ? tca.title : t.diabetesSettings} onPress={() => router.push((care ? '/settings/care' : '/diabetes-settings') as Href)} />}
+        actions={<IconButton caption icon="options-outline" label={care ? tca.title : t.diabetesSettings} onPress={() => router.push((care ? '/settings/care' : '/diabetes-settings') as Href)} />}
       />
       {/* Today carries it, and a guest has no Today. */}
       {guest ? <RecheckCard /> : null}

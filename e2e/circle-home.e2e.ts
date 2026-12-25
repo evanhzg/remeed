@@ -228,7 +228,7 @@ test('who someone is to me is saved for me, and hidden while the database cannot
   await words.getByRole('textbox', { name: 'Le nom sous lequel vous retenez cette personne' }).fill('Frangin');
   await words.getByRole('button', { name: 'Enregistrer', exact: true }).tap();
   await expect.poll(() => s.writes.find((w) => w.path === 'circle_relations')?.body).toEqual({ user_id: ME, other_id: SAM, relation: 'sibling', label: null, nickname: 'Frangin' });
-  await expect(page.getByRole('heading', { name: 'Frangin' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Frangin', exact: true })).toBeVisible();
 
   const old = await page.context().newPage();
   await server(old, { shares: both, relations: 'missing' });

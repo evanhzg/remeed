@@ -123,14 +123,14 @@ function Line({ name, detail, onPress }: { name: string; detail: string; onPress
         borderBottomColor: c.line,
         backgroundColor: pressed ? c.bgMuted : 'transparent',
       })}>
-      <Body numberOfLines={1} style={{ flex: 1 }}>{name}</Body>
+      <Body style={{ flex: 1 }}>{name}</Body>
       <Muted>{detail}</Muted>
     </Pressable>
   );
 }
 
 function Actions({ onDelete }: { onDelete?: () => void }) {
-  const [confirm, press] = useConfirm();
+  const [confirm, press] = useConfirm(tm.confirm);
   if (!onDelete) return null;
   return (
     <Button
@@ -175,10 +175,10 @@ function MealForm({
       {byUse(foods).map((f) => (
         <Row key={f.id}>
           <View style={{ flex: 1 }}>
-            <Body numberOfLines={1}>{f.name}</Body>
+            <Body>{f.name}</Body>
             <Muted>{optionDetail(f)}</Muted>
           </View>
-          <Stepper value={num(portions[f.id] ?? 0)} onMinus={() => step(f.id, -0.5)} onPlus={() => step(f.id, 0.5)} />
+          <Stepper name={f.name} said={{ less: tm.halfLess(f.name, num(portions[f.id] ?? 0)), more: tm.halfMore(f.name, num(portions[f.id] ?? 0)), now: tm.portionsNow(f.name, num(portions[f.id] ?? 0)) }} value={num(portions[f.id] ?? 0)} onMinus={() => step(f.id, -0.5)} onPlus={() => step(f.id, 0.5)} />
         </Row>
       ))}
       <Body>{tm.total(num(totalCarbs(items, foods)))}</Body>

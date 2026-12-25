@@ -2,7 +2,7 @@
 // kept on this device (lib/circleDeviceStore.ts): one can stop, leave and resume.
 import { type Href, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 import { AccessPicker, CircleStatus, Preview, RelationPicker } from '@/components/CircleBits';
 import { ConsentFirst } from '@/components/Consent';
 import { ConnectEntry } from '@/components/ConnectEntry';
@@ -24,10 +24,11 @@ import { tcircle, ts } from '@/lib/i18n';
 import { tpe } from '@/lib/peopleText';
 import { qrMatrix } from '@/lib/qr';
 import { shareOrCopy } from '@/lib/shareLink';
+import { SITE } from '@/lib/site';
 import { useOnline } from '@/lib/sync';
 import { ttu } from '@/lib/tutorText';
 
-const ORIGIN = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://remeed.fr';
+const ORIGIN = SITE;
 const leave = () => goBack('/circle' as Href);
 const signature = (d: Draft) => `${d.role}|${d.scopes.join()}`;
 

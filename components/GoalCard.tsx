@@ -35,10 +35,10 @@ export function GoalCard({ goal, steps, segments, href, tile, testID }: Props) {
         <Body numberOfLines={tile ? 3 : 2} style={{ flexShrink: 1, fontSize: 17, fontFamily: font.textMedium }}>{goal.title}</Body>
         <PriorityMark priority={goal.priority} />
       </Row>
-      <Mono style={{ color: c.ink2, fontSize: 12 }}>{facts}</Mono>
+      <Mono style={{ color: c.ink2, fontSize: 13 }}>{facts}</Mono>
       {next && (
         // Late has a ground of its own: it has to be read over the filled part too.
-        <Mono numberOfLines={2} style={[{ color: c.ink2, fontSize: 12 }, late && { alignSelf: 'flex-start', color: c.warn, backgroundColor: c.warnSoft, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, marginLeft: -2 }]}>
+        <Mono numberOfLines={2} style={[{ color: c.ink2, fontSize: 13 }, late && { alignSelf: 'flex-start', color: c.warn, backgroundColor: c.warnSoft, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, marginLeft: -2 }]}>
           {tg.next(next.title, whenLabel(next, today))}
         </Mono>
       )}

@@ -5,13 +5,14 @@ import { Body, Button, Card, H2, Muted, Row } from '@/components/ui';
 import { font, space } from '@/constants/theme';
 import { t } from '@/lib/i18n';
 import { quickLink } from '@/lib/quickLink';
+import { SITE } from '@/lib/site';
 
 /** Réglages → Raccourcis: ready-made links into the log, and how to put one on the phone. */
 export function Shortcuts() {
   const s = t.quickLog.shortcuts;
   const { usual } = useUsualMeals();
   const [copied, setCopied] = useState('');
-  const origin = typeof location === 'undefined' ? 'https://remeed.fr' : location.origin;
+  const origin = SITE;
   const links = [
     { name: s.glucose, url: quickLink(origin, { focus: 'glucose' }) },
     { name: s.carbs, url: quickLink(origin, { focus: 'carbs' }) },
@@ -38,7 +39,7 @@ export function Shortcuts() {
           <Row key={l.url} style={{ gap: space.sm }}>
             <View style={{ flex: 1 }}>
               <Body>{l.name}</Body>
-              <Muted selectable style={{ fontSize: 12, fontFamily: font.mono }}>{l.url}</Muted>
+              <Muted selectable style={{ fontSize: 13, fontFamily: font.mono }}>{l.url}</Muted>
             </View>
             <Button compact variant="soft" label={copied === l.url ? s.copied : s.copy} accessibilityLabel={copied === l.url ? s.copied : s.copyName(l.name)} onPress={() => copy(l.url)} />
           </Row>
@@ -48,7 +49,7 @@ export function Shortcuts() {
       {steps(s.android, s.androidSteps, s.androidNote)}
       <Card style={{ gap: space.sm }}>
         <H2>{s.build}</H2>
-        <Muted selectable style={{ fontSize: 12, fontFamily: font.mono }}>{`${origin}/log?carbs=45&insulin=4.5&type=rapid&glucose=142&note=…&save=1`}</Muted>
+        <Muted selectable style={{ fontSize: 13, fontFamily: font.mono }}>{`${origin}/log?carbs=45&insulin=4.5&type=rapid&glucose=142&note=…&save=1`}</Muted>
         <Body>{s.buildText}</Body>
       </Card>
     </>

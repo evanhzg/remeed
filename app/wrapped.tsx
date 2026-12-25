@@ -238,7 +238,7 @@ function Story({ input, period }: { input: Input; period: Period }) {
 }
 
 /** Web: the browser scrolls up and down, and leaves sideways moves to the page. */
-const sideways = web ? ({ touchAction: 'pan-y', cursor: 'default' } as object) : null;
+const sideways = web ? ({ touchAction: 'pan-y pinch-zoom', cursor: 'default' } as object) : null;
 
 /** The words of a page rise into place; still, for who asked for less motion. */
 function Rise({ children }: { children: ReactNode }) {

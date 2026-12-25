@@ -97,7 +97,7 @@ test('the list takes one out in place and says the quantity once (R053)', async 
   const row = rows(page).first();
   // "pcs" is said in French.
   await expect(row.getByText('unités')).toHaveCount(1);
-  await row.getByRole('button', { name: 'Retirer 1 : Compresses' }).tap();
+  await row.getByRole('button', { name: /^−1 Compresses / }).tap();
   await expect(row).toContainText('2');
   await expect(page).toHaveURL(/\/stock$/);
 });
@@ -187,8 +187,8 @@ test('an estimated item says its estimate in the list, and its buttons name it (
   await page.goto('stock');
   const row = rows(page).first();
   await expect(row.getByTestId('estimate')).toContainText('15');
-  await expect(row.getByRole('button', { name: 'Retirer 1 : Aiguilles' })).toBeVisible();
-  await expect(row.getByRole('button', { name: 'Ajouter 1 : Aiguilles' })).toBeVisible();
+  await expect(row.getByRole('button', { name: /^−1 Aiguilles / })).toBeVisible();
+  await expect(row.getByRole('button', { name: /^\+1 Aiguilles / })).toBeVisible();
 });
 
 test('the form emptied by “save + another” cannot be saved as it is (F-4)', async ({ page }) => {

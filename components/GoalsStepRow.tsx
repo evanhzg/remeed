@@ -48,18 +48,18 @@ export function StepRow({ step, n, accent, today, siblings }: Props) {
           onPress={() => setSheet('details')}
           style={{ flex: 1, minHeight: size.icon, justifyContent: 'center', gap: 2, paddingLeft: step.kind === 'check' ? 0 : space.xs }}>
           <Row style={{ gap: 6, alignItems: 'baseline' }}>
-            {n ? <Mono style={{ fontSize: 12, color: c.ink2 }}>{n}</Mono> : null}
+            {n ? <Mono style={{ fontSize: 13, color: c.ink2 }}>{n}</Mono> : null}
             <Body style={[{ flexShrink: 1 }, done && { color: c.ink2, textDecorationLine: 'line-through' }]}>{step.title}</Body>
             <PriorityMark priority={step.priority} />
           </Row>
           {meta.length > 0 && (
-            <Mono style={{ fontSize: 12, color: state === 'overdue' && !done ? c.warn : c.ink2 }}>
+            <Mono style={{ fontSize: 13, color: state === 'overdue' && !done ? c.warn : c.ink2 }}>
               {step.remind && step.due && !done ? '◷ ' : ''}
               {meta.join(' · ')}
             </Mono>
           )}
           {step.note ? (
-            <Mono numberOfLines={1} style={{ fontSize: 12, color: c.ink2 }}>
+            <Mono numberOfLines={1} style={{ fontSize: 13, color: c.ink2 }}>
               {step.note}
             </Mono>
           ) : null}

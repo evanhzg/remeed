@@ -9,7 +9,7 @@ const saved = (page: Page) =>
     return Object.fromEntries(reminders.map((r) => [r.id, !!r.lastDone]));
   });
 const done = async (page: Page, title: string) => {
-  await page.getByTestId('reminder-row').filter({ hasText: title }).getByRole('button', { name: 'Fait', exact: true }).tap();
+  await page.getByTestId('reminder-row').filter({ hasText: title }).getByRole('button', { name: /^Fait( ·|$)/ }).tap();
   await expect(page.getByTestId('done-today')).toContainText(title);
 };
 

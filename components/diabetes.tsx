@@ -78,7 +78,7 @@ export function EntryRow({ entry, settings }: { entry: Entry; settings: Settings
       <View style={{ flex: 1 }}>
         <Text numberOfLines={1} style={{ fontFamily: font.text, fontSize: 15, color: c.ink }}>{label}</Text>
         {entry.source || entry.tag || entry.note ? (
-          <Muted numberOfLines={1} style={{ fontSize: 12, lineHeight: 16 }}>
+          <Muted numberOfLines={1} style={{ fontSize: 13, lineHeight: 16 }}>
             {[entry.source && tpump.pump, entry.tag && t.tags[entry.tag], entry.note].filter(Boolean).join(' · ')}
           </Muted>
         ) : null}

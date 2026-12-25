@@ -33,7 +33,7 @@ test.beforeEach(async ({ page }) => {
 test('marking an intake done takes it out of the stock, once, and can be undone', async ({ page }) => {
   await page.goto('');
   const row = page.getByTestId('reminder-row').filter({ hasText: 'Doliprane' });
-  await row.getByRole('button', { name: 'Fait', exact: true }).tap();
+  await row.getByRole('button', { name: /^Fait( ·|$)/ }).tap();
   await expect(page.getByTestId('undo-toast')).toContainText(/Pris · −1 comprimé(?!s)/);
 
   await page.goto('item/m');
@@ -52,7 +52,7 @@ test('marking an intake done takes it out of the stock, once, and can be undone'
 
 test('the toast undoes the intake', async ({ page }) => {
   await page.goto('');
-  await page.getByTestId('reminder-row').filter({ hasText: 'Doliprane' }).getByRole('button', { name: 'Fait', exact: true }).tap();
+  await page.getByTestId('reminder-row').filter({ hasText: 'Doliprane' }).getByRole('button', { name: /^Fait( ·|$)/ }).tap();
   await page.getByTestId('undo-toast').getByRole('button', { name: 'Annuler' }).tap();
   await page.goto('item/m');
   await expect(page.getByText('20', { exact: true }).first()).toBeVisible();

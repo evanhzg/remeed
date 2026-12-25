@@ -35,7 +35,11 @@ export function FloatMenu({ open, anchor, side, preview, items, onClose, testID 
   // Escape closes it, on a computer.
   useEffect(() => {
     if (!open || Platform.OS !== 'web') return;
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      onClose();
+    };
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
   }, [open, onClose]);

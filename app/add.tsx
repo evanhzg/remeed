@@ -243,7 +243,7 @@ export default function Add() {
 
   return (
     <Screen>
-      <PageHeader title={owner ? thh.addTo(host?.name ?? thh.someone) : t.add} onClose={() => leave(() => goBack(owner ? '/stock' : '/'))} />
+      <PageHeader title={owner ? thh.addTo(host?.name ?? thh.someone) : t.add} guarded onClose={() => leave(() => goBack(owner ? '/stock' : '/'))} />
       <Eyebrow>{tit.pickKind}</Eyebrow>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
         {(allKinds || owner ? ITEM_TYPES : OTHER_TYPES).map((x) => {
@@ -269,7 +269,7 @@ export default function Add() {
               }}>
               <Ionicons name={ICON[x]} size={26} color={on ? c.onAccent : c.ink} />
               <Text style={{ fontFamily: font.textMedium, fontSize: 16, color: on ? c.onAccent : c.ink }}>{tit.types[x]}</Text>
-              <Text style={{ fontFamily: font.text, fontSize: 12, color: on ? c.onAccent : c.muted }}>{x === 'supply' && !allKinds ? tca.supplyHint : tit.typeHints[x]}</Text>
+              <Text style={{ fontFamily: font.text, fontSize: 13, color: on ? c.onAccent : c.muted }}>{x === 'supply' && !allKinds ? tca.supplyHint : tit.typeHints[x]}</Text>
             </Pressable>
           );
         })}
