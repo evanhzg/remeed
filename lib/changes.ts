@@ -5,9 +5,9 @@ import type { Item } from './predict';
 import type { Move } from './store';
 
 /** What a change replaced on its item. */
-export type Replaced = { countedAt?: number; lastChangedAt?: number; openedAt?: number; sites?: string[]; site?: string };
+export type Replaced = { countedAt?: number; coveredTo?: number; lastChangedAt?: number; openedAt?: number; sites?: string[]; site?: string };
 
-const DATES = ['lastChangedAt', 'openedAt', 'countedAt'] as const;
+const DATES = ['lastChangedAt', 'openedAt', 'countedAt', 'coveredTo'] as const;
 type Stock = { items: Item[]; moves: Move[] };
 
 /**

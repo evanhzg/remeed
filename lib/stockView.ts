@@ -3,7 +3,7 @@
 import { ITEM_TYPES, type ItemType, typeOf } from './itemTypes';
 import { type Item, type See, sortByUrgency, status } from './predict';
 
-export const STOCK_SORTS = ['urgency', 'diabetes', 'type', 'low', 'new', 'category'] as const;
+export const STOCK_SORTS = ['urgency', 'expiry', 'name', 'diabetes', 'type', 'low', 'new', 'category'] as const;
 export type StockSort = (typeof STOCK_SORTS)[number];
 
 export const MAX_CATEGORY = 30;
@@ -27,6 +27,27 @@ export function sortByLow(items: Item[]): Item[] {
   return [...items].sort((a, b) => under(a) - under(b) || ratio(a) - ratio(b) || a.qty - b.qty || byName(a, b));
 }
 
+/** The soonest expiry first (as `see` gives it: an opened insulin counts), then what has none, by name. */
+export function sortByExpiry(items: Item[], see: See = (i) => i): Item[] {
+  const at = (i: Item) => see(i).expiresAt ?? Infinity;
+  return [...items].sort((a, b) => (at(a) === at(b) ? byName(a, b) : at(a) - at(b)));
+}
+
+/** More items than this, and the stock can be searched. */
+export const SEARCH_ABOVE = 10;
+
+const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/** The items holding every word typed, in their name (`nameOf`: as shown), brand, variant or category; accents don't matter. */
+export function searchStock(items: Item[], query: string, nameOf: (name: string) => string = (n) => n): Item[] {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return items;
+  return items.filter((i) => {
+    const text = fold([nameOf(i.name), i.brand, i.variant, i.category].filter(Boolean).join(' '));
+    return words.every((w) => text.includes(w));
+  });
+}
+
 /** The categories in use, alphabetical. */
 export const categoriesOf = (items: Item[]): string[] =>
   [...new Set(items.map((i) => i.category).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b));
@@ -38,6 +59,10 @@ export function groupStock(items: Item[], sort: StockSort, now: number = Date.no
   switch (sort) {
     case 'urgency':
       return one(urgent);
+    case 'expiry':
+      return one(sortByExpiry(items, see));
+    case 'name':
+      return one([...items].sort(byName));
     case 'low':
       return one(sortByLow(items));
     case 'new':

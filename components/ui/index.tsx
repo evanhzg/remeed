@@ -397,6 +397,7 @@ type SaveBarProps = {
   /** Adds the secondary "Annuler". */
   onCancel?: () => void;
   cancelLabel?: string;
+  cancelDisabled?: boolean;
   /** In a sheet or a card: a plain row, not pinned to the screen. */
   inline?: boolean;
   icon?: IconName;
@@ -423,10 +424,10 @@ function SaveButton({ label, icon, onPress, disabled }: { label: string; icon?: 
  * child of <Screen> it is pinned to the bottom; `inline` makes it a plain row,
  * which stays at the bottom of its sheet while the form scrolls behind it.
  */
-export function SaveBar({ onSave, disabled, label = tsb.save, onCancel, cancelLabel = tsb.cancel, inline, icon }: SaveBarProps) {
+export function SaveBar({ onSave, disabled, label = tsb.save, onCancel, cancelLabel = tsb.cancel, cancelDisabled, inline, icon }: SaveBarProps) {
   const row = (
     <Row style={{ gap: space.sm }}>
-      {onCancel ? <Button variant="soft" label={cancelLabel} onPress={onCancel} style={{ flex: 1 }} /> : null}
+      {onCancel ? <Button variant="soft" label={cancelLabel} onPress={onCancel} disabled={cancelDisabled} style={{ flex: 1 }} /> : null}
       <SaveButton label={label} icon={icon} onPress={onSave} disabled={disabled} />
     </Row>
   );
@@ -558,7 +559,7 @@ export function IconButton({ icon, label, onPress, tone = 'surface', on, disable
 }
 
 /** Big −/+ stepper with the quantity in mono, the core gesture of remeed. */
-export function Stepper({ value, unit, onMinus, onPlus, onSet, lastCount }: { value: number | string; unit?: string; onMinus: () => void; onPlus: () => void; /** Tapping the number types it instead. */ onSet?: (n: number) => void; /** The number is the last count, what is left is estimated beside it: said under it. */ lastCount?: boolean }) {
+export function Stepper({ value, unit, onMinus, onPlus, onSet, lastCount, labels }: { value: number | string; unit?: string; onMinus: () => void; onPlus: () => void; /** Tapping the number types it instead. */ onSet?: (n: number) => void; /** The number is the last count, what is left is estimated beside it: said under it. */ lastCount?: boolean; /** Names of −1 and +1, where several steppers look alike. */ labels?: [string, string] }) {
   const c = usePalette();
   // The text being typed, or null while the number is only shown.
   const [typed, setTyped] = useState<string | null>(null);
@@ -571,7 +572,7 @@ export function Stepper({ value, unit, onMinus, onPlus, onSet, lastCount }: { va
   };
   return (
     <View style={[s.stepper, { backgroundColor: c.bgMuted }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="−1" onPress={onMinus} hitSlop={6} style={({ pressed }) => [s.stepBtn, { backgroundColor: pressed ? c.line : c.surface }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={labels?.[0] ?? '−1'} onPress={onMinus} hitSlop={6} style={({ pressed }) => [s.stepBtn, { backgroundColor: pressed ? c.line : c.surface }]}>
         <Icon name="remove" size={22} color={c.ink} />
       </Pressable>
       <View style={{ minWidth: 44, alignItems: 'center' }}>
@@ -597,7 +598,7 @@ export function Stepper({ value, unit, onMinus, onPlus, onSet, lastCount }: { va
           />
         )}
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="+1" onPress={onPlus} hitSlop={6} style={({ pressed }) => [s.stepBtn, { backgroundColor: pressed ? c.line : c.surface }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={labels?.[1] ?? '+1'} onPress={onPlus} hitSlop={6} style={({ pressed }) => [s.stepBtn, { backgroundColor: pressed ? c.line : c.surface }]}>
         <Icon name="add" size={22} color={c.ink} />
       </Pressable>
     </View>

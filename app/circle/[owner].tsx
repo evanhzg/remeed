@@ -7,7 +7,7 @@ import { CheckinInSpace } from '@/components/Checkin';
 import { CircleHint } from '@/components/CircleHint';
 import { useNoteSeen } from '@/components/CircleSeen';
 import { SharedGoals } from '@/components/GoalsShared';
-import { DateField } from '@/components/Reminders';
+import { DateField } from '@/components/DateField';
 import { SwapText, useSwapTint } from '@/components/ListSwap';
 import { Body, Button, Card, Eyebrow, Field, goBack, Mono, Muted, PageHeader, pressedState, Row, Screen, Stepper, usePalette } from '@/components/ui';
 import { font, radius, space } from '@/constants/theme';

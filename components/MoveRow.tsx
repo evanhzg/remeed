@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { DateField } from '@/components/Reminders';
+import { DateField } from '@/components/DateField';
 import { Button, Icon, Row, usePalette } from '@/components/ui';
 import { radius, size, space } from '@/constants/theme';
 import { badDay, dayOf } from '@/lib/itemTypes';
