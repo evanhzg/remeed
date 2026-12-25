@@ -71,7 +71,7 @@ export function IconPicker({ open, value, auto, none, onPick, onClose }: { open:
             }}
           />
           {auto ? <ItemIcon name={auto} /> : null}
-          <Muted style={{ flex: 1, fontSize: 12 }}>{none?.hint ?? tic.autoHint}</Muted>
+          <Muted style={{ flex: 1, fontSize: 13 }}>{none?.hint ?? tic.autoHint}</Muted>
         </Row>
       )}
       {found ? (

@@ -6,7 +6,8 @@ import { Fold, FoldCard } from '@/components/Flow';
 import { ItemIcon } from '@/components/ItemIcon';
 import { LearnOffer } from '@/components/LearnOffer';
 import { Body, Button, Card, Field, Mono, Muted, Pill, Row, usePalette, type IconName } from '@/components/ui';
-import { font, radius, size, space } from '@/constants/theme';
+import { font, NARROW_BREAKPOINT, radius, size, space } from '@/constants/theme';
+import { useNarrow } from '@/lib/textScale';
 import type { Level } from '@/lib/predict';
 import { clock } from '@/components/diabetes';
 import { completeReminder, uncompleteReminder } from '@/lib/consumeActions';
@@ -207,55 +208,56 @@ export function ReminderRow({ r, compact, offer = true, line }: { r: Resolved; c
   const planNext = hasAt(r) && r.state === 'overdue' && !!r.next;
   const undo = canUndo(r);
   const where = hasAt(r) ? [r.practitioner, r.place].filter(Boolean).join(' · ') : '';
+  const narrow = useNarrow(NARROW_BREAKPOINT);
   return (
     <View testID="reminder-row" style={{ paddingVertical: 6, paddingLeft: space.md, paddingRight: space.sm, gap: space.xs, borderTopWidth: line ? 1 : 0, borderTopColor: c.line }}>
-      <Row style={{ gap: space.xs }}>
+      <Row style={{ gap: space.xs, flexWrap: narrow ? 'wrap' : 'nowrap', justifyContent: 'flex-end' }}>
         <Pressable
           accessibilityRole="button"
           onPress={() => (r.kind === 'change' && r.itemId ? router.push(`/item/${r.itemId}`) : openEditor(r.id))}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, flex: 1, minHeight: size.tap + 4 }}>
+          style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, flex: narrow ? undefined : 1, width: narrow ? '100%' : undefined, minHeight: size.tap + 4 }}>
           <View style={{ width: 32, height: 32, borderRadius: radius.pill, backgroundColor: r.state === 'done' ? c.warmSoft : c.bgMuted, alignItems: 'center', justifyContent: 'center' }}>
             {r.state === 'done' ? <Ionicons aria-hidden name="checkmark" size={18} color={c.warm} /> : <ItemIcon name={reminderIcon(r)} size={17} />}
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <Body style={{ fontSize: 16 }} numberOfLines={2}>
+            <Body style={{ fontSize: 16 }}>
               {reminderTitle(r)}
             </Body>
             {where ? (
-              <Mono style={{ color: c.muted, fontSize: 12 }} numberOfLines={1}>
+              <Mono style={{ color: c.muted, fontSize: 13 }}>
                 {where}
               </Mono>
             ) : null}
             <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
               <Pill text={reminderLabel(r)} level={stateLevel(r)} icon={isLate(r) ? 'alert-circle' : undefined} />
               {/* "08:15" says it all for something of every day at that time. */}
-              {!compact && !(isRoutine(r) && cycleDays(r) <= 1 && now) && reminderRepeat(r) ? <Mono numberOfLines={1} style={{ color: c.muted, fontSize: 12, flexShrink: 1 }}>{reminderRepeat(r)}</Mono> : null}
+              {!compact && !(isRoutine(r) && cycleDays(r) <= 1 && now) && reminderRepeat(r) ? <Mono style={{ color: c.muted, fontSize: 13, flexShrink: 1 }}>{reminderRepeat(r)}</Mono> : null}
             </Row>
           </View>
         </Pressable>
         {canLater(r) ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={tin.laterButton}
+            accessibilityLabel={`${tin.laterButton} · ${reminderTitle(r)}`}
             onPress={() => openDue(r.id)}
             style={{ width: size.tap, minHeight: size.tap, marginHorizontal: -space.xs, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons aria-hidden name="time-outline" size={20} color={c.ink} />
           </Pressable>
         ) : null}
         {isDoneOneOff(r) ? (
-          <Button compact variant="ghost" icon="arrow-undo" accessibilityLabel={tcs.notYet} onPress={() => uncompleteReminder(r)} />
+          <Button compact variant="ghost" icon="arrow-undo" accessibilityLabel={`${tcs.notYet} · ${reminderTitle(r)}`} onPress={() => uncompleteReminder(r)} />
         ) : !r.enabled ? (
           <Button compact variant="soft" label={t.enable} accessibilityLabel={`${t.enable} · ${reminderTitle(r)}`} onPress={() => update(r.id, { enabled: true })} />
         ) : canDo ? (
           now ? (
-            <Button compact variant="warm" icon="checkmark" label={planNext ? tappt.planNext : t.markDone} onPress={() => markDone(r)} />
+            <Button compact variant="warm" icon="checkmark" label={planNext ? tappt.planNext : t.markDone} accessibilityLabel={`${planNext ? tappt.planNext : t.markDone} · ${reminderTitle(r)}`} onPress={() => markDone(r)} />
           ) : (
-            <Button compact variant="ghost" icon="checkmark" accessibilityLabel={t.markDone} onPress={() => markDone(r)} />
+            <Button compact variant="ghost" icon="checkmark" accessibilityLabel={`${t.markDone} · ${reminderTitle(r)}`} onPress={() => markDone(r)} />
           )
         ) : undo ? (
-          <Button compact variant="ghost" icon="arrow-undo" accessibilityLabel={tcs.notYet} onPress={() => uncompleteReminder(r)} />
+          <Button compact variant="ghost" icon="arrow-undo" accessibilityLabel={`${tcs.notYet} · ${reminderTitle(r)}`} onPress={() => uncompleteReminder(r)} />
         ) : r.state === 'unscheduled' ? (
-          <Button compact variant="soft" icon="calendar-outline" label={t.doneOn} onPress={() => openEditor(r.id)} />
+          <Button compact variant="soft" icon="calendar-outline" label={t.doneOn} accessibilityLabel={`${t.doneOn} · ${reminderTitle(r)}`} onPress={() => openEditor(r.id)} />
         ) : null}
       </Row>
       {r.missed ? (
@@ -264,10 +266,10 @@ export function ReminderRow({ r, compact, offer = true, line }: { r: Resolved; c
           <Button compact variant="warm" icon="checkmark" label={isMedicine(r) ? tdose.takenLate : tdose.doneLate} accessibilityLabel={`${isMedicine(r) ? tdose.takenLate : tdose.doneLate} · ${reminderTitle(r)}`} onPress={() => markDone(r, r.missed)} />
         </Row>
       ) : null}
-      {travelled ? <Mono testID="zone-changed" style={{ color: c.warn, fontSize: 12 }}>{tdose.zone(travelled.hours)}</Mono> : null}
+      {travelled ? <Mono testID="zone-changed" style={{ color: c.warn, fontSize: 13 }}>{tdose.zone(travelled.hours)}</Mono> : null}
       {offer && !r.missed ? <LearnOffer r={r} /> : null}
       {planNext && !compact ? (
-        <Mono style={{ color: c.muted, fontSize: 12 }}>{tappt.proposed(listDate(r.next!) + ' ' + clock(new Date(r.next!).toISOString()))}</Mono>
+        <Mono style={{ color: c.muted, fontSize: 13 }}>{tappt.proposed(listDate(r.next!) + ' ' + clock(new Date(r.next!).toISOString()))}</Mono>
       ) : null}
     </View>
   );
@@ -302,9 +304,9 @@ export function DoneToday({ list }: { list: Resolved[] }) {
           <Row key={r.id} testID="done-row" style={{ gap: space.sm, minHeight: size.tap, borderTopWidth: i ? 1 : 0, borderTopColor: c.line }}>
             <Pressable accessibilityRole="button" onPress={() => (r.kind === 'change' && r.itemId ? router.push(`/item/${r.itemId}`) : openEditor(r.id))} style={{ flex: 1, minHeight: size.tap, justifyContent: 'center' }}>
               <Body style={{ fontSize: 15 }}>{reminderTitle(r)}</Body>
-              {hours.some(Boolean) || r.skipped ? <Mono style={{ color: c.muted, fontSize: 12 }}>{[hours.filter(Boolean).join(' · '), r.skipped && tin.skipped].filter(Boolean).join(' · ')}</Mono> : null}
+              {hours.some(Boolean) || r.skipped ? <Mono style={{ color: c.muted, fontSize: 13 }}>{[hours.filter(Boolean).join(' · '), r.skipped && tin.skipped].filter(Boolean).join(' · ')}</Mono> : null}
             </Pressable>
-            {canUndo(r) ? <Button compact variant="ghost" icon="arrow-undo" accessibilityLabel={tcs.notYet} onPress={() => uncompleteReminder(r)} /> : null}
+            {canUndo(r) ? <Button compact variant="ghost" icon="arrow-undo" accessibilityLabel={`${tcs.notYet} · ${reminderTitle(r)}`} onPress={() => uncompleteReminder(r)} /> : null}
           </Row>
         ))}
       </View>

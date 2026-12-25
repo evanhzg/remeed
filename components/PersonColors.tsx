@@ -110,7 +110,7 @@ export function PeopleLegend({ value }: { value: PersonColorsValue }) {
       {value.people.map((p) => (
         <Row key={p.id} style={{ gap: 6 }}>
           <View aria-hidden style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: p.color }} />
-          <Mono style={{ fontSize: 12, color: c.muted }}>{p.name}</Mono>
+          <Mono style={{ fontSize: 13, color: c.muted }}>{p.name}</Mono>
         </Row>
       ))}
     </Row>

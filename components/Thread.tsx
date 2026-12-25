@@ -154,7 +154,7 @@ function SwipeRow({ enabled, onDelete, children }: { enabled: boolean; onDelete:
           testID="swipe-delete"
           style={({ pressed }) => ({ width: -SWIPE_OPEN - space.sm, height: '100%', borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: pressed ? c.warm : c.danger })}>
           <Icon name="trash-outline" size={20} color="#fff" />
-          <Text style={{ color: '#fff', fontFamily: font.textMedium, fontSize: 12 }}>{t.delete}</Text>
+          <Text style={{ color: '#fff', fontFamily: font.textMedium, fontSize: 13 }}>{t.delete}</Text>
         </Pressable>
       </View>
       <Animated.View {...pan.panHandlers} style={[{ transform: [{ translateX: x }] }, Platform.OS === 'web' && ({ touchAction: 'pan-y' } as object)]}>
@@ -418,7 +418,7 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
           ...(m.important ? { borderColor: `${c.warm}66` } : {}),
         }}>
         <Row style={{ gap: space.xs, alignItems: 'flex-start' }}>
-          <Muted style={{ fontSize: 12, flexShrink: 1 }}>
+          <Muted style={{ fontSize: 13, flexShrink: 1 }}>
             {author} · {when(m.created_at)}
           </Muted>
           {m.edited_at ? (
@@ -474,7 +474,7 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
           <Image testID="photo-preview" source={{ uri: photoUri(photo) }} style={{ width: 72, height: 72, borderRadius: radius.md }} resizeMode="cover" />
           <View style={{ flex: 1, gap: space.xs }}>
             <Button compact variant="ghost" icon="close" label={tcircle.removePhoto} onPress={() => setPhoto(null)} style={{ alignSelf: 'flex-start' }} />
-            <Muted style={{ fontSize: 12 }}>{tcircle.photoHint}</Muted>
+            <Muted style={{ fontSize: 13 }}>{tcircle.photoHint}</Muted>
           </View>
         </Row>
       ) : null}
@@ -639,7 +639,7 @@ function Signed({ me, owner, thread, title, onBack }: { me: string; owner: strin
               setTimeout(() => showMessage(m.id), 250);
             }}
             style={({ pressed }) => ({ gap: 2, padding: space.sm, borderRadius: radius.md, backgroundColor: pressed ? c.bgMuted : 'transparent' })}>
-            <Muted style={{ fontSize: 12 }}>
+            <Muted style={{ fontSize: 13 }}>
               {m.author_id === me ? tcircle.you : who[m.author_id] || tcircle.someone} · {when(m.created_at)}
             </Muted>
             <Body numberOfLines={3}>{m.body || `📷 ${tcircle.photo}`}</Body>

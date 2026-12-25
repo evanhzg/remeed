@@ -81,6 +81,10 @@
         height: 100%;
         flex: 1;
       }
+      /* The heading focused on arrival (lib/useScreenHeading.ts) is not a control: no ring round it. */
+      h1[tabindex='-1']:focus {
+        outline: none;
+      }
       /* Phones and tablets: a long press selects nothing (it holds, drags or opens a menu); fields still do. */
       @media (pointer: coarse) {
         /* A quick second tap is not a zoom. */

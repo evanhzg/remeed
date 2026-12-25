@@ -36,7 +36,7 @@ export function AgpChart({ curve, unit }: { curve: Bin[]; unit: Unit }) {
 
   return (
     <View style={{ gap: space.xs }}>
-      <View style={{ minHeight: 20 }}>{picked ? <Mono style={{ color: c.ink, fontSize: 13 }}>{`${hour(picked.m)} · ${g(picked.p50)} (${g(picked.p25)} – ${g(picked.p75)})`}</Mono> : <Muted style={{ fontSize: 12 }}>{unit}</Muted>}</View>
+      <View style={{ minHeight: 20 }}>{picked ? <Mono style={{ color: c.ink, fontSize: 13 }}>{`${hour(picked.m)} · ${g(picked.p50)} (${g(picked.p25)} – ${g(picked.p75)})`}</Mono> : <Muted style={{ fontSize: 13 }}>{unit}</Muted>}</View>
       <View
         testID="agp-chart"
         role="img"

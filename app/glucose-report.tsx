@@ -90,7 +90,7 @@ export default function GlucoseReport() {
               <Row key={r} style={{ gap: space.sm }}>
                 <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: color(r), opacity: r === 'low' || r === 'high' ? 0.55 : 1 }} />
                 <Body style={{ flex: 1 }}>{tagp.ranges[r]}</Body>
-                <Mono style={{ color: c.muted, fontSize: 12 }}>{limits(r, unit)}</Mono>
+                <Mono style={{ color: c.muted, fontSize: 13 }}>{limits(r, unit)}</Mono>
                 <Display style={{ fontSize: 17, minWidth: 58, textAlign: 'right' }}>{rangeValue(a, whole, r)}</Display>
               </Row>
             ))}

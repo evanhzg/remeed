@@ -87,17 +87,19 @@ function MyStock({ sides }: { sides: ReactNode }) {
   return (
     <View style={{ flex: 1 }}>
       <Screen spread>
-        <TopBar title={t.stock} eyebrow={sorted.length > 0 ? count : undefined} actions={<IconButton icon="barcode-outline" label={tscan.scan} onPress={() => setScan(true)} />} />
+        <TopBar title={t.stock} eyebrow={sorted.length > 0 ? count : undefined} actions={<IconButton caption icon="barcode-outline" label={tscan.scan} onPress={() => setScan(true)} />} />
         {sides}
         <PageTabs tabs={[{ key: 'stock', label: tpo.stock }, { key: 'pouches', label: toPut ? tpo.tabCount(toPut) : tpo.tab }]} value={part} onChange={(k) => router.setParams({ tab: k === 'stock' ? undefined : k })} />
         {part === 'pouches' ? <PouchesTab /> : null}
         {part === 'stock' && sorted.length > 0 && (
           <View style={{ gap: space.sm }}>
-            <Row style={{ gap: space.sm }}>
+            <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
               <ViewToggle list={list} onChange={(on) => useNavPrefs.getState().setStockList(on)} />
-              <View style={{ flex: 1 }} />
-              <Button compact variant="soft" icon="gift-outline" label={tpk.title} onPress={() => setPacks(true)} />
-              <Button compact variant="soft" icon="add" label={t.add} onPress={() => router.push('/add')} />
+              {/* The two together: with no room beside the toggle, they go under it as a pair. */}
+              <Row style={{ gap: space.sm, flexWrap: 'wrap', marginLeft: 'auto', justifyContent: 'flex-end', flexShrink: 1, maxWidth: '100%' }}>
+                <Button compact variant="soft" icon="gift-outline" label={tpk.title} onPress={() => setPacks(true)} />
+                <Button compact variant="soft" icon="add" label={t.add} onPress={() => router.push('/add')} />
+              </Row>
             </Row>
             {items.some((i) => listKindFor(typeOf(i)) === 'pharmacy') ? (
               <Row>

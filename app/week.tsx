@@ -45,7 +45,7 @@ function Item({ title, sub, onPress }: { title: string; sub: string; onPress?: (
   return (
     <Pressable accessibilityRole={onPress ? 'link' : undefined} disabled={!onPress} onPress={onPress} style={{ minHeight: size.tap, justifyContent: 'center', borderTopWidth: 1, borderTopColor: c.line, gap: 2 }}>
       <Body numberOfLines={1}>{title}</Body>
-      <Mono numberOfLines={1} style={{ fontSize: 12, color: c.muted }}>
+      <Mono numberOfLines={1} style={{ fontSize: 13, color: c.muted }}>
         {sub}
       </Mono>
     </Pressable>

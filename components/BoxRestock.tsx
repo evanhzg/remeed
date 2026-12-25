@@ -23,6 +23,7 @@ export function BoxRestock({ item, simple, onAdd }: { item: Item; simple?: boole
         variant="soft"
         style={{ flexShrink: 1 }}
         label={`+${n} ${boxWord(item.box?.label, n, tpk.words)} (${n * size})`}
+        accessibilityLabel={`+${n} ${boxWord(item.box?.label, n, tpk.words)} (${n * size}) · ${tName(item.name)}`}
         onPress={() => {
           if (onAdd) onAdd(n * size, n);
           else {

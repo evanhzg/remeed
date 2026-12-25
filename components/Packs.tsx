@@ -94,7 +94,7 @@ function PackList({ onApply, onEdit }: { onApply: (p: Pack) => void; onEdit: (p?
             <Body style={{ flex: 1, fontSize: 17 }}>{p.name}</Body>
             <IconButton icon="create-outline" label={tpk.edit(p.name)} onPress={() => onEdit(p)} />
           </Row>
-          <Mono style={{ color: c.muted, fontSize: 12 }}>{summary(p)}</Mono>
+          <Mono style={{ color: c.muted, fontSize: 13 }}>{summary(p)}</Mono>
           <Button compact variant="soft" icon="add" label={tpk.apply} onPress={() => onApply(p)} />
         </View>
       ))}
@@ -122,7 +122,7 @@ function PackEditor({ pack, onDone, onDirty, bottom }: { pack?: Pack; onDone: ()
   const { savePack, removePack } = useStore.getState();
   const [name, setName] = useState(pack?.name ?? '');
   const [lines, setLines] = useState<Draft[]>(() => (pack?.lines ?? []).map(toDraft));
-  const [confirmDelete, press] = useConfirm();
+  const [confirmDelete, press] = useConfirm(tpk.removeConfirm);
   const rows = resolvePack(lines.map(toLine), items);
   const others = items.filter((i) => !lines.some((l) => l.itemId === i.id));
   const patch = (itemId: string, p: Partial<Draft>) => setLines((ls) => ls.map((l) => (l.itemId === itemId ? { ...l, ...p } : l)));
@@ -166,7 +166,7 @@ function PackEditor({ pack, onDone, onDirty, bottom }: { pack?: Pack; onDone: ()
         })}
         {others.length > 0 ? (
           <View style={{ gap: space.sm }}>
-            <Mono style={{ fontSize: 11, color: c.muted, textTransform: 'uppercase', letterSpacing: 1 }}>{tpk.addLine}</Mono>
+            <Mono style={{ fontSize: 13, color: c.muted }}>{tpk.addLine}</Mono>
             <View style={st.chips}>
               {others.map((i) => (
                 <Chip key={i.id} label={tName(i.name)} on={false} onPress={() => setLines([...lines, { itemId: i.id, name: i.name, qty: '1', unit: i.box ? 'box' : 'unit' }])} />

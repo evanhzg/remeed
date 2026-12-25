@@ -1,7 +1,8 @@
 import { type ReactNode, useContext, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Body, Button, Card, Eyebrow, Icon, type IconName, InSheet, Mono, Muted, Row, usePalette } from '@/components/ui';
-import { font, radius, size, space } from '@/constants/theme';
+import { font, NARROW_BREAKPOINT, radius, size, space } from '@/constants/theme';
+import { useNarrow } from '@/lib/textScale';
 import { tfl } from '@/lib/flowText';
 
 // The pieces that keep a page short: a list cut to its first lines, and rows that lead somewhere.
@@ -15,6 +16,14 @@ export function ChipBar({ label, testID, children }: { label?: string; testID?: 
   const sheet = useContext(InSheet);
   const bleed = sheet ? 0 : space.lg;
   const side = sheet ? space.sm : space.lg;
+  // Narrow, the choices take more lines rather than leave the screen.
+  const narrow = useNarrow(NARROW_BREAKPOINT);
+  if (narrow)
+    return (
+      <View accessibilityLabel={label} testID={testID} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        {children}
+      </View>
+    );
   return (
     <ScrollView
       horizontal

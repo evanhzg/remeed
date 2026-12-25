@@ -32,10 +32,10 @@ export function ChapterHeader({ group, n, folded, onToggle, onEdit, accent, toda
               {name}
             </Body>
             {group.due ? (
-              <Mono style={{ fontSize: 12, color: late ? c.warn : c.muted }}>{late ? tgd.late(fmtDay(group.due, today)) : tgd.by(fmtDay(group.due, today))}</Mono>
+              <Mono style={{ fontSize: 13, color: late ? c.warn : c.muted }}>{late ? tgd.late(fmtDay(group.due, today)) : tgd.by(fmtDay(group.due, today))}</Mono>
             ) : null}
           </View>
-          <Mono style={{ color: c.muted, fontSize: 12, opacity: 0.85 }}>{`${tgc.groupDone(group.done, group.steps.length)} · ${Math.round(group.progress * 100)} %`}</Mono>
+          <Mono style={{ color: c.muted, fontSize: 13, opacity: 0.85 }}>{`${tgc.groupDone(group.done, group.steps.length)} · ${Math.round(group.progress * 100)} %`}</Mono>
         </Pressable>
         {onEdit && <Button compact variant="ghost" icon="create-outline" accessibilityLabel={tgd.edit(name)} onPress={onEdit} />}
       </Row>
@@ -57,7 +57,7 @@ function ChapterForm({ goal, name, siblings, onClose }: { goal: Goal; name: stri
   const meta = goal.chapters?.find((c) => c.name === name);
   const [title, setTitle] = useState(name ?? '');
   const [due, setDue] = useState(meta?.due ?? '');
-  const [armed, press] = useConfirm();
+  const [armed, press] = useConfirm(tgd.confirmRemove);
   const clean = cleanChapter(title);
   const taken = !!clean && clean !== name && siblings.includes(clean);
   const changed = clean !== name || (due || undefined) !== meta?.due;
@@ -112,7 +112,7 @@ function ChapterForm({ goal, name, siblings, onClose }: { goal: Goal; name: stri
                 })
               }
             />
-            <Muted style={{ fontSize: 12 }}>{tgd.removeHint}</Muted>
+            <Muted style={{ fontSize: 13 }}>{tgd.removeHint}</Muted>
           </View>
         ) : (
           <View />

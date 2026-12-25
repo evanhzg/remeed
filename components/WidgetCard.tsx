@@ -101,7 +101,7 @@ function WidgetScript() {
               ))}
               <Muted style={{ fontSize: 13 }}>{twidgetSizes.several}</Muted>
               <Muted style={{ fontSize: 13 }}>{twidget.tap}</Muted>
-              {copied === false ? <Field label={twidget.script} value={script} editable={false} multiline selectTextOnFocus style={{ height: 120, fontSize: 12 }} /> : null}
+              {copied === false ? <Field label={twidget.script} value={script} editable={false} multiline selectTextOnFocus style={{ height: 120, fontSize: 13 }} /> : null}
               <Muted style={{ fontSize: 13 }}>{twidget.private}</Muted>
             </>
           ) : null}

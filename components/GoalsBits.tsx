@@ -148,7 +148,7 @@ export function Segments<K extends string>({ options, value, onChange }: { optio
 
 export function Label({ children }: { children: ReactNode }) {
   const c = usePalette();
-  return <Mono style={{ fontSize: 11, color: c.muted, textTransform: 'uppercase', letterSpacing: 1.2 }}>{children}</Mono>;
+  return <Mono style={{ fontSize: 13, color: c.muted }}>{children}</Mono>;
 }
 
 /**

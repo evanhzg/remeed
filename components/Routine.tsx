@@ -248,7 +248,7 @@ function BlockView({ block, n, alone, onOpen, onAdd, onEdit }: { block: Block; n
           </Body>
           {block.rounds > 1 && (
             <View style={{ paddingHorizontal: space.sm, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: c.accentSoft }}>
-              <Mono style={{ color: c.accentText, fontSize: 12 }}>{two.roundsOf(block.rounds)}</Mono>
+              <Mono style={{ color: c.accentText, fontSize: 13 }}>{two.roundsOf(block.rounds)}</Mono>
             </View>
           )}
           {block.name ? <Button compact variant="ghost" icon="create-outline" accessibilityLabel={two.editBlock(block.name)} onPress={onEdit} /> : null}
@@ -285,8 +285,8 @@ function ExerciseRow({ item, n, first, onPress }: { item: ListItem; n: string; f
       <Mono style={{ minWidth: 28, color: c.muted, fontSize: 13 }}>{n}</Mono>
       <View style={{ flex: 1, gap: 2 }}>
         <Body>{item.text}</Body>
-        <Mono style={{ color: c.muted, fontSize: 12 }}>{sub}</Mono>
-        {item.note ? <Mono numberOfLines={1} style={{ color: c.muted, fontSize: 12 }}>{item.note}</Mono> : null}
+        <Mono style={{ color: c.muted, fontSize: 13 }}>{sub}</Mono>
+        {item.note ? <Mono numberOfLines={1} style={{ color: c.muted, fontSize: 13 }}>{item.note}</Mono> : null}
       </View>
       <Icon name="chevron-forward" size={18} color={c.muted} />
     </Pressable>
@@ -327,7 +327,7 @@ function SessionRow({ id, session, first }: { id: string; session: Session; firs
       <Pressable accessibilityRole="button" aria-expanded={open} onPress={() => setOpen(!open)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56 }}>
         <View style={{ flex: 1, gap: 2 }}>
           <Body>{when}</Body>
-          <Mono style={{ color: c.muted, fontSize: 12 }}>
+          <Mono style={{ color: c.muted, fontSize: 13 }}>
             {[spanText(sum.sec), two.setsCount(sum.sets, session.planned), sum.kg ? `${num(sum.kg)} kg` : '', sum.km ? `${num(sum.km)} km` : '', session.feeling ? two.feelings[session.feeling - 1] : ''].filter(Boolean).join(' · ')}
           </Mono>
         </View>

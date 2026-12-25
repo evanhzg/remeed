@@ -4,8 +4,9 @@ import { Pressable, View } from 'react-native';
 import { ChipBar } from '@/components/Flow';
 import { ItemIcon } from '@/components/ItemIcon';
 import { cardInfo, PrivateMark } from '@/components/ItemCard';
-import { Body, Eyebrow, Field, Icon, levelColors, Mono, Row, Stepper, usePalette } from '@/components/ui';
-import { font, radius, size, space } from '@/constants/theme';
+import { Body, Eyebrow, Field, Icon, LEVEL_ICON, levelColors, Mono, Row, Stepper, usePalette } from '@/components/ui';
+import { font, NARROW_BREAKPOINT, radius, size, space } from '@/constants/theme';
+import { useNarrow } from '@/lib/textScale';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { num, tit, tName, tsv } from '@/lib/i18n';
 import { seeing, typeOf } from '@/lib/itemTypes';
@@ -68,6 +69,7 @@ export function StockList({ items, sort, hrefOf, moves: theirs, change }: { item
   const mine = useStore((s) => s.moves);
   const moves = theirs ?? mine;
   const groups = groupStock(items, sort, now, seeing(entries, moves, now));
+  const narrow = useNarrow(NARROW_BREAKPOINT);
   return (
     <View style={{ gap: space.lg }}>
       {groups.map((g) => (
@@ -86,29 +88,33 @@ export function StockList({ items, sort, hrefOf, moves: theirs, change }: { item
             // The quantity is said once, on the right: the line under it only says something else.
             const state = info.pill !== `${i.qty} ${i.unit}` ? info.pill : null;
             return (
-              <View key={i.id} testID="stock-row" style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, borderBottomWidth: 1, borderBottomColor: c.line }}>
+              <View key={i.id} testID="stock-row" style={{ flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'stretch' : 'center', gap: narrow ? 0 : space.sm, paddingBottom: narrow ? space.sm : 0, borderBottomWidth: 1, borderBottomColor: c.line }}>
                 <Pressable
                   accessibilityRole="link"
                   accessibilityLabel={tsv.open(tName(i.name))}
                   onPress={() => router.push((hrefOf?.(i.id) ?? `/item/${i.id}`) as Href)}
-                  style={({ pressed }) => [{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56, paddingVertical: space.sm, backgroundColor: pressed ? c.bgMuted : 'transparent' }]}>
-                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: fg }} />
+                  style={({ pressed }) => [{ flex: narrow ? undefined : 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56, paddingVertical: space.sm, backgroundColor: pressed ? c.bgMuted : 'transparent' }]}>
+                  <View testID={`level-${info.level}`} style={{ width: 16, alignItems: 'center' }}>
+                    <Icon name={LEVEL_ICON[info.level]} size={info.level === 'ok' ? 10 : 16} color={fg} />
+                  </View>
                   <ItemIcon name={i.icon} size={20} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <Row style={{ gap: space.xs }}>
-                      <Body numberOfLines={2} style={{ fontSize: 16, flexShrink: 1 }}>{tName(i.name)}</Body>
+                      <Body style={{ fontSize: 16, flexShrink: 1 }}>{tName(i.name)}</Body>
                       {i.private ? <PrivateMark /> : null}
                     </Row>
-                    {state ? <Mono numberOfLines={1} style={{ fontSize: 12, color: info.level === 'ok' ? c.muted : fg }}>{state}</Mono> : null}
-                    {info.estimate ? <Mono testID="estimate" style={{ color: c.muted, fontSize: 12 }}>{info.estimate}</Mono> : null}
-                    {meta ? <Mono numberOfLines={1} style={{ color: c.muted, fontSize: 12 }}>{meta}</Mono> : null}
+                    {state ? <Mono style={{ fontSize: 13, color: info.level === 'ok' ? c.muted : fg }}>{state}</Mono> : null}
+                    {info.estimate ? <Mono testID="estimate" style={{ color: c.muted, fontSize: 13 }}>{info.estimate}</Mono> : null}
+                    {meta ? <Mono style={{ color: c.muted, fontSize: 13 }}>{meta}</Mono> : null}
                   </View>
                 </Pressable>
+                <View style={narrow ? { alignSelf: 'flex-end' } : undefined}>
                 {step ? (
-                  <Stepper labels={[tsv.less(tName(i.name)), tsv.more(tName(i.name))]} value={i.qty} unit={i.unit} onMinus={() => step(i.id, -1)} onPlus={() => step(i.id, 1)} onSet={hrefOf ? undefined : (n) => recountStock(i.id, n)} lastCount={!!info.estimate} />
+                  <Stepper name={tName(i.name)} value={i.qty} unit={i.unit} onMinus={() => step(i.id, -1)} onPlus={() => step(i.id, 1)} onSet={hrefOf ? undefined : (n) => recountStock(i.id, n)} lastCount={!!info.estimate} />
                 ) : (
                   <Mono style={{ fontSize: 15, color: c.ink }}>{`${num(i.qty)} ${i.unit}`}</Mono>
                 )}
+                </View>
               </View>
             );
           })}
@@ -122,7 +128,7 @@ export function StockList({ items, sort, hrefOf, moves: theirs, change }: { item
 export function ViewToggle({ list, onChange }: { list: boolean; onChange: (list: boolean) => void }) {
   const c = usePalette();
   return (
-    <View accessibilityLabel={tsv.view} style={{ flexDirection: 'row', padding: 4, borderRadius: radius.pill, backgroundColor: c.bgMuted }}>
+    <View accessibilityLabel={tsv.view} style={{ flexDirection: 'row', flexWrap: 'wrap', padding: 4, borderRadius: 26, backgroundColor: c.bgMuted }}>
       {([false, true] as const).map((v) => {
         const on = v === list;
         return (
@@ -132,8 +138,9 @@ export function ViewToggle({ list, onChange }: { list: boolean; onChange: (list:
             accessibilityLabel={v ? tsv.list : tsv.cards}
             aria-pressed={on}
             onPress={() => onChange(v)}
-            style={{ width: 52, height: size.tap - 4, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: on ? c.surface : 'transparent', boxShadow: on ? c.shadowCard : undefined }}>
-            <Icon name={v ? 'list-outline' : 'albums-outline'} size={20} color={on ? c.accentText : c.muted} />
+            style={{ flexDirection: 'row', gap: 6, minHeight: size.tap - 4, paddingHorizontal: space.md, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: on ? c.surface : 'transparent', boxShadow: on ? c.shadowCard : undefined }}>
+            <Icon name={v ? 'list-outline' : 'albums-outline'} size={18} color={on ? c.accentText : c.muted} />
+            <Body style={{ fontSize: 14, fontFamily: on ? font.textMedium : font.text, color: on ? c.accentText : c.muted }}>{v ? tsv.list : tsv.cards}</Body>
           </Pressable>
         );
       })}

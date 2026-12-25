@@ -8,7 +8,8 @@ import { GummyIcon, PlusSpin, SlidingPill } from '@/components/Gummy';
 import { Logo } from '@/components/Logo';
 import { QuickAddFan, QuickAddSheet } from '@/components/QuickAdd';
 import { Icon, Mono, TabBarHeight, useIsDesktop, usePalette, type IconName } from '@/components/ui';
-import { font, radius, size, space } from '@/constants/theme';
+import { font, radius, size, space, TINY_BREAKPOINT } from '@/constants/theme';
+import { useNarrow } from '@/lib/textScale';
 import { NAV_META } from '@/components/navMeta';
 import { dismissBoot } from '@/lib/boot';
 import { entryHref, keepEntry } from '@/lib/entry';
@@ -19,11 +20,17 @@ import { useHasDiabetes } from '@/lib/careStore';
 import { useSync } from '@/lib/sync';
 import { useDrop } from '@/lib/dropStore';
 import { devEntry } from '@/lib/devEntry';
-import { guestMay, isModalPath, isTabPath, sectionOf, type TabPath } from '@/lib/nav';
+import { guestMay, isModalPath, isTabPath, sectionOf, tabOf, type TabPath } from '@/lib/nav';
 
 /** The bar without an account; Suivi joins it with diabetes, for the log kept on the phone. */
 const GUEST_TABS = ['stock', 'plan'] as const;
 const GUEST_DIABETES_TABS = ['stock', 'plan', 'follow'] as const;
+
+/**
+ * The words of the bottom bar grow with the text size only as far as their place allows: a bar has a fifth of the
+ * screen for each, and "Aujourd'hui" cut in two reads worse than at its usual size.
+ */
+const TAB_WORD = Platform.OS === 'web' ? ('min(0.8125rem, max(13px, 3.5vw))' as unknown as number) : 13;
 
 type Tab = { href: TabPath; label: string; icon: IconName; iconOn: IconName };
 
@@ -42,6 +49,8 @@ const opensFirst = (path: string) => path.startsWith('/join') || path === '/conn
 export function AppNav({ children }: { children: ReactNode }) {
   const c = usePalette();
   const desk = useIsDesktop();
+  // No room for a word under each icon: the names stay with screen readers.
+  const tiny = useNarrow(TINY_BREAKPOINT);
   const path = usePathname();
   const insets = useSafeAreaInsets();
   const pinned = useNavPrefs((p) => p.tabs);
@@ -93,6 +102,8 @@ export function AppNav({ children }: { children: ReactNode }) {
   const last = useRef<TabPath>('/');
   if (isTabPath(path)) last.current = path;
   const section = sectionOf(path, last.current, bar);
+  // Settings or the circle keep the last tab lit, but are not that tab: screen readers hear none selected.
+  const owner = tabOf(path, bar);
   // The bar clears the iPhone home indicator; on web only CSS knows the inset.
   const barBottom =
     Platform.OS === 'web'
@@ -119,6 +130,26 @@ export function AppNav({ children }: { children: ReactNode }) {
   const tab = tabs[section];
   const pill = tab && icon ? { x: tab.x + icon.x, y: tab.y + icon.y, width: icon.width, height: icon.height } : undefined;
 
+  // A keyboard: "n" adds (a reading from the log's tab, else something to stock), "/" goes to the search.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || bare || covered || !isTabPath(path)) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.target as HTMLElement | null)?.closest('input, textarea, select, [contenteditable="true"]') || document.querySelector('[aria-modal="true"]')) return;
+      if (e.key === 'n') {
+        e.preventDefault();
+        router.push(path === '/follow' ? '/log' : '/add');
+      } else if (e.key === '/') {
+        const search = [...document.querySelectorAll<HTMLInputElement>('input[inputmode="search"]')].find((i) => i.offsetParent);
+        if (!search) return;
+        e.preventDefault();
+        search.focus();
+      }
+    };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [path, bare, covered]);
+
   // One tree for both layouts, so resizing never remounts the screens.
   return (
     <View style={{ flex: 1, flexDirection: desk ? 'row' : 'column', backgroundColor: c.bg }}>
@@ -130,12 +161,13 @@ export function AppNav({ children }: { children: ReactNode }) {
           <SlidingPill target={rows[section]} style={{ borderRadius: radius.md, backgroundColor: c.accentSoft }} />
           {TABS.map((tab) => {
             const on = tab.href === section;
+            const selected = tab.href === owner;
             return (
               <Pressable
                 key={tab.href}
                 accessibilityRole="tab"
-                aria-selected={on}
-                accessibilityState={{ selected: on }}
+                aria-selected={selected}
+                accessibilityState={{ selected }}
                 onPress={() => press(tab.href)}
                 onLayout={keep(setRows, tab.href)}
                 style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
@@ -169,7 +201,7 @@ export function AppNav({ children }: { children: ReactNode }) {
             <Icon name="add" size={20} color={c.onAccent} />
             <Text style={{ fontFamily: font.textMedium, color: c.onAccent, fontSize: 15 }}>{tnav.quickTitle}</Text>
           </Pressable>
-          <Mono style={{ fontSize: 11, color: c.muted, padding: space.md }}>{`remeed ${appVersion()}`}</Mono>
+          <Mono style={{ fontSize: 13, color: c.muted, padding: space.md }}>{`remeed ${appVersion()}`}</Mono>
         </View>
       )}
       <TabBarHeight.Provider value={!desk && !covered ? barHeight : 0}>
@@ -180,9 +212,9 @@ export function AppNav({ children }: { children: ReactNode }) {
       <View accessibilityRole="tablist" onLayout={(e) => setBarHeight(Math.round(e.nativeEvent.layout.height))} style={[st.bar, frost, { paddingBottom: barBottom, backgroundColor: c.bar, borderTopColor: c.line }]}>
         <SlidingPill target={pill} style={{ borderRadius: radius.pill, backgroundColor: c.accentSoft }} />
         {TABS.slice(0, split).map((tab) => (
-          <TabBtn key={tab.href} {...tab} on={tab.href === section} tap={taps[tab.href] ?? 0} onPress={() => press(tab.href)} onLayout={keep(setTabs, tab.href)} onIconLayout={setIcon} />
+          <TabBtn key={tab.href} {...tab} tiny={tiny} on={tab.href === section} selected={tab.href === owner} tap={taps[tab.href] ?? 0} onPress={() => press(tab.href)} onLayout={keep(setTabs, tab.href)} onIconLayout={setIcon} />
         ))}
-        <View style={st.fabSlot}>
+        <View style={[st.fabSlot, tiny && { width: 60 }]}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={tnav.quickAdd}
@@ -204,7 +236,7 @@ export function AppNav({ children }: { children: ReactNode }) {
           </Pressable>
         </View>
         {TABS.slice(split).map((tab) => (
-          <TabBtn key={tab.href} {...tab} on={tab.href === section} tap={taps[tab.href] ?? 0} onPress={() => press(tab.href)} onLayout={keep(setTabs, tab.href)} onIconLayout={setIcon} />
+          <TabBtn key={tab.href} {...tab} tiny={tiny} on={tab.href === section} selected={tab.href === owner} tap={taps[tab.href] ?? 0} onPress={() => press(tab.href)} onLayout={keep(setTabs, tab.href)} onIconLayout={setIcon} />
         ))}
         {guest ? (
           <>
@@ -214,9 +246,9 @@ export function AppNav({ children }: { children: ReactNode }) {
               <View style={st.indicator}>
                 <Icon name="log-in-outline" size={22} color={c.accentText} />
               </View>
-              <Text numberOfLines={1} style={{ fontFamily: font.textMedium, fontSize: 11, color: c.accentText }}>
-                {tnav.signIn}
-              </Text>
+              {tiny ? null : (
+                <Text style={{ fontFamily: font.textMedium, fontSize: TAB_WORD, textAlign: 'center', color: c.accentText }}>{tnav.signIn}</Text>
+              )}
             </Pressable>
           </>
         ) : null}
@@ -228,20 +260,23 @@ export function AppNav({ children }: { children: ReactNode }) {
 
 type TabBtnProps = Tab & {
   on: boolean;
+  /** Said as selected: false on a screen that only keeps the tab lit. */
+  selected: boolean;
+  tiny: boolean;
   tap: number;
   onPress: () => void;
   onLayout: (e: LayoutChangeEvent) => void;
   onIconLayout: (rect: LayoutRectangle) => void;
 };
 
-function TabBtn({ label, icon, iconOn, on, tap, onPress, onLayout, onIconLayout }: TabBtnProps) {
+function TabBtn({ label, icon, iconOn, on, selected, tiny, tap, onPress, onLayout, onIconLayout }: TabBtnProps) {
   const c = usePalette();
   return (
     <Pressable
       accessibilityRole="tab"
       accessibilityLabel={label}
-      aria-selected={on}
-      accessibilityState={{ selected: on }}
+      aria-selected={selected}
+      accessibilityState={{ selected }}
       onPress={onPress}
       onLayout={onLayout}
       style={st.tab}>
@@ -251,17 +286,15 @@ function TabBtn({ label, icon, iconOn, on, tap, onPress, onLayout, onIconLayout 
           <Icon name={on ? iconOn : icon} size={22} color={on ? c.accentText : c.muted} />
         </GummyIcon>
       </View>
-      <Text numberOfLines={1} style={{ fontFamily: on ? font.textSemi : font.textMedium, fontSize: 11, color: on ? c.ink : c.muted }}>
-        {label}
-      </Text>
+      {tiny ? null : <Text style={{ fontFamily: on ? font.textSemi : font.textMedium, fontSize: TAB_WORD, textAlign: 'center', color: on ? c.ink : c.muted }}>{label}</Text>}
     </Pressable>
   );
 }
 
 const st = StyleSheet.create({
   sidebar: { width: size.sidebar, borderRightWidth: 1, padding: space.md, gap: 2 },
-  side: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, height: 44, borderRadius: radius.md },
-  sideAdd: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, height: size.tap, borderRadius: radius.md },
+  side: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.md, minHeight: 44, borderRadius: radius.md },
+  sideAdd: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, minHeight: size.tap, borderRadius: radius.md },
   bar: {
     position: 'absolute',
     left: 0,

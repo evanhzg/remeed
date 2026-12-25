@@ -27,12 +27,12 @@ test('"Fait" tapped by mistake is taken back, from the message or from the done 
   await clockAt(page, '2027-01-12T09:00:00Z');
   await reminders(page, [{ ...daily, id: 'a', title: 'Vitamines', time: '09:00' }]);
   await page.goto('plan');
-  await row(page, 'Vitamines').getByRole('button', { name: 'Fait', exact: true }).tap();
+  await row(page, 'Vitamines').getByRole('button', { name: /^Fait( ·|$)/ }).tap();
   await expect(page.getByTestId('undo-toast')).toContainText('Vitamines : fait');
   await page.getByTestId('undo-toast').getByRole('button', { name: 'Annuler' }).tap();
   await expect(row(page, 'Vitamines')).toContainText('09:00');
 
-  await row(page, 'Vitamines').getByRole('button', { name: 'Fait', exact: true }).tap();
+  await row(page, 'Vitamines').getByRole('button', { name: /^Fait( ·|$)/ }).tap();
   await page.getByTestId('done-today').getByText("Fait aujourd'hui").tap();
   await page.getByTestId('done-today').getByRole('button', { name: 'Pas encore pris' }).tap();
   await expect(row(page, 'Vitamines')).toContainText('09:00');
@@ -42,12 +42,12 @@ test('a one-off ticked is filed as done, with a way back', async ({ page }) => {
   await clockAt(page, '2027-01-12T09:00:00Z');
   await reminders(page, [{ id: 'a', kind: 'custom', title: 'Pipette Mina', nextDue: '2027-01-12', enabled: true }]);
   await page.goto('plan');
-  await row(page, 'Pipette Mina').getByRole('button', { name: 'Fait', exact: true }).tap();
+  await row(page, 'Pipette Mina').getByRole('button', { name: /^Fait( ·|$)/ }).tap();
   await expect(page.getByText(/Faits/)).toBeVisible();
   await expect(row(page, 'Pipette Mina')).toContainText('Fait le 12 janv.');
   await expect(page.getByText(/Désactivés/)).toHaveCount(0);
   await row(page, 'Pipette Mina').getByRole('button', { name: 'Pas encore pris' }).tap();
-  await expect(row(page, 'Pipette Mina').getByRole('button', { name: 'Fait', exact: true })).toBeVisible();
+  await expect(row(page, 'Pipette Mina').getByRole('button', { name: /^Fait( ·|$)/ })).toBeVisible();
 });
 
 test('after midnight last night’s dose is still late, and ticking it leaves tonight’s', async ({ page }) => {
@@ -59,7 +59,7 @@ test('after midnight last night’s dose is still late, and ticking it leaves to
   await button(page, 'Fait en retard · Traitement du soir').tap();
   await expect(page.getByText('Non coché')).toHaveCount(0);
   // Tonight's is still to do.
-  await expect(row(page, 'Traitement du soir').getByRole('button', { name: 'Fait', exact: true })).toBeVisible();
+  await expect(row(page, 'Traitement du soir').getByRole('button', { name: /^Fait( ·|$)/ })).toBeVisible();
   await expect(page.getByTestId('done-today')).toHaveCount(0);
 });
 
@@ -147,7 +147,7 @@ test('ticked in Paris, the next evening’s dose is still asked in Tokyo, with a
     return { context, page };
   };
   const paris = await open('Europe/Paris', '2026-12-24T21:05:00Z');
-  await row(paris.page, 'Traitement').getByRole('button', { name: 'Fait', exact: true }).tap();
+  await row(paris.page, 'Traitement').getByRole('button', { name: /^Fait( ·|$)/ }).tap();
   await expect(paris.page.getByTestId('done-today')).toBeVisible();
   const stored = await paris.page.evaluate(() => localStorage.getItem('remeed-reminders')!);
   await paris.context.close();

@@ -2,7 +2,8 @@ import { type ComponentRef, type ReactNode, type RefObject, useEffect, useLayout
 import { Animated, Platform, Pressable, Text, View } from 'react-native';
 import { GummyIcon, useReducedMotion } from '@/components/Gummy';
 import { Icon, type IconName, usePalette } from '@/components/ui';
-import { font, radius, size, space } from '@/constants/theme';
+import { font, radius, size, space, TINY_BREAKPOINT } from '@/constants/theme';
+import { useNarrow } from '@/lib/textScale';
 import { EDGE, followed, HOLD_MS, openedBy, wayOf } from '@/lib/swipe';
 
 export type PageTab<K extends string> = { key: K; label: string; icon?: IconName; /** How many things wait there. */ badge?: number };
@@ -54,6 +55,8 @@ export function PageTabs<K extends string>({ tabs, value, onChange, pull }: { ta
   });
 
   const tall = tabs.some((t) => t.icon);
+  // Under an icon, a word there is no room for is left to screen readers.
+  const tiny = useNarrow(TINY_BREAKPOINT);
   const part = (v: Animated.Value, back?: boolean) => v.interpolate({ inputRange: [0, n], outputRange: back ? ['100%', '0%'] : ['0%', '100%'] });
   return (
     <View style={{ padding: 4, borderRadius: tall ? 22 : radius.pill, backgroundColor: c.bgMuted, overflow: 'hidden' }}>
@@ -90,7 +93,7 @@ export function PageTabs<K extends string>({ tabs, value, onChange, pull }: { ta
                   ) : null}
                 </View>
               ) : null}
-              <Text numberOfLines={1} style={{ fontFamily: on ? font.textMedium : font.text, fontSize: tall ? 12.5 : 16, color: on ? c.ink : c.muted }}>{label}</Text>
+              {tiny && icon ? null : <Text style={{ fontFamily: on ? font.textMedium : font.text, fontSize: tall ? 13 : 16, textAlign: 'center', color: on ? c.ink : c.muted }}>{label}</Text>}
             </Pressable>
           );
         })}

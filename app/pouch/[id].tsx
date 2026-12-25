@@ -49,7 +49,7 @@ function PouchScreen() {
 function PouchPage({ pouch, all }: { pouch: Pouch; all: NonNullable<ReturnType<typeof useShownPouches>> }) {
   const [editing, setEditing] = useState(false);
   const [options, setOptions] = useState(false);
-  const [armed, press, disarm] = useConfirm();
+  const [armed, press, disarm] = useConfirm(tpo.removeSure);
   if (editing) return <PouchEditor pouch={pouch} pouches={all.pouches} items={all.items} onDone={() => setEditing(false)} />;
 
   const rows = linesOf(all.pouches, all.items, pouch.id);

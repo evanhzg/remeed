@@ -142,7 +142,7 @@ const st = StyleSheet.create({
   sheetDesk: { borderRadius: radius.xl, width: '100%', maxWidth: 520, alignSelf: 'center', paddingTop: space.lg },
   handle: { width: 40, height: 5, borderRadius: radius.pill, alignSelf: 'center', marginBottom: space.xs },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  group: { fontFamily: font.mono, fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase', marginTop: space.xs },
+  group: { fontFamily: font.mono, fontSize: 13, letterSpacing: 0.4, marginTop: space.xs },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   tile: { borderWidth: 1, borderRadius: radius.lg, padding: space.md, gap: space.sm, minHeight: size.tap + 8 },
   tile3: { flexBasis: '30%', flexGrow: 1, minHeight: 96, justifyContent: 'space-between' },
@@ -195,7 +195,12 @@ export function QuickAddFan({ open, onClose, bottom }: { open: boolean; onClose:
 
   useEffect(() => {
     if (!open) return;
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      // Taken here: the page under it stays.
+      e.preventDefault();
+      onClose();
+    };
     if (Platform.OS === 'web') document.addEventListener('keydown', key);
     const back = BackHandler.addEventListener('hardwareBackPress', () => (onClose(), true));
     return () => {

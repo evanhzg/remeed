@@ -97,7 +97,7 @@ function Signed({ owner, id, me }: { owner: string; id: string; me: string }) {
         <Ring value={fill(resolveItem(item, [], stock.moves, Date.now()))} level={info.level} icon={item.icon} sizePx={72} />
         <View style={{ flex: 1, minWidth: 200, gap: space.sm }}>
           <Eyebrow>{thh.at(name)}</Eyebrow>
-          <Title numberOfLines={2}>{tName(item.name)}</Title>
+          <Title>{tName(item.name)}</Title>
           <Pill text={info.pill} level={info.level} />
         </View>
       </Row>
@@ -110,7 +110,7 @@ function Signed({ owner, id, me }: { owner: string; id: string; me: string }) {
       {editor ? (
         <>
           <Row style={{ flexWrap: 'wrap' }}>
-            <Stepper value={num(item.qty)} unit={item.unit} onMinus={() => void stock.change(id, -1)} onPlus={() => void stock.change(id, 1)} onSet={(n) => n !== item.qty && void stock.change(id, Math.round((n - item.qty) * 1000) / 1000, { reason: 'correct' })} lastCount={!!info.estimate} />
+            <Stepper name={tName(item.name)} value={num(item.qty)} unit={item.unit} onMinus={() => void stock.change(id, -1)} onPlus={() => void stock.change(id, 1)} onSet={(n) => n !== item.qty && void stock.change(id, Math.round((n - item.qty) * 1000) / 1000, { reason: 'correct' })} lastCount={!!info.estimate} />
           </Row>
           <BoxRestock item={item} onAdd={(delta, boxes) => void stock.change(id, delta, { boxes })} />
           <Row>

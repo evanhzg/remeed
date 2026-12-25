@@ -133,7 +133,7 @@ function Form() {
         ))}
       </Row>
       {!valid && <Muted style={{ color: c.danger }}>{t.targetsOrder}</Muted>}
-      <Muted style={{ fontSize: 12 }}>{t.disclaimer}</Muted>
+      <Muted style={{ fontSize: 13 }}>{t.disclaimer}</Muted>
       <Eyebrow>{words.therapy}</Eyebrow>
       <Row style={{ gap: space.sm }}>
         {(['pens', 'pump'] as const).map((k) => (
