@@ -5,6 +5,7 @@ import { Platform, Pressable, View } from 'react-native';
 import { NAV_META } from '@/components/navMeta';
 import { RewardTiles } from '@/components/RewardTiles';
 import { day, installed, useLastExport } from '@/components/SettingsSections';
+import { useShownAccount } from '@/components/SyncCard';
 import { Body, Card, Eyebrow, Icon, type IconName, Mono, Muted, Row, useIsDesktop, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { needsBackup } from '@/lib/backup-format';
@@ -77,9 +78,9 @@ export function SettingsMenu({ current }: { current?: RowKey }) {
   const desk = useIsDesktop();
   const values = useValues();
   const color = useMyColor((s) => s.color);
-  const { status, email: address } = useSync();
+  const { status, email: address, away, kept } = useShownAccount();
   const email = address && accountName(address);
-  const signedIn = status !== 'off' && !!email;
+  const signedIn = !!email;
   // Beside its page, a row swaps the page; alone, it opens it.
   const open = (k: RowKey) => (desk && hrefOf(k).startsWith('/settings/') ? router.replace(hrefOf(k) as Href) : router.push(hrefOf(k) as Href));
   const diabetes = useHasDiabetes();
@@ -102,8 +103,8 @@ export function SettingsMenu({ current }: { current?: RowKey }) {
             </View>
             <View style={{ flex: 1, gap: 2 }}>
               <Body numberOfLines={1} style={{ fontFamily: font.textMedium }}>{signedIn ? email : tmenu.signIn}</Body>
-              <Muted numberOfLines={2} style={{ fontSize: 13, color: status === 'error' || status === 'other' ? c.danger : c.muted }}>
-                {!signedIn ? tmenu.signedOut : status === 'other' ? tsafe.otherTitle : status === 'error' ? tmenu.syncError : status === 'consent' ? tmenu.local : status === 'syncing' ? tmenu.syncing : tmenu.sync}
+              <Muted numberOfLines={2} style={{ fontSize: 13, color: !away && (status === 'error' || status === 'other') ? c.danger : c.muted }}>
+                {!signedIn ? tmenu.signedOut : kept ? tmenu.local : away ? (status === 'error' ? tsync.away : tmenu.syncing) : status === 'other' ? tsafe.otherTitle : status === 'error' ? tmenu.syncError : status === 'consent' ? tmenu.local : status === 'syncing' ? tmenu.syncing : tmenu.sync}
               </Muted>
             </View>
             <Icon name="chevron-forward" size={18} color={c.muted} />
@@ -156,7 +157,7 @@ export function SettingsMenu({ current }: { current?: RowKey }) {
         </View>
       ))}
       {guest ? <Muted testID="settings-guest" style={{ fontSize: 13, textAlign: 'center' }}>{tmenu.guestRows}</Muted> : null}
-      <Muted testID="settings-about" style={{ fontSize: 12, textAlign: 'center' }}>{`${ts.version(appVersion())} · ${status === 'consent' ? tco.no : signedIn ? tsync.privacy : ts.localOnly}`}</Muted>
+      <Muted testID="settings-about" style={{ fontSize: 12, textAlign: 'center' }}>{`${ts.version(appVersion())} · ${status === 'consent' || kept ? tco.no : signedIn ? tsync.privacy : ts.localOnly}`}</Muted>
     </View>
   );
 }

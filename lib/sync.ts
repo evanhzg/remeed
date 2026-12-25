@@ -703,7 +703,8 @@ export async function unsentChanges(): Promise<number> {
   // Out of reach: counted against what this device last synced.
   if (!data.session && error) {
     const meta = JSON.parse(raw ?? 'null') as Meta | null;
-    return meta ? planPush(readLocal(), meta.known, '').rows.length + unsentMessages(meta.userId) : 0;
+    // Never synced: nothing is known to be in the account.
+    return planPush(readLocal(), meta?.known ?? {}, '').rows.length + (meta ? unsentMessages(meta.userId) : 0);
   }
   if (!data.session || heldByOther(raw, data.session.user.id)) return 0;
   // Refused: whatever this device believed was online no longer is.
