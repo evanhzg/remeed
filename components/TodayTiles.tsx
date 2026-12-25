@@ -123,7 +123,7 @@ function Line({ block, first, open, onToggle }: { block: TodayBlock; first: bool
       <Icon name={icon} size={20} color={c.accentText} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Body numberOfLines={1} style={{ fontSize: 15, lineHeight: 20 }}>{tto.short[block] ?? ttoday.blocks[block]}</Body>
-        {sub ? <Muted numberOfLines={1} style={{ fontSize: 12, lineHeight: 16 }}>{sub}</Muted> : null}
+        {sub ? <Muted numberOfLines={1} style={{ fontSize: 13, lineHeight: 16 }}>{sub}</Muted> : null}
       </View>
       <Body numberOfLines={1} style={{ flexShrink: 0, maxWidth: '45%', fontFamily: font.textMedium, fontSize: 15, color: color ?? c.ink }}>{value}</Body>
       <Icon name={none ? 'chevron-forward' : open ? 'chevron-up' : 'chevron-down'} size={16} color={c.muted} />

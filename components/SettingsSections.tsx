@@ -1,3 +1,4 @@
+import { savedTextSize, setTextSize } from '@/lib/textScale';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { type Href, router } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -81,6 +82,7 @@ export const SECTION: Record<Section, () => ReactNode> = {
 
 function Look() {
   const capitalize = useWriting((s) => s.capitalize);
+  const [textSize, setSize] = useState(savedTextSize);
   const setLang = (lang: 'fr' | 'en') => void AsyncStorage.setItem(LANG_KEY, lang).then(restart);
   return (
     <>
@@ -88,6 +90,21 @@ function Look() {
         <Eyebrow>{ts.theme}</Eyebrow>
         <ThemePicker />
       </Card>
+      {/* A phone's native app follows the system's text size by itself. */}
+      {web && (
+        <Card testID="text-size" style={{ gap: space.md }}>
+          <Eyebrow>{ts.textSize}</Eyebrow>
+          <Choices
+            value={textSize}
+            options={(['normal', 'large', 'larger'] as const).map((key) => ({ key, label: ts.textSizes[key] }))}
+            onChange={(k) => {
+              setTextSize(k);
+              setSize(k);
+            }}
+          />
+          <Muted style={{ fontSize: 13 }}>{ts.textSizeHint}</Muted>
+        </Card>
+      )}
       <DesignLink text={tde.features[0].text} />
       {/* Changing language needs a page reload, so it is offered on web only. */}
       {web && (

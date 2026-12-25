@@ -62,8 +62,9 @@ export function Reorder({ sections, label, noSection, onChange }: Props) {
 
   return (
     <View testID="reorder" style={{ height: rows.length * H }}>
-      {/* Always the same order in the tree: only the positions change, so nothing is remounted mid-drag. */}
-      {[...start].sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : 1)).map((r) => {
+      {/* In the order of the list as it is kept, which is what Tab and a screen reader follow. During a drag only
+          the positions change, so nothing is remounted or moved in the tree. */}
+      {start.map((r) => {
         const key = keyOf(r);
         const held = drag?.key === key || carried.has(key);
         const y = held ? tops.get(key)! * H + drag!.dy : places.get(key)! * H;

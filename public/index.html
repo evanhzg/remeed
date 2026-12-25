@@ -2,7 +2,7 @@
 <html lang="%LANG_ISO_CODE%">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>remeed · stock, rappels et soins au quotidien</title>
     <meta name="description" content="Stock de médicaments et de matériel, rappels, diabète, objectifs et proches, dans une seule app du quotidien. Gratuite, hors ligne, en français. iPhone, Android et ordinateur." />
     <link rel="canonical" href="https://remeed.fr/" />
@@ -80,6 +80,10 @@
         display: flex;
         height: 100%;
         flex: 1;
+      }
+      /* The heading focused on arrival (lib/useScreenHeading.ts) is not a control: no ring round it. */
+      h1[tabindex='-1']:focus {
+        outline: none;
       }
       /* Phones and tablets: a long press selects nothing (it holds, drags or opens a menu); fields still do. */
       @media (pointer: coarse) {
@@ -223,7 +227,7 @@
       input,
       textarea,
       select {
-        font-size: 16px !important;
+        font-size: max(16px, 1rem) !important;
       }
     </style>
     <script>
@@ -240,22 +244,15 @@
           }
         } catch (e) {}
 
-        // Phones: no zooming in, by pinch or double tap (iOS ignores user-scalable=no). The app's
-        // text sizes stay readable; a zoomed page only hid the tab bar and the field being typed in.
-        if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
-          var stop = function (e) {
-            e.preventDefault();
-          };
-          document.addEventListener('gesturestart', stop, { passive: false });
-          document.addEventListener('gesturechange', stop, { passive: false });
-          document.addEventListener(
-            'touchmove',
-            function (e) {
-              if (e.touches.length > 1) e.preventDefault();
-            },
-            { passive: false },
-          );
-        }
+        // The text size chosen in Réglages (lib/textScale.ts), and the language the app will speak
+        // (lib/i18n.ts), which screen readers take their voice from.
+        try {
+          var size = { large: '115%', larger: '130%' }[localStorage.getItem('remeed-text-size')];
+          if (size) document.documentElement.style.fontSize = size;
+          var lang = localStorage.getItem('remeed-lang');
+          var english = lang ? lang !== 'fr' : Intl.DateTimeFormat().resolvedOptions().locale.toLowerCase().indexOf('en') === 0;
+          document.documentElement.lang = english ? 'en' : 'fr';
+        } catch (e) {}
 
         // Keep the install prompt for the settings screen (it fires only once).
         window.addEventListener('beforeinstallprompt', function (e) {

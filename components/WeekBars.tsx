@@ -27,7 +27,7 @@ export function WeekBars({ days, values, max, label, dots }: { days: string[]; v
                 {typeof v === 'number' ? <View style={{ height: Math.max(3, (H * Math.min(v, max ?? 100)) / (max ?? 100)), backgroundColor: c.accent, borderRadius: 6 }} /> : null}
               </View>
             )}
-            <Mono style={{ fontSize: 11, color: c.muted }}>{letter(d)}</Mono>
+            <Mono style={{ fontSize: 13, color: c.muted }}>{letter(d)}</Mono>
           </View>
         );
       })}

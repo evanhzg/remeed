@@ -119,7 +119,7 @@ function Form() {
 
   return (
     <Screen>
-      <PageHeader back title={t.diabetesSettings} onClose={() => leave(close)} />
+      <PageHeader back title={t.diabetesSettings} guarded onClose={() => leave(close)} />
       <Eyebrow>{t.glucoseUnit}</Eyebrow>
       <Row style={{ gap: space.sm }}>
         {(['mg/dL', 'mmol/L'] as const).map((u) => (
@@ -133,7 +133,7 @@ function Form() {
         ))}
       </Row>
       {!valid && <Muted style={{ color: c.danger }}>{t.targetsOrder}</Muted>}
-      <Muted style={{ fontSize: 12 }}>{t.disclaimer}</Muted>
+      <Muted style={{ fontSize: 13 }}>{t.disclaimer}</Muted>
       <Eyebrow>{words.therapy}</Eyebrow>
       <Row style={{ gap: space.sm }}>
         {(['pens', 'pump'] as const).map((k) => (

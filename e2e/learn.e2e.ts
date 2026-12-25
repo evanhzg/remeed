@@ -75,7 +75,7 @@ test('marking it done keeps the time it was done; no offer without a steady habi
   const row = page.getByTestId('reminder-row').filter({ hasText: 'Vitamine D' });
   await expect(row).toBeVisible();
   await expect(page.getByTestId('learn-offer')).toHaveCount(0);
-  await row.getByRole('button', { name: 'Fait', exact: true }).tap();
+  await row.getByRole('button', { name: /^Fait( ·|$)/ }).tap();
   const r = (await stored(page, 'remeed-reminders')).state.reminders[0];
   expect(r.doneLog.slice(0, 5)).toEqual(doneLog.slice(-5));
   expect(r.doneLog[5]).toMatch(/^2027-01-12T09:3\d/);

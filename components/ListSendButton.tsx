@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable } from 'react-native';
-import { Button, Icon, Row, usePalette } from '@/components/ui';
+import { Body, Button, Icon, Row, usePalette } from '@/components/ui';
 import { size, space } from '@/constants/theme';
 import { tcs, tl, tName } from '@/lib/i18n';
 import { typeOf } from '@/lib/itemTypes';
@@ -23,23 +23,24 @@ export function ListSendButton({ item, short }: { item: Item; short?: boolean })
   const label = tcs.toListNamed(targetName);
   return (
     <>
-      <Row style={[{ gap: space.xs }, short && { flexGrow: 1 }]}>
+      <Row style={[{ gap: space.xs, flexWrap: 'wrap', flexShrink: 1, maxWidth: '100%' }, short && { flexGrow: 1 }]}>
         <Button
           compact
           variant="outline"
           icon={short ? 'add' : kind === 'pharmacy' ? 'medkit-outline' : 'cart-outline'}
           label={short ? targetName : label}
-          accessibilityLabel={label}
+          accessibilityLabel={`${label} · ${tName(item.name)}`}
           style={short && { flexGrow: 1, flexShrink: 1 }}
           onPress={() => useLists.getState().addStockItem(item.id, tName(item.name))}
         />
         {others.length > 0 && (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={tcs.otherList}
+            accessibilityLabel={`${tcs.otherList} · ${tName(item.name)}`}
             aria-expanded={other}
             onPress={() => setOther(!other)}
-            style={{ width: size.tap, height: size.tap, alignItems: 'center', justifyContent: 'center' }}>
+            style={{ flexDirection: 'row', gap: 4, minWidth: size.tap, minHeight: size.tap, paddingHorizontal: space.xs, alignItems: 'center', justifyContent: 'center' }}>
+            <Body style={{ fontSize: 14, color: c.ink2 }}>{tcs.otherList}</Body>
             <Icon name={other ? 'chevron-up' : 'chevron-down'} size={18} color={c.ink2} />
           </Pressable>
         )}

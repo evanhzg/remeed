@@ -24,7 +24,7 @@ export function DesignLink({ text }: { text?: string }) {
               <DesignName>{text ?? tde.open}</DesignName>
             </Muted>
           </View>
-          {active ? <Mono style={{ fontSize: 12, color: c.success }}>{tde.on}</Mono> : null}
+          {active ? <Mono style={{ fontSize: 13, color: c.success }}>{tde.on}</Mono> : null}
           <Icon name="chevron-forward" size={16} color={c.muted} />
         </Card>
       )}

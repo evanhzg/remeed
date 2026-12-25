@@ -49,7 +49,7 @@ function PouchScreen() {
 function PouchPage({ pouch, all }: { pouch: Pouch; all: NonNullable<ReturnType<typeof useShownPouches>> }) {
   const [editing, setEditing] = useState(false);
   const [options, setOptions] = useState(false);
-  const [armed, press, disarm] = useConfirm();
+  const [armed, press, disarm] = useConfirm(tpo.removeSure);
   if (editing) return <PouchEditor pouch={pouch} pouches={all.pouches} items={all.items} onDone={() => setEditing(false)} />;
 
   const rows = linesOf(all.pouches, all.items, pouch.id);
@@ -130,7 +130,7 @@ function MissingRow({ pouchId, r, line }: { pouchId: string; r: LineView; line: 
   return (
     <Row style={{ flexWrap: 'wrap', gap: space.sm, minHeight: size.tap + 12, paddingVertical: space.xs, borderTopWidth: line ? 1 : 0, borderTopColor: c.line }}>
       <View style={{ flex: 1, minWidth: 130 }}>
-        <Body numberOfLines={2}>{name}</Body>
+        <Body>{name}</Body>
         <Muted style={{ fontSize: 13 }}>{[tpo.ofMissing(r.missing), r.home === null ? '' : tpo.home(r.home)].filter(Boolean).join(' · ')}</Muted>
       </View>
       {r.can > 0 ? <Button compact variant="soft" icon="checkmark" label={tpo.put} accessibilityLabel={tpo.putOf(name)} onPress={() => putBackNow(pouchId, name, [r.key])} /> : null}
@@ -167,7 +167,7 @@ function InsideRow({ pouchId, r, line }: { pouchId: string; r: LineView; line: b
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: size.tap + 12, paddingVertical: space.xs }}>
           <View style={{ flex: 1, gap: 2 }}>
             <Row style={{ gap: space.sm }}>
-              <Body numberOfLines={2} style={{ flexShrink: 1 }}>{name}</Body>
+              <Body style={{ flexShrink: 1 }}>{name}</Body>
               <Mono style={{ color: r.missing ? c.warn : c.muted }}>{`${r.line.have}/${r.line.want}`}</Mono>
             </Row>
             {r.gone || !r.item ? <Muted style={{ fontSize: 13 }}>{r.gone ? tpo.gone : tpo.notStock}</Muted> : null}

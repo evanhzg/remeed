@@ -58,7 +58,7 @@ export function IconPicker({ open, value, auto, none, onPick, onClose }: { open:
   );
   return (
     <Sheet open={open} title={tic.title} onClose={onClose} testID="icon-picker">
-      <Field bare label={tic.search} value={q} onChangeText={setQ} autoComplete="off" />
+      <Field bare label={tic.search} value={q} onChangeText={setQ} autoComplete="off" inputMode="search" enterKeyHint="search" />
       {auto !== undefined && (
         <Row style={{ gap: space.sm }}>
           <Button
@@ -71,7 +71,7 @@ export function IconPicker({ open, value, auto, none, onPick, onClose }: { open:
             }}
           />
           {auto ? <ItemIcon name={auto} /> : null}
-          <Muted style={{ flex: 1, fontSize: 12 }}>{none?.hint ?? tic.autoHint}</Muted>
+          <Muted style={{ flex: 1, fontSize: 13 }}>{none?.hint ?? tic.autoHint}</Muted>
         </Row>
       )}
       {found ? (

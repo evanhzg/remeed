@@ -68,8 +68,8 @@ function SharedGoal({ owner, me, goal: g, steps: own, editor, today, act }: { ow
               {s.kind === 'check' && <CheckBox step={s} accent={g.accent} readOnly={!editor} onPatch={(p) => act(s, p)} />}
               <View style={{ flex: 1 }}>
                 <Body style={isStepDone(s) && { color: c.muted, textDecorationLine: 'line-through' }}>{`${numberOf(g.groupBy === 'chapter' && group.key ? gi : undefined, i)}  ${s.title}`}</Body>
-                {s.due && !isStepDone(s) ? <Mono style={{ fontSize: 12, color: c.muted }}>{whenLabel(s, today)}</Mono> : null}
-                {s.kind === 'slider' && s.stops ? <Mono style={{ fontSize: 12, color: c.muted }}>{s.stops[Math.min(s.stop ?? 0, s.stops.length - 1)]}</Mono> : null}
+                {s.due && !isStepDone(s) ? <Mono style={{ fontSize: 13, color: c.muted }}>{whenLabel(s, today)}</Mono> : null}
+                {s.kind === 'slider' && s.stops ? <Mono style={{ fontSize: 13, color: c.muted }}>{s.stops[Math.min(s.stop ?? 0, s.stops.length - 1)]}</Mono> : null}
               </View>
             </Row>
             <StepControl step={s} accent={g.accent} readOnly={!editor} onPatch={(p) => act(s, p)} />

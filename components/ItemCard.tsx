@@ -4,8 +4,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { BoxRestock } from '@/components/BoxRestock';
 import { fmtDateTime, posologyText } from '@/components/ItemDetails';
 import { ListSendButton } from '@/components/ListSendButton';
-import { Body, Button, Card, Icon, Mono, Muted, Pill, Ring, Row, Stepper, usePalette } from '@/components/ui';
-import { radius, space } from '@/constants/theme';
+import { Body, Button, Card, Icon, level, Mono, Muted, Pill, Ring, Row, Stepper, usePalette } from '@/components/ui';
+import { NARROW_BREAKPOINT, radius, space } from '@/constants/theme';
+import { useNarrow } from '@/lib/textScale';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { thh } from '@/lib/householdText';
 import { num, t, tit, tName } from '@/lib/i18n';
@@ -94,6 +95,7 @@ export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCa
   const onSet = shared ? shared.count : (n: number) => recountStock(item.id, n);
   const type = typeOf(item);
   const boxed = !!item.box?.size;
+  const narrow = useNarrow(NARROW_BREAKPOINT);
   const replace =
     !shared && (item.changeEveryDays || type === 'insulin') ? (
       <Button
@@ -101,6 +103,7 @@ export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCa
         variant="soft"
         icon="refresh"
         label={type === 'insulin' ? tit.openOne : t.changed}
+        accessibilityLabel={`${type === 'insulin' ? tit.openOne : t.changed} · ${tName(item.name)}`}
         style={boxed && { flexGrow: 1 }}
         // A sensor or site is assumed to go where the rotation suggested; fix it on the item screen.
         onPress={() => changeItem(item.id, { site: nextSite(item.details?.sites, sitesFor(type)) })}
@@ -109,24 +112,26 @@ export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCa
   if (slim)
     return (
       <Card testID="item-card" style={{ padding: 0 }}>
-        <Row style={{ gap: 0, paddingRight: space.md }}>
+        <View style={{ flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'stretch' : 'center', paddingRight: space.md, paddingBottom: narrow ? space.md : 0 }}>
           <Pressable
             accessibilityRole="link"
             onPress={() => router.push(`/item/${item.id}` as Href)}
-            style={({ pressed }) => [st.top, { flex: 1, padding: space.md, paddingBottom: space.md, borderRadius: radius.lg, backgroundColor: pressed ? c.bgSubtle : 'transparent' }]}>
+            style={({ pressed }) => [st.top, { flex: narrow ? undefined : 1, padding: space.md, paddingBottom: space.md, borderRadius: radius.lg, backgroundColor: pressed ? c.bgSubtle : 'transparent' }]}>
             <Ring value={fill(seen)} level={info.level} icon={item.icon} sizePx={44} />
             <View style={{ flex: 1, gap: 2 }}>
               <Row style={{ gap: space.xs }}>
-                <Body style={{ fontSize: 16, flexShrink: 1 }} numberOfLines={2}>
+                <Body style={{ fontSize: 16, flexShrink: 1 }}>
                   {tName(item.name)}
                 </Body>
                 {item.private ? <PrivateMark /> : null}
               </Row>
-              <Muted numberOfLines={2} style={{ fontSize: 13, lineHeight: 18 }}>{[info.pill, info.expiry, info.estimate, info.sub ?? (item.brand || item.variant)].filter(Boolean).join(' · ')}</Muted>
+              <Muted style={{ fontSize: 13, lineHeight: 18 }}>{[info.pill, info.expiry, info.estimate, info.sub ?? (item.brand || item.variant)].filter(Boolean).join(' · ')}</Muted>
             </View>
           </Pressable>
-          <Stepper value={item.qty} unit={item.unit} onMinus={() => stepStock(item.id, -1)} onPlus={() => stepStock(item.id, 1)} onSet={onSet} lastCount={!!info.estimate} />
-        </Row>
+          <View style={narrow ? { alignSelf: 'flex-end' } : undefined}>
+            <Stepper name={tName(item.name)} value={item.qty} unit={item.unit} onMinus={() => stepStock(item.id, -1)} onPlus={() => stepStock(item.id, 1)} onSet={onSet} lastCount={!!info.estimate} />
+          </View>
+        </View>
       </Card>
     );
   // Beside the quantity: the one thing that changes it most. Below: the rest, then shopping.
@@ -140,35 +145,35 @@ export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCa
         <Ring value={fill(seen)} level={info.level} icon={item.icon} />
         <View style={{ flex: 1, gap: 4 }}>
           <Row style={{ gap: space.xs }}>
-            <Body style={{ fontSize: 17, flexShrink: 1 }} numberOfLines={2}>
+            <Body accessibilityRole="header" {...level(3)} style={{ fontSize: 17, flexShrink: 1 }}>
               {tName(item.name)}
             </Body>
             {item.private ? <PrivateMark /> : null}
           </Row>
           {item.brand || item.variant ? (
-            <Muted numberOfLines={1} style={{ fontSize: 13 }}>
+            <Muted style={{ fontSize: 13 }}>
               {[item.brand, item.variant].filter(Boolean).join(' · ')}
             </Muted>
           ) : null}
           <Pill text={info.pill} level={info.level} />
-          {info.sub ? <Mono numberOfLines={2} style={{ color: c.muted, fontSize: 12 }}>{info.sub}</Mono> : null}
-          {info.expiry ? <Mono testID="card-expiry" style={{ color: c.muted, fontSize: 12 }}>{info.expiry}</Mono> : null}
-          {info.estimate ? <Mono testID="estimate" style={{ color: c.muted, fontSize: 12 }}>{info.estimate}</Mono> : null}
+          {info.sub ? <Mono style={{ color: c.muted, fontSize: 13 }}>{info.sub}</Mono> : null}
+          {info.expiry ? <Mono testID="card-expiry" style={{ color: c.muted, fontSize: 13 }}>{info.expiry}</Mono> : null}
+          {info.estimate ? <Mono testID="estimate" style={{ color: c.muted, fontSize: 13 }}>{info.estimate}</Mono> : null}
         </View>
         <Icon name="chevron-forward" size={18} color={c.muted} />
       </Pressable>
       <View style={[st.bottom, { borderTopColor: c.line }]}>
-        <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
+        <Row style={{ justifyContent: 'space-between', gap: space.sm, flexWrap: 'wrap' }}>
           {item.box?.size && (!shared || shared.change) ? <BoxRestock item={item} simple onAdd={shared?.change} /> : (replace ?? (info.estimate ? <View /> : <Muted>{tit.inStock}</Muted>))}
           {shared && !shared.change ? (
             <Mono style={{ fontSize: 17 }}>{`${num(item.qty)} ${item.unit}`}</Mono>
           ) : (
-            <Stepper value={item.qty} unit={item.unit} onMinus={() => (shared?.change ?? ((d) => stepStock(item.id, d)))(-1)} onPlus={() => (shared?.change ?? ((d) => stepStock(item.id, d)))(1)} onSet={onSet} lastCount={!!info.estimate} />
+            <Stepper name={tName(item.name)} value={item.qty} unit={item.unit} onMinus={() => (shared?.change ?? ((d) => stepStock(item.id, d)))(-1)} onPlus={() => (shared?.change ?? ((d) => stepStock(item.id, d)))(1)} onSet={onSet} lastCount={!!info.estimate} />
           )}
         </Row>
         {below || (info.estimate && !shared) || (shared ? shared.send : info.level !== 'ok') ? (
           <Row testID="item-actions" style={{ gap: space.sm, flexWrap: 'wrap' }}>
-            {info.estimate && !shared ? <Button compact variant="soft" icon="create-outline" label={tes.recount} onPress={() => router.push(`/item/${item.id}?count=1` as Href)} /> : null}
+            {info.estimate && !shared ? <Button compact variant="soft" icon="create-outline" label={tes.recount} accessibilityLabel={`${tes.recount} · ${tName(item.name)}`} onPress={() => router.push(`/item/${item.id}?count=1` as Href)} /> : null}
             {below}
             {shared ? shared.send : info.level !== 'ok' ? <ListSendButton item={item} short /> : null}
           </Row>

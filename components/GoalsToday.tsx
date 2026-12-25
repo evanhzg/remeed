@@ -51,12 +51,12 @@ export function GoalsToday() {
             {step?.kind === 'check' ? <CheckBox step={step} accent={goal.accent} onPatch={() => tick(step)} /> : <AccentDot accent={goal.accent} />}
             <Pressable accessibilityRole="link" onPress={() => router.push(`/goals/${goal.id}` as Href)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: size.tap }}>
               <View style={{ flex: 1, gap: 2 }}>
-                <Body numberOfLines={1}>{s.title}</Body>
-                <Mono numberOfLines={1} style={{ fontSize: 12, color: c.muted }}>
+                <Body>{s.title}</Body>
+                <Mono style={{ fontSize: 13, color: c.muted }}>
                   {s.sub}
                 </Mono>
               </View>
-              <Mono style={{ fontSize: 12, color: late ? c.warn : c.muted }}>{whenLabel({ due: s.due }, today)}</Mono>
+              <Mono style={{ fontSize: 13, color: late ? c.warn : c.muted }}>{whenLabel({ due: s.due }, today)}</Mono>
             </Pressable>
             {step ? <Button compact variant="ghost" icon="arrow-redo-outline" accessibilityLabel={tg.postponeTo(step.title)} onPress={() => setLater(step.id)} /> : null}
           </Row>

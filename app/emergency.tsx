@@ -146,7 +146,7 @@ function Edit({ card, onDone }: { card: Emergency; onDone: () => void }) {
   return (
     <>
       <Screen>
-        <PageHeader title={tem.title} onClose={() => leave(onDone)} />
+        <PageHeader title={tem.title} guarded onClose={() => leave(onDone)} />
         <Muted>{tem.intro}</Muted>
         <Field label={tem.name} value={f.name} onChangeText={(name) => set({ name })} maxLength={MAX.name} autoComplete="name" />
         <Row>

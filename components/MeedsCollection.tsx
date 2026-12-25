@@ -117,8 +117,8 @@ function Piece({ kind, id, on, state, onPress }: { kind: PieceKind; id: PieceId 
           <Swatch kind={kind} id={id} />
         </View>
       </View>
-      <Body numberOfLines={1} style={{ fontSize: 12, lineHeight: 18, fontFamily: on ? font.textMedium : font.text, color: on ? c.accentText : c.ink2 }}>{name}</Body>
-      {state ? <Muted style={{ fontSize: 12, lineHeight: 16 }}>{state}</Muted> : null}
+      <Body numberOfLines={1} style={{ fontSize: 13, lineHeight: 18, fontFamily: on ? font.textMedium : font.text, color: on ? c.accentText : c.ink2 }}>{name}</Body>
+      {state ? <Muted style={{ fontSize: 13, lineHeight: 16 }}>{state}</Muted> : null}
     </Pressable>
   );
 }
