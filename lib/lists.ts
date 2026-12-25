@@ -94,14 +94,19 @@ export function capitalizeFirst(text: string): string {
 export const isShopList = (kind: ListKind | undefined) => kind !== 'todo' && kind !== 'workout';
 
 /** What was typed, read the way this list reads it. */
-export const readEntry = (kind: ListKind | undefined, input: string): Parsed => (isShopList(kind) ? parseEntry(input) : { text: input.trim().replace(/\s+/g, ' ') });
+export const readEntry = (kind: ListKind | undefined, input: string): Parsed => (isShopList(kind) ? parseEntry(input, kind === 'groceries') : { text: input.trim().replace(/\s+/g, ' ') });
 
 /** A number, an amount or a price, as typed after the words: "12", "250 g", "x2", "2 boîtes", "2 €", "€2", "6 tranches". */
-const AMOUNT = new RegExp(String.raw`(?:€ ?\d+(?:[.,]\d{1,2})?|(?:[x×] ?)?\d+(?:[.,]\d+)?(?: ?(?:€(?: ?\d{2})?|euros?|${UNIT}|[x×](?: ?\d+(?:[.,]\d+)? ?${UNIT})?|${PACKS}|tranches?|pi[eè]ces?|slices?|pieces?))?)`).source;
+const AMOUNT = new RegExp(String.raw`(?:€ ?\d+(?:[.,]\d{1,2})?|(?:[x×] ?)?\d+(?:[.,]\d+)?(?: ?(?:€(?: ?\d{2})?|euros?|%|${UNIT}|[x×](?: ?\d+(?:[.,]\d+)? ?${UNIT})?|${PACKS}|tranches?|pi[eè]ces?|slices?|pieces?))?)`).source;
 /** A part that is only one: it belongs to the words before it ("pain, 2 €"). */
 const AMOUNT_ONLY = new RegExp(`^${AMOUNT}$`, 'i');
-/** The comma before one, at the end of a line kept whole: it separates, and is not part of the name. */
-const COMMA_AMOUNT = new RegExp(`(\\D) ?, ?(?=${AMOUNT}(?:$| ))`, 'gi');
+/** A price at the end of a line. */
+const PRICE_END = new RegExp(String.raw`(?:€ ?\d+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})? ?(?:€(?: ?\d{2})?|euros?))`).source;
+/**
+ * The comma before an amount that ends a grocery line, or that a price follows: it separates, and is
+ * not part of the name. With a space after it, it is no decimal even after a digit ("farine T55, 1 kg").
+ */
+const COMMA_AMOUNT = new RegExp(`(?: ?, +| ?(?<!\\d),)(?=${AMOUNT}(?:(?:,? )${PRICE_END})?$)`, 'gi');
 
 /**
  * "tomates, oignons, ail" on a groceries list: one row each. A comma between two digits is a
@@ -135,8 +140,9 @@ export function mergedPatch(e: ListItem, more: Parsed): Partial<ListItem> {
   return { qty, ...(price === undefined ? {} : { price }) };
 }
 
-export function parseEntry(input: string): Parsed {
-  const s = input.trim().replace(/\s+/g, ' ').replace(COMMA_AMOUNT, '$1 ');
+export function parseEntry(input: string, groceries = false): Parsed {
+  const typed = input.trim().replace(/\s+/g, ' ');
+  const s = groceries ? typed.replace(COMMA_AMOUNT, ' ') : typed;
   // A price is read only at the end and with its €: "lait 1,20€", "café 3€50". A plain number never is one.
   const m = PRICE.exec(s);
   if (!m) return parseAmount(s);

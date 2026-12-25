@@ -252,6 +252,17 @@ describe('grocery entries', () => {
     expect(readEntry('groceries', 'lait, x2')).toEqual({ text: 'lait', qty: 2 });
     expect(readEntry('groceries', 'lait 1,5 L')).toEqual({ text: 'lait', qty: 1.5, unit: 'L' });
     expect(readEntry('todo', 'payer, 20 €')).toEqual({ text: 'payer, 20 €' });
+    expect(readEntry('groceries', 'farine T55, 1 kg')).toEqual({ text: 'farine T55', qty: 1, unit: 'kg' });
+    expect(readEntry('groceries', 'vitamine B12, 2 boîtes')).toEqual({ text: 'vitamine B12', qty: 2, unit: 'boîtes' });
+    expect(readEntry('groceries', 'Coca Zero 0, 6x1L')).toEqual({ text: 'Coca Zero 0', qty: 6, unit: '× 1 L' });
+    expect(readEntry('groceries', 'farine T55, 2 €')).toEqual({ text: 'farine T55', price: 200 });
+    expect(splitList('groceries', 'yaourt, 0 %')).toEqual(['yaourt, 0 %']);
+  });
+  it('leaves a comma that is not before the last amount, and every comma outside groceries', () => {
+    for (const kind of ['groceries', 'pharmacy', 'custom'] as const) {
+      for (const line of ['Doliprane, 1000 mg, comprimé', 'chambre, 2 lits']) expect(readEntry(kind, line)).toEqual({ text: line });
+    }
+    expect(readEntry('pharmacy', 'Doliprane, 1000 mg')).toEqual({ text: 'Doliprane,', qty: 1000, unit: 'mg' });
   });
   it('knows world food and pets', () => {
     for (const [text, aisle] of [['Dattes', 'pantry'], ['feuilles de brick', 'fresh'], ['vermicelles', 'pantry'], ['croquettes chat', 'pets'], ['litière', 'pets']]) expect(aisleOf(text)).toBe(aisle);
