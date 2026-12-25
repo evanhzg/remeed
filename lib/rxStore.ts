@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { cleanRx, pickUp, type Rx } from './prescriptions';
+import { rxLinks } from './rxLink';
+import { useStore } from './store';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
@@ -41,3 +43,10 @@ export const useRx = create<State>()(
     },
   ),
 );
+
+// Whatever changed the records or the stock (a form, a pick-up, the sync), the medicines say the same.
+function link(before?: Rx[] | null) {
+  for (const { id, details } of rxLinks(useStore.getState().items, useRx.getState().list ?? [], before ?? [])) useStore.getState().update(id, { details });
+}
+useRx.subscribe((s, prev) => s.list !== prev.list && link(prev.list));
+useStore.subscribe((s, prev) => s.items !== prev.items && link());

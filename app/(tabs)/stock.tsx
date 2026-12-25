@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { cardInfo, ItemCard } from '@/components/ItemCard';
@@ -15,6 +15,9 @@ import { useHasDiabetes } from '@/lib/careStore';
 import { tpo } from '@/lib/pouchesText';
 import { SEARCH_ABOVE, searchStock, stockSummary } from '@/lib/stockView';
 import { tscan } from '@/lib/scanText';
+import { typeOf } from '@/lib/itemTypes';
+import { listKindFor } from '@/lib/lists';
+import { trx } from '@/lib/rxText';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { sortByUrgency } from '@/lib/predict';
 import { useNavPrefs } from '@/lib/navPrefsStore';
@@ -93,6 +96,11 @@ function MyStock({ sides }: { sides: ReactNode }) {
               <Button compact variant="soft" icon="gift-outline" label={tpk.title} onPress={() => setPacks(true)} />
               <Button compact variant="soft" icon="add" label={t.add} onPress={() => router.push('/add')} />
             </Row>
+            {items.some((i) => listKindFor(typeOf(i)) === 'pharmacy') ? (
+              <Row>
+                <Button compact variant="ghost" icon="receipt-outline" label={trx.title} onPress={() => router.push('/prescriptions' as Href)} />
+              </Row>
+            ) : null}
             {long ? <StockSearch value={query} onChange={setQuery} /> : null}
             {list && <SortChips value={sort} diabetes={diabetes} onChange={(k) => useNavPrefs.getState().setStockSort(k)} />}
             {q && !shown.length ? <Muted>{tsv.noMatch(q)}</Muted> : null}

@@ -14,6 +14,8 @@ import { tscan } from '@/lib/scanText';
 import { cardInfo } from '@/components/ItemCard';
 import { KeepToMyself, MoveBy } from '@/components/Household';
 import { ItemPouches } from '@/components/Pouches';
+import { ItemRx } from '@/components/ItemRx';
+import { useRx } from '@/lib/rxStore';
 import { SharedItem } from '@/components/SharedItem';
 import { useMe } from '@/lib/circleApi';
 import { useNames } from '@/lib/householdApi';
@@ -93,6 +95,7 @@ function MyItem({ id }: { id: string }) {
   const [form, setForm] = useState<Record<string, string>>({});
   const [times, setTimes] = useState<string[]>([]);
   const [remindersMsg, setRemindersMsg] = useState<string | null>(null);
+  const rxList = useRx((s) => s.list);
   const [confirmDelete, pressDelete] = useConfirm();
   // The form as last loaded or saved: Save stays grey while the form matches it.
   const [base, setBase] = useState<{ form: Record<string, string>; times: string[] } | null>(null);
@@ -153,6 +156,7 @@ function MyItem({ id }: { id: string }) {
 
   const categories = categoriesOf(allItems);
   const type = typeOf(item);
+  const covered = !!rxList?.some((r) => r.items.includes(item.id));
   const now = Date.now();
   const resolved = resolveItem(item, entries, allMoves, now);
   const info = cardInfo(item, entries, allMoves, now);
@@ -334,6 +338,8 @@ function MyItem({ id }: { id: string }) {
 
           <BoxRestock item={item} />
 
+          {listKindFor(type) === 'pharmacy' ? <ItemRx itemId={item.id} /> : null}
+
           {item.qty <= 0 && (
             <View style={{ gap: space.sm }}>
               <Muted>{tcs.outOfStock(lists.find((l) => l.kind === listKindFor(type))?.name ?? tcs.pharmacy)}</Muted>
@@ -415,7 +421,7 @@ function MyItem({ id }: { id: string }) {
       ) : (
         <>
           <Card style={{ gap: space.lg }}>
-            <TypeEditor type={type} form={form} set={set} times={times} setTimes={setTimes} onReminders={createReminders} remindersMsg={remindersMsg} />
+            <TypeEditor type={type} form={form} set={set} times={times} setTimes={setTimes} onReminders={createReminders} remindersMsg={remindersMsg} rx={covered ? 'record' : item.details?.rxEnd || item.details?.prescriber ? 'typed' : 'none'} />
             {remindersMsg ? <NoRing list={resolvedReminders.filter((r) => r.preset?.startsWith(`med:${item.id}:`))} many /> : null}
             <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
               <Field label={t.name} value={form.name} onChangeText={set('name')} />

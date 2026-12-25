@@ -272,6 +272,7 @@ export function TypeEditor({
   setTimes,
   onReminders,
   remindersMsg,
+  rx = 'none',
 }: {
   type: ItemType;
   form: Form;
@@ -280,6 +281,8 @@ export function TypeEditor({
   setTimes: (t: string[]) => void;
   onReminders: () => void;
   remindersMsg: string | null;
+  /** The prescription: a record covers it (its end and author are the record's), it was typed here before records, or neither. */
+  rx?: 'record' | 'typed' | 'none';
 }) {
   const words = useBasalWords();
   const c = usePalette();
@@ -412,11 +415,13 @@ export function TypeEditor({
           <DateField label={tit.endDate} value={form.endDate ?? ''} onChange={set('endDate')} />
         </View>
         {cyclic(type, form) ? <DateField label={tit.startDay} value={form.startDay ?? ''} onChange={set('startDay')} /> : null}
-        <Field label={tit.prescriber} value={form.prescriber} onChangeText={set('prescriber')} />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, alignItems: 'flex-end' }}>
-          <DateField label={tit.rxEnd} value={form.rxEnd ?? ''} onChange={set('rxEnd')} />
-          <AmountField label={tit.rxLead} value={form.rxLeadDays} onChangeText={set('rxLeadDays')} rule={RULES.lead} placeholder={String(DEFAULT_RX_LEAD_DAYS)} />
-        </View>
+        {rx === 'typed' ? <Field label={tit.prescriber} value={form.prescriber} onChangeText={set('prescriber')} /> : null}
+        {rx === 'none' ? null : (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, alignItems: 'flex-end' }}>
+            {rx === 'typed' ? <DateField label={tit.rxEnd} value={form.rxEnd ?? ''} onChange={set('rxEnd')} /> : null}
+            <AmountField label={tit.rxLead} value={form.rxLeadDays} onChangeText={set('rxLeadDays')} rule={RULES.lead} placeholder={String(DEFAULT_RX_LEAD_DAYS)} />
+          </View>
+        )}
         <Field label={tit.notes} value={form.notes} onChangeText={set('notes')} multiline />
         <Button variant="soft" icon="notifications-outline" label={tit.createReminders} onPress={onReminders} disabled={!formTimes(form, times).length || !detailsValid(type, form)} />
         {remindersMsg ? <Muted>{remindersMsg}</Muted> : !formTimes(form, times).length ? <Muted>{tit.noTimes}</Muted> : null}
