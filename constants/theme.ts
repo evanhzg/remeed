@@ -254,10 +254,12 @@ export const RADII: Record<Look['corners'], { sm: number; md: number; lg: number
 };
 export const radius = RADII[launch.corners];
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
-export const size = { tap: 48, icon: 44, maxContent: 1100, sidebar: 232, bar: 64 };
+export const size = { tap: 48, icon: 44, maxContent: 1100, wideContent: 1400, sidebar: 232, bar: 64 };
 
 /** Width at which the app switches to the desktop layout (sidebar + panes). */
 export const DESKTOP_BREAKPOINT = 900;
+/** From this width (in default-size text), Today and Stock spread out instead of staying a column. */
+export const WIDE_BREAKPOINT = 1400;
 /** Below this width (counted in default-size text, lib/textScale.ts), rows put their controls under their words. */
 export const NARROW_BREAKPOINT = 380;
 /** Below this one, the tab bars show icons only: a word would be cut. */

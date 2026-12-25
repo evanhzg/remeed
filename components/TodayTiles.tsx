@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { GlucoseChart, rangeColor, TREND_ARROW, useNow } from '@/components/diabetes';
 import { upcomingLines } from '@/components/Upcoming';
 import { flowCard } from '@/components/useFlow';
-import { Body, Button, Card, Icon, type IconName, Muted, useIsDesktop, usePalette } from '@/components/ui';
+import { Body, Button, Card, Icon, type IconName, Muted, useIsDesktop, useIsWide, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { checksToday } from '@/lib/care';
 import { useChecks } from '@/lib/careStore';
@@ -50,7 +50,9 @@ export function Tiles({ blocks }: { blocks: TodayBlock[] }) {
 /** One fact; the rest is a tap away. A tile always shows, so that the page keeps its shape. */
 function Tile({ block }: { block: TodayBlock }) {
   const c = usePalette();
+  // Four across on a computer, but two in Today's half column of a large window.
   const desk = useIsDesktop();
+  const wide = useIsWide();
   const { icon, value, sub, color, href, chart } = FACT[block]();
   return (
     <Pressable
@@ -59,7 +61,7 @@ function Tile({ block }: { block: TodayBlock }) {
       accessibilityRole="link"
       accessibilityLabel={[ttoday.blocks[block], value, sub].filter(Boolean).join(', ')}
       onPress={() => go(href)}
-      style={({ pressed }) => ({ flexDirection: 'row', gap: space.md, flexGrow: 1, flexBasis: chart ? '100%' : desk ? '22%' : '45%', minWidth: 0, minHeight: 92, padding: space.md, borderRadius: radius.lg, borderWidth: 1, borderColor: c.line, backgroundColor: pressed ? c.bgMuted : c.surface, boxShadow: c.shadowCard })}>
+      style={({ pressed }) => ({ flexDirection: 'row', gap: space.md, flexGrow: 1, flexBasis: chart ? '100%' : desk && !wide ? '22%' : '45%', minWidth: 0, minHeight: 92, padding: space.md, borderRadius: radius.lg, borderWidth: 1, borderColor: c.line, backgroundColor: pressed ? c.bgMuted : c.surface, boxShadow: c.shadowCard })}>
       <View style={{ flex: chart ? 2 : 1, minWidth: 0, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 'auto' }}>
           <Icon name={icon} size={16} color={c.muted} />

@@ -129,7 +129,7 @@ const SWIPE = 56;
 const panY = Platform.OS === 'web' ? ({ touchAction: 'pan-y' } as object) : null;
 
 /** The month as weeks of day cells; a swipe changes month. */
-export function MonthGrid({ grid, month, day, today, on, onPick, onSwipe }: { grid: string[]; month: string; day: string; today: string; on: (d: string) => CalEvent[]; onPick: (d: string) => void; onSwipe: (n: number) => void }) {
+export function MonthGrid({ grid, month, day, today, on, onPick, onSwipe, titles }: { grid: string[]; month: string; day: string; today: string; on: (d: string) => CalEvent[]; onPick: (d: string) => void; onSwipe: (n: number) => void; /** Room in the cells for what each day holds. */ titles?: boolean }) {
   const c = usePalette();
   const start = useRef<{ x: number; y: number } | null>(null);
   const point = (ev: GestureResponderEvent) => {
@@ -161,7 +161,7 @@ export function MonthGrid({ grid, month, day, today, on, onPick, onSwipe }: { gr
         {Array.from({ length: grid.length / 7 }, (_, w) => (
           <View key={w} style={{ flexDirection: 'row' }}>
             {grid.slice(w * 7, w * 7 + 7).map((d) => (
-              <DayCell key={d} day={d} events={on(d)} dim={monthOf(d) !== month} selected={d === day} today={d === today} onPress={() => onPick(d)} />
+              <DayCell key={d} day={d} events={on(d)} dim={monthOf(d) !== month} selected={d === day} today={d === today} titles={titles} onPress={() => onPick(d)} />
             ))}
           </View>
         ))}
@@ -170,8 +170,11 @@ export function MonthGrid({ grid, month, day, today, on, onPick, onSwipe }: { gr
   );
 }
 
-/** One day to tap: its number and a dot per thing. `weekday`: its letter above, in the week's strip. */
-export function DayCell({ day, events, dim, selected, today, weekday, onPress }: { day: string; events: CalEvent[]; dim?: boolean; selected: boolean; today: boolean; weekday?: boolean; onPress: () => void }) {
+/** How many titles a day of the month shows before "+n". */
+const CELL_TITLES = 2;
+
+/** One day to tap: its number and a dot per thing, or with `titles` the first ones written out. `weekday`: its letter above, in the week's strip. */
+export function DayCell({ day, events, dim, selected, today, weekday, titles, onPress }: { day: string; events: CalEvent[]; dim?: boolean; selected: boolean; today: boolean; weekday?: boolean; titles?: boolean; onPress: () => void }) {
   const c = usePalette();
   const mv = useMove();
   const marks = events.filter(standsOut);
@@ -185,17 +188,28 @@ export function DayCell({ day, events, dim, selected, today, weekday, onPress }:
       aria-pressed={selected}
       {...dayData(day)}
       onPress={() => (mv?.drag && !mv.drag.live ? mv.drop(day) : onPress())}
-      style={{ flex: 1, minHeight: size.icon, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: weekday ? space.xs : 0, borderRadius: radius.md, borderWidth: 1.5, borderColor: target ? c.accent : 'transparent', backgroundColor: target ? c.accentSoft : selected ? c.accent : 'transparent', opacity: dim ? 0.4 : 1 }}>
+      style={{ flex: 1, minWidth: 0, minHeight: titles ? 76 : size.icon, alignItems: 'center', justifyContent: titles ? 'flex-start' : 'center', gap: 2, paddingVertical: weekday ? space.xs : 0, borderRadius: radius.md, borderWidth: 1.5, borderColor: target ? c.accent : 'transparent', backgroundColor: target ? c.accentSoft : selected ? c.accent : 'transparent', opacity: dim ? 0.4 : 1 }}>
       {weekday ? <Mono aria-hidden style={{ fontSize: 11, color: filled ? c.onAccent : c.muted }}>{date(day, { weekday: 'narrow' })}</Mono> : null}
       {/* Today is a ringed number, the chosen day a filled cell: both can be seen at once. */}
       <View style={{ width: 28, height: 28, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', borderWidth: today ? 1.5 : 0, borderColor: filled ? c.onAccent : c.accent, backgroundColor: today && !selected ? c.accentSoft : 'transparent' }}>
         <Body style={{ fontSize: 15, fontFamily: today ? font.textSemi : font.text, color: filled ? c.onAccent : today ? c.accentText : c.ink }}>{Number(day.slice(8))}</Body>
       </View>
-      <View style={{ flexDirection: 'row', gap: 3, height: 5 }}>
-        {marks.slice(0, 3).map((e) => (
-          <View key={e.key} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: filled ? c.onAccent : colorOf(c, e), opacity: e.done ? 0.45 : 1 }} />
-        ))}
-      </View>
+      {titles ? (
+        <View aria-hidden style={{ alignSelf: 'stretch', gap: 1, paddingHorizontal: 2, paddingBottom: 2 }}>
+          {marks.slice(0, CELL_TITLES).map((e) => (
+            <Body key={e.key} numberOfLines={2} testID="cell-title" style={{ fontSize: 12, lineHeight: 16, paddingLeft: 3, borderLeftWidth: 2, borderLeftColor: filled ? c.onAccent : colorOf(c, e), color: filled ? c.onAccent : c.ink, opacity: e.done ? 0.55 : 1, textDecorationLine: e.done ? 'line-through' : 'none' }}>
+              {titleOf(e)}
+            </Body>
+          ))}
+          {marks.length > CELL_TITLES ? <Mono style={{ fontSize: 11, color: filled ? c.onAccent : c.muted }}>{`+${marks.length - CELL_TITLES}`}</Mono> : null}
+        </View>
+      ) : (
+        <View style={{ flexDirection: 'row', gap: 3, height: 5 }}>
+          {marks.slice(0, 3).map((e) => (
+            <View key={e.key} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: filled ? c.onAccent : colorOf(c, e), opacity: e.done ? 0.45 : 1 }} />
+          ))}
+        </View>
+      )}
     </Pressable>
   );
 }

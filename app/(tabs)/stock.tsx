@@ -8,8 +8,9 @@ import { PouchesTab, useToPutBack } from '@/components/Pouches';
 import { ScanSheet } from '@/components/ScanSheet';
 import { SharedStock, StockSides } from '@/components/SharedStock';
 import { SortChips, StockList, StockSearch, ViewToggle } from '@/components/StockList';
-import { Button, Empty, Eyebrow, IconButton, Mono, Muted, Row, Screen, TopBar, useIsDesktop, usePalette } from '@/components/ui';
+import { Button, CardGrid, Empty, Eyebrow, IconButton, Mono, Muted, Row, Screen, TopBar, useIsDesktop, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
+import { warmReader } from '@/lib/barcodeReader';
 import { t, tName, tnav, tpk, tsv } from '@/lib/i18n';
 import { useHasDiabetes } from '@/lib/careStore';
 import { tpo } from '@/lib/pouchesText';
@@ -67,6 +68,8 @@ function MyStock({ sides }: { sides: ReactNode }) {
   const toPut = useToPutBack();
   const [packs, setPacks] = useState(false);
   const [scan, setScan] = useState(false);
+  // Scanning starts here: the reader is fetched ahead, to work later with no network.
+  useEffect(warmReader, []);
   // Quick add opens /stock?pack=1; dropped at once so the next tap opens it again.
   useEffect(() => {
     if (!pack) return;
@@ -83,7 +86,7 @@ function MyStock({ sides }: { sides: ReactNode }) {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen>
+      <Screen spread>
         <TopBar title={t.stock} eyebrow={sorted.length > 0 ? count : undefined} actions={<IconButton icon="barcode-outline" label={tscan.scan} onPress={() => setScan(true)} />} />
         {sides}
         <PageTabs tabs={[{ key: 'stock', label: tpo.stock }, { key: 'pouches', label: toPut ? tpo.tabCount(toPut) : tpo.tab }]} value={part} onChange={(k) => router.setParams({ tab: k === 'stock' ? undefined : k })} />
@@ -119,13 +122,11 @@ function MyStock({ sides }: { sides: ReactNode }) {
                   <Mono style={{ color: c.muted, fontSize: 13 }}>{g.items.length}</Mono>
                 </Row>
               ) : null}
-              <View style={{ gap: space.sm, ...(desk ? { flexDirection: 'row', flexWrap: 'wrap' } : {}) }}>
+              <CardGrid>
                 {g.items.map((i) => (
-                  <View key={i.id} style={desk ? { width: '49.5%' } : undefined}>
-                    <ItemCard item={i} slim={g.key === 'ok' && !desk} />
-                  </View>
+                  <ItemCard key={i.id} item={i} slim={g.key === 'ok' && !desk} />
                 ))}
-              </View>
+              </CardGrid>
             </View>
           ))
         )}

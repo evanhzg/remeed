@@ -15,6 +15,7 @@ import {
   type TextProps,
   TextInput,
   type TextInputProps,
+  useWindowDimensions,
   View,
   type ViewProps,
 } from 'react-native';
@@ -27,7 +28,7 @@ import { useKeyboardInset } from '@/components/useKeyboardInset';
 import { PATHS } from '@/lib/iconPaths';
 import { footerLift } from '@/lib/keyboard';
 import { useColorScheme } from '@/components/useColorScheme';
-import { DESKTOP_BREAKPOINT, font, paletteOf, radius, size, space, type Palette } from '@/constants/theme';
+import { DESKTOP_BREAKPOINT, WIDE_BREAKPOINT, font, paletteOf, radius, size, space, type Palette } from '@/constants/theme';
 import { usePaint } from '@/lib/designStore';
 import type { Range } from '@/lib/diabetes';
 import { isDirty } from '@/lib/dirty';
@@ -37,6 +38,7 @@ import type { Level } from '@/lib/predict';
 import type { SceneId } from '@/lib/scene3d';
 import { useToast } from '@/lib/toast';
 import { useWideLayout } from '@/lib/useSideways';
+import { useNarrow, useTextScale } from '@/lib/textScale';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -46,6 +48,36 @@ export function usePalette(): Palette {
 
 export function useIsDesktop() {
   return useWideLayout(DESKTOP_BREAKPOINT);
+}
+
+/** A large computer window, large text allowed for. */
+export function useIsWide() {
+  const desk = useIsDesktop();
+  const narrow = useNarrow(WIDE_BREAKPOINT);
+  return desk && !narrow;
+}
+
+/**
+ * The width a page's column has for its words: the window less the sidebar and margins, up to `max`,
+ * in default-size text (lib/textScale.ts). What goes side by side is decided on this, not on the window.
+ */
+export function useContentWidth(max: number = size.maxContent) {
+  const { width } = useWindowDimensions();
+  const desk = useIsDesktop();
+  return Math.min(width - (desk ? size.sidebar + 2 * space.xxl : 2 * space.lg), max) / useTextScale();
+}
+
+/** Cards of one kind: as many columns as there is room for, one when there isn't room for two. */
+export function CardGrid({ children, max }: { children: ReactNode; max?: number }) {
+  const desk = useIsDesktop();
+  const wide = useIsWide();
+  const content = useContentWidth(max ?? (wide ? size.wideContent : size.maxContent));
+  const columns = !desk ? 1 : content >= 1100 ? 3 : content >= 560 ? 2 : 1;
+  return (
+    <View style={{ gap: space.sm, ...(columns > 1 ? { flexDirection: 'row', flexWrap: 'wrap' } : {}) }}>
+      {Children.map(children, (child) => (child ? <View style={columns > 1 ? { width: columns === 3 ? '32.5%' : '49%' } : undefined}>{child}</View> : child))}
+    </View>
+  );
 }
 
 export function levelColors(p: Palette, level: Level) {
@@ -171,7 +203,7 @@ const TOAST_ROOM = 72;
  * above the content, which scrolls under it. The bar has a fixed height, so
  * nothing jumps.
  */
-export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint, aside }: {
+export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint, aside, spread }: {
   children: ReactNode;
   scroll?: boolean;
   /** Pinned to the bottom like a SaveBar: a chat's message field, say. */
@@ -182,8 +214,11 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint
   tint?: Tint | null;
   /** Stays on the left edge, under the header; the page flows around it as it scrolls (components/TodayBubbles.tsx, components/useFlow.ts). */
   aside?: ReactNode;
+  /** On a large window the page takes more than the usual column (Today, Stock). */
+  spread?: boolean;
 }) {
   const c = usePalette();
+  const wide = useIsWide();
   const insets = useSafeAreaInsets();
   const desk = useIsDesktop();
   const [scrolled, setScrolled] = useState(false);
@@ -208,7 +243,7 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint
     // With the keyboard open the page doesn't shrink: room for it too, so the last field can rise above it.
     paddingBottom: (footer ? Math.max(168, footerH + tabBar + space.lg) : desk ? space.xxl : 128) + keyboard + (scroll ? toastRoom : 0),
   };
-  const column = { width: '100%', maxWidth: size.maxContent, alignSelf: 'center' } as const;
+  const column = { width: '100%', maxWidth: spread && wide ? size.wideContent : size.maxContent, alignSelf: 'center' } as const;
   const [page, edge, rim] = [useRef<ComponentRef<typeof View>>(null), useRef<ComponentRef<typeof View>>(null), useRef<ComponentRef<typeof View>>(null)];
   useFlow(!!aside && scroll, scroller, page, edge, rim);
   const inner = <View ref={page} {...flowPage} style={[column, { gap: space.lg }]}>{all.filter((x) => x !== header && x !== saveBar)}</View>;
