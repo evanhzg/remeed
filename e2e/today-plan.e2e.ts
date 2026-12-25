@@ -157,6 +157,19 @@ test('R074: an appointment suggestion asks only for its date and is not offered 
   await expect(page.getByRole('button', { name: 'Activer · Médecin traitant' })).toHaveCount(0);
 });
 
+test('R074: from the last visit, the next one is a year later; a date to come is refused', async ({ page }) => {
+  await page.goto('plan');
+  await button(page, 'Activer · Médecin traitant').tap();
+  const sheet = page.getByTestId('appt-date-sheet');
+  await sheet.getByRole('button', { name: 'Dernier rendez-vous' }).click();
+  await sheet.getByLabel('Dernier rendez-vous', { exact: true }).fill('2027-02-03');
+  await expect(sheet).toContainText('ne peut pas être une date à venir');
+  await expect(sheet.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
+  await sheet.getByLabel('Dernier rendez-vous', { exact: true }).fill('2026-03-10');
+  await sheet.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(row(page, 'Médecin traitant')).toContainText('10 mars');
+});
+
 const goalWithSteps = async (page: Page) => {
   await page.addInitScript(() => {
     if (localStorage.getItem('remeed-goals')) return;

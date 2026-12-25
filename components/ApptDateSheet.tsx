@@ -7,6 +7,7 @@ import { DateField, reminderRepeat, TimeField } from '@/components/Reminders';
 import { Button, Muted, Row } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { dayKey } from '@/lib/diabetes';
+import { tdose } from '@/lib/doseText';
 import { isFr, t } from '@/lib/i18n';
 import { badDay } from '@/lib/itemTypes';
 import { tplan } from '@/lib/planText';
@@ -58,6 +59,7 @@ function Form({ preset, onClose }: { preset: Preset; onClose: () => void }) {
         <DateField label={which === 'next' ? tplan.next : tplan.last} value={day} onChange={setDay} max={which === 'last' ? today : undefined} />
         {which === 'next' ? <TimeField label={tplan.timeOptional} value={time} onChange={setTime} /> : null}
       </Row>
+      {which === 'last' && real && day > today ? <Muted role="alert">{tdose.future}</Muted> : null}
       <Button icon="checkmark" label={t.save} disabled={!ok} onPress={save} />
     </View>
   );
