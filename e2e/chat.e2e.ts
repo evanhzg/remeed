@@ -114,7 +114,7 @@ const msg = (i: number, body: string, author = B): Msg => ({
 
 test('the field and its icons stay in view, the newest message too', async ({ page }) => {
   await signedIn(page);
-  const many = Array.from({ length: 30 }, (_, i) => msg(i + 1, `Message numéro ${i + 1}, un peu long pour remplir l'écran.`));
+  const many = Array.from({ length: 30 }, (_, i) => msg(i + 1, `Message numéro ${i + 1}, un peu long pour remplir l’écran.`));
   await server(page, many);
   await page.goto(`thread/${encodeURIComponent('reminder:r1')}?owner=${A}&title=Pharmacie`);
   const field = page.getByRole('textbox', { name: 'Message', exact: true });

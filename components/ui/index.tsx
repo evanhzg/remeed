@@ -32,7 +32,7 @@ import { usePaint } from '@/lib/designStore';
 import type { Range } from '@/lib/diabetes';
 import { isDirty } from '@/lib/dirty';
 import { InDrop, leaveWith } from '@/lib/dropStore';
-import { tnav, tsb } from '@/lib/i18n';
+import { tnav, tsb, unitFor } from '@/lib/i18n';
 import type { Level } from '@/lib/predict';
 import type { SceneId } from '@/lib/scene3d';
 import { useToast } from '@/lib/toast';
@@ -589,9 +589,9 @@ export function Stepper({ value, unit, onMinus, onPlus, onSet, lastCount, labels
       </Pressable>
       <View style={{ minWidth: 44, alignItems: 'center' }}>
         {typed === null ? (
-          <Pressable disabled={!onSet} accessibilityRole={onSet ? 'button' : undefined} accessibilityLabel={onSet ? tes.countButton(String(value), unit ?? '', !!lastCount) : undefined} onPress={() => setTyped(String(value))} hitSlop={6} style={{ alignItems: 'center', minWidth: 44 }}>
+          <Pressable disabled={!onSet} accessibilityRole={onSet ? 'button' : undefined} accessibilityLabel={onSet ? tes.countButton(String(value), unitFor(value, unit ?? ''), !!lastCount) : undefined} onPress={() => setTyped(String(value))} hitSlop={6} style={{ alignItems: 'center', minWidth: 44 }}>
             <Mono style={{ fontSize: 18, fontFamily: font.monoMedium, textDecorationLine: onSet ? 'underline' : 'none', textDecorationColor: c.muted }}>{value}</Mono>
-            {unit ? <Mono style={{ fontSize: 10, color: c.muted }}>{unit}</Mono> : null}
+            {unit ? <Mono style={{ fontSize: 10, color: c.muted }}>{unitFor(value, unit)}</Mono> : null}
             {lastCount ? <Mono style={{ fontSize: 10, color: c.muted, textAlign: 'center', maxWidth: 72 }}>{tes.lastCount}</Mono> : null}
           </Pressable>
         ) : (

@@ -118,7 +118,7 @@ test('a new account by e-mail, while those are closed, points to the other ways'
   await page.getByRole('textbox', { name: 'E-mail', exact: true }).fill('new@test.invalid');
   await page.getByRole('textbox', { name: /Mot de passe/ }).fill('0123456789ab');
   await page.getByRole('button', { name: 'Créer mon compte', exact: true }).click();
-  await expect(page.getByText(/La création d'un compte par e-mail n'est pas encore ouverte/)).toBeVisible();
+  await expect(page.getByText(/La création d’un compte par e-mail n’est pas encore ouverte/)).toBeVisible();
 });
 
 test('signed in: add Face ID or a security key, and see it listed', async ({ page, browserName }) => {
@@ -131,9 +131,9 @@ test('signed in: add Face ID or a security key, and see it listed', async ({ pag
   const seen = await server(page, { settings: ON, signedIn: true });
   await page.goto('settings/account');
   await expect(page.getByTestId('quick-sign-in')).toBeVisible();
-  await expect(page.getByText("Aucune clé d'accès pour l'instant.")).toBeVisible();
+  await expect(page.getByText("Aucune clé d’accès pour l’instant.")).toBeVisible();
   await page.getByTestId('add-passkey').click();
-  await expect(page.getByText("Clé d'accès ajoutée : la prochaine fois, connectez-vous avec.")).toBeVisible();
+  await expect(page.getByText("Clé d’accès ajoutée : la prochaine fois, connectez-vous avec.")).toBeVisible();
   await expect(page.getByTestId('passkey')).toContainText('iCloud Keychain');
   const sent = JSON.parse(seen.find((r) => r.path === '/auth/v1/passkeys/registration/verify')!.body);
   expect(sent.challenge_id).toBe('ch1');

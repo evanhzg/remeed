@@ -8,7 +8,7 @@ import { Body, Button, Card, Icon, Mono, Muted, Pill, Ring, Row, Stepper, usePal
 import { radius, space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { thh } from '@/lib/householdText';
-import { num, t, tit, tName } from '@/lib/i18n';
+import { num, t, tit, tName, unitFor } from '@/lib/i18n';
 import { nextSite, openExpiry, resolveItem, rxState, sitesFor, typeOf } from '@/lib/itemTypes';
 import { longDay } from '@/lib/careFormat';
 import { tscan } from '@/lib/scanText';
@@ -33,7 +33,7 @@ export function statusLabel(item: Item, now = Date.now()): string {
   if (s.spareDays !== null) return tes.spares(Math.floor(s.spareDays));
   if (s.daysLeft !== null) return lasts(item, s.daysLeft);
   if (s.nextChangeAt) return t.changeIn(daysUntil(s.nextChangeAt, now));
-  return `${item.qty} ${item.unit}`;
+  return `${num(item.qty)} ${unitFor(item.qty, item.unit)}`;
 }
 
 const RANK: Record<Level, number> = { ok: 0, soon: 1, now: 2 };

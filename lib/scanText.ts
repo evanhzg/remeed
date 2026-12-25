@@ -1,5 +1,5 @@
 import type { PackUnit } from './barcodes';
-import { isFr } from './i18n';
+import { isFr, unitFor, num } from './i18n';
 
 const en = {
   scan: 'Scan',
@@ -30,7 +30,7 @@ const en = {
   noExpiry: 'Remove the expiry date',
   field: 'Expiry (month/year)',
   addNow: 'Add to stock',
-  inStock: (qty: number, unit: string): string => `In stock: ${qty} ${unit}`,
+  inStock: (qty: number, unit: string): string => `In stock: ${qty} ${unitFor(qty, unit)}`,
   restock: (label: string): string => `+ ${label}`,
   restocked: (name: string): string => `${name}: added to stock`,
   open: 'Open',
@@ -75,7 +75,7 @@ const fr: typeof en = {
   noExpiry: "Retirer la date d’expiration",
   field: 'Péremption (mois/année)',
   addNow: 'Ajouter au stock',
-  inStock: (qty, unit) => `En stock : ${qty} ${unit}`,
+  inStock: (qty, unit) => `En stock : ${num(qty)} ${unitFor(qty, unit)}`,
   restock: (label) => `+ ${label}`,
   restocked: (name) => `${name} : ajouté au stock`,
   open: 'Ouvrir',

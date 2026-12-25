@@ -93,7 +93,7 @@ test('a fresh account joins, sets notifications, and gets to the space with a hi
   await expect.poll(() => patches).toContainEqual({ notify: ['reminders'] });
   if (browserName === 'webkit') {
     // An iPhone browser: the app has to be installed first.
-    await expect(page.getByTestId('join-install')).toContainText("Sur l'écran d'accueil");
+    await expect(page.getByTestId('join-install')).toContainText("Sur l’écran d’accueil");
     await expect(page.getByTestId('push-prompt')).toHaveCount(0);
   } else {
     await expect(page.getByTestId('push-prompt')).toHaveCount(1);
@@ -103,16 +103,16 @@ test('a fresh account joins, sets notifications, and gets to the space with a hi
   }
 
   // No tour about their own health on the way.
-  await button(page, "Ouvrir l'espace de Ana").tap();
+  await button(page, "Ouvrir l’espace de Ana").tap();
   const hint = page.getByTestId('circle-hint');
   await expect(hint).toContainText('« Fait » coche un rappel.');
   await expect(hint).toContainText('− et + changent le stock.');
-  await expect(page.getByText("Ana n'a pas encore de rappel.")).toBeVisible();
-  await expect(page.getByText("Ana n'a pas encore d'article en stock.")).toBeVisible();
+  await expect(page.getByText("Ana n’a pas encore de rappel.")).toBeVisible();
+  await expect(page.getByText("Ana n’a pas encore d’article en stock.")).toBeVisible();
   await button(page, 'Compris').tap();
   await expect(hint).toHaveCount(0);
   await page.reload();
-  await expect(page.getByText("Ana n'a pas encore de rappel.")).toBeVisible();
+  await expect(page.getByText("Ana n’a pas encore de rappel.")).toBeVisible();
   await expect(hint).toHaveCount(0);
 
   // Today: the way to the circle, and no question about their own health.
@@ -130,7 +130,7 @@ test('a viewer reads what they can do, and the hint offers nothing to change', a
   await button(page, 'Rejoindre').tap();
   await expect(page.getByTestId('join-can').first()).toContainText('En lecture seule');
   await expect(page.getByTestId('join-can').last()).toContainText('et vous pouvez en discuter');
-  await button(page, "Ouvrir l'espace de Ana").tap();
+  await button(page, "Ouvrir l’espace de Ana").tap();
   const hint = page.getByTestId('circle-hint');
   await expect(hint).toContainText('La bulle');
   await expect(hint).not.toContainText('Fait');

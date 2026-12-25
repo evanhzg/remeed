@@ -116,6 +116,6 @@ test("an item shows its expiry date, which can be removed", async ({ page }) => 
   await page.addInitScript((v) => localStorage.getItem('seeded') ?? (localStorage.setItem('remeed-v1', v), localStorage.setItem('seeded', '1')), JSON.stringify({ state: { items: [item('x', 'Doliprane', 8, { type: 'medication', details: {}, expiresAt: Date.UTC(2029, 4, 31, 12) /* midday: the same day in the test runner's time zone and the page's */ })], moves: [] }, version: 2 }));
   await page.goto('item/x');
   await expect(page.getByTestId('item-expiry')).toContainText('Expire le 31 mai 2029');
-  await button(page, "Retirer la date d'expiration").tap();
+  await button(page, "Retirer la date d’expiration").tap();
   await expect(page.getByTestId('item-expiry')).toHaveCount(0);
 });

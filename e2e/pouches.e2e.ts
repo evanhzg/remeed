@@ -96,7 +96,7 @@ test('the last one used: none left at home, onto the pharmacy list; the reminder
 
   await button(page, 'Rappel à 19:00 si quelque chose manque').tap();
   await field(page, 'Heure').fill('08:30');
-  await button(page, "Enregistrer l'heure").tap();
+  await button(page, "Enregistrer l’heure").tap();
   // That hour has passed today.
   await expect.poll(() => refill(page)).toEqual(['Compléter : Trousse du sac 08:30 2027-01-13']);
   await button(page, 'Couper le rappel').tap();
@@ -107,7 +107,7 @@ test('the last one used: none left at home, onto the pharmacy list; the reminder
 test('take one out without using it, then delete the pouch: the stock does not change', async ({ page }) => {
   await create(page);
   await line(page, 'Cathéters').getByRole('button', { name: /^Cathéters/ }).tap();
-  await button(page, "Sorti sans l'utiliser").tap();
+  await button(page, "Sorti sans l’utiliser").tap();
   await expect(line(page, 'Cathéters')).toContainText('1/2');
   expect(await qty(page, 'set')).toBe(9);
 

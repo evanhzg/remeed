@@ -115,7 +115,7 @@ test.describe('closed', () => {
     await page.goto('settings/account');
     await expect(button(page, 'Se connecter').first()).toBeVisible();
     await page.waitForTimeout(300);
-    await expect(button(page, "J'ai un code")).toHaveCount(0);
+    await expect(button(page, "J’ai un code")).toHaveCount(0);
     await page.goto(`meedling#${CODE}`);
     await expect(page.getByText('404')).toBeVisible();
   });
@@ -191,7 +191,7 @@ test('an adult birth date, and a first name asked when there is none', async ({ 
   await page.getByTestId('which-linked').tap();
   await page.getByLabel('Date de naissance').fill('1990-01-01');
   await button(page, 'Continuer').tap();
-  await expect(page.getByTestId('tutor-problem')).toHaveText("Il faut d'abord un prénom.");
+  await expect(page.getByTestId('tutor-problem')).toHaveText("Il faut d’abord un prénom.");
   await page.getByLabel('Votre prénom, comme votre enfant vous appelle').fill('Alex');
   await button(page, 'Continuer').tap();
   await expect(page.getByTestId('tutor-problem')).toContainText('moins de 18 ans');
@@ -216,7 +216,7 @@ test("the child's new phone: a tap, then it is theirs, and says who sees what", 
   expect(said('/functions/v1/tutors')).toEqual([{ action: 'peek', code: CODE }]);
   await button(page, 'Ouvrir mon remeed').tap();
   await expect(page.getByTestId('phone-opened')).toBeVisible();
-  await expect(page.getByTestId('help-lines')).toContainText("119, gratuit, jour et nuit, il n'apparaît pas sur les factures");
+  await expect(page.getByTestId('help-lines')).toContainText("119, gratuit, jour et nuit, il n’apparaît pas sur les factures");
   expect(said('/auth/v1/verify')).toMatchObject([{ token_hash: 'th', type: 'magiclink' }]);
   await button(page, 'Voir ma page').tap();
   await expect(page.getByTestId('my-tutors')).toContainText('Alex');
@@ -245,7 +245,7 @@ test('a phone already signed in to an account is left alone', async ({ page }) =
   await page.goto('meedling');
   await page.getByLabel('Le code').fill('abc');
   await button(page, 'Continuer').tap();
-  await expect(page.getByText("Ce code n'a pas la bonne forme")).toBeVisible();
+  await expect(page.getByText("Ce code n’a pas la bonne forme")).toBeVisible();
   await page.getByLabel('Le code').fill('abcde o1234');
   await button(page, 'Continuer').tap();
   await expect(page.getByTestId('phone-ask')).toContainText('déjà connecté à un compte');
@@ -257,14 +257,14 @@ test('a code that was already used says so, and another can be typed', async ({ 
   await device(page, {});
   await server(page, { tutors_open: true, 'fn:tutors:peek': { error: 'invalid' } });
   await page.goto('settings/account');
-  await button(page, "J'ai un code").tap();
+  await button(page, "J’ai un code").tap();
   await page.getByLabel('Le code').fill('ABCDE01234');
   await button(page, 'Continuer').tap();
   await expect(page.getByTestId('tutor-problem')).toContainText('il a déjà servi');
   await expect(page.getByLabel('Le code')).toBeVisible();
 });
 
-for (const [band, words] of [['child', "C'est un Meed Tutor qui dit oui ou non"], ['teen', "C'est toi qui dis oui ou non"]] as const) {
+for (const [band, words] of [['child', "C’est un Meed Tutor qui dit oui ou non"], ['teen', "C’est toi qui dis oui ou non"]] as const) {
   test(`a child who has remeed (${band}) reads what it means, then says yes; no is as easy`, async ({ page }) => {
     await device(page, { user: K, email: 'lea@test.invalid' });
     const answers: Answers = {
@@ -280,7 +280,7 @@ for (const [band, words] of [['child', "C'est un Meed Tutor qui dit oui ou non"]
     await expect(page.getByTestId('help-lines')).toBeVisible();
     expect(said('/tutor_code_accept')).toEqual([]);
     await button(page, 'Non').tap();
-    await expect(page.getByText("Rien n'a été partagé")).toBeVisible();
+    await expect(page.getByText("Rien n’a été partagé")).toBeVisible();
     expect(said('/tutor_code_accept')).toEqual([]);
     await page.goto('about:blank');
     await page.goto(`meedling#${CODE}`);
@@ -361,7 +361,7 @@ test('two children: a card each, and one page never shows the other', async ({ p
   await expect(page.getByTestId('child-card')).toHaveCount(2);
   await button(page, 'Gérer le compte de Noa').tap();
   await expect(page.getByTestId('child-phone')).toContainText('se connecte avec son propre compte');
-  await expect(page.getByTestId('child-storage')).toContainText("n'a pas encore répondu");
+  await expect(page.getByTestId('child-storage')).toContainText("n’a pas encore répondu");
   await expect(page.getByTestId('tutor-news').last()).toContainText('Sacha est maintenant Meed Tutor de Noa');
   await expect(page.getByTestId('tutor-news').last()).not.toContainText('Léa');
   // On its own, nothing of the other child anywhere on the page.
@@ -406,7 +406,7 @@ test('at 15, one question; at 18, who stays', async ({ page }) => {
   const answers: Answers = { tutors_state: open({ me: minor({ band: 'teen', age: 15, consent: { given: true, at: '2026-12-01T10:00:00Z', by: 'Alex', own_due: true } }) }), minor_own_yes: { ok: true }, adult_answer: { ok: true } };
   const { said } = await server(page, answers, { [K]: 'Léa' });
   await page.goto('tutors');
-  await expect(page.getByTestId('own-due')).toContainText("c'est toi qui décides");
+  await expect(page.getByTestId('own-due')).toContainText("c’est toi qui décides");
   answers.tutors_state = open({ me: minor({ band: 'teen', age: 15, consent: { given: true, at: '2026-12-23T10:00:00Z', by: null, own_due: false } }) });
   await button(page, 'Oui, continuer').tap();
   await expect(page.getByTestId('my-storage')).toContainText('Tu as dit oui');
@@ -416,7 +416,7 @@ test('at 15, one question; at 18, who stays', async ({ page }) => {
   await page.goto('circle');
   await expect(page.getByTestId('tutors-entry')).toContainText('Tu as 18 ans');
   await page.getByTestId('tutors-entry').tap();
-  await expect(page.getByTestId('adult-question')).toContainText("s'est arrêté tout seul");
+  await expect(page.getByTestId('adult-question')).toContainText("s’est arrêté tout seul");
   answers.tutors_state = open();
   await button(page, 'Ne pas garder Alex').tap();
   await expect.poll(() => said('/adult_answer')).toEqual([{ p_tutor: A, p_keep: false }]);

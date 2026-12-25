@@ -24,13 +24,13 @@ test('add a prescription, pick it up, undo, and it stays after a reload', async 
   await button(page, 'Enregistrer').tap();
 
   const card = page.getByTestId('rx-card');
-  await expect(card).toContainText("Délivrance 1 sur 5 · aujourd'hui");
-  await expect(page.getByTestId('rx-trip')).toContainText("aujourd'hui");
-  await button(page, "Récupérée aujourd'hui").tap();
+  await expect(card).toContainText("Délivrance 1 sur 5 · aujourd’hui");
+  await expect(page.getByTestId('rx-trip')).toContainText("aujourd’hui");
+  await button(page, "Récupérée aujourd’hui").tap();
   await expect(card).toContainText('Délivrance 2 sur 5 · dès le mardi 9 février');
   await page.getByTestId('undo-toast').getByRole('button', { name: 'Annuler' }).tap();
   await expect(card).toContainText('Délivrance 1 sur 5');
-  await button(page, "Récupérée aujourd'hui").tap();
+  await button(page, "Récupérée aujourd’hui").tap();
   await page.reload();
   await expect(card).toContainText('Délivrance 2 sur 5');
   await expect(card.getByRole('link', { name: 'Ventoline' })).toBeVisible();
@@ -108,13 +108,13 @@ test('a photo of the prescription stays on this device and opens from its card',
   await expect(page.getByTestId('rx-photo-thumb')).toBeVisible();
   await button(page, 'Enregistrer').tap();
   await expect(page).toHaveURL(/\/prescriptions$/);
-  await button(page, "Voir l'ordonnance").tap();
+  await button(page, "Voir l’ordonnance").tap();
   await expect(page.getByTestId('photo-full')).toBeVisible();
   await page.getByTestId('photo-full').click();
   await expect(page.getByTestId('photo-full')).toHaveCount(0);
   // Kept after a reload, never sent, never in the app's own storage.
   await page.reload();
-  await expect(button(page, "Voir l'ordonnance")).toBeVisible();
+  await expect(button(page, "Voir l’ordonnance")).toBeVisible();
   expect(sent).toEqual([]);
   expect(await page.evaluate(() => Object.values(localStorage).some((v) => v.includes('/9j/')))).toBe(false);
   // Removed with the photo button, then gone from the card.
@@ -122,7 +122,7 @@ test('a photo of the prescription stays on this device and opens from its card',
   await button(page, 'Retirer la photo').tap();
   await button(page, 'Enregistrer').tap();
   await expect(page).toHaveURL(/\/prescriptions$/);
-  await expect(button(page, "Voir l'ordonnance")).toHaveCount(0);
+  await expect(button(page, "Voir l’ordonnance")).toHaveCount(0);
 });
 
 test('a pick-up offers its boxes for the stock: as many as last time, to confirm, and undone in one tap', async ({ page }) => {
@@ -135,7 +135,7 @@ test('a pick-up offers its boxes for the stock: as many as last time, to confirm
   });
   await page.addInitScript((v) => localStorage.setItem('remeed-prescriptions', v), seed([rx('Diabète', { items: ['a', 'b', 'c'] })]));
   await page.goto('prescriptions');
-  await button(page, "Récupérée aujourd'hui").tap();
+  await button(page, "Récupérée aujourd’hui").tap();
   const ask = page.getByTestId('rx-boxes');
   await expect(ask).toContainText('2 boîtes (60)');
   await expect(ask).toContainText('1 boîte (30)');
@@ -157,24 +157,24 @@ test('a lapsed prescription is said so, and offers no pick-up', async ({ page })
   const card = page.getByTestId('rx-card');
   await expect(card).toContainText('Plus valable depuis le 10 janvier 2026');
   await expect(page.getByTestId('rx-trip')).toHaveCount(0);
-  await expect(button(page, "Récupérée aujourd'hui")).toHaveCount(0);
+  await expect(button(page, "Récupérée aujourd’hui")).toHaveCount(0);
 });
 
 test('one that ends soon is said on Today, and the date can be changed', async ({ page }) => {
   await page.addInitScript((v) => localStorage.getItem('remeed-prescriptions') ?? localStorage.setItem('remeed-prescriptions', v), seed([rx('Asthme', { from: '2027-03-01', until: '2027-02-01' }), rx('Peau', { id: 'p', from: '2027-01-12', until: '2027-02-01' })]));
   await page.goto('');
-  await expect(page.getByTestId('pharmacy-trip')).toContainText("Peau : Valable jusqu'au 1 février 2027 : prenez rendez-vous avant.");
+  await expect(page.getByTestId('pharmacy-trip')).toContainText("Peau : Valable jusqu’au 1 février 2027 : prenez rendez-vous avant.");
   await page.goto('prescription?id=p');
-  await page.getByLabel("Valable jusqu'au").fill('2027-12-31');
+  await page.getByLabel("Valable jusqu’au").fill('2027-12-31');
   await button(page, 'Enregistrer').tap();
-  await expect(page.getByTestId('rx-card').filter({ hasText: 'Peau' })).toContainText("valable jusqu'au 31 décembre 2027");
+  await expect(page.getByTestId('rx-card').filter({ hasText: 'Peau' })).toContainText("valable jusqu’au 31 décembre 2027");
 });
 
 // R060 (B2-12): no box size on the medicine.
 test('a pick-up of a medicine with no box size asks how many, and adds them', async ({ page }) => {
   await page.addInitScript((v) => localStorage.setItem('remeed-prescriptions', v), seed([rx('TDAH', { items: ['m'] })]));
   await page.goto('prescriptions');
-  await button(page, "Récupérée aujourd'hui").tap();
+  await button(page, "Récupérée aujourd’hui").tap();
   const ask = page.getByTestId('rx-boxes');
   await expect(button(page, 'Ajouter au stock')).toBeDisabled();
   await ask.getByLabel('Ventoline : quantité reçue (pcs)').fill('28');
@@ -189,18 +189,18 @@ test('the medicine and Stock lead to the prescription, which gives the medicine 
   await button(page, 'Vos ordonnances').tap();
   await expect(page).toHaveURL(/prescriptions$/);
   await page.goto('item/m');
-  await button(page, "Ajouter l'ordonnance").tap();
+  await button(page, "Ajouter l’ordonnance").tap();
   await expect(page.getByLabel('Nom', { exact: true })).toHaveValue('Ventoline');
   await expect(page.getByTestId('rx-items').getByRole('button', { name: 'Ventoline' })).toHaveAttribute('aria-pressed', 'true');
   await button(page, 'Enregistrer').tap();
   await expect(page).not.toHaveURL(/prescription\?/);
   await page.goto('item/m');
-  await expect(page.getByTestId('item-rx')).toContainText("Délivrance 1 sur 6 · aujourd'hui");
-  await expect(page.getByTestId('item-rx')).toContainText("Fin d'ordonnance le 29 juin 2027, à la dernière délivrance (valable jusqu'au 12 janvier 2028).");
+  await expect(page.getByTestId('item-rx')).toContainText("Délivrance 1 sur 6 · aujourd’hui");
+  await expect(page.getByTestId('item-rx')).toContainText("Fin d’ordonnance le 29 juin 2027, à la dernière délivrance (valable jusqu’au 12 janvier 2028).");
   // Six times 28 days from today.
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('remeed-v1')!).state.items[0].details?.recordEnd)).toBe('2027-06-29');
   await button(page, 'Détails').tap();
-  await expect(page.getByLabel("Fin d'ordonnance")).toHaveCount(0);
+  await expect(page.getByLabel("Fin d’ordonnance")).toHaveCount(0);
 });
 
 // R097 (B10-11): notice ahead, and what to take to the pharmacy.
@@ -215,7 +215,7 @@ test('a notice of 14 days shows the trip early, with what to ask for and bring',
   await button(page, 'Préparer le passage').tap();
   const prep = page.getByTestId('rx-prepare');
   await expect(prep).toContainText('Ventoline');
-  await expect(prep).toContainText("L'ordonnance : Asthme");
+  await expect(prep).toContainText("L’ordonnance : Asthme");
   await expect(prep).toContainText('Carte Vitale');
   await button(page, 'Ajouter à ma liste Pharmacie').tap();
   await expect(button(page, 'Ouvrir la liste')).toBeVisible();
@@ -229,10 +229,10 @@ test('an old pick-up typed into the form makes a lapsed prescription', async ({ 
   await page.getByLabel('Nom', { exact: true }).fill('Ancienne');
   await page.getByTestId('rx-done').getByRole('button', { name: '+1' }).tap();
   await page.getByLabel('Dernière délivrance le').fill('2025-01-10');
-  await expect(page.getByLabel("Valable jusqu'au")).toHaveValue('2026-01-10');
+  await expect(page.getByLabel("Valable jusqu’au")).toHaveValue('2026-01-10');
   await button(page, 'Enregistrer').tap();
   await expect(page.getByTestId('rx-card')).toContainText('Plus valable depuis le 10 janvier 2026');
-  await expect(button(page, "Récupérée aujourd'hui")).toHaveCount(0);
+  await expect(button(page, "Récupérée aujourd’hui")).toHaveCount(0);
 });
 
 // F-2: last month's line is ticked off.
@@ -266,8 +266,8 @@ test('a typed end date comes back when the record goes, and a past one is not ca
     localStorage.setItem('remeed-v1', JSON.stringify({ state: { items: [item], moves: [] }, version: 2 }));
   });
   await page.goto('item/m');
-  await button(page, "Ajouter l'ordonnance").tap();
-  await expect(page.getByLabel("Valable jusqu'au")).toHaveValue('2028-01-12');
+  await button(page, "Ajouter l’ordonnance").tap();
+  await expect(page.getByLabel("Valable jusqu’au")).toHaveValue('2028-01-12');
   await button(page, 'Enregistrer').tap();
   await expect(page).not.toHaveURL(/prescription\?/);
   await expect.poll(details).toEqual({ rxEnd: '2026-12-01', recordEnd: '2027-06-29' });
@@ -283,17 +283,17 @@ test('a medicine with nothing typed still offers the prescriber', async ({ page 
   await page.goto('item/m');
   await button(page, 'Détails').tap();
   await expect(page.getByLabel('Prescripteur')).toBeVisible();
-  await expect(page.getByLabel("Fin d'ordonnance")).toHaveCount(0);
+  await expect(page.getByLabel("Fin d’ordonnance")).toHaveCount(0);
 });
 
 // F-7.
 test('a validity before the first pick-up cannot be saved, and says why', async ({ page }) => {
   await page.goto('prescription');
   await page.getByLabel('Nom', { exact: true }).fill('Asthme');
-  await page.getByLabel("Valable jusqu'au").fill('2027-01-01');
+  await page.getByLabel("Valable jusqu’au").fill('2027-01-01');
   await expect(page.getByRole('alert')).toContainText('précède la première délivrance');
   await expect(button(page, 'Enregistrer')).toBeDisabled();
-  await page.getByLabel("Valable jusqu'au").fill('2027-12-31');
+  await page.getByLabel("Valable jusqu’au").fill('2027-12-31');
   await expect(button(page, 'Enregistrer')).toBeEnabled();
 });
 
@@ -315,9 +315,9 @@ test('a covered medicine says the author of the record, not the one typed on it'
 test('renewing a prescription by editing it, or correcting a date, moves the validity', async ({ page }) => {
   await page.addInitScript((v) => localStorage.getItem('remeed-prescriptions') ?? localStorage.setItem('remeed-prescriptions', v), seed([rx('Asthme', { id: 'rx-1' })]));
   await page.goto('prescriptions');
-  await button(page, "Récupérée aujourd'hui").tap();
+  await button(page, "Récupérée aujourd’hui").tap();
   await button(page, 'Modifier Asthme').tap();
-  const until = page.getByLabel("Valable jusqu'au");
+  const until = page.getByLabel("Valable jusqu’au");
   await expect(until).toHaveValue('2028-01-12');
   // The latest date was mistyped: typed in afterwards, it counts from there.
   await page.getByLabel('Dernière délivrance le').fill('2026-03-01');

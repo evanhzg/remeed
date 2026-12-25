@@ -10,7 +10,7 @@ test('without an account: Plan and Stock only, the + adds, and signing in has it
   const bar = page.getByRole('tablist');
   await expect(bar.getByRole('tab')).toHaveCount(3);
   await expect(tab(page, 'Stock')).toBeVisible();
-  await expect(tab(page, "Aujourd'hui")).toHaveCount(0);
+  await expect(tab(page, "Aujourd’hui")).toHaveCount(0);
   await expect(tab(page, 'Suivi')).toBeVisible();
   // R036: the big button adds what a guest has, and nothing that needs an account.
   await page.getByRole('button', { name: 'Ajout rapide' }).tap();
@@ -119,7 +119,7 @@ test.describe('the welcome tour', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('./');
     await expect(page).toHaveURL(/\/welcome$/);
-    await button(page, "C'est parti").tap();
+    await button(page, "C’est parti").tap();
     for (let i = 0; i < 12; i++) {
       if (await page.getByRole('heading', { name: 'Votre compte' }).isVisible()) break;
       await button(page, 'Suivant').tap();
@@ -130,7 +130,7 @@ test.describe('the welcome tour', () => {
     await expect(button(page, 'Créer mon compte')).toBeVisible();
     await button(page, 'Continuer sans compte').tap();
     // No bar to choose without an account: straight to the end.
-    await expect(page.getByRole('heading', { name: "Qu'est-ce qui compte le plus pour vous ?" })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: "Qu’est-ce qui compte le plus pour vous ?" })).toHaveCount(0);
     await button(page, 'Commencer').tap();
     await expect(page).toHaveURL(/\/plan$/);
   });
@@ -140,7 +140,7 @@ test.describe('the welcome tour', () => {
     await expect(page.getByTestId('tour-proofs')).toContainText('Gratuit');
     await expect(page.getByTestId('tour-proofs')).toContainText('hors ligne');
     await expect(page.getByTestId('tour-proofs')).toContainText('vos données restent sur cet appareil');
-    await button(page, "J'ai déjà un compte").tap();
+    await button(page, "J’ai déjà un compte").tap();
     await expect(field(page, 'E-mail')).toBeVisible();
   });
 
@@ -165,7 +165,7 @@ test.describe('the welcome tour', () => {
     await page.route(/supabase\.(co|in)\/auth\/v1\/settings/, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ external: { google: true }, passkeys_enabled: true }) }));
     await page.setViewportSize({ width: 375, height: 667 });
     await page.goto('./');
-    await button(page, "J'ai déjà un compte").tap();
+    await button(page, "J’ai déjà un compte").tap();
     await expect(button(page, 'Créer mon compte')).toBeInViewport({ ratio: 1 });
   });
 

@@ -19,7 +19,7 @@ test('hiding a block on Today keeps it hidden, and brings it back', async ({ pag
   await expect(button(page, 'Modifier cette page')).toBeVisible();
   await expect(page.getByTestId('glucose-panel')).toHaveCount(0);
   await page.goto('settings');
-  await expect(page.getByRole('link', { name: "Page Aujourd'hui, 1 bloc masqué" })).toBeVisible();
+  await expect(page.getByRole('link', { name: "Page Aujourd’hui, 1 bloc masqué" })).toBeVisible();
   await page.goto('settings/today');
   await glucose.tap();
   await page.goto('./');
@@ -32,7 +32,7 @@ test('the widget shows what was chosen, in the chosen order', async ({ page }) =
   await expect(card.getByRole('button', { name: 'Glycémie et courbe', exact: true })).toHaveAttribute('aria-pressed', 'true');
   // Nothing is noted by this person: no check-in to offer.
   await expect(card.getByRole('button', { name: 'Point du jour à faire', exact: true })).toHaveCount(0);
-  await card.getByRole('button', { name: "Étapes d'objectifs", exact: true }).tap();
+  await card.getByRole('button', { name: "Étapes d’objectifs", exact: true }).tap();
   await card.getByRole('button', { name: 'Monter Stock bas', exact: true }).tap();
   await expect.poll(() => order(page)).toEqual(['Stock bas', 'Rappels']);
   await card.getByRole('button', { name: 'Sombre', exact: true }).tap();

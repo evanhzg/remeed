@@ -202,19 +202,19 @@ test('two phones: available, found by @tag, accepted, the code, and both are tol
   expect(server.shares).toEqual([]);
   await field(ana, 'Code à 6 chiffres').fill('99 99-99');
   await button(ana, 'Connecter').tap();
-  await expect(ana.getByTestId('connect-error')).toHaveText("Ce n'est pas le bon code. Encore 4 essais.");
+  await expect(ana.getByTestId('connect-error')).toHaveText("Ce n’est pas le bon code. Encore 4 essais.");
   await expect(field(ana, 'Code à 6 chiffres')).toHaveValue('');
   await field(ana, 'Code à 6 chiffres').fill('012 345');
   await button(ana, 'Connecter').tap();
 
-  await expect(step(ana)).toHaveText("C'est fait");
+  await expect(step(ana)).toHaveText("C’est fait");
   await expect(ana.getByTestId('connect-done')).toContainText('Lou est dans votre cercle et voit');
   expect(server.shares).toMatchObject([{ owner_id: ANA, member_id: LOU, role: 'viewer', scopes: ['reminders'] }]);
   await expect(lou.getByTestId('join-done')).toContainText('Vous êtes dans le cercle de Ana');
   await button(ana, 'Voir mon cercle').tap();
   await expect(ana).toHaveURL(/\/circle$/);
   await expect(ana.getByTestId('circle-person')).toContainText('Lou');
-  await button(lou, "Ouvrir l'espace de Ana").tap();
+  await button(lou, "Ouvrir l’espace de Ana").tap();
   await expect(lou).toHaveURL(new RegExp(`/circle/${ANA}`));
 });
 
@@ -244,7 +244,7 @@ test('the link of the QR code finds the person; a reload and a lost connection p
   await expect(ana.getByTestId('connect-lost')).toHaveCount(0);
   await field(ana, 'Code à 6 chiffres').fill('012345');
   await button(ana, 'Connecter').tap();
-  await expect(step(ana)).toHaveText("C'est fait");
+  await expect(step(ana)).toHaveText("C’est fait");
   await expect(lou.getByTestId('join-done')).toBeVisible();
 });
 
@@ -256,9 +256,9 @@ test('refused, blocked or out of tries: the sender is told plainly, and nothing 
   await byTag(ana);
   await button(ana, 'Demander à Lou').tap();
   await button(lou, 'Refuser').tap();
-  await expect(step(ana)).toHaveText("Ça n'a pas abouti");
+  await expect(step(ana)).toHaveText("Ça n’a pas abouti");
   const told = await ana.getByTestId('connect-announce').textContent();
-  await expect(step(lou)).toHaveText("Ça n'a pas abouti");
+  await expect(step(lou)).toHaveText("Ça n’a pas abouti");
 
   // Five wrong codes.
   await button(lou, 'Recommencer').tap();
@@ -272,7 +272,7 @@ test('refused, blocked or out of tries: the sender is told plainly, and nothing 
     await button(ana, 'Connecter').tap();
     if (i < 4) await expect(field(ana, 'Code à 6 chiffres')).toHaveValue('');
   }
-  await expect(ana.getByTestId('connect-error')).toContainText("il n'y a plus d'essai");
+  await expect(ana.getByTestId('connect-error')).toContainText("il n’y a plus d’essai");
 
   // Blocked: the same words as for a refusal, then as for nobody.
   await button(lou, 'Recommencer').tap();
@@ -282,7 +282,7 @@ test('refused, blocked or out of tries: the sender is told plainly, and nothing 
   await button(ana, 'Demander à Lou').tap();
   lou.once('dialog', (d) => void d.accept());
   await button(lou, 'Refuser et bloquer').tap();
-  await expect(step(ana)).toHaveText("Ça n'a pas abouti");
+  await expect(step(ana)).toHaveText("Ça n’a pas abouti");
   expect(await ana.getByTestId('connect-announce').textContent()).toBe(told);
   await expect(ana.getByTestId('connect-error')).toHaveCount(0);
   await button(lou, 'Recommencer').tap();
@@ -337,7 +337,7 @@ test('a name first, then a @tag of one’s own', async ({ browser }) => {
   await button(lou, 'Choisir un @tag').tap();
   await field(lou, '@tag').fill('@Admin');
   await button(lou, 'Enregistrer').tap();
-  await expect(lou.getByTestId('connect-error')).toHaveText("Ce @tag n'est pas disponible.");
+  await expect(lou.getByTestId('connect-error')).toHaveText("Ce @tag n’est pas disponible.");
   await field(lou, '@tag').fill('Lou 31');
   await button(lou, 'Enregistrer').tap();
   await expect(lou.getByTestId('connect-tag')).toContainText('@lou31');
@@ -352,7 +352,7 @@ test('someone already in the circle is said to be; the entry is by the invitatio
   await ana.getByTestId('connect-entry').getByRole('button').tap();
   await button(ana, 'Je partage mon espace').tap();
   await byTag(ana);
-  await expect(ana.getByText("Lou est déjà dans votre cercle. Rien n'a changé.")).toBeVisible();
+  await expect(ana.getByText("Lou est déjà dans votre cercle. Rien n’a changé.")).toBeVisible();
   await expect(button(ana, 'Demander à Lou')).toHaveCount(0);
 
   server.old = true;
@@ -362,7 +362,7 @@ test('someone already in the circle is said to be; the entry is by the invitatio
   await expect(button(ana, 'Annuler').or(button(ana, 'Retour')).first()).toBeVisible();
   await expect(ana.getByTestId('connect-entry')).toHaveCount(0);
   await ana.goto('connect');
-  await expect(ana.getByText("Pas disponible pour l'instant. Invitez plutôt avec un lien.")).toBeVisible();
+  await expect(ana.getByText("Pas disponible pour l’instant. Invitez plutôt avec un lien.")).toBeVisible();
 });
 
 test('signed out: an account comes first', async ({ page }) => {

@@ -26,12 +26,12 @@ test('a daily reminder and a timed appointment are grouped and can be done', asy
   await expect(row(page, 'Psychiatre')).toContainText('Demain 14:30');
 
   // Tomorrow's appointment is announced on Today.
-  await tab(page, "Aujourd'hui").tap();
+  await tab(page, "Aujourd’hui").tap();
   await expect(row(page, 'Psychiatre')).toContainText('Demain 14:30');
   await tab(page, 'Plan').tap();
 
   await row(page, 'Boire de l’eau').getByRole('button', { name: 'Fait', exact: true }).tap();
-  await expect(page.getByTestId('done-today')).toContainText("Fait aujourd'hui · 1");
+  await expect(page.getByTestId('done-today')).toContainText("Fait aujourd’hui · 1");
   await expect(page.getByTestId('done-today')).toContainText('Boire de l’eau');
   await expect(row(page, 'Boire de l’eau')).toHaveCount(0);
 
@@ -49,7 +49,7 @@ const daily = async (page: Page, title: string, time: string, insist: boolean) =
   await button(page, 'Répéter').tap();
   await expect(page.getByTestId('insist')).toHaveCount(0); // needs a time
   await field(page, 'Heure').fill(time);
-  if (insist) await button(page, "Me relancer tant que ce n'est pas fait").tap();
+  if (insist) await button(page, "Me relancer tant que ce n’est pas fait").tap();
   await button(page, 'Enregistrer').tap();
 };
 
@@ -80,7 +80,7 @@ test('a reminder that rings can be put off, skipped, or done', async ({ page }) 
   await expect(page.getByText('Déjà fait. Rien de plus à faire.')).toBeVisible();
   // Kept in the reminder.
   await page.goto(`reminder?id=${id}`);
-  await expect(button(page, "Me relancer tant que ce n'est pas fait")).toHaveAttribute('aria-pressed', 'true');
+  await expect(button(page, "Me relancer tant que ce n’est pas fait")).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('quiet hours are kept', async ({ page }) => {
@@ -105,7 +105,7 @@ test('a reminder once, at a time typed as digits', async ({ page }) => {
   await expect(time).toHaveAttribute('inputmode', 'numeric');
   await time.pressSequentially('930');
   await expect(time).toHaveValue('09:30');
-  await button(page, "Me relancer tant que ce n'est pas fait").tap();
+  await button(page, "Me relancer tant que ce n’est pas fait").tap();
   await button(page, 'Enregistrer').tap();
 
   await page.goto('plan');

@@ -36,7 +36,7 @@ test('steps group into chapters with their own progress, by time and by priority
 
   await button(page, 'Par date').tap();
   await expect(groups.nth(0)).toContainText('En retard');
-  await expect(groups.nth(1)).toContainText("Aujourd'hui");
+  await expect(groups.nth(1)).toContainText("Aujourd’hui");
 
   // The mode is kept on the goal.
   await page.reload();

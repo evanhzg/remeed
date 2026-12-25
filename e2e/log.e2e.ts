@@ -37,7 +37,7 @@ test('glucose, rapid with carbs and basal show on Today and Suivi, then edit and
 
   await page.goto('./');
   await expect(page.getByTestId('last-glucose')).toHaveText('142');
-  await expect(page.getByText("Lente aujourd'hui")).toBeVisible();
+  await expect(page.getByText("Lente aujourd’hui")).toBeVisible();
   await expect(page.getByText('18 U', { exact: true })).toBeVisible();
   await expect(page.getByText('Rapide 5 U · Lente 18 U · 45 g')).toBeVisible();
 

@@ -66,7 +66,7 @@ test('a sick day: a plan written ahead, check reminders while it lasts, all gone
   await page.getByRole('button', { name: '4 h' }).tap();
   await start(page);
   await expect.poll(() => sickReminders(page)).toEqual(['08:00 Point santé', '12:00 Point santé', '16:00 Point santé', '20:00 Point santé']);
-  await expect(page.getByTestId('sick-mode')).toContainText("Jour 1 · depuis aujourd'hui");
+  await expect(page.getByTestId('sick-mode')).toContainText("Jour 1 · depuis aujourd’hui");
 
   await page.goto('');
   await expect(page.getByTestId('bubble-sick')).toContainText('Malade · ');
@@ -91,7 +91,7 @@ test('a check: an implausible value saves nothing, a good one goes to the sick d
 
   await page.getByLabel('Glycémie (mg/dL)').fill('180');
   await page.getByLabel('Température (°C)').fill('38,4');
-  await page.getByRole('button', { name: "J'ai bu" }).tap();
+  await page.getByRole('button', { name: "J’ai bu" }).tap();
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).tap();
   const list = page.getByTestId('sick-checks');
   await expect(list).toContainText('glycémie 180 mg/dL');

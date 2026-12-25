@@ -15,7 +15,7 @@ test('the glucose unit switches to mmol/L and back', async ({ page }) => {
     await button(page, 'Réglages diabète').tap();
     await button(page, unit).tap();
     await button(page, 'Enregistrer').tap();
-    await tab(page, "Aujourd'hui").tap();
+    await tab(page, "Aujourd’hui").tap();
   };
   await choose('mmol/L');
   await expect(page.getByTestId('last-glucose')).toHaveText('10,0');
@@ -85,7 +85,7 @@ test('Réglages is a short menu that fits the screen, and each row opens its pag
   await button(page, 'Retour').tap();
   await expect(menu).toBeVisible();
   await page.goto('settings/nope');
-  await expect(page.getByText("Cette page des réglages n'existe pas.")).toBeVisible();
+  await expect(page.getByText("Cette page des réglages n’existe pas.")).toBeVisible();
 });
 
 test.describe('on a phone in dark mode', () => {

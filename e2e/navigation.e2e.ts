@@ -18,11 +18,11 @@ async function pick(page: import('@playwright/test').Page, name: string) {
 
 test('the tab bar marks the open tab and Plan replaces Rappels', async ({ page }) => {
   await page.goto('./');
-  await expect(tab(page, "Aujourd'hui")).toHaveAttribute('aria-selected', 'true');
+  await expect(tab(page, "Aujourd’hui")).toHaveAttribute('aria-selected', 'true');
   await tab(page, 'Plan').tap();
   await expect(page).toHaveURL(/\/plan$/);
   await expect(tab(page, 'Plan')).toHaveAttribute('aria-selected', 'true');
-  await expect(tab(page, "Aujourd'hui")).toHaveAttribute('aria-selected', 'false');
+  await expect(tab(page, "Aujourd’hui")).toHaveAttribute('aria-selected', 'false');
   await expect(page.getByRole('tab', { name: 'Rappels' })).toHaveCount(0);
 });
 
@@ -62,7 +62,7 @@ test('quick add opens a sheet whose actions land on the right form', async ({ pa
 
   // An appointment opens the appointment form.
   await button(page, 'Ajout rapide').tap();
-  await pick(page, "Plus d'ajouts");
+  await pick(page, "Plus d’ajouts");
   await pick(page, 'Rendez-vous');
   await expect(page.getByRole('heading', { name: 'Ajouter un rendez-vous' })).toBeVisible();
 });

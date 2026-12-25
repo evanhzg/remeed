@@ -33,7 +33,7 @@ test('"Fait" tapped by mistake is taken back, from the message or from the done 
   await expect(row(page, 'Vitamines')).toContainText('09:00');
 
   await row(page, 'Vitamines').getByRole('button', { name: 'Fait', exact: true }).tap();
-  await page.getByTestId('done-today').getByText("Fait aujourd'hui").tap();
+  await page.getByTestId('done-today').getByText("Fait aujourd’hui").tap();
   await page.getByTestId('done-today').getByRole('button', { name: 'Pas encore pris' }).tap();
   await expect(row(page, 'Vitamines')).toContainText('09:00');
 });

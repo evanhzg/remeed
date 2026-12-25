@@ -81,7 +81,7 @@ test('pens or a pump can be chosen, and the long-acting insulin is named after i
   await expect(field(page, 'Insuline lente')).toBeVisible();
   await button(page, 'Enregistrer').tap();
   await page.goto('./');
-  await expect(page.getByText("Lente aujourd'hui")).toBeVisible();
+  await expect(page.getByText("Lente aujourd’hui")).toBeVisible();
 });
 
 test("with a pump, basal isn't typed in the log; parts of the panel can be hidden", async ({ page }) => {
@@ -94,6 +94,6 @@ test("with a pump, basal isn't typed in the log; parts of the panel can be hidde
   await button(page, 'Enregistrer').tap();
   await page.goto('./');
   await expect(page.getByTestId('glucose-panel')).toBeVisible();
-  await expect(page.getByText("Basale aujourd'hui")).toHaveCount(0);
+  await expect(page.getByText("Basale aujourd’hui")).toHaveCount(0);
   await expect(page.getByText('Total du jour')).toHaveCount(0);
 });

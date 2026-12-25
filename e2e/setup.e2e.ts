@@ -7,7 +7,7 @@ test.use({ skipSetup: false, contextOptions: { reducedMotion: 'reduce' } });
 
 /** From the first screen to "what matters to you", without playing. */
 async function skimTour(page: Page) {
-  await button(page, "C'est parti").tap();
+  await button(page, "C’est parti").tap();
   for (let i = 0; i < 6; i++) await button(page, 'Suivant').tap();
   // Signed in (the tests' default): the account step only says so.
   await expect(page.getByTestId('tour-signed-in')).toBeVisible();
@@ -22,7 +22,7 @@ test('first start: the loader gives way to the tour, and its buttons work', asyn
   await expect(page.locator('#boot')).toHaveCount(0, { timeout: 15_000 });
   await expect(page.getByTestId('stage')).toBeVisible();
 
-  await button(page, "C'est parti").tap();
+  await button(page, "C’est parti").tap();
   // What they live with decides what comes next: the glucose screen for diabetes.
   await expect(page.getByText('Avec quoi vivez-vous ?')).toBeVisible();
   await button(page, 'Diabète').tap();
@@ -37,7 +37,7 @@ test('first start: the loader gives way to the tour, and its buttons work', asyn
 
   await button(page, 'Suivant').tap();
   await expect(page.getByTestId('tour-left')).toHaveText('8 comprimés restants');
-  for (let i = 0; i < 6; i++) await button(page, "J'ai pris ma dose").tap();
+  for (let i = 0; i < 6; i++) await button(page, "J’ai pris ma dose").tap();
   await expect(page.getByTestId('tour-left')).toHaveText('Plus que 2 : ajouté à la liste Pharmacie');
 
   await button(page, 'Suivant').tap();
@@ -57,7 +57,7 @@ test('first start: the loader gives way to the tour, and its buttons work', asyn
 
   // Skipping lands in the app, with nothing of the demo saved, and the tour stays away.
   await button(page, 'Passer').tap();
-  for (const name of ["Aujourd'hui", 'Stock', 'Plan', 'Suivi']) await expect(tab(page, name)).toBeVisible();
+  for (const name of ["Aujourd’hui", 'Stock', 'Plan', 'Suivi']) await expect(tab(page, name)).toBeVisible();
   await expect(page.getByTestId('care-ask')).toBeVisible();
   await expect(page.getByText('Saisir une première mesure')).toHaveCount(0);
   await page.reload();
@@ -69,7 +69,7 @@ test('first start: the loader gives way to the tour, and its buttons work', asyn
 test('first launch: the set-up chooses the bar, and Réglages changes it later', async ({ page }) => {
   await page.goto('./');
   await skimTour(page);
-  await expect(page.getByRole('heading', { name: "Qu'est-ce qui compte le plus pour vous ?" })).toBeVisible();
+  await expect(page.getByRole('heading', { name: "Qu’est-ce qui compte le plus pour vous ?" })).toBeVisible();
   // No bar behind the set-up.
   await expect(tab(page, 'Stock')).toHaveCount(0);
 
@@ -81,10 +81,10 @@ test('first launch: the set-up chooses the bar, and Réglages changes it later',
   await expect(page.getByRole('heading', { name: 'Votre barre de navigation' })).toBeVisible();
   await expect(page.getByTestId('nav-slot')).toHaveCount(4);
   await button(page, 'Suivant').tap();
-  await expect(page.getByRole('heading', { name: "C'est prêt" })).toBeVisible();
+  await expect(page.getByRole('heading', { name: "C’est prêt" })).toBeVisible();
   await button(page, 'Commencer').tap();
 
-  await expect(tab(page, "Aujourd'hui")).toBeVisible();
+  await expect(tab(page, "Aujourd’hui")).toBeVisible();
   await expect(tab(page, 'Objectifs')).toBeVisible();
   await expect(tab(page, 'Courses')).toBeVisible();
   await expect(tab(page, 'Stock')).toBeVisible();
@@ -126,16 +126,16 @@ test('someone who already uses the app keeps their bar through the set-up', asyn
   await button(page, 'Garder tel quel').tap();
   await button(page, 'Suivant').tap();
   await button(page, 'Commencer').tap();
-  for (const name of ["Aujourd'hui", 'Stock', 'Plan', 'Suivi']) await expect(tab(page, name)).toBeVisible();
+  for (const name of ["Aujourd’hui", 'Stock', 'Plan', 'Suivi']) await expect(tab(page, name)).toBeVisible();
 });
 
 test('signed in for the first time after a tour without an account: only the end of the tour, then the bar is kept with the account', async ({ page }) => {
   await page.goto('welcome?part=end');
-  await expect(page.getByRole('heading', { name: "Qu'est-ce qui compte le plus pour vous ?" })).toBeVisible();
+  await expect(page.getByRole('heading', { name: "Qu’est-ce qui compte le plus pour vous ?" })).toBeVisible();
   await button(page, 'Suivant').tap();
   await expect(page.getByRole('heading', { name: 'Votre barre de navigation' })).toBeVisible();
   await button(page, 'Suivant').tap();
-  await expect(page.getByRole('heading', { name: "C'est prêt" })).toBeVisible();
+  await expect(page.getByRole('heading', { name: "C’est prêt" })).toBeVisible();
   await button(page, 'Commencer').tap();
   await expect(page).toHaveURL(/\/$/);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('remeed-nav-prefs') ?? '{}').state);

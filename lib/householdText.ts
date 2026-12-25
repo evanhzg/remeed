@@ -1,5 +1,5 @@
 // Words of the shared household stock (lib/household.ts).
-import { dateLocale, isFr, num, tpk } from './i18n';
+import { dateLocale, isFr, num, tpk, unitFor } from './i18n';
 import { whenOf } from './household';
 import { boxWord } from './packs';
 import type { Item } from './predict';
@@ -21,7 +21,7 @@ const en = {
   empty: 'Nothing in this stock yet.',
   addTo: (name: string): string => `Add to ${name}'s stock`,
   addedTo: (item: string, name: string): string => `${item} added to ${name}'s stock`,
-  changedBy: (item: string, delta: number, unit: string): string => `${item}: ${delta > 0 ? '+' : '−'}${num(Math.abs(delta))} ${unit}`,
+  changedBy: (item: string, delta: number, unit: string): string => `${item}: ${delta > 0 ? '+' : '−'}${num(Math.abs(delta))} ${unitFor(Math.abs(delta), unit)}`,
   onList: 'On the list',
   noList: (name: string): string => `${name} has no list for this item.`,
   count: 'Quantity counted',
@@ -55,7 +55,7 @@ const fr: typeof en = {
   empty: "Rien dans ce stock pour l’instant.",
   addTo: (name) => `Ajouter chez ${name}`,
   addedTo: (item, name) => `${item} ajouté chez ${name}`,
-  changedBy: (item, delta, unit) => `${item} : ${delta > 0 ? '+' : '−'}${num(Math.abs(delta))} ${unit}`,
+  changedBy: (item, delta, unit) => `${item} : ${delta > 0 ? '+' : '−'}${num(Math.abs(delta))} ${unitFor(Math.abs(delta), unit)}`,
   onList: 'Sur la liste',
   noList: (name) => `${name} n’a pas de liste pour cet article.`,
   count: 'Quantité comptée',

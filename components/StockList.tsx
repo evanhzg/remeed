@@ -7,7 +7,7 @@ import { cardInfo, PrivateMark } from '@/components/ItemCard';
 import { Body, Eyebrow, Field, Icon, levelColors, Mono, Row, Stepper, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
-import { num, tit, tName, tsv } from '@/lib/i18n';
+import { num, tit, tName, tsv, unitFor } from '@/lib/i18n';
 import { seeing, typeOf } from '@/lib/itemTypes';
 import { type Item, type StockMove } from '@/lib/predict';
 import { useStore } from '@/lib/store';
@@ -84,7 +84,7 @@ export function StockList({ items, sort, hrefOf, moves: theirs, change }: { item
             const meta = [info.expiry, info.sub, [i.brand, i.variant].filter(Boolean).join(' '), sort !== 'type' ? tit.types[typeOf(i)] : '', sort !== 'category' ? i.category : ''].filter(Boolean).join(' · ');
             const step = change ?? (hrefOf ? undefined : stepStock);
             // The quantity is said once, on the right: the line under it only says something else.
-            const state = info.pill !== `${i.qty} ${i.unit}` ? info.pill : null;
+            const state = info.pill !== `${num(i.qty)} ${unitFor(i.qty, i.unit)}` ? info.pill : null;
             return (
               <View key={i.id} testID="stock-row" style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, borderBottomWidth: 1, borderBottomColor: c.line }}>
                 <Pressable
@@ -107,7 +107,7 @@ export function StockList({ items, sort, hrefOf, moves: theirs, change }: { item
                 {step ? (
                   <Stepper labels={[tsv.less(tName(i.name)), tsv.more(tName(i.name))]} value={i.qty} unit={i.unit} onMinus={() => step(i.id, -1)} onPlus={() => step(i.id, 1)} onSet={hrefOf ? undefined : (n) => recountStock(i.id, n)} lastCount={!!info.estimate} />
                 ) : (
-                  <Mono style={{ fontSize: 15, color: c.ink }}>{`${num(i.qty)} ${i.unit}`}</Mono>
+                  <Mono style={{ fontSize: 15, color: c.ink }}>{`${num(i.qty)} ${unitFor(i.qty, i.unit)}`}</Mono>
                 )}
               </View>
             );

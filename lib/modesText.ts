@@ -1,7 +1,7 @@
 // Words of the sick-day and trip pages (lib/modes.ts).
 import { tca } from './careText';
 import { formatGlucose, type Unit } from './diabetes';
-import { dateLocale, isFr, num, HM } from './i18n';
+import { dateLocale, isFr, num, HM, unitFor } from './i18n';
 import { dayNumber, type PastSick, type SickCheck } from './modes';
 
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(dateLocale, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -82,8 +82,8 @@ const en = {
   dates: (from: string, to: string, n: number): string => `${day(from)} to ${day(to)} · ${n} days`,
   pack: 'To pack',
   packHint: 'Daily use from your stock × days × margin.',
-  need: (need: number, unit: string, have: number): string => `${need} ${unit} · you have ${have}`,
-  missing: (n: number, unit: string): string => `${n} ${unit} missing`,
+  need: (need: number, unit: string, have: number): string => `${need} ${unitFor(need, unit)} · you have ${have}`,
+  missing: (n: number, unit: string): string => `${n} ${unitFor(n, unit)} missing`,
   noPace: 'Items without a known pace are not counted: add their daily use on their page.',
   undo: 'Undo',
   makeList: 'Make the packing list',
@@ -180,8 +180,8 @@ const fr: typeof en = {
   dates: (from, to, n) => `Du ${day(from)} au ${day(to)} · ${n} jours`,
   pack: 'À emporter',
   packHint: 'Usage par jour de votre stock × jours × marge.',
-  need: (need, unit, have) => `${need} ${unit} · vous en avez ${have}`,
-  missing: (n, unit) => `${n} ${unit} manquants`,
+  need: (need, unit, have) => `${need} ${unitFor(need, unit)} · vous en avez ${have}`,
+  missing: (n, unit) => `${n} ${unitFor(n, unit)} manquant${n > 1 ? 's' : ''}`,
   noPace: "Les articles sans rythme connu ne sont pas comptés : indiquez leur usage par jour sur leur fiche.",
   undo: 'Annuler',
   makeList: 'Créer la liste de bagages',

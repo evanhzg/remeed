@@ -22,7 +22,7 @@ test('a to-do list keeps the words and speaks of tasks', async ({ page }) => {
   }
   for (const text of ['15 janvier : déclarer la CAF', '3 rue Pasteur : déposer les clés', 'Rendre à Sam 20 €']) await expect(entries(page).filter({ hasText: text })).toHaveCount(1);
   await expect(page.getByTestId('entry-price')).toHaveCount(0);
-  await expect(page.getByText('3 tâches restantes')).toBeVisible();
+  await expect(page.getByTestId('page-summary').getByText('3 tâches restantes')).toBeVisible();
   await expect(button(page, /à la maison/i)).toHaveCount(0);
   await button(page, /^Modifier Rendre/).tap();
   await expect(field(page, 'Tâche')).toHaveValue('Rendre à Sam 20 €');

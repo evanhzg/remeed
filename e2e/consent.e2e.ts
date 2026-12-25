@@ -104,7 +104,7 @@ test('before an answer, nothing of the person leaves; the question comes by itse
   await device(page);
   const s = await server(page, UNANSWERED);
   await page.goto('stock');
-  const box = page.getByRole('checkbox', { name: /J'accepte que mes données de santé/ });
+  const box = page.getByRole('checkbox', { name: /J’accepte que mes données de santé/ });
   await expect(box).toBeVisible();
   await expect(box).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByTestId('consent-terms')).toContainText('Francfort');
@@ -338,7 +338,7 @@ test('keeping it on the device: nobody insists, and what needs it says so quietl
   expect(written(s.seen)).toEqual(['POST /rest/v1/rpc/consent_withdraw']);
 
   for (const [path, text] of [
-    ['settings/sensor', "Les lectures d'un capteur passent par votre compte"],
+    ['settings/sensor', "Les lectures d’un capteur passent par votre compte"],
     ['settings/widget', 'Le widget lit vos données en ligne'],
     ['settings/circle', 'Pour partager avec vos proches'],
   ] as const) {
@@ -348,7 +348,7 @@ test('keeping it on the device: nobody insists, and what needs it says so quietl
     await expect(page.getByTestId('consent-terms')).toHaveCount(0);
   }
   await page.goto('settings/account');
-  await expect(page.getByTestId('storage-card')).toContainText("Rien n'est enregistré en ligne");
+  await expect(page.getByTestId('storage-card')).toContainText("Rien n’est enregistré en ligne");
   await button(page, 'Se déconnecter').tap();
   await expect(page.getByTestId('sign-out')).toContainText('ne sont que sur cet appareil');
   expect(written(s.seen)).toEqual(['POST /rest/v1/rpc/consent_withdraw']);
@@ -362,7 +362,7 @@ test('no longer storing online: all of it is copied here first, then erased, and
   await page.goto('settings/account');
   await expect(page.getByText(/Dernière synchro/)).toBeVisible();
   // Added from another device, and not here yet.
-  s.rows.push(row('far', "Capteurs de l'ordinateur"));
+  s.rows.push(row('far', "Capteurs de l’ordinateur"));
   await button(page, 'Ne plus stocker en ligne').tap();
   const panel = page.getByTestId('stop-storing');
   await expect(panel).toContainText('Ne sont pas copiés');
@@ -375,20 +375,20 @@ test('no longer storing online: all of it is copied here first, then erased, and
   // It can't be read: nothing is erased.
   s.broken = true;
   await button(page, 'Copier ici, puis effacer en ligne').tap();
-  await expect(panel.getByRole('alert')).toContainText("rien n'a été effacé en ligne");
+  await expect(panel.getByRole('alert')).toContainText("rien n’a été effacé en ligne");
   expect(written(s.seen)).not.toContain('POST /rest/v1/rpc/consent_withdraw');
 
   s.broken = false;
   s.seen.length = 0;
   await button(page, 'Copier ici, puis effacer en ligne').tap();
-  await expect(page.getByTestId('storage-card')).toContainText("Rien n'est enregistré en ligne");
+  await expect(page.getByTestId('storage-card')).toContainText("Rien n’est enregistré en ligne");
   const paths = s.seen.map((r) => r.path.split('?')[0]);
   expect(paths.indexOf('/rest/v1/records')).toBeGreaterThanOrEqual(0);
   expect(paths.lastIndexOf('/rest/v1/records')).toBeLessThan(paths.indexOf('/rest/v1/rpc/consent_withdraw'));
   await back(page);
   await page.goto('stock');
   await expect(page.getByText('Stylos à moi').first()).toBeVisible();
-  await expect(page.getByText("Capteurs de l'ordinateur").first()).toBeVisible();
+  await expect(page.getByText("Capteurs de l’ordinateur").first()).toBeVisible();
   await back(page);
   expect(written(s.seen).filter((w) => /(records|stock_push)$/.test(w))).toEqual([]);
 });

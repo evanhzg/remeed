@@ -42,7 +42,7 @@ test('afterwards: a note, then Today stops asking; the visit stays in the list',
   await bubble(page).tap();
   await page.getByLabel('Après la visite').fill('Revenir dans trois mois');
   await page.goto('./');
-  await expect(page.getByText("Aujourd'hui").first()).toBeVisible();
+  await expect(page.getByText("Aujourd’hui").first()).toBeVisible();
   await expect(bubble(page)).toHaveCount(0);
   await page.goto('visits');
   await page.getByTestId('visit-row').filter({ hasText: 'Revenir dans trois mois' }).tap();
@@ -61,7 +61,7 @@ test('nothing to note is an answer too', async ({ page }) => {
   await expect(page).not.toHaveURL(/visit/);
   await expect(bubble(page)).toHaveCount(0);
   await page.reload();
-  await expect(page.getByText("Aujourd'hui").first()).toBeVisible();
+  await expect(page.getByText("Aujourd’hui").first()).toBeVisible();
   await expect(bubble(page)).toHaveCount(0);
 });
 

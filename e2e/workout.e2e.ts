@@ -65,7 +65,7 @@ test('a routine from a model: edit, repeat, plan a day, reorder', async ({ page 
   await button(page, 'Mercredi').tap();
   await page.goto('./');
   await expect(page.getByTestId('today-workouts')).toContainText('Haut du corps');
-  await expect(page.getByTestId('today-workouts')).toContainText("Prévue aujourd'hui");
+  await expect(page.getByTestId('today-workouts')).toContainText("Prévue aujourd’hui");
   await page.getByTestId('today-workouts').getByRole('link').tap();
   await expect(page.getByRole('heading', { name: 'Haut du corps' })).toBeVisible();
 
@@ -172,7 +172,7 @@ test.describe('doing it', () => {
   test('skipped, finished early, or dropped', async ({ page }) => {
     await page.goto('lists/w');
     await button(page, 'Commencer la séance').tap();
-    await button(page, "Passer l'exercice").tap();
+    await button(page, "Passer l’exercice").tap();
     await button(page, 'Série faite').tap();
     await button(page, 'Retour').tap();
     await button(page, 'Terminer maintenant').tap();

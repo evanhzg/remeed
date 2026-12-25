@@ -17,7 +17,7 @@ import { myShareIn, names, ownerRecords, type Rec, useMe, watchOwner, writeRecor
 import { withReadings, type Reading } from '@/lib/cgm';
 import { DEFAULT_SETTINGS, dayKey, type Entry, formatGlucose, latest, type Settings } from '@/lib/diabetes';
 import type { Goal, Step } from '@/lib/goals';
-import { basalWords, dateLocale, num, t, tcircle, th, tk, tName, tpk, ts, two, HM } from '@/lib/i18n';
+import { basalWords, dateLocale, num, t, tcircle, th, tk, tName, tpk, ts, two, HM, unitFor } from '@/lib/i18n';
 import { usesPump } from '@/lib/pump';
 import { tseen } from '@/lib/seenText';
 import { euros } from '@/lib/costsText';
@@ -267,7 +267,7 @@ function Stock({ name: who, owner, share, items, moves, write, count }: { name: 
             <Stepper value={i.qty} unit={i.unit} onMinus={() => count(i.id, -1)} onPlus={() => count(i.id, 1)} onSet={(n) => n !== i.qty && count(i.id, Math.round((n - i.qty) * 1000) / 1000, { reason: 'correct' })} lastCount={!!estimateLine(see(i), now)} />
           ) : (
             <Mono>
-              {i.qty} {i.unit}
+              {num(i.qty)} {unitFor(i.qty, i.unit)}
             </Mono>
           )}
         </View>

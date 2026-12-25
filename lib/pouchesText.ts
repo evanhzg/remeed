@@ -1,5 +1,5 @@
 // Words of the pouches: the Stock page's second tab, a pouch's page, Today's card (lib/pouches.ts).
-import { isFr, num } from './i18n';
+import { isFr, num, unitFor } from './i18n';
 
 const some = (list: { name: string; n: number }[]) => list.map((x) => (x.n > 1 ? `${x.name} (${x.n})` : x.name)).join(', ');
 
@@ -59,7 +59,7 @@ const en = {
   search: 'Search the stock',
   noStock: 'Nothing in your stock yet. You can still add what you carry below.',
   noFind: 'Nothing by that name in your stock.',
-  inStock: (n: number, unit: string): string => `${num(n)} ${unit} in stock`,
+  inStock: (n: number, unit: string): string => `${num(n)} ${unitFor(n, unit)} in stock`,
   want: (name: string): string => `How many should be there: ${name}`,
   haveNow: 'In there now',
   have: (name: string): string => `In there now: ${name}`,
@@ -136,7 +136,7 @@ const fr: typeof en = {
   search: 'Chercher dans le stock',
   noStock: 'Rien dans votre stock pour le moment. Vous pouvez quand même ajouter plus bas ce que vous emportez.',
   noFind: 'Rien de ce nom dans votre stock.',
-  inStock: (n, unit) => `${num(n)} ${unit} en stock`,
+  inStock: (n, unit) => `${num(n)} ${unitFor(n, unit)} en stock`,
   want: (name) => `Combien il en faut : ${name}`,
   haveNow: 'Dedans en ce moment',
   have: (name) => `Dedans en ce moment : ${name}`,
