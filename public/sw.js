@@ -54,7 +54,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (url.pathname.startsWith(BASE + '_expo/') || url.pathname.startsWith(BASE + 'assets/')) {
+  // The bundles, the fonts and the barcode reader (lib/barcodeReader.ts) never change within a version.
+  if (url.pathname.startsWith(BASE + '_expo/') || url.pathname.startsWith(BASE + 'assets/') || url.pathname === BASE + 'zxing_reader.wasm') {
     event.respondWith(fromCache(request).then((hit) => hit ?? fetch(request).then((res) => put(request, res))));
     return;
   }
