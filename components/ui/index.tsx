@@ -868,7 +868,7 @@ const s = StyleSheet.create({
   },
   stepper: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.pill, padding: 4, gap: 2 },
   stepBtn: { width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, alignSelf: 'flex-start' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, alignSelf: 'flex-start', maxWidth: '100%', flexShrink: 1 },
   pillDot: { width: 6, height: 6, borderRadius: 3 },
   input: { borderWidth: 1, borderRadius: radius.md, minHeight: size.tap, paddingHorizontal: space.md, fontFamily: font.text, fontSize: 16 },
   multiline: { lineHeight: LINE, paddingTop: PAD, paddingBottom: PAD, textAlignVertical: 'center', maxHeight: FIELD_LINES * LINE + 2 * PAD + 2 },

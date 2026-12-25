@@ -226,7 +226,7 @@ export function ReminderRow({ r, compact, offer = true, line }: { r: Resolved; c
                 {where}
               </Mono>
             ) : null}
-            <Row style={{ gap: space.sm }}>
+            <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
               <Pill text={reminderLabel(r)} level={stateLevel(r)} icon={isLate(r) ? 'alert-circle' : undefined} />
               {/* "08:15" says it all for something of every day at that time. */}
               {!compact && !(isRoutine(r) && cycleDays(r) <= 1 && now) && reminderRepeat(r) ? <Mono numberOfLines={1} style={{ color: c.muted, fontSize: 12, flexShrink: 1 }}>{reminderRepeat(r)}</Mono> : null}
