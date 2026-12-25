@@ -61,6 +61,8 @@ Changes are tried there before they go to remeed.fr. Every push to any branch bu
 
 Quicker still, from a computer holding the deploy key: `npm run preview` builds the folder as it is, uncommitted changes included, and uploads it.
 
+A preview also has a page the real app never gets: **Roadmap** (at the top of Réglages, or `/roadmap`), with where the work stands and what to test. `metro.config.js` hides it from every other build and `scripts/stamp-sw.js` checks that. It reads `https://dev.remeed.fr/_live/roadmap.json`, uploaded on its own (the deploys leave `_live/` alone); without it, the copy in `dev/roadmap-snapshot.json`.
+
 ### Its database
 
 dev.remeed.fr has a database of its own, so test accounts and test data never touch the real ones: the parts of Supabase that remeed uses, on the same server (`deploy/dev-db`, in `/srv/remeed-dev`, about 700 MB of memory, each part limited). It answers at dev.remeed.fr itself, so nothing of it is reachable without the password, except the widget's function, which checks its own key. Sign-up is open there.
