@@ -287,12 +287,13 @@ test('a sheet asks before it drops what was typed (R095)', async ({ page }) => {
   const what = sheet.getByRole('textbox', { name: 'Quoi' });
   const asked = page.getByTestId('discard-dialog');
   await what.fill('Consultation');
-  // Escape counts once the sheet has slid in.
-  await page.waitForTimeout(600);
   // Escape, the × and a tap outside alike.
   for (const [i, close] of [() => what.press('Escape'), () => sheet.getByRole('button', { name: 'Fermer' }).tap(), () => page.mouse.click(5, 5)].entries()) {
-    await close();
-    await expect(asked, `way ${i}`).toBeVisible();
+    // Escape counts once the sheet has slid in: tried until it does.
+    await expect(async () => {
+      await close();
+      await expect(asked).toBeVisible({ timeout: 1000 });
+    }, `way ${i}`).toPass();
     await button(page, 'Continuer').tap();
     await expect(what).toHaveValue('Consultation');
   }
