@@ -1,12 +1,14 @@
 import { type Href, useLocalSearchParams } from 'expo-router';
+import { RULES } from '@/lib/input';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
 import { PhotoViewer } from '@/components/PhotoViewer';
 import { DateField } from '@/components/DateField';
+import { AmountField } from '@/components/AmountField';
 import { Body, Button, Field, FieldLabel, goBack, Muted, PageHeader, Row, SaveBar, Screen, Stepper, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
-import { tName } from '@/lib/i18n';
+import { tName, tval } from '@/lib/i18n';
 import { badDay, dayOf, typeOf } from '@/lib/itemTypes';
 import { listKindFor } from '@/lib/lists';
 import { type Photo, photoUri, pickImage, shrinkPhoto } from '@/lib/photo';
@@ -125,7 +127,9 @@ function Form({ rx, forItem }: { rx?: Rx; forItem?: string }) {
           ) : null}
         </View>
         <View style={{ gap: space.sm }}>
-          <Field label={trx.every} value={f.every} onChangeText={(v) => set({ every: v })} keyboardType="number-pad" maxLength={3} />
+          <Row>
+            <AmountField label={trx.every} value={f.every} onChangeText={(v) => set({ every: v })} rule={{ ...RULES.days, required: true }} maxLength={3} />
+          </Row>
           <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
             {EVERY.map((n) => (
               <Chip key={n} label={trx.days(n)} on={every === n} onPress={() => set({ every: String(n) })} />
@@ -182,7 +186,7 @@ function Form({ rx, forItem }: { rx?: Rx; forItem?: string }) {
           />
         ) : null}
         {/* One filled in from a medicine can be saved as it is. */}
-        <SaveBar onSave={() => void save()} disabled={!ok || (!dirty && !from)} />
+        <SaveBar onSave={() => void save()} disabled={!ok || (!dirty && !from)} why={ok ? undefined : !f.name.trim() ? tval.missing([trx.name]) : tval.fixRed} />
       </Screen>
       <PhotoViewer photo={viewing && photo ? photo : null} onClose={() => setViewing(false)} />
       {dialog}

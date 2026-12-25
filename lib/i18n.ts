@@ -25,7 +25,6 @@ const en = {
   today_: 'Today',
   yesterday: 'Yesterday',
   note: 'Note',
-  outOfBounds: 'Check this value.',
   futureTime: 'This time is in the future.',
   confirmDelete: 'Tap again to delete',
   close: 'Close',
@@ -307,7 +306,6 @@ const fr: typeof en = {
   today_: "Aujourd'hui",
   yesterday: 'Hier',
   note: 'Note',
-  outOfBounds: 'Vérifiez cette valeur.',
   futureTime: 'Cette heure est dans le futur.',
   confirmDelete: 'Toucher encore pour supprimer',
   close: 'Fermer',
@@ -2605,6 +2603,11 @@ export const tcs = isFr ? consumeFr : consumeEn;
 /* ---------- What can't be saved as typed, and why ---------- */
 
 const valEn = {
+  missing: (fields: string[]): string => `To save, fill in: ${fields.join(', ')}.`,
+  fixRed: 'To save, correct the field in red.',
+  range: (min: string, max: string, unit: string): string => `Enter between ${min} and ${max} ${unit}.`,
+  upTo: (max: string, unit: string): string => `Enter more than 0, ${max} ${unit} at most.`,
+  mmolHint: 'Reading in mmol/L? Change the glucose unit in diabetes settings.',
   required: 'Fill in this field.',
   number: 'Enter a number, 0 or more (2.5 or 2,5).',
   whole: 'Enter a whole number.',
@@ -2627,6 +2630,11 @@ const valEn = {
   noStrength: 'Without the strength, no run-out date can be worked out.',
 };
 const valFr: typeof valEn = {
+  missing: (fields) => `Pour enregistrer, remplissez : ${fields.join(', ')}.`,
+  fixRed: 'Pour enregistrer, corrigez le champ en rouge.',
+  range: (min, max, unit) => `Entrez entre ${min} et ${max} ${unit}.`,
+  upTo: (max, unit) => `Entrez plus de 0, ${max} ${unit} au plus.`,
+  mmolHint: 'Mesure en mmol/L ? Changez l’unité de glycémie dans les réglages du diabète.',
   required: 'Remplissez ce champ.',
   number: 'Entrez un nombre, 0 ou plus (2,5 ou 2.5).',
   whole: 'Entrez un nombre entier.',

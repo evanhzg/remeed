@@ -50,13 +50,19 @@
           if (asked === 'plat' || asked === 'relief') localStorage.setItem('remeed-icon', asked);
           icon = localStorage.getItem('remeed-icon') || asked;
         } catch (e) {}
+        // The installed app's words, its shortcuts included, follow the app's language (lib/i18n.ts).
+        var english = false;
+        try {
+          var chosen = localStorage.getItem('remeed-lang');
+          english = chosen ? chosen === 'en' : /^en/i.test(navigator.language);
+        } catch (e) {}
         window.__remeedIcon = function (kind) {
           var flat = kind === 'plat';
-          document.querySelector('link[rel="manifest"]').href = flat ? '/manifest-flat.webmanifest' : '/manifest.webmanifest';
+          document.querySelector('link[rel="manifest"]').href = '/manifest' + (flat ? '-flat' : '') + (english ? '-en' : '') + '.webmanifest';
           document.querySelector('link[rel="apple-touch-icon"]').href = flat ? '/flat/apple-touch-icon.png' : '/apple-touch-icon.png';
           document.querySelector('link[type="image/svg+xml"]').href = flat ? '/icon-flat.svg' : '/icon-relief.svg';
         };
-        if (icon === 'plat') window.__remeedIcon(icon);
+        if (icon === 'plat' || english) window.__remeedIcon(icon);
         // If the app never starts, don't hide what the page has to say.
         setTimeout(function () {
           var boot = document.getElementById('boot');

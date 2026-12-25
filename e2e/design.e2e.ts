@@ -136,11 +136,12 @@ test('an ended plan: back to the usual look and order, and the choices are not l
   expect(saved).toBe('prune');
 });
 
-test('the legal texts can be read before the set-up, and say they are a draft', async ({ page }) => {
+test('the legal texts can be read before the set-up: nothing on sale, no terms of sale and no blank', async ({ page }) => {
   await page.addInitScript(() => localStorage.removeItem('remeed-nav-prefs'));
   await page.goto('legal');
-  await expect(page.getByTestId('legal-draft')).toBeVisible();
-  await expect(page.getByText('Renoncer au contrat ici')).toBeVisible();
+  await expect(page.getByText('Éditeur')).toBeVisible();
+  await expect(button(page, 'Vente')).toHaveCount(0);
+  await expect(page.getByText(/à compléter|SIRET/)).toHaveCount(0);
   await button(page, 'Vos données').tap();
   await expect(page.getByText(/réclamation à la CNIL/)).toBeVisible();
   await expect(page).toHaveURL(/legal/);

@@ -37,7 +37,7 @@ if (preview) {
   ]);
   // Its icons in rust, the colour of the tag, to tell it from the real app on the home screen.
   tintIcons();
-  for (const f of ['manifest.webmanifest', 'manifest-flat.webmanifest']) edit(f, [[/"short_name": *"[^"]*"/.exec(fs.readFileSync(path.join(dist, f), 'utf8'))?.[0] ?? '"short_name"', '"short_name": "remeed dev"']]);
+  for (const f of ['manifest.webmanifest', 'manifest-flat.webmanifest', 'manifest-en.webmanifest', 'manifest-flat-en.webmanifest']) edit(f, [[/"short_name": *"[^"]*"/.exec(fs.readFileSync(path.join(dist, f), 'utf8'))?.[0] ?? '"short_name"', '"short_name": "remeed dev"']]);
 }
 
 /** dev.remeed.fr: the icon's dark disc in rust, shading and cream lettering kept. */

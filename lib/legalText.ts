@@ -1,4 +1,4 @@
-import { SELLER } from './seller';
+import { SELLER, sellerReady } from './seller';
 
 // The legal page. In French only: the language of the sale. A draft until the
 // owner is registered and someone qualified has read it (docs/REMEED-DESIGN.md).
@@ -62,7 +62,8 @@ export function legal(s: typeof SELLER = SELLER): Record<LegalPart, Section[]> {
       },
     ],
     mentions: [
-      { title: 'Éditeur', lines: [`${who}, ${where}. SIRET : ${or(s.siret, 'numéro')}. E-mail : ${mail}. Téléphone : ${or(s.phone, 'numéro')}. Directeur de la publication : ${or(s.name, 'nom et prénom')}.`] },
+      // Public before anything is sold: what is not known yet is left out, never shown as a blank.
+      { title: 'Éditeur', lines: [sellerReady(s) ? `${who}, ${where}. SIRET : ${s.siret}. E-mail : ${mail}. Téléphone : ${s.phone}. Directeur de la publication : ${s.name}.` : `${or(s.name, 'nom et prénom')}. E-mail : ${mail}. Directeur de la publication : ${or(s.name, 'nom et prénom')}.`] },
       { title: "Hébergement du site et de l'application web", lines: ['Hostinger International Ltd., 61 Lordou Vironos Street, 6023 Larnaca, Chypre. hostinger.com'] },
       { title: 'Hébergement des comptes et des données', lines: ['Supabase, Inc., sur des serveurs situés à Francfort (Allemagne). supabase.com'] },
     ],
@@ -118,3 +119,14 @@ export function legal(s: typeof SELLER = SELLER): Record<LegalPart, Section[]> {
     ],
   };
 }
+
+/** For a reader of English: what the privacy text says, in short. The French one is the reference. */
+export const PRIVACY_EN: Section = {
+  title: 'Privacy, in short',
+  lines: [
+    'Without an account, what you note stays on your device.',
+    'With an account, your health data is stored online only if you tick the box and accept. It is hosted by Supabase in Frankfurt, which is not a certified health data host (HDS), and it is not end-to-end encrypted.',
+    'It is never sold or used for advertising, and there is no audience measurement.',
+    'You can stop storing it online (Settings, Account), export it or delete your account at any time.',
+  ],
+};

@@ -46,7 +46,7 @@ export function cardInfo(raw: Item, entries: Parameters<typeof resolveItem>[1], 
   const d = raw.details ?? {};
   let pill = statusLabel(item, now);
   let level = s.level;
-  let sub: string | null = raw.changeEveryDays ? `↻ ${raw.changeEveryDays}${t.dayShort}` : null;
+  let sub: string | null = raw.changeEveryDays ? t.everyN(raw.changeEveryDays) : null;
   if (type !== 'insulin' && type !== 'medication' && s.nextChangeAt) {
     sub = [tit.cardChange(fmtShort(s.nextChangeAt)), s.spareDays !== null && s.reorderAt !== null && item.qty > 0 ? orderText(s.reorderAt, now) : null].filter(Boolean).join(' · ');
   } else if (type === 'insulin') {

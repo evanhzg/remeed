@@ -44,7 +44,7 @@ const fr: typeof en = {
   open: 'Liens dans vos données',
   intro: "Ce qui va ensemble dans ce que vous notez, jour par jour, sur les 90 derniers jours. Un lien observé n'est pas une cause : seul ce que vous avez saisi est utilisé.",
   none: 'Pas encore assez de jours',
-  noneHint: "Un lien s'affiche dès que deux mesures sont notées ensemble sur 14 jours ou plus, avec au moins 5 jours de chaque côté. Continuez vos bilans : sommeil, humeur, mal de tête, et glycémie si vous la suivez.",
+  noneHint: "Un lien s'affiche dès que deux mesures sont notées ensemble sur 14 jours ou plus, avec au moins 5 jours de chaque côté. Continuez vos points du jour : sommeil, humeur, mal de tête, et glycémie si vous la suivez.",
   names: { 'sleep-tir': 'Sommeil et temps dans la cible', 'tir-mood': 'Temps dans la cible et humeur', 'sleep-headache': 'Sommeil et maux de tête', 'meals-headache': 'Repas et maux de tête', 'sleep-mood': 'Sommeil et humeur', 'sleep-energy': 'Sommeil et énergie', 'sleep-pain': 'Sommeil et douleur' },
   levels: { clear: 'Lien net', likely: 'Lien probable', weak: 'Lien léger', none: 'Pas de lien visible' },
   line: (label, days, v) => `${label} (${n(days, false)}) : ${v}.`,
