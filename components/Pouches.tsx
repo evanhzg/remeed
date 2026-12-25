@@ -60,7 +60,7 @@ function PouchCard({ pouch, rows }: { pouch: Pouch; rows: LineView[] }) {
           <ItemIcon name={pouch.icon ?? POUCH_ICON} size={24} />
         </View>
         <View style={{ flex: 1, gap: 4 }}>
-          <Body numberOfLines={2} style={{ fontSize: 17 }}>{pouch.name}</Body>
+          <Body style={{ fontSize: 17 }}>{pouch.name}</Body>
           <Pill text={missing.length ? tpo.toPut(missing.length) : tpo.full} level={missing.length ? 'soon' : 'ok'} />
           {missing.length ? <Muted numberOfLines={2} style={{ fontSize: 13 }}>{tpo.names(missing.map((r) => ({ name: lineName(r), n: r.missing })))}</Muted> : null}
         </View>

@@ -243,7 +243,7 @@ function BlockView({ block, n, alone, onOpen, onAdd, onEdit }: { block: Block; n
       {!alone && (
         <Row style={{ minHeight: size.tap, gap: space.sm }}>
           {n !== undefined && <Mono style={{ color: c.accentText, fontFamily: font.monoMedium, fontSize: 16 }}>{n + 1}</Mono>}
-          <Body numberOfLines={1} style={{ flex: 1, fontFamily: font.textMedium, fontSize: 17, color: block.name ? c.ink : c.muted }}>
+          <Body style={{ flex: 1, fontFamily: font.textMedium, fontSize: 17, color: block.name ? c.ink : c.muted }}>
             {block.name || two.noBlock}
           </Body>
           {block.rounds > 1 && (

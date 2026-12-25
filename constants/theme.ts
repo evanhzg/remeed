@@ -263,4 +263,4 @@ export const WIDE_BREAKPOINT = 1400;
 /** Below this width (counted in default-size text, lib/textScale.ts), rows put their controls under their words. */
 export const NARROW_BREAKPOINT = 380;
 /** Below this one, the tab bars show icons only: a word would be cut. */
-export const TINY_BREAKPOINT = 280;
+export const TINY_BREAKPOINT = 270;

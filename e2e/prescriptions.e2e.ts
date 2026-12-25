@@ -20,7 +20,7 @@ test('add a prescription, pick it up, undo, and it stays after a reload', async 
   await button(page, 'Ajouter une ordonnance').tap();
   await page.getByLabel('Nom', { exact: true }).fill('Asthme');
   await page.getByTestId('rx-items').getByRole('button', { name: 'Ventoline' }).tap();
-  await page.getByTestId('rx-fills').getByRole('button', { name: '−1' }).tap();
+  await page.getByTestId('rx-fills').getByRole('button', { name: /une de moins$/ }).tap();
   await button(page, 'Enregistrer').tap();
 
   const card = page.getByTestId('rx-card');
@@ -227,7 +227,7 @@ test('a notice of 14 days shows the trip early, with what to ask for and bring',
 test('an old pick-up typed into the form makes a lapsed prescription', async ({ page }) => {
   await page.goto('prescription');
   await page.getByLabel('Nom', { exact: true }).fill('Ancienne');
-  await page.getByTestId('rx-done').getByRole('button', { name: '+1' }).tap();
+  await page.getByTestId('rx-done').getByRole('button', { name: /une de plus$/ }).tap();
   await page.getByLabel('Dernière délivrance le').fill('2025-01-10');
   await expect(page.getByLabel("Valable jusqu'au")).toHaveValue('2026-01-10');
   await button(page, 'Enregistrer').tap();
@@ -323,7 +323,7 @@ test('renewing a prescription by editing it, or correcting a date, moves the val
   await page.getByLabel('Dernière délivrance le').fill('2026-03-01');
   await expect(until).toHaveValue('2027-03-01');
   // Renewed: nothing done yet, a new first date.
-  await page.getByTestId('rx-done').getByRole('button', { name: '−1' }).tap();
+  await page.getByTestId('rx-done').getByRole('button', { name: /une de moins$/ }).tap();
   await page.getByLabel('Première délivrance possible dès le').fill('2027-07-10');
   await expect(until).toHaveValue('2028-07-10');
   await button(page, 'Enregistrer').tap();

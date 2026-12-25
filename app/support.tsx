@@ -74,7 +74,7 @@ function Edit({ plan, onDone }: { plan: Plan; onDone: () => void }) {
   return (
     <>
       <Screen>
-        <PageHeader title={tca.support} onClose={() => leave(onDone)} />
+        <PageHeader title={tca.support} guarded onClose={() => leave(onDone)} />
         <Muted>{tca.supportBody}</Muted>
         <Card style={{ gap: space.md }}>
           <Eyebrow>{tca.people}</Eyebrow>

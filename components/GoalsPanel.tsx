@@ -49,7 +49,7 @@ export function GoalsPanel({ adding: addParam }: { adding?: boolean }) {
       )}
       {groups.map((g, i) => (
         <View key={g.stage} testID={`goals-${g.stage}`} style={{ gap: space.sm, marginTop: i ? space.sm : 0 }}>
-          <Row style={{ justifyContent: 'space-between' }}>
+          <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm }}>
             <Eyebrow>{`${tplan.stages[g.stage]} · ${g.goals.length}`}</Eyebrow>
             {i === 0 && <GridToggle what="goals" />}
           </Row>

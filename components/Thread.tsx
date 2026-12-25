@@ -157,7 +157,7 @@ function SwipeRow({ enabled, onDelete, children }: { enabled: boolean; onDelete:
           <Text style={{ color: '#fff', fontFamily: font.textMedium, fontSize: 13 }}>{t.delete}</Text>
         </Pressable>
       </View>
-      <Animated.View {...pan.panHandlers} style={[{ transform: [{ translateX: x }] }, Platform.OS === 'web' && ({ touchAction: 'pan-y' } as object)]}>
+      <Animated.View {...pan.panHandlers} style={[{ transform: [{ translateX: x }] }, Platform.OS === 'web' && ({ touchAction: 'pan-y pinch-zoom' } as object)]}>
         {children}
       </Animated.View>
     </View>

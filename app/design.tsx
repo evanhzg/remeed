@@ -21,7 +21,7 @@ export default function Design() {
   const active = useDesign();
   return (
     <Screen>
-      <PageHeader back scrollTitle={<DesignName>remeed design</DesignName>} onClose={() => goBack('/settings')} />
+      <PageHeader back name="remeed design" scrollTitle={<DesignName>remeed design</DesignName>} onClose={() => goBack('/settings')} />
       <View testID="design-hero" style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
         <View aria-hidden>
           <BrandMark size={72} design />

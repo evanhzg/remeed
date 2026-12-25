@@ -44,7 +44,7 @@ function Item({ title, sub, onPress }: { title: string; sub: string; onPress?: (
   const c = usePalette();
   return (
     <Pressable accessibilityRole={onPress ? 'link' : undefined} disabled={!onPress} onPress={onPress} style={{ minHeight: size.tap, justifyContent: 'center', borderTopWidth: 1, borderTopColor: c.line, gap: 2 }}>
-      <Body numberOfLines={1}>{title}</Body>
+      <Body>{title}</Body>
       <Mono numberOfLines={1} style={{ fontSize: 13, color: c.muted }}>
         {sub}
       </Mono>

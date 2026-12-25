@@ -41,7 +41,7 @@ export function AgpChart({ curve, unit }: { curve: Bin[]; unit: Unit }) {
         testID="agp-chart"
         role="img"
         aria-label={`${tagp.curve}. ${g(Math.min(...mid))} – ${g(Math.max(...mid))} ${unit}`}
-        style={[{ height: H }, Platform.OS === 'web' && ({ touchAction: 'pan-y', cursor: 'crosshair' } as object)]}
+        style={[{ height: H }, Platform.OS === 'web' && ({ touchAction: 'pan-y pinch-zoom', cursor: 'crosshair' } as object)]}
         onLayout={(e) => setW(e.nativeEvent.layout.width)}
         {...(Platform.OS === 'web'
           ? ({

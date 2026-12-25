@@ -283,7 +283,7 @@ function MyItem({ id }: { id: string }) {
       <PageHeader
         name={tName(item.name)}
         back
-        onClose={() => leave(close)}
+        guarded onClose={() => leave(close)}
         right={
           <Row>
           <DiscussionButton kind="item" id={item.id} title={tName(item.name)} />

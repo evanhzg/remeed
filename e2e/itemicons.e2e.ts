@@ -9,7 +9,7 @@ async function pickIcon(page: Page, search: string, name: string) {
   await page.getByTestId('icon-field').last().tap();
   const picker = page.getByTestId('icon-picker');
   await expect(picker).toBeVisible();
-  await picker.getByRole('textbox', { name: 'Chercher une icône' }).fill(search);
+  await picker.getByRole('searchbox', { name: 'Chercher une icône' }).fill(search);
   await picker.getByTestId(`icon-${name}`).tap();
   await expect(picker).toBeHidden();
 }
