@@ -46,13 +46,15 @@ export function reconcileIntakes(
   const cycle = (d: Details) => Math.max(1, Math.round(d.everyDays ?? 1));
   const everyDays = cycle(after.details);
   const cycleChanged = everyDays !== cycle(before.details);
+  // A start typed or moved (`before`: the one that was shown): the reminders move to it.
+  const startChanged = everyDays > 1 && !!after.details.startDay && after.details.startDay !== before.details.startDay;
   const auto = (title: string) => [before.name, after.name].some((n) => title === n || title.startsWith(`${n} · `));
   const follow = (r: Reminder, time: string, moved: boolean) => {
     const w = wanted.get(time)!;
     const patch: Partial<Reminder> = {};
     // A new time only: it keeps its days, and what is unanswered stays listed (`since` as it was).
     if (moved) Object.assign(patch, { preset: w.preset, time, since: r.since });
-    if (cycleChanged) {
+    if (cycleChanged || startChanged) {
       Object.assign(patch, { everyDays, nextDue: w.nextDue });
       delete patch.since;
     }

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
 import { Sheet } from '@/components/GoalsBits';
-import { DateField } from '@/components/Reminders';
+import { DateField } from '@/components/DateField';
 import { Body, Button, Card, Eyebrow, Field, goBack, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { saveFile } from '@/lib/backup';

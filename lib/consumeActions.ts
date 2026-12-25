@@ -5,7 +5,7 @@ import { backed, consumes, isOnce, isRoutine, type Reminder, startOfDay } from '
 import { dayKey } from './diabetes';
 import { unlogSince } from './reminderLearn';
 import { useReminders } from './remindersStore';
-import { countedSince, findUseOnDay, occurrenceKey, occurrenceOf, planDone } from './consume';
+import { alreadyCounted, findUseOnDay, occurrenceKey, occurrenceOf, planDone } from './consume';
 import { useStore, type Move } from './store';
 
 export type Completed = {
@@ -23,7 +23,7 @@ export function completeReminder(r: Reminder, at = Date.now()): Completed {
   const before: Partial<Reminder> = {};
   for (const k of keys(patch)) (before as Record<string, unknown>)[k] = r[k];
   // Caught up after a recount: the count already has it.
-  const move = use && !countedSince(useStore.getState().moves, use.itemId, use.at) ? useStore.getState().consume(use) : null;
+  const move = use && !alreadyCounted(useStore.getState().items, useStore.getState().moves, use.itemId, use.at) ? useStore.getState().consume(use) : null;
   useReminders.getState().update(r.id, patch);
   return {
     move,

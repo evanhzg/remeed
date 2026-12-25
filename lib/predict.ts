@@ -22,6 +22,11 @@ export type Item = {
   lastChangedAt?: number; // epoch ms
   /** When the quantity was last said to be right; none: when the item was added. */
   countedAt?: number; // epoch ms
+  /**
+   * Intakes due before this are already out of `qty`: set only when a quantity that covers them is
+   * written (a recount, or an estimate of past days saved as the count), so a late tick skips them.
+   */
+  coveredTo?: number; // epoch ms
   /** Only on an item as `resolveItem` sees it, never saved: its `qty` is an estimate. */
   estimate?: Estimate;
   expiresAt?: number; // epoch ms

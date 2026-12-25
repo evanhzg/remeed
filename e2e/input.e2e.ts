@@ -181,10 +181,8 @@ test('giving an insulin its size keeps the use it had', async ({ page }) => {
 test('a date that cannot be read holds Save back instead of being dropped', async ({ page }) => {
   await open(page, /Médicament/, 'EpiPen');
   await button(page, 'Seulement au besoin').tap();
-  const expiry = page.getByLabel('Date de péremption', { exact: true });
-  // As typed on a phone, where this is a plain text field.
-  await expiry.evaluate((e: HTMLInputElement) => (e.type = 'text'));
-  await expiry.fill('31/12/2027');
+  const expiry = field(page, 'Péremption (mois/année)');
+  await expiry.fill('31/13/2027');
   await expect(page.getByRole('alert')).toContainText('Date non comprise');
   await expect(button(page, 'Enregistrer')).toBeDisabled();
 });

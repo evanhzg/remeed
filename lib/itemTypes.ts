@@ -3,7 +3,7 @@
 // Reminders and arithmetic only, never dosing advice.
 
 import type { Entry, InsulinType } from './diabetes';
-import { countedAt, DAY_MS, effectiveUsage, estimateQty, isCycle, type Item, type StockMove } from './predict';
+import { calendarDays, countedAt, DAY_MS, effectiveUsage, estimateQty, isCycle, type Item, type StockMove } from './predict';
 import type { Reminder } from './reminders';
 
 export type ItemType = 'sensor' | 'pumpSite' | 'insulin' | 'medication' | 'supply' | 'other';
@@ -32,6 +32,8 @@ export type Details = {
   strength?: number;
   times?: string[]; // 'HH:mm'
   everyDays?: number;
+  /** Every N days: a day a dose is due (YYYY-MM-DD), past or to come; none: counted from when the item was added. */
+  startDay?: string;
   endDate?: string; // YYYY-MM-DD, end of treatment
   prescriber?: string;
   rxEnd?: string; // YYYY-MM-DD, end of the prescription
@@ -326,17 +328,23 @@ export function derivedBefore(item: { details?: Details; unit: string; usagePerD
   return was !== undefined && was === item.usagePerDay;
 }
 
-/** The next intake times after `now`, from the day the item was added (for every N days). */
+/**
+ * The next intake times after `now`. Every N days counts from `details.startDay`, else from the
+ * day the item was added (`anchor`). A start still to come: nothing before it.
+ */
 export function nextIntakes(d: Details, now: number, anchor: number, count = 3): number[] {
   const times = [...new Set(d.times ?? [])].sort();
   if (!times.length) return [];
   const every = Math.max(1, Math.round(d.everyDays ?? 1));
   const end = endOfDay(d.endDate);
-  const a = new Date(anchor);
+  const start = parseDay(d.startDay);
+  const a = new Date(start ?? anchor);
   const startA = new Date(a.getFullYear(), a.getMonth(), a.getDate()).getTime();
+  // From today, or from a later start.
+  const from = new Date(start !== null && startA > now ? startA : now);
   const out: number[] = [];
   for (let i = 0; i < 400 && out.length < count; i++) {
-    const day = new Date(new Date(now).getFullYear(), new Date(now).getMonth(), new Date(now).getDate() + i);
+    const day = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i);
     if (Math.round((day.getTime() - startA) / DAY_MS) % every !== 0) continue;
     for (const hm of times) {
       const [h, m] = hm.split(':').map(Number);
@@ -347,6 +355,32 @@ export function nextIntakes(d: Details, now: number, anchor: number, count = 3):
     }
   }
   return out;
+}
+
+/**
+ * The next intakes of an item as its reminders will ring them, when it has some: a date moved on
+ * a reminder shows on the item too. Else from its details.
+ */
+export function upcomingIntakes(item: Pick<Item, 'id' | 'createdAt' | 'details'>, reminders: Pick<Reminder, 'preset' | 'enabled' | 'time' | 'everyDays' | 'nextDue'>[], now: number, count = 3): number[] {
+  const d = item.details ?? {};
+  const mine = reminders.filter((r) => r.enabled && r.time && r.preset?.startsWith(`med:${item.id}:`));
+  if (!mine.length) return nextIntakes(d, now, item.createdAt, count);
+  const all = mine.flatMap((r) => nextIntakes({ times: [r.time!], everyDays: r.everyDays, startDay: r.nextDue, endDate: d.endDate }, now, item.createdAt, count));
+  return [...new Set(all)].sort((a, b) => a - b).slice(0, count);
+}
+
+/* ---------- Minimum in stock ---------- */
+
+/**
+ * The "alert below" a new item starts with, from what is known of it: a medicine keeps about a
+ * week of its use (an injection every two weeks: 1, not 7), insulin one vial or two pens.
+ */
+export function defaultMinQty(type: 'insulin' | 'medication', d: Details, stockUnit: string): number {
+  if (type === 'insulin') return d.format === 'vial' ? 1 : 2;
+  // A dose that can't be converted takes 1 each time (lib/consume.ts intakeUses).
+  const perDay = posologyUsage({ ...d, endDate: undefined }, stockUnit) ?? intakesPerDay(d);
+  // Rounded first: 1/7 a day over a week is 1, not 1.0000000000000002 rounded up to 2.
+  return Math.max(1, Math.ceil(Math.round(perDay * 7 * 1000) / 1000));
 }
 
 /** Days until the prescription ends (negative once over), and whether to warn. */
@@ -429,7 +463,13 @@ export function usageFromNow(item: Item, patch: Partial<Item>, entries: Entry[],
   // A finished treatment taken up again takes nothing for the time in between.
   const ended = (i: Item) => typeOf(i) === 'medication' && (endOfDay(i.details?.endDate) ?? Infinity) < now;
   if (daily(before) === daily(after) && !(ended(item) && !ended({ ...item, ...patch }))) return patch;
-  return { ...patch, countedAt: now, ...(before.estimate ? { qty: before.qty } : {}) };
+  if (!before.estimate) return { ...patch, countedAt: now };
+  // Past days taken off the quantity: their rings are in it. The estimate counts whole days from
+  // the old count's time of day, so today's rings up to that time are in it too.
+  const old = new Date(before.estimate.countedAt);
+  const spent = calendarDays(old.getTime(), now) > 0;
+  const covered = Math.min(now, new Date(now).setHours(old.getHours(), old.getMinutes(), old.getSeconds(), old.getMilliseconds()));
+  return { ...patch, countedAt: now, qty: before.qty, ...(spent ? { coveredTo: covered } : {}) };
 }
 
 /** `resolveItem` for a whole stock, each item once. */

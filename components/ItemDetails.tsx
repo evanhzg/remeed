@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 import { AmountField } from '@/components/AmountField';
-import { DateField, TimeField } from '@/components/Reminders';
+import { DateField } from '@/components/DateField';
+import { TimeField } from '@/components/Reminders';
 import { Chip } from '@/components/diabetes';
 import { Body, Button, Field, Mono, Muted, usePalette } from '@/components/ui';
 import { font, radius, space } from '@/constants/theme';
@@ -22,7 +23,6 @@ import {
   dayOf,
   insulinBasis,
   joinDateTime,
-  nextIntakes,
   nextSite,
   normTime,
   normUnit,
@@ -35,9 +35,11 @@ import {
   splitDateTime,
   timeOf,
   unitsLeft,
+  upcomingIntakes,
 } from '@/lib/itemTypes';
 import { DAY_MS, type Item, daysUntil, status } from '@/lib/predict';
 import { orderText, tes } from '@/lib/estimateText';
+import type { Reminder } from '@/lib/reminders';
 
 /* ---------- Formatting ---------- */
 
@@ -87,6 +89,8 @@ export function initDetailsForm(item: Item): Form {
     doseUnit: d.doseUnit ?? '',
     strength: d.strength?.toString() ?? '',
     everyDays: d.everyDays?.toString() ?? '',
+    startDay: d.startDay ?? '',
+    expiry: item.expiresAt ? dayOf(item.expiresAt) : '',
     endDate: d.endDate ?? '',
     prescriber: d.prescriber ?? '',
     rxEnd: d.rxEnd ?? '',
@@ -102,6 +106,9 @@ export function formTimes(f: Form, times: string[]): string[] {
   return pending ? [...new Set([...times, pending])].sort() : times;
 }
 
+/** A medicine taken every few days: it has a day to count from. */
+export const cyclic = (type: ItemType, f: Form) => type === 'medication' && (amountOf(f.everyDays, RULES.days) ?? 1) > 1;
+
 /** Can this type's fields be saved as typed? Each shows its own reason. */
 export function detailsValid(type: ItemType, f: Form): boolean {
   const bad = (time: string | undefined) => !!time?.trim() && !normTime(time);
@@ -115,7 +122,7 @@ export function detailsValid(type: ItemType, f: Form): boolean {
           ? [[f.dose, RULES.dose], [f.strength, RULES.dose], [f.everyDays, RULES.days], [f.rxLeadDays, RULES.lead]]
           : [];
   const dates = timed ? [f.lastDay] : type === 'insulin' ? [f.openedDay] : type === 'medication' ? [f.endDate, f.rxEnd] : [];
-  return !anyInvalid(...numbers) && !dates.some(badDay) && !(timed && bad(f.lastTime)) && !(type === 'medication' && bad(f.newTime));
+  return !anyInvalid(...numbers) && ![...dates, f.expiry, ...(cyclic(type, f) ? [f.startDay] : [])].some(badDay) && !(timed && bad(f.lastTime)) && !(type === 'medication' && bad(f.newTime));
 }
 
 /** Details from the form, keeping what the form doesn't edit (site history, …). */
@@ -140,6 +147,7 @@ export function buildDetails(type: ItemType, prev: Details | undefined, f: Form,
     d.strength = amountOf(f.strength);
     d.times = formTimes(f, times);
     d.everyDays = amountOf(f.everyDays);
+    d.startDay = cyclic(type, f) ? txt(f.startDay) : undefined;
     d.endDate = txt(f.endDate);
     d.prescriber = txt(f.prescriber);
     d.rxEnd = txt(f.rxEnd);
@@ -167,10 +175,15 @@ function Line({ children, strong }: { children: string; strong?: boolean }) {
   );
 }
 
-export function TypeSummary({ item, type, resolved, entries, now }: { item: Item; type: ItemType; resolved: Item; entries: Entry[]; now: number }) {
+export function TypeSummary({ item, type, resolved, entries, reminders, now }: { item: Item; type: ItemType; resolved: Item; entries: Entry[]; reminders: Reminder[]; now: number }) {
   const d = item.details ?? {};
   const lines: { text: string; strong?: boolean }[] = [];
-  if (type === 'sensor' || type === 'pumpSite') {
+  const timed = type === 'sensor' || type === 'pumpSite';
+  // Whatever its kind, what is changed every N days says when it is next.
+  if (!timed && item.lastChangedAt && item.changeEveryDays) {
+    lines.push({ text: tit.changedAt(fmtDateTime(item.lastChangedAt), fmtDateTime(item.lastChangedAt + item.changeEveryDays * DAY_MS)), strong: true });
+  }
+  if (timed) {
     if (item.lastChangedAt && item.changeEveryDays) {
       lines.push({
         text: tit.placedAt(fmtDateTime(item.lastChangedAt), fmtDateTime(item.lastChangedAt + item.changeEveryDays * DAY_MS)),
@@ -198,7 +211,7 @@ export function TypeSummary({ item, type, resolved, entries, now }: { item: Item
     const p = posologyText(d);
     if (p) lines.push({ text: p, strong: true });
     if (d.everyDays && !Number.isInteger(d.everyDays)) lines.push({ text: tval.fraction(num(d.everyDays), Math.max(1, Math.round(d.everyDays))) });
-    const next = nextIntakes(d, now, item.createdAt, 3);
+    const next = upcomingIntakes(item, reminders, now, 3);
     if (next.length) lines.push({ text: tit.nextIntakes(next.map(fmtDateTime).join(' · ')) });
     const rx = rxState(d, now);
     if (rx) lines.push({ text: tit.rxIn(rx.daysLeft) });
@@ -398,6 +411,7 @@ export function TypeEditor({
           <AmountField label={tit.everyN} value={form.everyDays} onChangeText={set('everyDays')} rule={RULES.days} whyWhole={tval.wholeDays} placeholder="1" />
           <DateField label={tit.endDate} value={form.endDate ?? ''} onChange={set('endDate')} />
         </View>
+        {cyclic(type, form) ? <DateField label={tit.startDay} value={form.startDay ?? ''} onChange={set('startDay')} /> : null}
         <Field label={tit.prescriber} value={form.prescriber} onChangeText={set('prescriber')} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md, alignItems: 'flex-end' }}>
           <DateField label={tit.rxEnd} value={form.rxEnd ?? ''} onChange={set('rxEnd')} />

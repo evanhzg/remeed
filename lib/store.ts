@@ -186,9 +186,9 @@ export const useStore = create<State>()(
       recount: (id, qty) => {
         const at = Date.now();
         const item = get().items.find((i) => i.id === id);
-        const move: Move = { id: uid(), itemId: id, delta: Math.round((qty - (item?.qty ?? 0)) * 1000) / 1000, reason: 'correct', at, was: { countedAt: item?.countedAt } };
+        const move: Move = { id: uid(), itemId: id, delta: Math.round((qty - (item?.qty ?? 0)) * 1000) / 1000, reason: 'correct', at, was: { countedAt: item?.countedAt, coveredTo: item?.coveredTo } };
         set({
-          items: get().items.map((i) => (i.id === id ? { ...i, qty, countedAt: at } : i)),
+          items: get().items.map((i) => (i.id === id ? { ...i, qty, countedAt: at, coveredTo: at } : i)),
           moves: [move, ...get().moves].slice(0, MOVES_KEPT),
         });
         return move.id;

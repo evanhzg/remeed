@@ -12,7 +12,7 @@ import { PageSummary } from '@/components/Flow';
 import { GoalMark, IconField } from '@/components/ItemIcon';
 import { GroupedSteps } from '@/components/GoalsGroups';
 import { PeopleLegend, PersonColorsProvider, useOwnPersonColors } from '@/components/PersonColors';
-import { DateField } from '@/components/Reminders';
+import { DateField } from '@/components/DateField';
 import { Body, Button, Card, Field, Muted, PageHeader, Row, SaveBar, Screen } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { tg, tgs, tgsh } from '@/lib/i18n';
