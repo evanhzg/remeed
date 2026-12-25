@@ -1,12 +1,13 @@
-import { type ReactNode, useEffect } from 'react';
+import { type ComponentRef, type ReactNode, useEffect, useRef } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { H2, IconButton, InSheet, Mono, pressedState, Row, useIsDesktop, usePalette } from '@/components/ui';
+import { H2, IconButton, InSheet, Mono, pressedState, Row, useIsDesktop, useLeaveGuard, usePalette } from '@/components/ui';
 import { useKeyboardInset } from '@/components/useKeyboardInset';
 import { font, type Palette, radius, size, space } from '@/constants/theme';
 import { dateLocale, tg, tnav } from '@/lib/i18n';
 import { type Accent, ACCENTS, dueState, type Priority, PRIORITIES, type Step } from '@/lib/goals';
 import { useToast } from '@/lib/toast';
+import { forgetTyped, typedFields } from '@/lib/useScreenHeading';
 import { ToastHost } from '@/components/ToastHost';
 
 export const accentOf = (c: Palette, a: Accent | undefined) => c.goal[a ?? 'blue'] ?? c.goal.blue;
@@ -155,7 +156,7 @@ export function Label({ children }: { children: ReactNode }) {
  * A bottom sheet (a centred card on desktop): closes on the scrim, the × or
  * Escape; scrolls when taller than the screen and stays above the keyboard.
  */
-export function Sheet({ open, title, onClose, children, testID }: { open: boolean; title: string; onClose: () => void; children: ReactNode; testID?: string }) {
+export function Sheet({ open, title, onClose, children, testID, guarded }: { open: boolean; title: string; onClose: () => void; children: ReactNode; testID?: string; /** `onClose` asks by itself. */ guarded?: boolean }) {
   const c = usePalette();
   const desk = useIsDesktop();
   const insets = useSafeAreaInsets();
@@ -167,11 +168,20 @@ export function Sheet({ open, title, onClose, children, testID }: { open: boolea
     useToast.setState((s) => ({ sheets: s.sheets + 1 }));
     return () => useToast.setState((s) => ({ sheets: s.sheets - 1 }));
   }, [open]);
+  // Web: Escape, the × and a tap outside ask first while a field of the sheet holds typed words.
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const { leave, dialog } = useLeaveGuard(true);
+  const close = () => (!guarded && typedFields(box.current).length ? leave(onClose) : onClose());
+  const saved = (e: { target: unknown }) => {
+    if ((e.target as HTMLElement).closest?.('[data-testid="save-button"]')) forgetTyped(typedFields(box.current));
+  };
   return (
-    <Modal visible={open} transparent animationType={desk ? 'fade' : 'slide'} onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={open} transparent animationType={desk ? 'fade' : 'slide'} onRequestClose={close} statusBarTranslucent>
       <View style={{ flex: 1, justifyContent: desk ? 'center' : 'flex-end', paddingBottom: keyboard }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={tnav.close} onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} />
+        <Pressable accessibilityRole="button" accessibilityLabel={tnav.close} onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: c.scrim }]} />
         <View
+          ref={box}
+          {...(Platform.OS === 'web' && ({ onClickCapture: saved } as object))}
           accessibilityViewIsModal
           aria-modal
           role="dialog"
@@ -187,7 +197,7 @@ export function Sheet({ open, title, onClose, children, testID }: { open: boolea
             <H2 accessibilityRole="header" numberOfLines={2} style={{ flex: 1, fontSize: 20 }}>
               {title}
             </H2>
-            <IconButton icon="close" label={tnav.close} onPress={onClose} tone="ghost" />
+            <IconButton icon="close" label={tnav.close} onPress={close} tone="ghost" />
           </Row>
           {/* Out to the edges of the sheet: a scroller cuts the shadow of a highlighted button. */}
           <ScrollView style={{ flexGrow: 0, marginHorizontal: -space.lg }} contentContainerStyle={{ gap: space.lg, paddingHorizontal: space.lg, paddingBottom: space.lg }} keyboardShouldPersistTaps="handled">
@@ -195,6 +205,7 @@ export function Sheet({ open, title, onClose, children, testID }: { open: boolea
           </ScrollView>
           {/* Inside the dialog: screen readers ignore what is outside it. */}
           {open ? <ToastHost inSheet /> : null}
+          {dialog}
         </View>
       </View>
     </Modal>

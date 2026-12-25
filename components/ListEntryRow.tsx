@@ -275,7 +275,7 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
   const at = siblings?.findIndex((e) => e.id === entry.id) ?? -1;
 
   return (
-    <Sheet open title={entry.text} onClose={() => leave(close)} testID="entry-sheet">
+    <Sheet open title={entry.text} guarded onClose={() => leave(close)} testID="entry-sheet">
     <View style={{ gap: space.md }}>
       <Row>
         <Field label={tl.text} value={text} onChangeText={setText} onSubmitEditing={save} />
