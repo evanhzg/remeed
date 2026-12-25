@@ -237,6 +237,19 @@ test('the header and view buttons are written as well as drawn (R101)', async ({
   await expect(page.getByText('Autre liste').first()).toBeVisible();
 });
 
+test('the ways to view a goal are whole at 360 px (R041)', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('remeed-goals', JSON.stringify({
+      state: { goals: [{ id: 'g1', title: 'Mieux dormir', accent: 'sage', groupBy: 'chapter', createdAt: 1, updatedAt: 1 }], steps: [{ id: 's1', goalId: 'g1', title: 'Lire', kind: 'check', chapter: 'Semaine 1', createdAt: 1, updatedAt: 1 }] },
+      version: 1,
+    }));
+  });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('goals/g1');
+  await expect(page.getByText('Lire', { exact: true })).toBeVisible();
+  await expect.poll(() => cut(page)).toEqual([]);
+});
+
 test('reordering keeps the reading order of the screen (R089)', async ({ page }) => {
   await page.addInitScript(() => {
     const step = (n: number, title: string) => ({ id: `s${n}`, goalId: 'g1', title, kind: 'check', createdAt: n, updatedAt: 1 });
