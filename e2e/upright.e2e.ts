@@ -16,6 +16,7 @@ test('installed app: the message on its side, gone once upright, typed text kept
 
   await page.setViewportSize({ width: upright.height, height: upright.width });
   await expect(message(page)).toHaveText('Redressez votre téléphone');
+  await expect(page.getByRole('dialog', { name: 'Redressez votre téléphone' })).toBeVisible();
 
   await page.setViewportSize(upright);
   await expect(message(page)).toHaveCount(0);
@@ -48,4 +49,29 @@ test.describe('installed on a tablet', () => {
     await expect(page.getByRole('heading', { name: 'Plan' })).toBeVisible();
     await expect(message(page)).toHaveCount(0);
   });
+});
+
+test.describe('installed on a large phone', () => {
+  // 932 wide on its side: past the desktop breakpoint.
+  test.use({ viewport: { width: 430, height: 932 }, guest: true });
+  test('turning it keeps what was typed in Réglages', async ({ page }) => {
+    await installed(page);
+    await page.goto('settings/account');
+    const email = page.getByRole('textbox').first();
+    await email.fill('camille@example.org');
+    await page.setViewportSize({ width: 932, height: 430 });
+    await expect(message(page)).toBeVisible();
+    await page.setViewportSize({ width: 430, height: 932 });
+    await expect(message(page)).toHaveCount(0);
+    await expect(email).toHaveValue('camille@example.org');
+  });
+});
+
+test('split screen on an upright phone is left alone', async ({ page }) => {
+  await installed(page);
+  await page.addInitScript(() => Object.defineProperty(screen, 'orientation', { configurable: true, get: () => Object.assign(new EventTarget(), { type: 'portrait-primary' }) }));
+  await page.setViewportSize({ width: 412, height: 400 });
+  await page.goto('plan');
+  await expect(page.getByRole('heading', { name: 'Plan' })).toBeVisible();
+  await expect(message(page)).toHaveCount(0);
 });
