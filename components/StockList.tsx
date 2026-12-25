@@ -81,7 +81,7 @@ export function StockList({ items, sort, hrefOf, moves: theirs, change }: { item
           {g.items.map((i) => {
             const info = cardInfo(i, entries, moves, now);
             const { fg } = levelColors(c, info.level);
-            const meta = [info.expiry, [i.brand, i.variant].filter(Boolean).join(' '), sort !== 'type' ? tit.types[typeOf(i)] : '', sort !== 'category' ? i.category : '', info.sub].filter(Boolean).join(' · ');
+            const meta = [info.expiry, info.sub, [i.brand, i.variant].filter(Boolean).join(' '), sort !== 'type' ? tit.types[typeOf(i)] : '', sort !== 'category' ? i.category : ''].filter(Boolean).join(' · ');
             const step = change ?? (hrefOf ? undefined : stepStock);
             // The quantity is said once, on the right: the line under it only says something else.
             const state = info.pill !== `${i.qty} ${i.unit}` ? info.pill : null;
