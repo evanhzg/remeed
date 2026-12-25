@@ -32,7 +32,7 @@ test('set a box size and add two boxes', async ({ page }) => {
   await one.tap();
   await expect(page.getByText('+30 · 1 boîte')).toBeVisible();
   await button(page, 'Plus de boîtes').tap();
-  await button(page, '+2 boîtes (60)').tap();
+  await button(page, /^\+2 boîtes \(60\)/).tap();
   await expect(page.getByText('+60 · 2 boîtes')).toBeVisible();
   await expect(button(page, /^\+1 boîte \(30\)/)).toBeVisible();
 });

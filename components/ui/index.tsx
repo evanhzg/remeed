@@ -873,7 +873,7 @@ export function PageHeader({ title, name, mark, scrollTitle, onClose, back, righ
   const row = useRef<ComponentRef<typeof View>>(null);
   useScreenHeading(title ?? name, row);
   // Over Today, components/Drop.tsx listens.
-  useEscape(onClose, !inDrop);
+  useEscape(onClose, row, !inDrop);
   const text = title ?? (scrolled ? scrollTitle : undefined);
   const long = (title?.length ?? 0) > 22;
   return (
@@ -903,6 +903,7 @@ const s = StyleSheet.create({
   displayBig: { fontFamily: font.monoMedium, fontSize: 68, lineHeight: 74, letterSpacing: -3 },
   card: { borderWidth: 1, borderRadius: radius.lg, padding: space.lg },
   btn: {
+    maxWidth: '100%',
     minHeight: size.tap,
     paddingHorizontal: space.xl,
     borderRadius: radius.md,
@@ -914,7 +915,7 @@ const s = StyleSheet.create({
   },
   btnCompact: { minHeight: size.tap, paddingHorizontal: space.md },
   btnIcon: { paddingHorizontal: 0, width: size.tap, borderRadius: radius.pill },
-  btnLabel: { fontFamily: font.textMedium, fontSize: 16 },
+  btnLabel: { fontFamily: font.textMedium, fontSize: 16, flexShrink: 1, textAlign: 'center' },
   iconCaption: { width: 'auto', height: 'auto', minWidth: size.icon, minHeight: size.tap, borderRadius: radius.md, paddingHorizontal: 6, paddingVertical: 4, gap: 2 },
   caption: { fontFamily: font.textMedium, fontSize: 13, lineHeight: 16 },
   iconBtn: {

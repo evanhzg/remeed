@@ -102,8 +102,8 @@ export function SettingsMenu({ current }: { current?: RowKey }) {
               {signedIn ? <Body style={{ color: c.onAccent, fontFamily: font.textMedium, fontSize: 18 }}>{email!.charAt(0).toUpperCase()}</Body> : <Icon name="person-outline" size={22} color={c.onAccent} />}
             </View>
             <View style={{ flex: 1, gap: 2 }}>
-              <Body numberOfLines={1} style={{ fontFamily: font.textMedium }}>{signedIn ? email : tmenu.signIn}</Body>
-              <Muted numberOfLines={2} style={{ fontSize: 13, color: !away && (status === 'error' || status === 'other') ? c.danger : c.muted }}>
+              <Body style={{ fontFamily: font.textMedium }}>{signedIn ? email : tmenu.signIn}</Body>
+              <Muted style={{ fontSize: 13, color: !away && (status === 'error' || status === 'other') ? c.danger : c.muted }}>
                 {!signedIn ? tmenu.signedOut : kept ? tmenu.local : away ? (status === 'error' ? tsync.away : tmenu.syncing) : status === 'other' ? tsafe.otherTitle : status === 'error' ? tmenu.syncError : status === 'consent' ? tmenu.local : status === 'syncing' ? tmenu.syncing : tmenu.sync}
               </Muted>
             </View>
@@ -144,11 +144,14 @@ export function SettingsMenu({ current }: { current?: RowKey }) {
                   onPress={() => open(k)}
                   style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: size.tap, paddingHorizontal: space.md, borderTopWidth: i ? 1 : 0, borderTopColor: c.line, backgroundColor: pressed || current === k ? c.accentSoft : 'transparent' })}>
                   <Icon name={ICONS[k]} size={20} color={c.accentText} />
-                  <Body numberOfLines={1} style={{ flexShrink: 0 }}>{tmenu.rows[k]}</Body>
-                  <Row style={{ flex: 1, justifyContent: 'flex-end', gap: 6 }}>
+                  {/* The value goes under the name when both don't fit on a line. */}
+                  <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.md, paddingVertical: 4 }}>
+                  <Body style={{ flexShrink: 1 }}>{tmenu.rows[k]}</Body>
+                  <Row style={{ flexGrow: 1, flexShrink: 1, justifyContent: 'flex-end', gap: 6 }}>
                     {k === 'circle' && color ? <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: c.goal[color as keyof typeof c.goal] }} /> : null}
-                    {v ? <Mono numberOfLines={1} style={{ flexShrink: 1, color: v.warn ? c.warn : c.muted, fontSize: 13 }}>{v.text}</Mono> : null}
+                    {v ? <Mono style={{ flexShrink: 1, color: v.warn ? c.warn : c.muted, fontSize: 13 }}>{v.text}</Mono> : null}
                   </Row>
+                  </View>
                   <Icon name="chevron-forward" size={16} color={c.muted} />
                 </Pressable>
               );
