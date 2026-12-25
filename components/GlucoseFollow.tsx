@@ -108,10 +108,10 @@ export function GlucoseFollow() {
   );
 }
 
-/** A bar a day, under, in and over the target: which days were hard, at a glance. A day without a reading stays empty. */
 /** Stripes, so that "below" is not told by its colour alone (web; a phone has its place and the legend). */
 const hatch = Platform.OS === 'web' ? ({ backgroundImage: 'repeating-linear-gradient(45deg, transparent 0px, transparent 3px, rgba(255,255,255,0.85) 3px, rgba(255,255,255,0.85) 5px)' } as object) : null;
 
+/** A bar a day, under, in and over the target: which days were hard, at a glance. A day without a reading stays empty. */
 function DayBars({ entries, settings, period, now }: { entries: Entry[]; settings: Settings; period: number; now: Date }) {
   const c = usePalette();
   const today = dayKey(now);

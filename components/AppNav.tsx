@@ -130,16 +130,17 @@ export function AppNav({ children }: { children: ReactNode }) {
   const tab = tabs[section];
   const pill = tab && icon ? { x: tab.x + icon.x, y: tab.y + icon.y, width: icon.width, height: icon.height } : undefined;
 
-  // A keyboard: "n" adds (a reading from the log's tab, else something to stock), "/" goes to the search.
+  // A keyboard: Alt+Shift+N adds (a reading from the log's tab, else something to stock), Alt+Shift+S goes to
+  // the search. With modifiers, so that dictation can't set them off (WCAG 2.1.4); by the key's place (`code`).
   useEffect(() => {
     if (Platform.OS !== 'web' || bare || covered || !isTabPath(path)) return;
     const key = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || !e.altKey || !e.shiftKey) return;
       if ((e.target as HTMLElement | null)?.closest('input, textarea, select, [contenteditable="true"]') || document.querySelector('[aria-modal="true"]')) return;
-      if (e.key === 'n') {
+      if (e.code === 'KeyN') {
         e.preventDefault();
         router.push(path === '/follow' ? '/log' : '/add');
-      } else if (e.key === '/') {
+      } else if (e.code === 'KeyS') {
         const search = [...document.querySelectorAll<HTMLInputElement>('input[inputmode="search"]')].find((i) => i.offsetParent);
         if (!search) return;
         e.preventDefault();

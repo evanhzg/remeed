@@ -180,7 +180,7 @@ export default function ListScreen() {
       )}
 
       <View testID="to-buy" style={{ gap: space.sm }}>
-        <Row style={{ justifyContent: 'space-between' }}>
+        <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm }}>
           <Eyebrow>{tk.toGet}</Eyebrow>
           {sorting ? <Button compact variant="soft" icon="checkmark" label={tst.reorderDone} onPress={() => setOrdering(false)} /> : toBuy.length > 0 ? <GridToggle what="entries" /> : null}
         </Row>

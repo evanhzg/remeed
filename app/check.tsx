@@ -69,7 +69,7 @@ function Form({ entry, checks }: { entry?: Check; checks: Check[] }) {
   return (
     <>
       <Screen>
-        <PageHeader title={entry ? tca.editCheck : tca.check} onClose={() => leave(close)} />
+        <PageHeader title={entry ? tca.editCheck : tca.check} guarded onClose={() => leave(close)} />
         {entry ? (
           <Muted>{`${dayLabel(dayOf(entry.at))}, ${clock(entry.at)}`}</Muted>
         ) : (

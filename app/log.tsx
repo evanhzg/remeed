@@ -274,7 +274,7 @@ function LogForm({ entry, preset, focus, link, forDay }: { entry?: Entry; preset
   return (
     <>
       <Screen>
-        <PageHeader title={entry ? t.editLog : t.newLog} onClose={() => leave(close)} />
+        <PageHeader title={entry ? t.editLog : t.newLog} guarded onClose={() => leave(close)} />
         <LocalOnly />
 
         {!entry && <UsualMeals onPick={pickMeal} />}

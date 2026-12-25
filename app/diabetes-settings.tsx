@@ -119,7 +119,7 @@ function Form() {
 
   return (
     <Screen>
-      <PageHeader back title={t.diabetesSettings} onClose={() => leave(close)} />
+      <PageHeader back title={t.diabetesSettings} guarded onClose={() => leave(close)} />
       <Eyebrow>{t.glucoseUnit}</Eyebrow>
       <Row style={{ gap: space.sm }}>
         {(['mg/dL', 'mmol/L'] as const).map((u) => (

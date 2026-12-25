@@ -165,7 +165,7 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
 
   return (
     <Screen>
-      <PageHeader title={r ? tappt.edit : tappt.add} onClose={() => leave(close)} right={r && <DiscussionButton kind="reminder" id={r.id} title={r.title} />} />
+      <PageHeader title={r ? tappt.edit : tappt.add} guarded onClose={() => leave(close)} right={r && <DiscussionButton kind="reminder" id={r.id} title={r.title} />} />
 
       {r && !personal ? <Button variant="soft" icon="help-circle-outline" label={tvi.title} onPress={() => router.push(`/visit?id=${r.id}` as Href)} /> : null}
       <Field label={tappt.kindLabel} value={title} onChangeText={setTitle} autoFocus={!r} />
@@ -354,7 +354,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
 
   return (
     <Screen>
-      <PageHeader title={r ? t.editReminder : t.addReminder} onClose={() => leave(close)} right={r && <DiscussionButton kind="reminder" id={r.id} title={r.title} />} />
+      <PageHeader title={r ? t.editReminder : t.addReminder} guarded onClose={() => leave(close)} right={r && <DiscussionButton kind="reminder" id={r.id} title={r.title} />} />
 
       <Field label={t.reminderTitle} value={title} onChangeText={setTitle} autoFocus={!r} onSubmitEditing={save} />
       <IconField value={icon} auto={reminderIcon({ kind, itemId: r?.itemId })} onChange={setIcon} />
@@ -486,7 +486,7 @@ function StockPicker({ items, value, onPick }: { items: Item[]; value: string; o
   };
   return (
     <>
-      {long && open ? <Field label={tplan.findItem} value={q} onChangeText={setQ} autoFocus /> : null}
+      {long && open ? <Field label={tplan.findItem} value={q} onChangeText={setQ} autoFocus inputMode="search" enterKeyHint="search" onSubmitEditing={() => found.length === 1 && choose(found[0].id)} /> : null}
       <Row testID="stock-picker" style={{ flexWrap: 'wrap', gap: space.sm }}>
         <Chip label={tcs.noItem} on={!value} onPress={() => choose('')} />
         {shown.map((i) => (

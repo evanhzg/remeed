@@ -111,7 +111,7 @@ function CatEditor({ list, cat, first, last, open, onToggle, onRenamed }: { list
           onPress={onToggle}
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: size.tap }}>
           <Icon name={open ? 'chevron-down' : 'chevron-forward'} size={18} color={c.muted} />
-          <Body numberOfLines={1} style={{ flexShrink: 1, fontFamily: font.textMedium }}>{cat.name}</Body>
+          <Body style={{ flexShrink: 1, fontFamily: font.textMedium }}>{cat.name}</Body>
           <Text style={{ fontFamily: font.mono, fontSize: 13, color: c.muted }}>{tl.subCount(subs.length)}</Text>
         </Pressable>
         <Button compact variant="ghost" icon="arrow-up" accessibilityLabel={`${tl.up} : ${cat.name}`} disabled={first} onPress={() => s.moveCat(list.id, cat.name, -1)} />

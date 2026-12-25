@@ -59,7 +59,7 @@ export function PharmacyTrip() {
         {trip ? <Muted>{trip.day === today ? trx.today : trx.from(trip.day)}</Muted> : null}
         {trip?.fills.map(({ rx }) => (
           <Row key={rx.id} style={{ justifyContent: 'space-between' }}>
-            <Body numberOfLines={1} style={{ flex: 1 }}>
+            <Body style={{ flex: 1 }}>
               {rx.name}
             </Body>
             <Mono style={{ color: c.muted, fontSize: 13 }}>{trx.fill(rx.done + 1, rx.fills)}</Mono>
@@ -70,7 +70,7 @@ export function PharmacyTrip() {
         ))}
         {lines.map((l) => (
           <Row key={l.item.id} style={{ justifyContent: 'space-between' }}>
-            <Body numberOfLines={1} style={{ flex: 1 }}>
+            <Body style={{ flex: 1 }}>
               {tName(l.item.name)}
             </Body>
             <Mono style={{ color: c.muted, fontSize: 13 }}>{l.why === 'rx' ? tcs.tripRx : tcs.tripLow}</Mono>

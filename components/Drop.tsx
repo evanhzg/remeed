@@ -3,7 +3,7 @@ import { type ComponentRef, type ComponentType, type ReactNode, useCallback, use
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useReducedMotion } from '@/components/Gummy';
-import { goBack, ItemIcon, usePalette } from '@/components/ui';
+import { ItemIcon, usePalette } from '@/components/ui';
 import { stretchAt, stretchPath } from '@/lib/drop';
 import { type DropFrom, InDrop, onLeave, resetDrop, useDrop } from '@/lib/dropStore';
 
@@ -120,15 +120,7 @@ function Panel({ children }: { children: ReactNode }) {
         if (reduced || now !== 'open') return go();
         useDrop.setState({ phase: 'closing', go });
       });
-      const key = (e: KeyboardEvent) => {
-        // A sheet open on the page closes first.
-        if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[aria-modal="true"]')) goBack('/');
-      };
-      document.addEventListener('keydown', key);
-      return () => {
-        off();
-        document.removeEventListener('keydown', key);
-      };
+      return off;
     }, [reduced]),
   );
 
@@ -142,7 +134,7 @@ function Panel({ children }: { children: ReactNode }) {
 }
 
 /** Nothing scrolled here moves what is behind. */
-const still = { overscrollBehavior: 'contain', touchAction: 'pan-y' } as object;
+const still = { overscrollBehavior: 'contain', touchAction: 'pan-y pinch-zoom' } as object;
 const fade = { transitionProperty: 'opacity', transitionDuration: '110ms' } as object;
 
 const POP_MS = 460;

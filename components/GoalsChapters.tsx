@@ -27,7 +27,7 @@ export function ChapterHeader({ group, n, folded, onToggle, onEdit, accent, toda
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: size.tap }}>
           <Icon name={folded ? 'chevron-forward' : 'chevron-down'} size={18} color={c.muted} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Body numberOfLines={1} style={{ fontFamily: font.textMedium }}>
+            <Body style={{ fontFamily: font.textMedium }}>
               {n ? <Text style={{ color: c.accentText, fontFamily: font.monoMedium, fontSize: 15 }}>{`${n}  `}</Text> : null}
               {name}
             </Body>

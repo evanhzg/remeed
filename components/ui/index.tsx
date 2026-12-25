@@ -34,6 +34,7 @@ import { isDirty } from '@/lib/dirty';
 import { InDrop, leaveWith } from '@/lib/dropStore';
 import { num, tnav, tsb, tsv } from '@/lib/i18n';
 import { say } from '@/lib/announce';
+import { useTextScale } from '@/lib/textScale';
 import { useEscape, useScreenHeading } from '@/lib/useScreenHeading';
 import type { Level } from '@/lib/predict';
 import type { SceneId } from '@/lib/scene3d';
@@ -576,36 +577,46 @@ export function IconButton({ icon, label, onPress, tone = 'surface', on, disable
 }
 
 /** Big −/+ stepper with the quantity in mono, the core gesture of remeed. */
-export function Stepper({ name, value, unit, onMinus, onPlus, onSet, lastCount }: { /** What is counted: said by each button, so that two steppers never sound alike. */ name: string; value: number | string; unit?: string; onMinus: () => void; onPlus: () => void; /** Tapping the number types it instead. */ onSet?: (n: number) => void; /** The number is the last count, what is left is estimated beside it: said under it. */ lastCount?: boolean; }) {
+/** The quantity still to be said: kept outside the stepper, which is made again when its card changes group. */
+let awaited: { name: string; was: string; at: number } | null = null;
+
+export function Stepper({ name, value, unit, onMinus, onPlus, onSet, lastCount, said }: {
+  /** For what isn't a stock: its own words for the two buttons and the new value. */ said?: { less: string; more: string; now: string }; /** What is counted: said by each button, so that two steppers never sound alike. */ name: string; value: number | string; unit?: string; onMinus: () => void; onPlus: () => void; /** Tapping the number types it instead. */ onSet?: (n: number) => void; /** The number is the last count, what is left is estimated beside it: said under it. */ lastCount?: boolean; }) {
   const c = usePalette();
   // The text being typed, or null while the number is only shown.
   const [typed, setTyped] = useState<string | null>(null);
   const read = typed === null ? {} : readAmount(typed, RULES.stock);
   const left = `${num(value)}${unit ? ` ${unit}` : ''}`;
   // The new number is said after a tap on −1 or +1, not when it changes by itself (sync, another screen).
-  const tapped = useRef(false);
+  const now = said?.now ?? tsv.now(name, left);
   useEffect(() => {
-    if (tapped.current) say(tsv.now(name, left));
-    tapped.current = false;
-  }, [left, name]);
+    if (awaited?.name !== name || awaited.was === left) return;
+    if (Date.now() - awaited.at < 5000) say(now);
+    awaited = null;
+  }, [left, name, now]);
   const tap = (step: () => void) => () => {
-    tapped.current = true;
+    awaited = { name, was: left, at: Date.now() };
     step();
   };
+  // Escape gives the typing up: nothing is written, not even by the field losing the focus as it goes.
+  const givenUp = useRef(false);
   /** Enter says "this is the count", even unchanged; leaving the field only writes another number. */
   const commit = (entered: boolean) => {
-    if (typed === null) return;
+    if (typed === null || givenUp.current) return;
     if (read.value !== undefined && (entered || String(read.value) !== String(value).replace(',', '.'))) onSet?.(read.value);
     setTyped(null);
   };
   return (
     <View style={[s.stepper, { backgroundColor: c.bgMuted }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={tsv.less(name, left)} onPress={tap(onMinus)} hitSlop={6} style={({ pressed }) => [s.stepBtn, { backgroundColor: pressed ? c.line : c.surface }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={said?.less ?? tsv.less(name, left)} onPress={tap(onMinus)} hitSlop={6} style={({ pressed }) => [s.stepBtn, { backgroundColor: pressed ? c.line : c.surface }]}>
         <Icon name="remove" size={22} color={c.ink} />
       </Pressable>
       <View style={{ minWidth: 44, alignItems: 'center' }}>
         {typed === null ? (
-          <Pressable disabled={!onSet} accessibilityRole={onSet ? 'button' : undefined} accessibilityLabel={onSet ? tes.countButton(String(value), unit ?? '', !!lastCount) : undefined} onPress={() => setTyped(String(value))} hitSlop={6} style={{ alignItems: 'center', minWidth: 44 }}>
+          <Pressable disabled={!onSet} accessibilityRole={onSet ? 'button' : undefined} accessibilityLabel={onSet ? tes.countButton(String(value), unit ?? '', !!lastCount) : undefined} onPress={() => {
+            givenUp.current = false;
+            setTyped(String(value));
+          }} hitSlop={6} style={{ alignItems: 'center', minWidth: 44 }}>
             <Mono style={{ fontSize: 18, fontFamily: font.monoMedium, textDecorationLine: onSet ? 'underline' : 'none', textDecorationColor: c.muted }}>{value}</Mono>
             {unit ? <Mono style={{ fontSize: 13, color: c.muted }}>{unit}</Mono> : null}
             {lastCount ? <Mono style={{ fontSize: 13, color: c.muted, textAlign: 'center', maxWidth: 72 }}>{tes.lastCount}</Mono> : null}
@@ -618,6 +629,12 @@ export function Stepper({ name, value, unit, onMinus, onPlus, onSet, lastCount }
             onChangeText={setTyped}
             onSubmitEditing={() => commit(true)}
             onBlur={() => commit(false)}
+            onKeyPress={(e) => {
+              if (e.nativeEvent.key !== 'Escape') return;
+              e.preventDefault();
+              givenUp.current = true;
+              setTyped(null);
+            }}
             accessibilityLabel={tes.typeCount(unit ?? '')}
             keyboardType="decimal-pad"
             inputMode="decimal"
@@ -626,7 +643,7 @@ export function Stepper({ name, value, unit, onMinus, onPlus, onSet, lastCount }
           />
         )}
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={tsv.more(name, left)} onPress={tap(onPlus)} hitSlop={6} style={({ pressed }) => [s.stepBtn, { backgroundColor: pressed ? c.line : c.surface }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={said?.more ?? tsv.more(name, left)} onPress={tap(onPlus)} hitSlop={6} style={({ pressed }) => [s.stepBtn, { backgroundColor: pressed ? c.line : c.surface }]}>
         <Icon name="add" size={22} color={c.ink} />
       </Pressable>
     </View>
@@ -721,6 +738,7 @@ function useGrow(on: boolean, value: string | undefined) {
 
 export function Field({ label, bare, style, onFocus, onBlur, ref, ...p }: TextInputProps & { label: string; ref?: Ref<ComponentRef<typeof TextInput>>; /** No visible label (it still names the field): a chat's message box. */ bare?: boolean }) {
   const c = usePalette();
+  const scale = useTextScale();
   const [focused, setFocused] = useState(false);
   // A caller that fixes the height keeps it.
   const grow = !!p.multiline && StyleSheet.flatten(style)?.height === undefined;
@@ -763,7 +781,7 @@ export function Field({ label, bare, style, onFocus, onBlur, ref, ...p }: TextIn
           setFocused(false);
           onBlur?.(e);
         }}
-        style={[s.input, p.multiline && s.multiline, inputLook(c, focused), Platform.OS === 'web' && ({ outlineStyle: 'none' } as object), style]}
+        style={[s.input, p.multiline && [s.multiline, { maxHeight: FIELD_LINES * LINE * scale + 2 * PAD + 2 }], inputLook(c, focused), Platform.OS === 'web' && ({ outlineStyle: 'none' } as object), style]}
         {...p}
       />
     </View>
@@ -775,7 +793,8 @@ export function Field({ label, bare, style, onFocus, onBlur, ref, ...p }: TextIn
  * screen's). A field with something of its own to do on Enter does that instead.
  */
 function saveNearest(from: unknown) {
-  if (Platform.OS !== 'web') return;
+  // A search only filters what is below it.
+  if (Platform.OS !== 'web' || (from as HTMLInputElement | null)?.inputMode === 'search') return;
   for (let n = (from as HTMLElement | null)?.parentElement; n; n = n.parentElement) {
     const save = n.querySelector<HTMLElement>('[data-testid="save-button"]');
     if (save) {
@@ -864,7 +883,7 @@ export function TopBar({ title, eyebrow, actions }: { title: string; eyebrow?: s
  * for screens whose content already starts with the title: it shows in the bar
  * only once that has scrolled away.
  */
-export function PageHeader({ title, name, mark, scrollTitle, onClose, back, right }: { title?: string; /** The page's name in the tab's title, when the bar shows none. */ name?: string; mark?: ReactNode; scrollTitle?: ReactNode; onClose: () => void; back?: boolean; right?: ReactNode }) {
+export function PageHeader({ title, name, mark, scrollTitle, onClose, back, right, guarded }: { title?: string; /** The page's name in the tab's title, when the bar shows none. */ name?: string; mark?: ReactNode; scrollTitle?: ReactNode; onClose: () => void; back?: boolean; right?: ReactNode; /** `onClose` asks before it drops what was typed. */ guarded?: boolean }) {
   const c = usePalette();
   const scrolled = useContext(Scrolled);
   // Opened over Today: closed, not gone back from.
@@ -872,8 +891,7 @@ export function PageHeader({ title, name, mark, scrollTitle, onClose, back, righ
   if (inDrop) back = false;
   const row = useRef<ComponentRef<typeof View>>(null);
   useScreenHeading(title ?? name, row);
-  // Over Today, components/Drop.tsx listens.
-  useEscape(onClose, row, !inDrop);
+  useEscape(onClose, row, true, guarded);
   const text = title ?? (scrolled ? scrollTitle : undefined);
   const long = (title?.length ?? 0) > 22;
   return (
@@ -932,7 +950,7 @@ const s = StyleSheet.create({
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, alignSelf: 'flex-start', maxWidth: '100%', flexShrink: 1 },
   pillDot: { width: 6, height: 6, borderRadius: 3 },
   input: { borderWidth: 1, borderRadius: radius.md, minHeight: size.tap, paddingHorizontal: space.md, fontFamily: font.text, fontSize: 16 },
-  multiline: { lineHeight: LINE, paddingTop: PAD, paddingBottom: PAD, textAlignVertical: 'center', maxHeight: FIELD_LINES * LINE + 2 * PAD + 2 },
+  multiline: { lineHeight: LINE, paddingTop: PAD, paddingBottom: PAD, textAlignVertical: 'center' },
   eyebrow: { fontSize: 13, letterSpacing: 0.4 },
   eyebrowDot: { width: 5, height: 5, borderRadius: 3 },
   emptyIcon: { width: 56, height: 56, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },

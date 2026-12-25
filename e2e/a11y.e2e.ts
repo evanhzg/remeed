@@ -77,6 +77,45 @@ test('with the largest text chosen, nothing is cut and the tabs keep their words
   await expect(tab(page, "Aujourd'hui").getByText("Aujourd'hui")).toBeVisible();
 });
 
+test('at 360 px with the largest text the tabs keep their words (R041, R101)', async ({ page }) => {
+  await seed(page);
+  await page.addInitScript(() => localStorage.setItem('remeed-text-size', 'larger'));
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('plan');
+  await expect(tab(page, "Aujourd'hui").getByText("Aujourd'hui")).toBeVisible();
+  await expect(button(page, 'Objectifs').getByText('Objectifs')).toBeVisible();
+  await expect.poll(() => cut(page)).toEqual([]);
+});
+
+test('nothing on screen forbids a pinch (R011)', async ({ page }) => {
+  await seed(page);
+  for (const path of ['./', 'plan?tab=agenda', 'follow']) {
+    await page.goto(path);
+    await expect(page.getByTestId('screen').last()).toBeVisible();
+    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('*')].filter((el) => getComputedStyle(el).touchAction === 'pan-y').length), { message: path }).toBe(0);
+  }
+});
+
+test('long names of foods, goals and lists are whole at 200% (R041)', async ({ page }) => {
+  test.slow();
+  await seed(page);
+  await page.addInitScript(() => {
+    const long = 'Préparation très longue et détaillée';
+    localStorage.setItem('remeed-meals', JSON.stringify({ state: { foods: [{ id: 'f1', name: long, carbs: 25 }], meals: [] }, version: 0 }));
+    localStorage.setItem('remeed-goals', JSON.stringify({
+      state: { goals: [{ id: 'g1', title: long, accent: 'sage', createdAt: 1, updatedAt: 1 }], steps: [{ id: 's1', goalId: 'g1', title: long, kind: 'check', due: new Date().toISOString().slice(0, 10), createdAt: 1, updatedAt: 1 }] },
+      version: 1,
+    }));
+    localStorage.setItem('remeed-lists', JSON.stringify({ state: { lists: [{ id: 'l1', name: long, kind: 'todo', createdAt: 1, updatedAt: 1 }], entries: [] }, version: 0 }));
+  });
+  await page.setViewportSize({ width: 195, height: 700 });
+  for (const path of ['./', 'meals', 'plan?tab=lists']) {
+    await page.goto(path);
+    await expect(page.getByText('Préparation très longue').first(), path).toBeAttached();
+    await expect.poll(() => cut(page), { message: path }).toEqual([]);
+  }
+});
+
 test('the list view at 360 px keeps the person’s name whole (R041)', async ({ page }) => {
   await seed(page, { list: true });
   await page.setViewportSize({ width: 360, height: 740 });
@@ -187,18 +226,18 @@ test('Escape closes the add and log screens, "n" and "/" open and search, Enter 
   }, many);
   await page.goto('stock');
   await expect(page.getByTestId('item-card').first()).toBeVisible();
-  await page.keyboard.press('/');
+  await page.keyboard.press('Alt+Shift+S');
   await expect(page.getByRole('searchbox')).toBeFocused();
   await page.getByRole('searchbox').blur();
 
-  await page.keyboard.press('n');
+  await page.keyboard.press('Alt+Shift+N');
   await expect(page).toHaveURL(/\/add$/);
   // The screen is there, and listening, once its heading has the focus.
   await expect(page.getByRole('heading', { level: 1, name: 'Ajouter' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/\/stock$/);
 
-  await page.keyboard.press('n');
+  await page.keyboard.press('Alt+Shift+N');
   await page.getByRole('button', { name: /Autre Tout/ }).tap();
   await field(page, 'Nom').fill('Pansements');
   await field(page, 'Quantité').fill('3');
@@ -212,11 +251,88 @@ test('Escape closes the add and log screens, "n" and "/" open and search, Enter 
 
   await page.goto('follow');
   await page.getByRole('heading', { level: 1 }).waitFor();
-  await page.keyboard.press('n');
+  await page.keyboard.press('Alt+Shift+N');
   await expect(page).toHaveURL(/\/log$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Saisie' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/\/follow$/);
+});
+
+test('a stepper names what it counts when that is not a stock (R032)', async ({ page }) => {
+  await page.goto('prescription');
+  await expect(button(page, 'Déjà faites : 0, une de plus')).toBeVisible();
+  await button(page, /^Délivrances prévues en tout : \d+, une de plus$/).tap();
+  await expect(page.locator('#said')).toHaveText(/^Délivrances prévues en tout : \d+$/);
+  await expect(page.getByRole('button', { name: /reste/ })).toHaveCount(0);
+  await page.goto('meals');
+  await button(page, 'Nouvel aliment').tap();
+  await field(page, 'Nom').first().fill('Pomme');
+  await field(page, 'Glucides par portion (g)').fill('15');
+  await field(page, 'Nom').first().press('Enter');
+  await button(page, 'Composer un repas').tap();
+  await button(page, /^Pomme : une demi-portion de plus/).tap();
+  await expect(page.locator('#said')).toHaveText('Pomme : portions 0,5');
+});
+
+test('the new quantity is said when the card changes group (R032)', async ({ page }) => {
+  await seed(page);
+  await page.addInitScript(() => {
+    const raw = JSON.parse(localStorage.getItem('remeed-v1')!);
+    raw.state.items = [{ id: 'a', name: 'Aspirine', icon: 'cube', unit: 'cp', qty: 6, minQty: 5, leadDays: 7, createdAt: Date.now(), type: 'other' }];
+    localStorage.setItem('remeed-v1', JSON.stringify(raw));
+  });
+  await page.goto('stock');
+  await button(page, /^−1 Aspirine/).tap();
+  await expect(page.locator('#said')).toHaveText(/Aspirine : reste 5 cp/);
+});
+
+test('Escape never drops what was typed (R095)', async ({ page }) => {
+  await seed(page);
+  // The quantity being typed: Escape gives up the typing, and stays.
+  await page.goto('stock');
+  await page.goto('item/m');
+  await button(page, '40 cp, saisir le nombre').tap();
+  const count = page.getByRole('textbox', { name: 'Saisir le nombre (cp)' });
+  await count.fill('12');
+  await count.press('Escape');
+  await expect(count).toHaveCount(0);
+  await expect(page).toHaveURL(/\/item\/m$/);
+  await expect(button(page, /reste 40 cp/).first()).toBeVisible();
+
+  // A screen that does not ask before leaving: nothing happens while it holds words.
+  await page.goto('join');
+  const link = page.locator('input').first();
+  await link.fill('https://remeed.fr/join#abc');
+  await link.press('Escape');
+  await link.blur();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(/\/join$/);
+  await link.fill('');
+  await link.press('Escape');
+  await expect(page).not.toHaveURL(/\/join$/);
+});
+
+test('Enter in a search does not save the form around it', async ({ page }) => {
+  await seed(page);
+  await page.addInitScript(() => {
+    const raw = JSON.parse(localStorage.getItem('remeed-v1')!);
+    raw.state.items = Array.from({ length: 12 }, (_, i) => ({ id: `b${i}`, name: `Bocal ${i}`, icon: 'cube', unit: 'u', qty: 3, minQty: 1, leadDays: 7, createdAt: Date.now(), type: 'other' }));
+    localStorage.setItem('remeed-v1', JSON.stringify(raw));
+  });
+  await page.goto('reminder');
+  await field(page, 'Titre').fill('Arroser');
+  await button(page, 'Lier un article').tap();
+  const search = page.getByRole('searchbox');
+  await search.fill('Bocal 1');
+  await search.press('Enter');
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(/\/reminder$/);
+  // The only match is chosen.
+  await search.fill('Bocal 11');
+  await search.press('Enter');
+  await expect(page.getByTestId('stock-picker').getByRole('button', { name: 'Bocal 11' })).toBeVisible();
+  await expect(search).toHaveCount(0);
 });
 
 test('a second press is still needed to delete (R032)', async ({ page }) => {

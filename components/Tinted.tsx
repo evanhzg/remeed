@@ -92,7 +92,7 @@ export function Block({ title, icon, accent, count, foldKey, style, children }: 
           style={{ minHeight: size.tap }}>
           <Row style={{ flex: 1, gap: space.sm }}>
             <Disc icon={icon} accent={accent} size={30} />
-            <Body numberOfLines={1} style={{ flex: 1, fontFamily: font.textMedium }}>{title}</Body>
+            <Body style={{ flex: 1, fontFamily: font.textMedium }}>{title}</Body>
             <Mono style={{ fontSize: 13, color: c.ink2 }}>{count}</Mono>
             <Icon name={folded ? 'chevron-forward' : 'chevron-down'} size={16} color={c.ink2} />
           </Row>

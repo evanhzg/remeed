@@ -80,7 +80,7 @@ export function MealsRow({ picks, onAdd }: { picks: Pick[]; onAdd: (o: Option, p
       </ChipBar>
       {picked.map(({ o, portions }) => (
         <Row key={o.id} style={{ gap: space.sm, backgroundColor: c.bgMuted, borderRadius: radius.md, paddingLeft: space.md }}>
-          <Body numberOfLines={1} style={{ flex: 1, fontSize: 14 }}>
+          <Body style={{ flex: 1, fontSize: 14 }}>
             {o.name} ×{num(portions)}
           </Body>
           <Button variant="ghost" label="−½" accessibilityLabel={tm.lessHalf(o.name)} onPress={() => onAdd(o, -0.5)} />
@@ -129,7 +129,7 @@ function Picker({
           <Button icon="checkmark" label={tm.done} onPress={close} />
         </Row>
         <Row>
-          <Field label={tm.search} value={query} onChangeText={setQuery} />
+          <Field label={tm.search} value={query} onChangeText={setQuery} inputMode="search" enterKeyHint="search" />
         </Row>
         {creating || !all.length ? (
           <Card style={{ gap: space.md }}>
@@ -157,7 +157,7 @@ function Picker({
                   backgroundColor: pressed ? c.bgMuted : 'transparent',
                 })}>
                 <View style={{ flex: 1 }}>
-                  <Body numberOfLines={1}>{o.name}</Body>
+                  <Body>{o.name}</Body>
                   <Muted>{optionDetail(o)}</Muted>
                 </View>
                 {n ? <Body color={c.accent}>×{num(n)}</Body> : null}

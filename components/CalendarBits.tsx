@@ -126,7 +126,7 @@ export function Moving({ onCancel }: { onCancel: () => void }) {
 /** Sideways further than this, and clearly more than up or down, is a swipe. */
 const SWIPE = 56;
 /** The browser keeps up and down for itself; sideways is ours. */
-const panY = Platform.OS === 'web' ? ({ touchAction: 'pan-y' } as object) : null;
+const panY = Platform.OS === 'web' ? ({ touchAction: 'pan-y pinch-zoom' } as object) : null;
 
 /** The month as weeks of day cells; a swipe changes month. */
 export function MonthGrid({ grid, month, day, today, on, onPick, onSwipe }: { grid: string[]; month: string; day: string; today: string; on: (d: string) => CalEvent[]; onPick: (d: string) => void; onSwipe: (n: number) => void }) {
@@ -301,7 +301,7 @@ function EventRow({ e, first, narrow }: { e: CalEvent; first: boolean; narrow?: 
         <ItemIcon name={iconOf(e)} size={16} color={color} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Body numberOfLines={2} style={{ fontSize: 15, color: e.done ? c.muted : c.ink, textDecorationLine: e.done ? 'line-through' : 'none', fontStyle: e.proposed ? 'italic' : 'normal' }}>
+        <Body style={{ fontSize: 15, color: e.done ? c.muted : c.ink, textDecorationLine: e.done ? 'line-through' : 'none', fontStyle: e.proposed ? 'italic' : 'normal' }}>
           {titleOf(e)}
         </Body>
         {note ? (

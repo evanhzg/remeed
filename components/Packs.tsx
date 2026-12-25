@@ -47,7 +47,7 @@ export function PacksSheet({ open, onClose, onAdded }: { open: boolean; onClose:
           style={[st.sheet, desk ? st.desk : st.phone, { backgroundColor: c.surface, borderColor: c.line, boxShadow: c.shadowRaised }]}>
           <Row style={st.head}>
             {view.at === 'list' ? null : <IconButton icon="chevron-back" label={tpk.back} onPress={() => leave(back)} tone="ghost" />}
-            <H2 accessibilityRole="header" style={{ flex: 1 }} numberOfLines={1}>
+            <H2 accessibilityRole="header" style={{ flex: 1 }}>
               {view.at === 'apply' ? view.pack.name : tpk.title}
             </H2>
             <IconButton icon="close" label={tnav.close} onPress={close} tone="ghost" />

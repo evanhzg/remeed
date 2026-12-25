@@ -234,7 +234,7 @@ export default function Add() {
 
   return (
     <Screen>
-      <PageHeader title={owner ? thh.addTo(host?.name ?? thh.someone) : t.add} onClose={() => leave(() => goBack(owner ? '/stock' : '/'))} />
+      <PageHeader title={owner ? thh.addTo(host?.name ?? thh.someone) : t.add} guarded onClose={() => leave(() => goBack(owner ? '/stock' : '/'))} />
       <Eyebrow>{tit.pickKind}</Eyebrow>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
         {(allKinds || owner ? ITEM_TYPES : OTHER_TYPES).map((x) => {

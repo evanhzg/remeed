@@ -78,7 +78,7 @@ export function CareChart({ id, custom, checks, days: n, now }: { id: string; cu
           <View
             role="img"
             aria-label={`${tca.perDay(name)}. ${tca.average} ${avg.text}, ${avg.range}, ${tca.noted(avg.days)}`}
-            style={[{ height: H }, Platform.OS === 'web' && ({ touchAction: 'pan-y', cursor: 'crosshair' } as object)]}
+            style={[{ height: H }, Platform.OS === 'web' && ({ touchAction: 'pan-y pinch-zoom', cursor: 'crosshair' } as object)]}
             onLayout={(e) => setW(e.nativeEvent.layout.width)}
             {...(Platform.OS === 'web'
               ? ({

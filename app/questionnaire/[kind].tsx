@@ -53,7 +53,7 @@ function Form({ kind, onDone }: { kind: TestKind; onDone: () => void }) {
   return (
     <>
       <Screen>
-        <PageHeader title={tca.testName[kind]} onClose={() => leave(close)} />
+        <PageHeader title={tca.testName[kind]} guarded onClose={() => leave(close)} />
         <Body style={{ fontFamily: font.textMedium }}>{form.lead}</Body>
         {form.items.map((text, i) => (
           <View key={i} style={{ gap: space.md }}>
