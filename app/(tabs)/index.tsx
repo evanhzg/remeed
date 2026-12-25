@@ -54,7 +54,8 @@ export default function Today() {
   // "Mercredi 16 décembre": only the first letter is a capital in French.
   const date = long.charAt(0).toUpperCase() + long.slice(1);
   const wide = useIsWide();
-  const blocks = groupsOf(layout, diabetes).map((r) => {
+  const groups = groupsOf(layout, diabetes);
+  const blocks = groups.map((r) => {
     if ('tiles' in r) return <Tiles key={r.tiles.join()} blocks={r.tiles} />;
     if ('lines' in r) return <Lines key={r.lines.join()} blocks={r.lines} full={full} />;
     return full(r.block);
@@ -70,8 +71,9 @@ export default function Today() {
         <CheckinToday />
         <CircleToday />
         <EveningWrap folded />
-        {wide && blocks.length > 1 ? (
-          // A large window: the first block (the glucose, usually) beside the rest of the day.
+        {wide && blocks.length > 1 && 'block' in groups[0] && groups[0].block === 'glucose' ? (
+          // A large window: the glucose card, when it comes first, beside the rest of the day. Another
+          // first block can have nothing to show, which would leave its half empty.
           <View testID="today-columns" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.lg }}>
             <View style={{ flex: 1, minWidth: 0, gap: space.lg }}>{blocks[0]}</View>
             <View style={{ flex: 1, minWidth: 0, gap: space.lg }}>{blocks.slice(1)}</View>

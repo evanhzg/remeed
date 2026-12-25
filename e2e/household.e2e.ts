@@ -119,7 +119,7 @@ async function server(page: Page, rows: Row[], share: Share | null = {}) {
         (!q.get('data->>done') || field(r, 'done') === eq('data->>done')),
     );
     if (q.get('order')?.startsWith('data->>at.desc')) out.sort((a, b) => Number(b.data!.at) - Number(a.data!.at));
-    return json(out);
+    return json(out.slice(0, Number(q.get('limit') ?? Infinity)));
   });
   return { state, find, write, change, down: (on: boolean) => void (state.down = on) };
 }
@@ -174,6 +174,27 @@ test("an item running low goes on the host's own pharmacy list, once", async ({ 
   const sent = s.state.rows.filter((r) => r.store === 'listItem');
   expect(sent.map((r) => r.data)).toEqual([expect.objectContaining({ listId: 'ph', itemId: 'strips', text: 'Bandelettes', qty: 1, unit: 'boîte', done: false, addedBy: ME })]);
   expect(sent[0].user_id).toBe(HOST);
+});
+
+test("someone else's history is asked for a page at a time (R051)", async ({ page }) => {
+  await device(page);
+  await server(page, [...ofAna(), ...Array.from({ length: 50 }, (_, i) => row(HOST, 'move', { id: `h${i}`, itemId: 'gauze', delta: -1, reason: 'use', at: Date.now() - (i + 1) * 86_400_000 }))]);
+  const asked: string[] = [];
+  page.on('request', (r) => {
+    const q = new URL(r.url()).searchParams;
+    if (q.get('data->>itemId')?.startsWith('eq.') && r.method() === 'GET') asked.push(q.get('limit')!);
+  });
+  await page.goto(`item/gauze?owner=${HOST}`);
+  const lines = page.getByTestId('move-by');
+  await expect(lines).toHaveCount(3);
+  expect([...new Set(asked)]).toEqual(['23']);
+  await button(page, 'Voir plus').tap();
+  await expect(lines).toHaveCount(23);
+  await button(page, 'Voir plus').tap();
+  await expect(lines).toHaveCount(43);
+  // All of it is here: the count is known again.
+  await button(page, 'Voir les 7 autres').tap();
+  await expect(lines).toHaveCount(50);
 });
 
 test('a low-stock notification opens the item: who changed it, the count and the threshold', async ({ page }) => {

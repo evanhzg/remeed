@@ -9,11 +9,11 @@ import { openEditor, reminderIcon } from '@/components/Reminders';
 import { dayData, holdable, useMove } from '@/components/useCalendarDrag';
 import { Body, Button, Card, Eyebrow, Icon, IconButton, Mono, Muted, pressedState, Row, usePalette } from '@/components/ui';
 import { font, type Palette, radius, size, space } from '@/constants/theme';
-import { type CalEvent, monthOf, standsOut } from '@/lib/calendar';
+import { type CalEvent, monthOf, forCell, standsOut } from '@/lib/calendar';
 import { CALENDAR_VIEWS, type CalendarView } from '@/lib/calendarStore';
 import { tcal, titleOf } from '@/lib/calendarText';
 import { useGoals } from '@/lib/goalsStore';
-import { dateLocale } from '@/lib/i18n';
+import { dateLocale, tName } from '@/lib/i18n';
 import { startOfDay } from '@/lib/reminders';
 import { useReminders } from '@/lib/remindersStore';
 import { listDate } from '@/lib/dates';
@@ -177,7 +177,8 @@ const CELL_TITLES = 2;
 export function DayCell({ day, events, dim, selected, today, weekday, titles, onPress }: { day: string; events: CalEvent[]; dim?: boolean; selected: boolean; today: boolean; weekday?: boolean; titles?: boolean; onPress: () => void }) {
   const c = usePalette();
   const mv = useMove();
-  const marks = events.filter(standsOut);
+  // With titles, what has a time comes first; the dots keep the day's own order.
+  const marks = titles ? forCell(events) : events.filter(standsOut);
   const label = tcal.dayLabel(date(day, { weekday: 'long', day: 'numeric', month: 'long' }), events.length);
   const target = mv?.drag?.over === day && day !== mv.drag.e.day;
   const filled = selected && !target;
@@ -198,7 +199,8 @@ export function DayCell({ day, events, dim, selected, today, weekday, titles, on
         <View aria-hidden style={{ alignSelf: 'stretch', gap: 1, paddingHorizontal: 2, paddingBottom: 2 }}>
           {marks.slice(0, CELL_TITLES).map((e) => (
             <Body key={e.key} numberOfLines={2} testID="cell-title" style={{ fontSize: 13, lineHeight: 16, paddingLeft: 3, borderLeftWidth: 2, borderLeftColor: filled ? c.onAccent : colorOf(c, e), color: filled ? c.onAccent : c.ink, opacity: e.done ? 0.55 : 1, textDecorationLine: e.done ? 'line-through' : 'none' }}>
-              {titleOf(e)}
+              {/* A cell is narrow: a run-out or a change is the item's name, its colour says the rest. */}
+              {e.kind === 'runout' || e.kind === 'change' ? tName(e.title) : titleOf(e)}
             </Body>
           ))}
           {marks.length > CELL_TITLES ? <Mono style={{ fontSize: 13, color: filled ? c.onAccent : c.muted }}>{`+${marks.length - CELL_TITLES}`}</Mono> : null}

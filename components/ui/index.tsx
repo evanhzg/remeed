@@ -75,9 +75,11 @@ export function CardGrid({ children, max }: { children: ReactNode; max?: number 
   const wide = useIsWide();
   const content = useContentWidth(max ?? (wide ? size.wideContent : size.maxContent));
   const columns = !desk ? 1 : content >= 1100 ? 3 : content >= 560 ? 2 : 1;
+  // An equal share of the row, gaps taken out: the last column ends on the edge. A short last row keeps the same width.
+  const width = (Platform.OS === 'web' ? `calc((100% - ${space.sm * (columns - 1)}px) / ${columns})` : columns === 3 ? '32%' : '48%') as `${number}%`;
   return (
-    <View style={{ gap: space.sm, ...(columns > 1 ? { flexDirection: 'row', flexWrap: 'wrap' } : {}) }}>
-      {Children.map(children, (child) => (child ? <View style={columns > 1 ? { width: columns === 3 ? '32.5%' : '49%' } : undefined}>{child}</View> : child))}
+    <View testID="card-grid" style={{ gap: space.sm, ...(columns > 1 ? { flexDirection: 'row', flexWrap: 'wrap' } : {}) }}>
+      {Children.map(children, (child) => (child ? <View style={columns > 1 ? { width } : undefined}>{child}</View> : child))}
     </View>
   );
 }

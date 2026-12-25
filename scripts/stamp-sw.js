@@ -144,9 +144,11 @@ const source = fs.readFileSync(swPath, 'utf8');
 const urls = precache.map((f) => '/' + encodeURI(f).replace(/%5B/g, '[').replace(/%5D/g, ']'));
 const out = source
   .replace("const VERSION = 'dev';", `const VERSION = '${version}';`)
+  // For the reader an older cache holds (keepReader in sw.js).
+  .replace("const READER = '';", `const READER = '${createHash('sha256').update(fs.readFileSync(path.join(dist, 'zxing_reader.wasm'))).digest('hex')}';`)
   .replace('const PRECACHE = [];', `const PRECACHE = ${JSON.stringify(urls)};`)
   // The same server the app talks to (checked above): "Fait" from a notification goes there.
   .replace("const API = '';", `const API = 'https://${api}';`);
-if (out === source || !out.includes(`const API = 'https://${api}';`)) throw new Error('stamp-sw: placeholders not found in sw.js');
+if (out === source || !out.includes(`const API = 'https://${api}';`) || out.includes("const READER = '';")) throw new Error('stamp-sw: placeholders not found in sw.js');
 fs.writeFileSync(swPath, out);
 console.log(`sw.js ${version}: ${urls.length} files precached`);

@@ -72,16 +72,24 @@ export function Fold<T>({ items, first, children }: { items: T[]; first: number;
 }
 
 /** A long history: the newest `first`, then `page` more at each tap, down to the oldest. */
-export function Paged<T>({ items, first, page, children }: { items: T[]; first: number; page: number; children: (item: T, index: number) => ReactNode }) {
+export function Paged<T>({ items, first, page, full, onMore, children }: { items: T[]; first: number; page: number; /** `items` is all that was asked for: there may be more to fetch. */ full?: boolean; /** Told how many are now wanted on screen. */ onMore?: (shown: number) => void; children: (item: T, index: number) => ReactNode }) {
   const [shown, setShown] = useState(first);
   // One line more is shown rather than announced.
-  const end = items.length > shown + 1 ? shown : items.length;
+  const end = items.length > shown + 1 ? shown : Math.min(items.length, full ? shown : items.length);
   const left = items.length - end;
   return (
     <>
       {items.slice(0, end).map(children)}
-      {left ? (
-        <Button compact variant="ghost" icon="chevron-down" label={left > page ? tfl.older(page, left) : tfl.others(left)} onPress={() => setShown(end + page)} style={{ alignSelf: 'center' }} />
+      {left || full ? (
+        <Button
+          compact
+          variant="ghost"
+          icon="chevron-down"
+          // Not all fetched: how many remain isn't known.
+          label={full ? tfl.seeMore : left > page ? tfl.older(page, left) : tfl.others(left)}
+          onPress={() => (setShown(end + page), onMore?.(end + page))}
+          style={{ alignSelf: 'center' }}
+        />
       ) : null}
       {shown > first ? <Button compact variant="ghost" icon="chevron-up" label={tfl.less} onPress={() => setShown(first)} style={{ alignSelf: 'center' }} /> : null}
     </>

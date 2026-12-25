@@ -32,6 +32,10 @@ test('Stock fills the width beside the sidebar, at every computer size (R050)', 
     expect(row.cards, `${width} px`).toBe(cards);
     // The column stops at 1400 px on the largest windows.
     expect(row.covered, `${width} px`).toBeGreaterThan(width > 1600 ? 0.75 : 0.85);
+    // The last column ends where the list does.
+    const grid = (await page.getByTestId('card-grid').first().boundingBox())!;
+    const last = (await page.getByTestId('item-card').nth(cards - 1).boundingBox())!;
+    expect(Math.abs(grid.x + grid.width - (last.x + last.width)), `${width} px`).toBeLessThan(1.5);
   }
 });
 
@@ -53,6 +57,23 @@ test('a large window shows Today in two columns, and keeps the chosen day beside
   await page.goto('./');
   await expect(page.getByTestId('glucose-panel')).toBeVisible();
   await expect(columns).toHaveCount(0);
+});
+
+test('without diabetes a large window keeps Today in one column, with no empty half (R050)', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  // The fixtures' person has diabetes: not this one.
+  await page.addInitScript(() => localStorage.setItem('remeed-care', JSON.stringify({ state: { care: { conditions: [], measures: [], custom: [] }, tracks: [] }, version: 0 })));
+  await stock(page, pills(2));
+  await page.goto('./');
+  await expect(button(page, 'Modifier cette page')).toBeVisible();
+  await expect(page.getByTestId('today-columns')).toHaveCount(0);
+});
+
+test('a line of history from another year says the whole year (R051)', async ({ page }) => {
+  const year = new Date().getFullYear() - 1;
+  await stock(page, pills(1), [{ id: 'm', itemId: 'p0', delta: -1, reason: 'use', at: new Date(year, 2, 12, 14, 5).getTime() }]);
+  await page.goto('item/p0');
+  await expect(page.getByTestId('move')).toContainText(`12 mars ${year}`);
 });
 
 test("an item's history goes back to its first line, and says what each one was (R051)", async ({ page }) => {
@@ -88,6 +109,19 @@ test('a tablet writes the titles in the month, a phone keeps its dots (R111)', a
   await expect(titles).toHaveCount(0);
 });
 
+test('a month cell shows the appointment before what runs out, each by its name (R111)', async ({ page }) => {
+  await stock(page, pills(2).map((p) => ({ ...p, qty: 0 })));
+  await page.addInitScript(() => {
+    const d = new Date();
+    d.setHours(23, 0, 0, 0);
+    const reminders = [{ id: 'a', kind: 'appointment', title: 'Cardiologue', at: d.toISOString(), enabled: true }];
+    localStorage.setItem('remeed-reminders', JSON.stringify({ state: { reminders, dismissed: [] }, version: 1 }));
+  });
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.goto('plan?tab=calendar');
+  await expect(page.getByTestId('calendar-month').getByTestId('cell-title')).toHaveText(['Cardiologue', 'Boîte 1']);
+});
+
 test('the glucose chart never prints one time over another (R107)', async ({ page }) => {
   await page.addInitScript(() => {
     const entries = [1, 5, 11, 17, 23].map((h) => ({ id: `g${h}`, kind: 'glucose', at: new Date(Date.now() - h * 3_600_000).toISOString(), value: 100 + h }));
@@ -113,6 +147,10 @@ test('the first screen asks only for the small web fonts (R100)', async ({ page 
   await page.waitForFunction(() => ['Inter_400Regular', 'Inter_500Medium', 'Inter_600SemiBold', 'ionicons'].every((f) => document.fonts.check(`16px ${f}`)));
   await page.waitForLoadState('networkidle');
   expect(fonts.filter((url) => !/\.woff2($|\?)/.test(url))).toEqual([]);
+  // Text is never left invisible while its font is on the way.
+  const shows = await page.evaluate(() => [...document.fonts].filter((f) => /^"?(Inter|Outfit|JetBrainsMono)_/.test(f.family)).map((f) => f.display));
+  expect(shows.length).toBeGreaterThan(0);
+  expect(shows.filter((d) => d !== 'swap')).toEqual([]);
   // Ionicons (160 KB) and the text ones. Before: 1.8 MB of TTF, 880 KB once compressed.
   const bytes = await Promise.all(fonts.map((url) => page.request.get(url).then(async (r) => (await r.body()).length)));
   expect(bytes.reduce((n, b) => n + b, 0)).toBeLessThan(420_000);

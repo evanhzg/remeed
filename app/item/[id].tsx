@@ -276,7 +276,7 @@ function MyItem({ id }: { id: string }) {
     setTaps((n) => n + 1);
   };
   const fmt = (ts: number) =>
-    new Date(ts).toLocaleString(isFr ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', ...(new Date(ts).getFullYear() === new Date(now).getFullYear() ? {} : { year: '2-digit' }) });
+    new Date(ts).toLocaleString(isFr ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', ...(new Date(ts).getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }) });
 
   return (
     <Screen>
