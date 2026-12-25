@@ -128,8 +128,10 @@ describe('validity', () => {
     expect(bookDay(a, at('2027-01-30'))).toBe('2027-02-08');
   });
   it('ends with its supply or its validity, the earlier', () => {
-    expect(endsOn(rx('a', { fills: 3 }))).toBe('2027-04-04');
-    expect(endsOn(rx('a', { until: '2027-02-01' }))).toBe('2027-02-01');
+    expect(endsOn(rx('a', { fills: 3 }), '2027-01-05')).toBe('2027-04-04');
+    // Not picked up yet in May: the three are still to come.
+    expect(endsOn(rx('a', { fills: 3 }), '2027-05-01')).toBe('2027-07-24');
+    expect(endsOn(rx('a', { until: '2027-02-01' }), '2027-01-05')).toBe('2027-02-01');
   });
 });
 
@@ -158,11 +160,11 @@ describe('the medicines a prescription covers', () => {
   const med = (id: string, details = {}) => ({ ...item(id, 5), type: 'medication', details }) as Item;
   const list = [rx('a', { fills: 3, items: ['m'], by: 'Dr A' })];
   it('take its end and author, whatever was typed on them', () => {
-    expect(rxLinks([med('m', { rxEnd: '2027-01-22', dose: 1 }), med('other', { rxEnd: '2027-02-02' })], list)).toEqual([{ id: 'm', details: { rxEnd: '2027-04-04', dose: 1, prescriber: 'Dr A' } }]);
-    expect(rxLinks([med('m', { rxEnd: '2027-04-04', prescriber: 'Dr A' })], list)).toEqual([]);
+    expect(rxLinks([med('m', { rxEnd: '2027-01-22', dose: 1 }), med('other', { rxEnd: '2027-02-02' })], list, '2027-01-05')).toEqual([{ id: 'm', details: { rxEnd: '2027-04-04', dose: 1, prescriber: 'Dr A' } }]);
+    expect(rxLinks([med('m', { rxEnd: '2027-04-04', prescriber: 'Dr A' })], list, '2027-01-05')).toEqual([]);
   });
   it('lose it with the record or the link', () => {
-    expect(rxLinks([med('m', { rxEnd: '2027-04-04' })], [], list)).toEqual([{ id: 'm', details: { rxEnd: undefined } }]);
+    expect(rxLinks([med('m', { rxEnd: '2027-04-04' })], [], '2027-01-05', list)).toEqual([{ id: 'm', details: { rxEnd: undefined } }]);
   });
 });
 

@@ -100,10 +100,14 @@ export function isLastFill(rx: Rx, today: string): boolean {
   return !!due && (rx.done + 1 >= rx.fills || addDays(due > today ? due : today, rx.every) > validUntil(rx));
 }
 
-/** The day this prescription stops giving anything: what it gives is used up, or its validity ends. */
-export function endsOn(rx: Rx): string {
+/**
+ * The day this prescription stops giving anything: what it gives is used up, or its validity ends.
+ * A pick-up not done yet counts from today at the earliest.
+ */
+export function endsOn(rx: Rx, today: string): string {
   const left = rx.fills - rx.done;
-  const covered = left > 0 ? addDays(dueDay(rx), rx.every * left) : addDays(rx.last ?? rx.from, rx.every);
+  const due = dueDay(rx);
+  const covered = left > 0 ? addDays(Date.parse(`${due > today ? due : today}T12:00:00`), rx.every * left) : addDays(rx.last ?? rx.from, rx.every);
   const until = validUntil(rx);
   return covered < until ? covered : until;
 }
@@ -119,7 +123,7 @@ export const bookPreset = (rx: Pick<Rx, 'id'>) => `rx-book:${rx.id}`;
 export function bookDay(rx: Rx, now: number): string | null {
   const today = dayOf(now);
   if (rx.fills - rx.done > 1 && !lapsed(rx, today) && !endsSoon(rx, today)) return null;
-  const day = addDays(Date.parse(`${endsOn(rx)}T12:00:00`), -BOOK_LEAD_DAYS);
+  const day = addDays(Date.parse(`${endsOn(rx, today)}T12:00:00`), -BOOK_LEAD_DAYS);
   const tomorrow = addDays(now, 1);
   return day > tomorrow ? day : tomorrow;
 }

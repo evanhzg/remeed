@@ -167,7 +167,7 @@ test('one that ends soon is said on Today, and the date can be changed', async (
   await page.goto('prescription?id=p');
   await page.getByLabel("Valable jusqu'au").fill('2027-12-31');
   await button(page, 'Enregistrer').tap();
-  await expect(page.getByTestId('rx-card').filter({ hasText: 'Peau' })).toContainText("Valable jusqu'au 31 décembre 2027");
+  await expect(page.getByTestId('rx-card').filter({ hasText: 'Peau' })).toContainText("valable jusqu'au 31 décembre 2027");
 });
 
 // R060 (B2-12): no box size on the medicine.
@@ -196,7 +196,7 @@ test('the medicine and Stock lead to the prescription, which gives the medicine 
   await expect(page).not.toHaveURL(/prescription\?/);
   await page.goto('item/m');
   await expect(page.getByTestId('item-rx')).toContainText("Délivrance 1 sur 6 · aujourd'hui");
-  await expect(page.getByTestId('item-rx')).toContainText("Valable jusqu'au 12 janvier 2028");
+  await expect(page.getByTestId('item-rx')).toContainText("Fin d'ordonnance le 29 juin 2027, à la dernière délivrance (valable jusqu'au 12 janvier 2028).");
   // Six times 28 days from today.
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('remeed-v1')!).state.items[0].details?.rxEnd)).toBe('2027-06-29');
   await button(page, 'Détails').tap();

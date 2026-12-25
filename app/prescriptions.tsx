@@ -14,11 +14,11 @@ import { pendingFor } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
 import { boxWord } from '@/lib/packs';
 import type { Photo } from '@/lib/photo';
-import { bookDay, bookPreset, endsSoon, isLastFill, lapsed, lastUnits, MAX_BOXES, nextFill, pickBoxes, planTrip, type Rx, type Trip, validUntil } from '@/lib/prescriptions';
+import { bookDay, bookPreset, endsOn, endsSoon, isLastFill, lapsed, lastUnits, MAX_BOXES, nextFill, pickBoxes, planTrip, type Rx, type Trip, validUntil } from '@/lib/prescriptions';
 import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
 import { getRxPhoto, loadRxPhotos, useRxPhotos } from '@/lib/rxPhotos';
 import { useRx } from '@/lib/rxStore';
-import { trx } from '@/lib/rxText';
+import { trx, validity } from '@/lib/rxText';
 import { useStore } from '@/lib/store';
 import { useToast } from '@/lib/toast';
 
@@ -96,7 +96,7 @@ function RxCard({ rx, today, onPhoto }: { rx: Rx; today: string; onPhoto: (p: Ph
       ) : (
         <Body>{lapsed(rx, today) ? trx.lapsed(validUntil(rx)) : trx.over}</Body>
       )}
-      {lapsed(rx, today) ? null : <Muted>{endsSoon(rx, today) ? trx.endsSoon(validUntil(rx)) : trx.validUntil(validUntil(rx))}</Muted>}
+      {lapsed(rx, today) ? null : <Muted>{validity(endsOn(rx, today), validUntil(rx), endsSoon(rx, today))}</Muted>}
       {asking ? <AddBoxes rx={rx} onDone={() => setAsking(false)} /> : null}
       {isLastFill(rx, today) ? <Muted>{trx.lastFill}</Muted> : null}
       {book && planned ? <Muted>{trx.booked(planned)}</Muted> : null}

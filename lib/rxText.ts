@@ -34,6 +34,7 @@ const en = {
   addQtyHint: 'Check what was dispensed.',
   qty: (name: string, unit: string): string => `${name}: how many received (${unit})`,
   until: 'Valid until',
+  lastsUntil: (end: string, until: string): string => `Its pick-ups last until ${longDay(end)} (valid until ${longDay(until)}).`,
   validUntil: (d: string): string => `Valid until ${longDay(d)}`,
   lapsed: (d: string): string => `No longer valid since ${longDay(d)}: it takes a new prescription.`,
   endsSoon: (d: string): string => `Valid until ${longDay(d)}: book the doctor before then.`,
@@ -106,6 +107,7 @@ const fr: typeof en = {
   addQtyHint: 'Vérifiez ce qui a été délivré.',
   qty: (name, unit) => `${name} : quantité reçue (${unit})`,
   until: "Valable jusqu'au",
+  lastsUntil: (end, until) => `Fin d'ordonnance le ${longDay(end)}, à la dernière délivrance (valable jusqu'au ${longDay(until)}).`,
   validUntil: (d) => `Valable jusqu'au ${longDay(d)}`,
   lapsed: (d) => `Plus valable depuis le ${longDay(d)} : il faut une nouvelle ordonnance.`,
   endsSoon: (d) => `Valable jusqu'au ${longDay(d)} : prenez rendez-vous avant.`,
@@ -150,3 +152,6 @@ const fr: typeof en = {
 };
 
 export const trx = isFr ? fr : en;
+
+/** The record's end as its medicines show it, then its validity when that is later. */
+export const validity = (end: string, until: string, soon: boolean): string => (soon ? trx.endsSoon(until) : end < until ? trx.lastsUntil(end, until) : trx.validUntil(until));
