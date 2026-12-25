@@ -258,7 +258,7 @@ test('a value noted after signing out never goes to another account by itself', 
 
 // F-11: an expired token and no network is not signed out.
 test('a value logged offline with an expired token is the account’s own: sent on reconnecting, without a question', async ({ page }) => {
-  test.slow();
+  await page.clock.install();
   await device(page);
   const s = await server(page, AGREED);
   await page.goto('stock');
@@ -271,8 +271,11 @@ test('a value logged offline with an expired token is the account’s own: sent 
     localStorage.setItem(key, JSON.stringify({ ...kept, expires_at: Math.floor(Date.now() / 1000) - 60 }));
   }, SESSION_KEY);
   await page.goto('log?focus=glucose');
-  // Supabase retries for half a minute before it says it cannot renew.
-  await page.waitForTimeout(35_000);
+  // Supabase retries for half a minute before it says it cannot renew: that half minute is played.
+  for (let i = 0; i < 40; i++) {
+    await page.clock.runFor(1000);
+    await page.waitForTimeout(50);
+  }
   await expect(page.getByTestId('local-only')).toHaveCount(0);
   await page.getByRole('textbox', { name: /^Glycémie/ }).fill('137');
   await button(page, 'Enregistrer').tap();
