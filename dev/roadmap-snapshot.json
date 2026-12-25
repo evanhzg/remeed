@@ -1,0 +1,186 @@
+{
+ "schema": 1,
+ "generatedAt": "2026-12-25T04:19:18.830Z",
+ "totals": {
+  "prs": 15,
+  "live": 6,
+  "active": 3,
+  "findings": 95,
+  "findingsShipped": 30
+ },
+ "waiting": [],
+ "active": [],
+ "phases": [
+  {
+   "id": "now",
+   "title": "Now (week 1): safety and trust",
+   "items": [
+    {
+     "key": "pr1",
+     "title": "PR1 · Stock counts that stay true",
+     "pr": 116,
+     "stage": "merged"
+    },
+    {
+     "key": "pr2",
+     "title": "PR2 · Doses that do not vanish",
+     "pr": 119,
+     "stage": "merged"
+    },
+    {
+     "key": "pr3",
+     "title": "PR3 · Input that is never rewritten",
+     "pr": 115,
+     "stage": "merged"
+    },
+    {
+     "key": "pr4",
+     "title": "PR4 · Undo for stock and deletes",
+     "pr": 114,
+     "stage": "merged"
+    },
+    {
+     "key": "pr5",
+     "title": "PR5 · Medical safety and privacy",
+     "pr": 118,
+     "stage": "merged"
+    },
+    {
+     "key": "pr6",
+     "title": "PR6 · Core flows that always work",
+     "pr": 117,
+     "stage": "merged"
+    }
+   ],
+   "backlog": []
+  }
+ ],
+ "extras": [],
+ "decisions": [],
+ "whatToTest": [
+  {
+   "id": "1.46.6",
+   "where": "prod",
+   "version": "1.46.6",
+   "date": "2026-12-25",
+   "pr": 118,
+   "title": "Medical safety and privacy",
+   "summary": "No bolus suggestion for 1 h after a low; under 54 is always low; a big dose is read back; very low and very high readings say what to do; 'Erase all data' erases photos too.",
+   "steps": [
+    "Set your low limit to 50 and log 52: the badge, colour and recheck reminder treat it as low, and the bolus calculator is blocked for 1 h.",
+    "Log 40: the card says what to do, with call buttons.",
+    "In chat, quick-add 80 U: it asks you to confirm. A double tap saves nothing.",
+    "With fewer than 10 readings, the week view shows counts, not percentages.",
+    "Add a prescription photo, then 'Erase all data': the photo is gone too."
+   ],
+   "limits": [
+    "Shipped without a clinician review; 11 medical questions are listed in PR #118.",
+    "The chart band shows your own limit even when it's under 54."
+   ]
+  },
+  {
+   "id": "1.46.5",
+   "where": "prod",
+   "version": "1.46.5",
+   "date": "2026-12-25",
+   "pr": 120,
+   "title": "Undo toast on small phones",
+   "summary": "While the undo toast shows, the page gets room at the bottom so the last line stays reachable.",
+   "steps": [
+    "On a small phone (or a 390 × 664 window), change a stock.",
+    "While the toast shows, scroll down: the last history line comes out from under it and can be tapped."
+   ],
+   "limits": [
+    "On the very smallest phones (320 × 568), a two-line toast still covers a sliver of the last line."
+   ]
+  },
+  {
+   "id": "1.46.4",
+   "where": "prod",
+   "version": "1.46.4",
+   "date": "2026-12-25",
+   "pr": 116,
+   "title": "Stock counts that stay true",
+   "summary": "Days left count down from your last count, as a labelled estimate with a one-tap recount; expired insulin ranks as urgent; spares get an order-by date.",
+   "steps": [
+    "Count an item, add a daily use: the estimate starts from now, not from the old count.",
+    "Recount, tap Undo, reload: the old count and date are back.",
+    "Move a finished treatment's end date forward: the stock doesn't drop to 0.",
+    "Check that the widget and a low-stock notification show the app's number."
+   ],
+   "limits": [
+    "After a daily-use change, ticking an older unanswered dose can take it twice (fixed in PR8).",
+    "A household member's recount can still add up when a sync retries."
+   ]
+  },
+  {
+   "id": "1.46.3",
+   "where": "prod",
+   "version": "1.46.3",
+   "date": "2026-12-24",
+   "pr": 119,
+   "title": "Doses that do not vanish",
+   "summary": "An overdue dose stays on Today and can be marked 'Taken late'; reminders follow the medicine without losing their schedule.",
+   "steps": [
+    "Let a dose ring and don't answer: it stays on Today. Tick 'Taken late': it's recorded at the ring time.",
+    "Give a medicine a 14-day reminder, open and save the medicine without changes: the next date doesn't move.",
+    "Tick 'Fait' from a phone notification: the app shows it done and the stock goes down once.",
+    "Skip a dose: the toast says 'non pris'."
+   ],
+   "limits": [
+    "A missed dose drops off once the next one is due, without being logged as missed."
+   ]
+  },
+  {
+   "id": "1.46.2",
+   "where": "prod",
+   "version": "1.46.2",
+   "date": "2026-12-24",
+   "pr": 115,
+   "title": "Input that is never rewritten",
+   "summary": "Times, amounts and dates are kept as typed, or refused with the reason.",
+   "steps": [
+    "In a reminder time, type 0830, then delete the 3: the rest stays where it was.",
+    "Type 115pm: it reads 13:15.",
+    "In an item's history, set a date to 31/02: it's refused and nothing changes.",
+    "In a reminder, set 'done on' in the future, hide the field, save: nothing is stored."
+   ],
+   "limits": [
+    "A one-off reminder typed after its time goes straight to late and never rings (fixed in PR9)."
+   ]
+  },
+  {
+   "id": "1.46.1",
+   "where": "prod",
+   "version": "1.46.1",
+   "date": "2026-12-24",
+   "pr": 117,
+   "title": "Core flows that always work",
+   "summary": "Signed out, the app says reminders won't ring and offers the phone calendar; a slow font no longer blocks the first screen.",
+   "steps": [
+    "Signed out, open a reminder form, Plan and the welcome tour: each says nothing will ring.",
+    "Plan offers 'Add to calendar' only when there are dated entries.",
+    "Throttle the network to slow 3G and reload: the first screen appears in about 3 s.",
+    "With the keyboard only, Tab to a list row and press Enter: it opens."
+   ],
+   "limits": [
+    "Goal steps aren't in the calendar export."
+   ]
+  },
+  {
+   "id": "1.46.0",
+   "where": "prod",
+   "version": "1.46.0",
+   "date": "2026-12-24",
+   "pr": 114,
+   "title": "Undo for stock and deletes",
+   "summary": "Changing a stock or deleting an item, a reminder or a reading shows an undo toast for 10 s; a double tap no longer saves twice.",
+   "steps": [
+    "Lower an item's stock, tap Undo: the old number comes back.",
+    "Delete a reminder, tap Undo: it's back with its schedule.",
+    "Double-tap Save on a new reading: only one is saved."
+   ],
+   "limits": []
+  }
+ ]
+}

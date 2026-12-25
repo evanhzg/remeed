@@ -15,7 +15,6 @@ import {
   type TextProps,
   TextInput,
   type TextInputProps,
-  useWindowDimensions,
   View,
   type ViewProps,
 } from 'react-native';
@@ -37,6 +36,7 @@ import { tnav, tsb } from '@/lib/i18n';
 import type { Level } from '@/lib/predict';
 import type { SceneId } from '@/lib/scene3d';
 import { useToast } from '@/lib/toast';
+import { useWideLayout } from '@/lib/useSideways';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -45,7 +45,7 @@ export function usePalette(): Palette {
 }
 
 export function useIsDesktop() {
-  return useWindowDimensions().width >= DESKTOP_BREAKPOINT;
+  return useWideLayout(DESKTOP_BREAKPOINT);
 }
 
 export function levelColors(p: Palette, level: Level) {
