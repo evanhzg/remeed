@@ -17,6 +17,13 @@ export type Reminder = {
   time?: string;
   /** Repeat every N days (routines default to 1; dated reminders without it are one-off). */
   everyDays?: number;
+  /** Only on these days of the week (0 = Sunday). `everyDays` is then 1: an older app rings it every day. */
+  weekdays?: number[];
+  /** Repeat every N calendar months (12 = yearly). `everyDays` or `everyWeeks` stay unset for this app and
+   * `everyDays` holds about as many days, for an older one. */
+  everyMonths?: number;
+  /** The day of the month a monthly repeat keeps: 31 is the last day of a shorter month, then 31 again. */
+  monthDay?: number;
   /** Next due day (dated reminders, YYYY-MM-DD) or first day of a routine. */
   nextDue?: string;
   /** Linked stock item: for kind 'change', or the item an intake takes from (see `uses`). */
@@ -48,6 +55,8 @@ export type Reminder = {
   durationMin?: number;
   /** Repeat every N weeks: the next date is proposed once this one is past, never invented. */
   everyWeeks?: number;
+  /** An appointment that isn't about health (work, personal): no visit to prepare or to note. */
+  personal?: boolean;
   /** Who (e.g. 'Dr Martin'); `title` holds the kind of visit ('Psychiatre'). */
   practitioner?: string;
   place?: string;
@@ -136,8 +145,19 @@ export function typeTime(next: string, prev = ''): string {
   return `${d.slice(0, 2)}:${d.slice(2)}`;
 }
 
-/** Repeat cycle in days from everyWeeks or everyDays; 0 when it doesn't repeat. */
-export function cycleDays(r: Pick<Reminder, 'everyDays' | 'everyWeeks'>): number {
+/** About how many days a month lasts, to compare cycles. */
+export const MONTH_DAYS = 30.44;
+export const monthsOf = (r: Pick<Reminder, 'everyMonths'>): number => (r.everyMonths && r.everyMonths > 0 ? Math.round(r.everyMonths) : 0);
+/** The chosen days of the week, in order (Sunday is 0); none when every day, or none, is chosen. */
+export function weekdaysOf(r: Pick<Reminder, 'weekdays'>): number[] {
+  const days = [...new Set((r.weekdays ?? []).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
+  return days.length < 7 ? days : [];
+}
+
+/** Repeat cycle in days from everyMonths, everyWeeks or everyDays; 0 when it doesn't repeat. */
+export function cycleDays(r: Pick<Reminder, 'everyDays' | 'everyWeeks' | 'everyMonths' | 'weekdays'>): number {
+  if (monthsOf(r)) return Math.round(monthsOf(r) * MONTH_DAYS);
+  if (weekdaysOf(r).length) return 1;
   if (r.everyWeeks && r.everyWeeks > 0) return Math.round(r.everyWeeks) * 7;
   return r.everyDays && r.everyDays > 0 ? Math.round(r.everyDays) : 0;
 }
@@ -160,6 +180,40 @@ export function addDays(day: string | number, n: number): string {
   return dayKey(d);
 }
 
+/** `n` months after a day, on `monthDay` (the day's own by default), or the month's last day. */
+export function addMonthsTo(day: string | number, n: number, monthDay?: number): string {
+  const d = new Date(startOfDay(day));
+  const want = monthDay ?? d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + n);
+  d.setDate(Math.min(want, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  return dayKey(d);
+}
+
+type Grid = Pick<Reminder, 'everyDays' | 'everyMonths' | 'monthDay' | 'weekdays'>;
+
+/** The first day of a repeat that starts on `anchor`, on or after `from` (both local midnights). */
+export function gridDay(r: Grid, anchor: number, from: number): number {
+  const days = weekdaysOf(r);
+  if (days.length) {
+    const d = new Date(Math.max(anchor, from));
+    while (!days.includes(d.getDay())) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  }
+  if (anchor >= from) return anchor;
+  const months = monthsOf(r);
+  if (months) {
+    let k = Math.max(0, Math.floor(dayDiff(anchor, from) / (31 * months)));
+    let d = startOfDay(addMonthsTo(anchor, k * months, r.monthDay));
+    while (d < from) d = startOfDay(addMonthsTo(anchor, ++k * months, r.monthDay));
+    return d;
+  }
+  const every = Math.max(1, Math.round(r.everyDays ?? 1));
+  const d = new Date(anchor);
+  d.setDate(d.getDate() + Math.ceil(dayDiff(anchor, from) / every) * every);
+  return d.getTime();
+}
+
 function at(day: number, time: [number, number]): number {
   const d = new Date(day);
   d.setHours(time[0], time[1], 0, 0);
@@ -172,14 +226,7 @@ function at(day: number, time: [number, number]): number {
 export function nextRoutine(r: Reminder, from: number): number | null {
   const time = parseTime(r.time);
   if (!time) return null;
-  const every = Math.max(1, Math.round(r.everyDays ?? 1));
-  const anchor = r.nextDue ? startOfDay(r.nextDue) : startOfDay(from);
-  const today = startOfDay(from);
-  if (anchor >= today) return at(anchor, time);
-  const k = Math.ceil(dayDiff(anchor, today) / every);
-  const d = new Date(anchor);
-  d.setDate(d.getDate() + k * every);
-  return at(d.getTime(), time);
+  return at(gridDay(r, r.nextDue ? startOfDay(r.nextDue) : startOfDay(from), startOfDay(from)), time);
 }
 
 /** A dose taken this soon after yesterday's ring was yesterday's, even past midnight. */
@@ -240,14 +287,26 @@ export function addAnswer(list: Answer[] | undefined, answer: Answer): Answer[] 
 export function previousRing(r: Reminder, now: number): number | null {
   const time = parseTime(r.time);
   if (!time) return null;
-  const every = Math.max(1, Math.round(r.everyDays ?? 1));
   const today = startOfDay(now);
-  let day = addDays(today, -1);
-  if (r.nextDue) {
-    const anchor = startOfDay(r.nextDue);
-    if (anchor >= today) return null;
-    day = addDays(anchor, Math.floor((dayDiff(anchor, today) - 1) / every) * every);
+  const anchor = r.nextDue ? startOfDay(r.nextDue) : null;
+  if (anchor !== null && anchor >= today) return null;
+  const months = monthsOf(r);
+  const days = weekdaysOf(r);
+  if (months) {
+    if (anchor === null) return null;
+    let k = Math.floor(dayDiff(anchor, today) / (28 * months)) + 1;
+    let day = startOfDay(addMonthsTo(anchor, k * months, r.monthDay));
+    while (day >= today && k > 0) day = startOfDay(addMonthsTo(anchor, --k * months, r.monthDay));
+    return at(day, time);
   }
+  if (days.length) {
+    const d = new Date(today);
+    do d.setDate(d.getDate() - 1);
+    while (!days.includes(d.getDay()));
+    return anchor !== null && d.getTime() < anchor ? null : at(d.getTime(), time);
+  }
+  const every = Math.max(1, Math.round(r.everyDays ?? 1));
+  const day = anchor === null ? addDays(today, -1) : addDays(anchor, Math.floor((dayDiff(anchor, today) - 1) / every) * every);
   return at(startOfDay(day), time);
 }
 
@@ -258,10 +317,10 @@ export function previousRing(r: Reminder, now: number): number | null {
 export function missedRing(r: Reminder, ctx: Context = {}): number | null {
   if (!r.enabled || !isRoutine(r) || r.kind === 'check' || r.preset === CHECK_IN || (r.kind === 'basal' && ctx.pump)) return null;
   const now = ctx.now ?? Date.now();
-  const every = Math.max(1, Math.round(r.everyDays ?? 1));
-  if (every > 1 && !r.nextDue) return null;
+  if ((Math.round(r.everyDays ?? 1) > 1 || monthsOf(r)) && !r.nextDue) return null;
   const ring = previousRing(r, now);
-  if (ring === null || at(startOfDay(addDays(ring, every)), parseTime(r.time)!) <= now) return null;
+  // Until the one after it is due.
+  if (ring === null || nextRoutine(r, startOfDay(addDays(ring, 1)))! <= now) return null;
   const entries = ctx.entries ?? [];
   // It must have existed then. One saved before `since` was kept: only if something says so.
   const existed = r.since
@@ -324,9 +383,16 @@ export function shiftReminder(r: Reminder, shiftIso: (iso?: string) => string | 
 export function nextAppointment(r: Reminder, now: number): number | null {
   const every = cycleDays(r);
   if (!hasAt(r) || !every) return null;
-  const d = new Date(Date.parse(r.at!));
-  do d.setDate(d.getDate() + every);
-  while (d.getTime() <= now);
+  const first = new Date(Date.parse(r.at!));
+  const months = monthsOf(r);
+  const d = new Date(first);
+  let k = 0;
+  do {
+    if (months) {
+      const [y, m, day] = addMonthsTo(first.getTime(), ++k * months, r.monthDay).split('-').map(Number);
+      d.setFullYear(y, m - 1, day);
+    } else d.setDate(d.getDate() + every);
+  } while (d.getTime() <= now);
   return d.getTime();
 }
 
@@ -408,6 +474,18 @@ export function doneOn(r: Reminder, when: number): Partial<Reminder> {
     return next === null ? { lastDone, enabled: false } : { lastDone, at: new Date(next).toISOString() };
   }
   const every = cycleDays(r);
+  const months = monthsOf(r);
+  // By the month or the weekday it stays on its own days: the next one after what was done.
+  if (months || weekdaysOf(r).length) {
+    const done = dayKey(new Date(when));
+    const base = r.nextDue ?? done;
+    const after = base > done ? base : done;
+    if (!months) return { lastDone, nextDue: dayKey(new Date(gridDay(r, startOfDay(base), startOfDay(addDays(after, 1))))) };
+    let k = 1;
+    let next = addMonthsTo(base, months, r.monthDay);
+    while (next <= after) next = addMonthsTo(base, ++k * months, r.monthDay);
+    return { lastDone, nextDue: next };
+  }
   if (every > 0) return { lastDone, nextDue: addDays(when, every) };
   return { lastDone, enabled: false };
 }
@@ -439,18 +517,18 @@ export const PRESETS: Preset[] = [
   { preset: 'check-morning', kind: 'check', time: '08:00', everyDays: 1, title: { fr: 'Glycémie du matin', en: 'Morning glucose' }, only: ['diabetes'] },
   { preset: 'check-bedtime', kind: 'check', time: '22:30', everyDays: 1, title: { fr: 'Glycémie du coucher', en: 'Bedtime glucose' }, only: ['diabetes'] },
   { preset: CHECK_IN, kind: 'custom', time: '20:30', everyDays: 1, link: '/check', title: { fr: 'Faire le point', en: 'Check in' }, only: ['checks'] },
-  { preset: 'gp', kind: 'appointment', everyDays: 365, title: { fr: 'Médecin traitant', en: 'Family doctor' } },
+  { preset: 'gp', kind: 'appointment', everyDays: 365, everyMonths: 12, title: { fr: 'Médecin traitant', en: 'Family doctor' } },
   { preset: 'psychiatrist', kind: 'appointment', title: { fr: 'Psychiatre', en: 'Psychiatrist' }, only: ['depression', 'anxiety', 'bipolar'] },
   { preset: 'psychologist', kind: 'appointment', title: { fr: 'Psychologue', en: 'Psychologist' }, only: ['depression', 'anxiety', 'bipolar', 'pain', 'sleep'] },
-  { preset: 'cardiologist', kind: 'appointment', everyDays: 365, title: { fr: 'Cardiologue', en: 'Cardiologist' }, only: ['heart', 'hypertension'] },
-  { preset: 'pulmonologist', kind: 'appointment', everyDays: 365, title: { fr: 'Pneumologue', en: 'Lung specialist' }, only: ['asthma'] },
-  { preset: 'neurologist', kind: 'appointment', everyDays: 365, title: { fr: 'Neurologue', en: 'Neurologist' }, only: ['migraine', 'epilepsy'] },
-  { preset: 'gastro', kind: 'appointment', everyDays: 365, title: { fr: 'Gastro-entérologue', en: 'Gastroenterologist' }, only: ['digestive'] },
-  { preset: 'endo', kind: 'appointment', everyDays: 91, title: { fr: 'Diabétologue', en: 'Endocrinologist' }, only: ['diabetes'] },
-  { preset: 'hba1c', kind: 'appointment', everyDays: 91, title: { fr: 'Prise de sang HbA1c', en: 'HbA1c blood test' }, only: ['diabetes'] },
-  { preset: 'eyes', kind: 'appointment', everyDays: 365, title: { fr: 'Ophtalmologue (fond d’œil)', en: 'Eye exam' }, only: ['diabetes'] },
-  { preset: 'dentist', kind: 'appointment', everyDays: 365, title: { fr: 'Dentiste', en: 'Dentist' } },
-  { preset: 'feet', kind: 'appointment', everyDays: 365, title: { fr: 'Podologue', en: 'Podiatrist' }, only: ['diabetes'] },
+  { preset: 'cardiologist', kind: 'appointment', everyDays: 365, everyMonths: 12, title: { fr: 'Cardiologue', en: 'Cardiologist' }, only: ['heart', 'hypertension'] },
+  { preset: 'pulmonologist', kind: 'appointment', everyDays: 365, everyMonths: 12, title: { fr: 'Pneumologue', en: 'Lung specialist' }, only: ['asthma'] },
+  { preset: 'neurologist', kind: 'appointment', everyDays: 365, everyMonths: 12, title: { fr: 'Neurologue', en: 'Neurologist' }, only: ['migraine', 'epilepsy'] },
+  { preset: 'gastro', kind: 'appointment', everyDays: 365, everyMonths: 12, title: { fr: 'Gastro-entérologue', en: 'Gastroenterologist' }, only: ['digestive'] },
+  { preset: 'endo', kind: 'appointment', everyDays: 91, everyMonths: 3, title: { fr: 'Diabétologue', en: 'Endocrinologist' }, only: ['diabetes'] },
+  { preset: 'hba1c', kind: 'appointment', everyDays: 91, everyMonths: 3, title: { fr: 'Prise de sang HbA1c', en: 'HbA1c blood test' }, only: ['diabetes'] },
+  { preset: 'eyes', kind: 'appointment', everyDays: 365, everyMonths: 12, title: { fr: 'Ophtalmologue (fond d’œil)', en: 'Eye exam' }, only: ['diabetes'] },
+  { preset: 'dentist', kind: 'appointment', everyDays: 365, everyMonths: 12, title: { fr: 'Dentiste', en: 'Dentist' } },
+  { preset: 'feet', kind: 'appointment', everyDays: 365, everyMonths: 12, title: { fr: 'Podologue', en: 'Podiatrist' }, only: ['diabetes'] },
 ];
 
 /* ---------- iCalendar (RFC 5545) ---------- */
@@ -487,6 +565,23 @@ const localDateTime = (ms: number) => {
   return `${localDate(ms)}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
 };
 
+const BYDAY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+
+function rrule(r: Resolved, start: number, every: number): string {
+  const days = weekdaysOf(r);
+  if (days.length) return `RRULE:FREQ=WEEKLY;BYDAY=${days.map((d) => BYDAY[d]).join(',')}`;
+  const months = monthsOf(r);
+  if (months) {
+    if (months % 12 === 0) return `RRULE:FREQ=YEARLY;INTERVAL=${months / 12}`;
+    const day = r.monthDay ?? new Date(start).getDate();
+    // The 31st, where a month has no 31st, is its last day.
+    const last = day > 28 ? `;BYMONTHDAY=${Array.from({ length: day - 27 }, (_, i) => 28 + i).join(',')};BYSETPOS=-1` : '';
+    return `RRULE:FREQ=MONTHLY;INTERVAL=${months}${last}`;
+  }
+  if (!every) return '';
+  return every % 365 === 0 ? `RRULE:FREQ=YEARLY;INTERVAL=${every / 365}` : `RRULE:FREQ=DAILY;INTERVAL=${every}`;
+}
+
 /** What the calendar file carries: something with a day, and not a one-off visit already gone. */
 export const exportable = (list: Resolved[]): Resolved[] => list.filter((r) => r.dueAt !== null && !r.missed && !(hasAt(r) && (r.state === 'done' || r.state === 'overdue')));
 
@@ -515,7 +610,8 @@ export function toIcs(list: Resolved[], opts: { now?: number; note?: string } = 
     if (timed) lines.push(`DTSTART:${localDateTime(start)}`, 'DURATION:PT15M');
     else lines.push(`DTSTART;VALUE=DATE:${localDate(start)}`, `DTEND;VALUE=DATE:${localDate(new Date(start).setDate(new Date(start).getDate() + 1))}`);
     // Yearly cycles stay on the same date across leap years.
-    if (every) lines.push(every % 365 === 0 ? `RRULE:FREQ=YEARLY;INTERVAL=${every / 365}` : `RRULE:FREQ=DAILY;INTERVAL=${every}`);
+    const rule = rrule(r, start, every);
+    if (rule) lines.push(rule);
     lines.push(`SUMMARY:${icsEscape(r.title)}`);
     if (opts.note) lines.push(`DESCRIPTION:${icsEscape(opts.note)}`);
     // All-day events ring at 9:00 that day; timed ones at their start.
