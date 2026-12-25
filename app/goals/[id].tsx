@@ -13,10 +13,11 @@ import { GoalMark, IconField } from '@/components/ItemIcon';
 import { GroupedSteps } from '@/components/GoalsGroups';
 import { PeopleLegend, PersonColorsProvider, useOwnPersonColors } from '@/components/PersonColors';
 import { DateField } from '@/components/DateField';
+import { Chip } from '@/components/diabetes';
 import { Body, Button, Card, Field, Muted, PageHeader, Row, SaveBar, Screen } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { tg, tgs, tgsh } from '@/lib/i18n';
-import { type Accent, chapterList, type Goal, goalProgress, isDay, isStepDone, localDay, type Priority, stepsOf } from '@/lib/goals';
+import { type Accent, chapterList, type Goal, goalProgress, isDay, isStepDone, localDay, type Priority, postponeDay, stepsOf } from '@/lib/goals';
 import { useGoals, useGoalsReady } from '@/lib/goalsStore';
 import { useConfirm } from '@/lib/useConfirm';
 
@@ -138,6 +139,16 @@ function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void }) {
         <DateField label={tg.targetDate} value={target} onChange={setTarget} />
         {target ? <Button compact variant="ghost" icon="close" label={tg.noDate} onPress={() => setTarget('')} /> : null}
       </Row>
+      {!goal.archived && (
+        <Row style={{ flexWrap: 'wrap', gap: space.sm, alignItems: 'center' }}>
+          <Muted>{tg.postpone}</Muted>
+          {/* Only the date on screen: Save writes it, with whatever else was changed. */}
+          {/* On a Friday "tomorrow" is the weekend too: only the first that means this date is lit. */}
+          {(['tomorrow', 'weekend', 'nextWeek'] as const).map((k, i, all) => (
+            <Chip key={k} label={tg.choices[k]} on={all.findIndex((x) => postponeDay(x, localDay()) === target) === i} onPress={() => setTarget(postponeDay(k, localDay())!)} />
+          ))}
+        </Row>
+      )}
       {!goal.archived && (
         <Button
           compact

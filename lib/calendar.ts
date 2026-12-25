@@ -6,7 +6,7 @@
 import { dayKey } from './diabetes';
 import { type Accent, type Goal, isStepDone, type Step } from './goals';
 import { DAY_MS, type Item, type See, status } from './predict';
-import { addDays, changeDue, cycleDays, hasAt, isOnce, isRoutine, nextRoutine, type Reminder, resolve, startOfDay } from './reminders';
+import { addDays, changeDue, cycleDays, gridDay, hasAt, isOnce, isRoutine, monthsOf, nextRoutine, type Reminder, resolve, startOfDay, weekdaysOf } from './reminders';
 
 export type CalKind = 'reminder' | 'appointment' | 'change' | 'runout' | 'step' | 'chapter' | 'goal';
 
@@ -102,7 +102,7 @@ export function calendar(input: CalInput, from: string, to: string): Map<string,
         const day = dayKey(new Date(at));
         const done = day === today && shown.state === 'done';
         const late = day === today && shown.state === 'overdue';
-        put({ ...base, title: shown.title, key: `r:${r.id}:${day}`, day, at, daily: every === 1, ...(done ? { done } : late ? { late } : {}) });
+        put({ ...base, title: shown.title, key: `r:${r.id}:${day}`, day, at, daily: every === 1 && !weekdaysOf(r).length && !monthsOf(r), ...(done ? { done } : late ? { late } : {}) });
         at = nextRoutine(r, startOfDay(at) + DAY_MS);
       }
     } else if (isOnce(r)) {
@@ -129,7 +129,7 @@ export function calendar(input: CalInput, from: string, to: string): Map<string,
       for (let n = 0; day <= to && n < 400; n++) {
         put({ ...base, key: `d:${r.id}:${day}`, day, ...(n === 0 && day < today ? { late: true } : {}) });
         if (!every) break;
-        day = addDays(day, every);
+        day = monthsOf(r) || weekdaysOf(r).length ? dayKey(new Date(gridDay(r, startOfDay(r.nextDue), startOfDay(addDays(day, 1))))) : addDays(day, every);
       }
     }
   }
