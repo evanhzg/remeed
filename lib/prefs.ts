@@ -7,8 +7,8 @@ export type ThemePref = 'auto' | 'light' | 'dark';
 export const THEME_KEY = 'remeed-theme';
 export const LANG_KEY = 'remeed-lang';
 
-/** Light until another one is chosen (welcome screens, Réglages). */
-export const validTheme = (v: string | null | undefined): ThemePref => (v === 'dark' || v === 'auto' ? v : 'light');
+/** Like the phone until light or dark is chosen (welcome screens, Réglages). */
+export const validTheme = (v: string | null | undefined): ThemePref => (v === 'dark' || v === 'light' ? v : 'auto');
 
 // Read synchronously on web so the first frame has the right colors.
 const initial = validTheme(Platform.OS === 'web' ? globalThis.localStorage?.getItem(THEME_KEY) : null);

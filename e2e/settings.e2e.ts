@@ -67,7 +67,7 @@ test('Réglages is a short menu that fits the screen, and each row opens its pag
   await expect(last).toBeInViewport({ ratio: 1 });
   await expect(menu.getByRole('link', { name: 'Diabète, mg/dL · Stylos' })).toBeVisible();
 
-  await menu.getByRole('link', { name: 'Apparence, Clair · Français' }).tap();
+  await menu.getByRole('link', { name: 'Apparence, Auto · Français' }).tap();
   await expect(page).toHaveURL(/\/settings\/look$/);
   await button(page, 'Sombre').tap();
   await button(page, 'Retour').tap();
@@ -90,16 +90,17 @@ test('Réglages is a short menu that fits the screen, and each row opens its pag
 
 test.describe('on a phone in dark mode', () => {
   test.use({ colorScheme: 'dark' });
-  test('the app is light until Auto or Sombre is chosen', async ({ page }) => {
+  // R057: nothing chosen, the app is as the phone is.
+  test('the app starts dark, and light stays a choice', async ({ page }) => {
     const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     await page.goto('settings/look');
-    await expect(button(page, 'Clair')).toHaveAttribute('aria-pressed', 'true');
-    // The app's own colours, never white (the installed iPhone app paints its status bar with them).
-    await expect.poll(bg).toBe('rgb(246, 244, 239)');
-    await button(page, 'Auto').tap();
-    await expect.poll(bg).toBe('rgb(11, 14, 28)');
-    await page.reload();
     await expect(button(page, 'Auto')).toHaveAttribute('aria-pressed', 'true');
+    // The app's own colours, never white (the installed iPhone app paints its status bar with them).
     await expect.poll(bg).toBe('rgb(11, 14, 28)');
+    await button(page, 'Clair').tap();
+    await expect.poll(bg).toBe('rgb(246, 244, 239)');
+    await page.reload();
+    await expect(button(page, 'Clair')).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(bg).toBe('rgb(246, 244, 239)');
   });
 });

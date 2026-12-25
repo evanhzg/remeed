@@ -230,9 +230,9 @@
       // Web-only startup. Runs before the app bundle.
       (function () {
         try {
-          // Light until another one is chosen; 'auto' follows the phone (lib/prefs.ts).
-          var theme = localStorage.getItem('remeed-theme') || 'light';
-          if (theme !== 'auto') {
+          // Like the phone ('auto', the CSS above) until light or dark is chosen (lib/prefs.ts).
+          var theme = localStorage.getItem('remeed-theme');
+          if (theme === 'light' || theme === 'dark') {
             document.documentElement.dataset.theme = theme;
             document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
               m.content = theme === 'dark' ? '#0b0e1c' : '#f6f4ef';
