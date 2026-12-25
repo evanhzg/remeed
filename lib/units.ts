@@ -28,7 +28,7 @@ export function unitWord(n: number | string, unit: string, french: boolean): str
   if (PIECES.test(u)) return french ? (one ? 'unité' : 'unités') : one ? 'pc' : 'pcs';
   const words = u.split(' ');
   // A short code ("cp", "mg") or an abbreviation is left as written.
-  if (FIXED.test(words[0])) return u;
+  if (FIXED.test(words[0]) || !/^\p{L}/u.test(words[0])) return u;
   // French agrees every word ("comprimés sécables"), English the last ("test strips").
   return words
     .map((w, i) => {

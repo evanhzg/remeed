@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  aisleOf, groupByAisle, linePrice, type List, type ListItem, listTotals, moveOrder, pastPrice, keepPrices, priceKey, nextOrder, parseEntry, pendingFor, PUT_BACK, redundantSeeds, remember, restockQty, sections, splitEntries, suggest, swapOf, takenPatch,
-} from './lists';
+import { aisleOf, groupByAisle, linePrice, type List, type ListItem, listTotals, moveOrder, pastPrice, keepPrices, priceKey, nextOrder, parseEntry, pendingFor, PUT_BACK, redundantSeeds, remember, restockQty, sections, splitEntries, suggest, swapOf, takenPatch, listKindFor, readEntry, splitList } from './lists';
 import { keyOf, planPull, planPush, type Row } from './syncCore';
 
 const entry = (id: string, p: Partial<ListItem> = {}): ListItem => ({ id, listId: 'a', text: id, done: false, createdAt: 1, updatedAt: 1, ...p });
@@ -209,5 +207,37 @@ describe('prices kept once a list is cleared', () => {
     const kept = keepPrices({ old: 1 }, Array.from({ length: 300 }, (_, i) => e(`a${i}b`, i, undefined, i)));
     expect(Object.keys(kept)).toHaveLength(300);
     expect(kept.old).toBeUndefined();
+  });
+});
+
+describe('a task keeps its words', () => {
+  it.each(['15 janvier : déclarer la CAF', '3 rue Pasteur : déposer les clés', 'Rendre à Sam 20 €'])('%s', (text) => {
+    expect(readEntry('todo', text)).toEqual({ text });
+  });
+  it('and a shopping list still reads quantities', () => {
+    expect(readEntry('groceries', '2 lait')).toEqual({ text: 'lait', qty: 2 });
+  });
+});
+
+describe('grocery entries', () => {
+  it.each([
+    ['lait 6x1L', { text: 'lait', qty: 6, unit: '× 1 L' }],
+    ['Eau 6x1,5L', { text: 'Eau', qty: 6, unit: '× 1,5 L' }],
+    ['pois chiches 2 boîtes', { text: 'pois chiches', qty: 2, unit: 'boîtes' }],
+    ['farine 2 paquets', { text: 'farine', qty: 2, unit: 'paquets' }],
+    ['2 boîtes de thon', { text: 'thon', qty: 2, unit: 'boîtes' }],
+    ['une douzaine d’œufs', { text: 'œufs', qty: 12 }],
+  ])('%s', (typed, read) => expect(parseEntry(typed)).toEqual(read));
+  it('splits a comma list, not a decimal', () => {
+    expect(splitList('groceries', 'tomates, oignons, ail, coriandre')).toEqual(['tomates', 'oignons', 'ail', 'coriandre']);
+    expect(splitList('groceries', 'lait 1,5 L')).toEqual(['lait 1,5 L']);
+    expect(splitList('todo', 'appeler, puis écrire')).toEqual(['appeler, puis écrire']);
+  });
+  it('knows world food and pets', () => {
+    for (const [text, aisle] of [['Dattes', 'pantry'], ['feuilles de brick', 'fresh'], ['vermicelles', 'pantry'], ['croquettes chat', 'pets'], ['litière', 'pets']]) expect(aisleOf(text)).toBe(aisle);
+  });
+  it('a patch added as "Other" goes to the pharmacy', () => {
+    expect(listKindFor('other', 'Patch')).toBe('pharmacy');
+    expect(listKindFor('other', 'Lait')).toBe('groceries');
   });
 });

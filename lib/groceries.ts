@@ -26,7 +26,7 @@ const SHELF: Record<Shelf, { fr: string; en: string; aisle: Aisle; words: string
   hygiene: { fr: 'Hygiène', en: 'Toiletries', aisle: 'hygiene', words: 'hygiène, beauté, toilette, soin, cosmétique, parfumerie, toiletries, beauty, hygiene, personal care' },
   cleaning: { fr: 'Entretien', en: 'Cleaning', aisle: 'hygiene', words: 'entretien, ménage, droguerie, lessive, nettoyage, cleaning, household, laundry' },
   baby: { fr: 'Bébé', en: 'Baby', aisle: 'hygiene', words: 'bébé, puériculture, baby, nursery' },
-  pets: { fr: 'Animaux', en: 'Pets', aisle: 'other', words: 'animal, animaux, animalerie, chat, chien, pet, cat, dog' },
+  pets: { fr: 'Animaux', en: 'Pets', aisle: 'pets', words: 'animal, animaux, animalerie, chat, chien, pet, cat, dog' },
   garden: { fr: 'Jardin', en: 'Garden', aisle: 'other', words: 'jardin, jardinage, jardinerie, plante, fleur, garden, gardening, plant, outdoor' },
   diy: { fr: 'Bricolage', en: 'DIY', aisle: 'other', words: 'bricolage, quincaillerie, outil, diy, hardware, tool' },
   home: { fr: 'Maison', en: 'Home', aisle: 'other', words: 'maison, déco, décoration, cuisine, vaisselle, bazar, art de la table, home, kitchen, homeware' },
@@ -154,6 +154,7 @@ const RAW = `
 🦀|Surimi|Crab sticks|fish
 🥛|Lait|Milk|dairy|lait demi-écrémé,lait entier,lait écrémé
 🧈|Beurre|Butter|dairy
+🍞|Feuilles de brick|Brick pastry|dairy|brick,pâte filo
 🥚|Œufs|Eggs|dairy|oeufs
 🥛|Crème fraîche|Cream|dairy|crème liquide,crème épaisse
 🥛|Yaourts|Yoghurts|dairy|yogourts,yogurt,yaourt nature
