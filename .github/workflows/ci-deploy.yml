@@ -68,6 +68,15 @@ jobs:
       - run: npm run e2e -- --project=android
         env:
           E2E_SKIP_BUILD: '1'
+      # What only dev.remeed.fr has (the roadmap): built as a preview, over dist/ in this job only.
+      # The deploy takes the build job's files, never these. No database: the address is all it checks.
+      - run: npm run build:web && npm run e2e -- --project=android roadmap
+        env:
+          E2E_SKIP_BUILD: '1'
+          EXPO_OFFLINE: '1'
+          PREVIEW: e2e
+          EXPO_PUBLIC_SUPABASE_URL: https://dev.remeed.fr
+          EXPO_PUBLIC_SUPABASE_KEY: e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
