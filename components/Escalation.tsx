@@ -22,7 +22,7 @@ export function EscalationCard({ level, sickDay = true }: { level: Escalation; /
         ))}
         {!low && sickDay && <Button compact variant="soft" icon="thermometer-outline" label={tsafety.sickDay} onPress={() => router.push('/sick' as Href)} />}
       </Row>
-      <Muted style={{ fontSize: 12 }} onPress={() => openUrl(EMERGENCY_SOURCE_URL)} role="link">
+      <Muted style={{ fontSize: 13 }} onPress={() => openUrl(EMERGENCY_SOURCE_URL)} role="link">
         {tsafety.source}
       </Muted>
     </Card>

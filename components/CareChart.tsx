@@ -62,12 +62,12 @@ export function CareChart({ id, custom, checks, days: n, now }: { id: string; cu
         {at !== null && avg ? (
           <View style={{ alignItems: 'flex-end' }}>
             <Mono style={{ color: c.ink }}>{read(at)}</Mono>
-            <Muted style={{ fontSize: 12 }}>{dayLabel(days[at])}</Muted>
+            <Muted style={{ fontSize: 13 }}>{dayLabel(days[at])}</Muted>
           </View>
         ) : avg ? (
           <View style={{ alignItems: 'flex-end' }}>
             <Display style={{ fontSize: 18, lineHeight: 24 }}>{avg.text}</Display>
-            <Muted style={{ fontSize: 12 }}>{tca.average.toLowerCase()}</Muted>
+            <Muted style={{ fontSize: 13 }}>{tca.average.toLowerCase()}</Muted>
           </View>
         ) : null}
       </Row>
@@ -127,7 +127,7 @@ export function CareChart({ id, custom, checks, days: n, now }: { id: string; cu
               </View>
             )}
           </View>
-          <Muted style={{ fontSize: 12 }}>{[tca.noted(avg.days), avg.change].filter(Boolean).join(' · ')}</Muted>
+          <Muted style={{ fontSize: 13 }}>{[tca.noted(avg.days), avg.change].filter(Boolean).join(' · ')}</Muted>
         </>
       )}
     </Card>

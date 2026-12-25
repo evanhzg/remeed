@@ -123,7 +123,7 @@ function ListCard({ list, tile }: { list: List; tile: boolean }) {
       <Body style={{ fontSize: 17, fontFamily: font.textMedium }} numberOfLines={tile ? 2 : 1}>
         {list.name}
       </Body>
-      <Mono style={{ color: c.ink2, fontSize: 12 }}>{facts}</Mono>
+      <Mono style={{ color: c.ink2, fontSize: 13 }}>{facts}</Mono>
     </View>
   );
   const end = over ? <Icon name="checkmark-circle" size={22} color={c.success} /> : <Icon name="chevron-forward" size={18} color={c.ink2} />;

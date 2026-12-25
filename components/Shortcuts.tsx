@@ -38,7 +38,7 @@ export function Shortcuts() {
           <Row key={l.url} style={{ gap: space.sm }}>
             <View style={{ flex: 1 }}>
               <Body>{l.name}</Body>
-              <Muted selectable style={{ fontSize: 12, fontFamily: font.mono }}>{l.url}</Muted>
+              <Muted selectable style={{ fontSize: 13, fontFamily: font.mono }}>{l.url}</Muted>
             </View>
             <Button compact variant="soft" label={copied === l.url ? s.copied : s.copy} accessibilityLabel={copied === l.url ? s.copied : s.copyName(l.name)} onPress={() => copy(l.url)} />
           </Row>
@@ -48,7 +48,7 @@ export function Shortcuts() {
       {steps(s.android, s.androidSteps, s.androidNote)}
       <Card style={{ gap: space.sm }}>
         <H2>{s.build}</H2>
-        <Muted selectable style={{ fontSize: 12, fontFamily: font.mono }}>{`${origin}/log?carbs=45&insulin=4.5&type=rapid&glucose=142&note=…&save=1`}</Muted>
+        <Muted selectable style={{ fontSize: 13, fontFamily: font.mono }}>{`${origin}/log?carbs=45&insulin=4.5&type=rapid&glucose=142&note=…&save=1`}</Muted>
         <Body>{s.buildText}</Body>
       </Card>
     </>

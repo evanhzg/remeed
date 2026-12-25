@@ -30,7 +30,7 @@ function Form({ entry, checks }: { entry?: Check; checks: Check[] }) {
   const [values, setValues] = useState<Record<string, number>>(entry?.values ?? {});
   const [note, setNote] = useState(entry?.note ?? '');
   const [yesterday, setYesterday] = useState(false);
-  const [confirm, press] = useConfirm();
+  const [confirm, press] = useConfirm(`${tca.deleteCheck} ?`);
   const form = { values, note, yesterday };
   const [start] = useState(form);
   const dirty = useDirty(start, form);

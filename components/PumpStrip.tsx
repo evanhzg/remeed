@@ -75,7 +75,7 @@ export function PumpStrip() {
             ) : (
               <Ring value={Math.min(1, Math.max(0, f.fill))} level={f.level} icon={f.icon} sizePx={RING} />
             )}
-            <Mono numberOfLines={1} style={{ fontSize: 12, fontFamily: font.monoMedium }}>{f.short}</Mono>
+            <Mono numberOfLines={1} style={{ fontSize: 13, fontFamily: font.monoMedium }}>{f.short}</Mono>
           </Pressable>
         ))}
       </View>

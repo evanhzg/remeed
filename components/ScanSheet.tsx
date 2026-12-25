@@ -145,7 +145,7 @@ function Result({ code, expiresAt, target, onAgain, onClose }: Scan & { target: 
 
   return (
     <View testID="scan-result" style={{ gap: space.md }}>
-      <Muted style={{ fontSize: 12 }}>{code}</Muted>
+      <Muted style={{ fontSize: 13 }}>{code}</Muted>
       {item ? (
         <Card style={{ gap: space.xs }}>
           <Body style={{ fontSize: 17 }}>{tName(item.name)}</Body>

@@ -19,7 +19,7 @@ function Chip({ label, on, badge, icon, onPress }: { label: string; on: boolean;
       style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: size.tap, paddingHorizontal: space.md, borderRadius: radius.pill, borderWidth: 1, borderColor: on ? c.accent : c.line, backgroundColor: on ? c.accentSoft : c.surface }}>
       {icon ? <Icon name={icon} size={18} color={on ? c.accentText : c.ink2} /> : null}
       <Body numberOfLines={1} style={{ fontFamily: on ? font.textMedium : font.text, fontSize: 15, color: on ? c.accentText : c.ink }}>{label}</Body>
-      {badge ? <Mono style={{ fontSize: 12, color: c.accentText }}>{badge}</Mono> : null}
+      {badge ? <Mono style={{ fontSize: 13, color: c.accentText }}>{badge}</Mono> : null}
     </Pressable>
   );
 }
@@ -65,7 +65,7 @@ export function BarPreview({ tabs }: { tabs: NavId[] }) {
       {tabs.map((id) => (
         <View key={id} style={{ alignItems: 'center', gap: 4, flex: 1 }}>
           <Icon name={NAV_META[id].icon} size={22} color={c.ink2} />
-          <Body numberOfLines={1} style={{ fontFamily: font.textMedium, fontSize: 11, lineHeight: 16, color: c.ink2 }}>{NAV_META[id].label}</Body>
+          <Body numberOfLines={1} style={{ fontFamily: font.textMedium, fontSize: 13, lineHeight: 16, color: c.ink2 }}>{NAV_META[id].label}</Body>
         </View>
       ))}
     </Row>

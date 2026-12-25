@@ -49,7 +49,7 @@ function Tag({ text, strong }: { text: string; strong?: boolean }) {
   const c = usePalette();
   return (
     <View style={{ paddingHorizontal: space.sm, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: strong ? c.accentSoft : c.bgMuted }}>
-      <Mono style={{ fontSize: 12, color: strong ? c.accentText : c.ink2 }}>{text}</Mono>
+      <Mono style={{ fontSize: 13, color: strong ? c.accentText : c.ink2 }}>{text}</Mono>
     </View>
   );
 }

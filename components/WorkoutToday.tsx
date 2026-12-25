@@ -35,7 +35,7 @@ export function WorkoutToday() {
           <Icon name="barbell-outline" size={22} color={c.accentText} />
           <View style={{ flex: 1, gap: 2 }}>
             <Body numberOfLines={1}>{r.name}</Body>
-            <Mono numberOfLines={1} style={{ fontSize: 12, color: c.ink2 }}>{r.sub}</Mono>
+            <Mono numberOfLines={1} style={{ fontSize: 13, color: c.ink2 }}>{r.sub}</Mono>
           </View>
           <View style={{ width: size.icon, height: size.icon, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent }}>
             <Icon name="play" size={18} color={c.onAccent} />

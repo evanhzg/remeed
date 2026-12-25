@@ -130,7 +130,7 @@ function Line({ name, detail, onPress }: { name: string; detail: string; onPress
 }
 
 function Actions({ onDelete }: { onDelete?: () => void }) {
-  const [confirm, press] = useConfirm();
+  const [confirm, press] = useConfirm(tm.confirm);
   if (!onDelete) return null;
   return (
     <Button
@@ -178,7 +178,7 @@ function MealForm({
             <Body numberOfLines={1}>{f.name}</Body>
             <Muted>{optionDetail(f)}</Muted>
           </View>
-          <Stepper value={num(portions[f.id] ?? 0)} onMinus={() => step(f.id, -0.5)} onPlus={() => step(f.id, 0.5)} />
+          <Stepper name={f.name} value={num(portions[f.id] ?? 0)} onMinus={() => step(f.id, -0.5)} onPlus={() => step(f.id, 0.5)} />
         </Row>
       ))}
       <Body>{tm.total(num(totalCarbs(items, foods)))}</Body>

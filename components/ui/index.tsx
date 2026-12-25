@@ -32,7 +32,9 @@ import { usePaint } from '@/lib/designStore';
 import type { Range } from '@/lib/diabetes';
 import { isDirty } from '@/lib/dirty';
 import { InDrop, leaveWith } from '@/lib/dropStore';
-import { tnav, tsb } from '@/lib/i18n';
+import { num, tnav, tsb, tsv } from '@/lib/i18n';
+import { say } from '@/lib/announce';
+import { useEscape, useScreenHeading } from '@/lib/useScreenHeading';
 import type { Level } from '@/lib/predict';
 import type { SceneId } from '@/lib/scene3d';
 import { useToast } from '@/lib/toast';
@@ -53,6 +55,9 @@ export function levelColors(p: Palette, level: Level) {
   if (level === 'soon') return { fg: p.warn, bg: p.warnSoft };
   return { fg: p.success, bg: p.successSoft };
 }
+
+/** A shape for each level, so that "act now" and "soon" differ without their colours. */
+export const LEVEL_ICON = { now: 'warning', soon: 'time', ok: 'ellipse-outline' } as const satisfies Record<Level, IconName>;
 
 /** Glucose range as a level: low and very high are red, high amber, in range green. */
 export function rangeLevel(range: Range): Level {
@@ -77,7 +82,9 @@ export const goBack = (fallback: Href = '/') => leaveWith(() => (router.canGoBac
 
 /** An icon glyph: decorative, so screen readers skip it (the control carries the label). */
 export function Icon(p: ComponentProps<typeof Ionicons>) {
-  return <Ionicons aria-hidden accessibilityElementsHidden importantForAccessibility="no" {...p} />;
+  // A drawing, not a word: it keeps its size when the text grows (px, past lib/rnwUnits.js).
+  const fixed = Platform.OS === 'web' ? [{ fontSize: `${p.size ?? 12}px` as unknown as number }, p.style] : p.style;
+  return <Ionicons aria-hidden accessibilityElementsHidden importantForAccessibility="no" {...p} style={fixed} />;
 }
 
 /**
@@ -102,12 +109,16 @@ export function ItemIcon({ name, size = 22, color }: { name?: string; size?: num
 
 type TxtProps = TextProps & { color?: string };
 
+/** A heading's depth for screen readers (web: h1, h2, h3). */
+export const level = (n: 1 | 2 | 3) => ({ 'aria-level': n }) as object;
+
 export function Title({ style, color, ...p }: TxtProps) {
   const c = usePalette();
   const desk = useIsDesktop();
   return (
     <Text
       accessibilityRole="header"
+      {...level(1)}
       style={[s.title, { color: color ?? c.ink, fontSize: desk ? 44 : 34, lineHeight: desk ? 48 : 38 }, style]}
       {...p}
     />
@@ -116,7 +127,7 @@ export function Title({ style, color, ...p }: TxtProps) {
 
 export function H2({ style, color, ...p }: TxtProps) {
   const c = usePalette();
-  return <Text style={[s.h2, { color: color ?? c.ink }, style]} {...p} />;
+  return <Text accessibilityRole="header" {...level(2)} style={[s.h2, { color: color ?? c.ink }, style]} {...p} />;
 }
 
 export function Body({ style, color, ...p }: TxtProps) {
@@ -188,6 +199,8 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint
   const desk = useIsDesktop();
   const [scrolled, setScrolled] = useState(false);
   const [footerH, setFooterH] = useState(0);
+  // The header is as high as its words: larger text or a narrow screen puts them on more lines.
+  const [barH, setBarH] = useState<number>(size.bar);
   const tabBar = useContext(TabBarHeight);
   const keyboard = useKeyboardHeight();
   // The undo toast lies over the end of the page: room under it, so the last line can be scrolled clear.
@@ -202,7 +215,7 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint
   const side = desk ? space.xxl : space.lg;
   const headerTop = insets.top + (desk ? space.lg : 0);
   const pad = {
-    paddingTop: header ? headerTop + size.bar + space.sm : insets.top + (desk ? space.xxl : space.md),
+    paddingTop: header ? headerTop + barH + space.sm : insets.top + (desk ? space.xxl : space.md),
     paddingHorizontal: side,
     // A measured footer sits on the tab bar: room for both, so the last line clears them.
     // With the keyboard open the page doesn't shrink: room for it too, so the last field can rise above it.
@@ -211,7 +224,7 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint
   const column = { width: '100%', maxWidth: size.maxContent, alignSelf: 'center' } as const;
   const [page, edge, rim] = [useRef<ComponentRef<typeof View>>(null), useRef<ComponentRef<typeof View>>(null), useRef<ComponentRef<typeof View>>(null)];
   useFlow(!!aside && scroll, scroller, page, edge, rim);
-  const inner = <View ref={page} {...flowPage} style={[column, { gap: space.lg }]}>{all.filter((x) => x !== header && x !== saveBar)}</View>;
+  const inner = <View ref={page} role="main" {...flowPage} style={[column, { gap: space.lg }]}>{all.filter((x) => x !== header && x !== saveBar)}</View>;
 
   useEffect(keepFieldInView, []);
   // A chat at its end stays there when the field below grows (icons, a photo, a bubble) or the keyboard opens:
@@ -220,8 +233,24 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint
     if (stickToEnd && atEnd.current) scroller.current?.scrollToEnd({ animated: false });
   }, [stickToEnd, footerH, keyboard]);
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <View testID="screen" style={{ flex: 1, backgroundColor: c.bg }}>
       <Backdrop tint={tint} />
+      {/* First in the page, so it is read first; it is drawn over the content all the same. */}
+      {header ? (
+        <View
+          testID="screen-header"
+          style={[
+            s.header,
+            { paddingTop: headerTop, paddingHorizontal: side },
+            // The page's own colour, fading in under the status bar's (same colour: no seam), never a snap.
+            Platform.OS === 'web' ? headerFade(scrolled) : null,
+            scrolled && { backgroundColor: `${c.bg}e6`, borderBottomColor: c.line },
+          ]}>
+          <View onLayout={(e) => setBarH(Math.max(size.bar, Math.round(e.nativeEvent.layout.height)))} style={[column, { minHeight: size.bar, justifyContent: 'center' }]}>
+            <Scrolled.Provider value={scrolled}>{header}</Scrolled.Provider>
+          </View>
+        </View>
+      ) : null}
       {scroll ? (
         <ScrollView
           ref={scroller}
@@ -248,26 +277,11 @@ export function Screen({ children, scroll = true, footer: dock, stickToEnd, tint
         <View ref={rim} aria-hidden pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 5 }, { color: c.line } as object]} />
       ) : null}
       {aside ? (
-        <View ref={edge} pointerEvents="box-none" style={{ position: 'absolute', left: 0, top: headerTop + size.bar + space.md, zIndex: 6, ...asideEdge }}>
+        <View ref={edge} pointerEvents="box-none" style={{ position: 'absolute', left: 0, top: headerTop + barH + space.md, zIndex: 6, ...asideEdge }}>
           {aside}
         </View>
       ) : null}
       {footer ? <SaveFooter onHeight={setFooterH}>{footer}</SaveFooter> : null}
-      {header ? (
-        <View
-          testID="screen-header"
-          style={[
-            s.header,
-            { paddingTop: headerTop, paddingHorizontal: side },
-            // The page's own colour, fading in under the status bar's (same colour: no seam), never a snap.
-            Platform.OS === 'web' ? headerFade(scrolled) : null,
-            scrolled && { backgroundColor: `${c.bg}e6`, borderBottomColor: c.line },
-          ]}>
-          <View style={[column, { height: size.bar, justifyContent: 'center' }]}>
-            <Scrolled.Provider value={scrolled}>{header}</Scrolled.Provider>
-          </View>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -407,6 +421,7 @@ type SaveBarProps = {
 function SaveButton({ label, icon, onPress, disabled }: { label: string; icon?: IconName; onPress: () => void; disabled?: boolean }) {
   return (
     <Button
+      testID="save-button"
       icon={icon}
       label={label}
       onPress={onPress}
@@ -534,7 +549,7 @@ export function Button({ label, icon, variant = 'primary', compact, style, ...p 
 
 /** Round 44 px icon button on a surface: header actions, close and back. */
 /** A round icon. With `on` it is a switch: tinted when on, and said so to screen readers. */
-export function IconButton({ icon, label, onPress, tone = 'surface', on, disabled, testID }: { icon: IconName; label: string; onPress: () => void; tone?: 'surface' | 'ghost'; on?: boolean; disabled?: boolean; testID?: string }) {
+export function IconButton({ icon, label, onPress, tone = 'surface', on, disabled, testID, caption }: { icon: IconName; label: string; onPress: () => void; tone?: 'surface' | 'ghost'; on?: boolean; disabled?: boolean; testID?: string; /** The name is also written under the icon. */ caption?: boolean }) {
   const c = usePalette();
   const toggle = on !== undefined;
   return (
@@ -552,18 +567,31 @@ export function IconButton({ icon, label, onPress, tone = 'surface', on, disable
         tone === 'surface' && { backgroundColor: c.surface, borderColor: c.line, boxShadow: c.shadowCard },
         on && { backgroundColor: c.accentSoft, borderColor: c.accentText },
         pressed && { backgroundColor: c.bgMuted },
+        caption && s.iconCaption,
       ]}>
       <Icon name={icon} size={20} color={on ? c.accentText : c.ink} />
+      {caption ? <Text style={[s.caption, { color: on ? c.accentText : c.ink2 }]}>{label}</Text> : null}
     </Pressable>
   );
 }
 
 /** Big −/+ stepper with the quantity in mono, the core gesture of remeed. */
-export function Stepper({ value, unit, onMinus, onPlus, onSet, lastCount, labels }: { value: number | string; unit?: string; onMinus: () => void; onPlus: () => void; /** Tapping the number types it instead. */ onSet?: (n: number) => void; /** The number is the last count, what is left is estimated beside it: said under it. */ lastCount?: boolean; /** Names of −1 and +1, where several steppers look alike. */ labels?: [string, string] }) {
+export function Stepper({ name, value, unit, onMinus, onPlus, onSet, lastCount }: { /** What is counted: said by each button, so that two steppers never sound alike. */ name: string; value: number | string; unit?: string; onMinus: () => void; onPlus: () => void; /** Tapping the number types it instead. */ onSet?: (n: number) => void; /** The number is the last count, what is left is estimated beside it: said under it. */ lastCount?: boolean; }) {
   const c = usePalette();
   // The text being typed, or null while the number is only shown.
   const [typed, setTyped] = useState<string | null>(null);
   const read = typed === null ? {} : readAmount(typed, RULES.stock);
+  const left = `${num(value)}${unit ? ` ${unit}` : ''}`;
+  // The new number is said after a tap on −1 or +1, not when it changes by itself (sync, another screen).
+  const tapped = useRef(false);
+  useEffect(() => {
+    if (tapped.current) say(tsv.now(name, left));
+    tapped.current = false;
+  }, [left, name]);
+  const tap = (step: () => void) => () => {
+    tapped.current = true;
+    step();
+  };
   /** Enter says "this is the count", even unchanged; leaving the field only writes another number. */
   const commit = (entered: boolean) => {
     if (typed === null) return;
@@ -572,15 +600,15 @@ export function Stepper({ value, unit, onMinus, onPlus, onSet, lastCount, labels
   };
   return (
     <View style={[s.stepper, { backgroundColor: c.bgMuted }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel={labels?.[0] ?? '−1'} onPress={onMinus} hitSlop={6} style={({ pressed }) => [s.stepBtn, { backgroundColor: pressed ? c.line : c.surface }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={tsv.less(name, left)} onPress={tap(onMinus)} hitSlop={6} style={({ pressed }) => [s.stepBtn, { backgroundColor: pressed ? c.line : c.surface }]}>
         <Icon name="remove" size={22} color={c.ink} />
       </Pressable>
       <View style={{ minWidth: 44, alignItems: 'center' }}>
         {typed === null ? (
           <Pressable disabled={!onSet} accessibilityRole={onSet ? 'button' : undefined} accessibilityLabel={onSet ? tes.countButton(String(value), unit ?? '', !!lastCount) : undefined} onPress={() => setTyped(String(value))} hitSlop={6} style={{ alignItems: 'center', minWidth: 44 }}>
             <Mono style={{ fontSize: 18, fontFamily: font.monoMedium, textDecorationLine: onSet ? 'underline' : 'none', textDecorationColor: c.muted }}>{value}</Mono>
-            {unit ? <Mono style={{ fontSize: 10, color: c.muted }}>{unit}</Mono> : null}
-            {lastCount ? <Mono style={{ fontSize: 10, color: c.muted, textAlign: 'center', maxWidth: 72 }}>{tes.lastCount}</Mono> : null}
+            {unit ? <Mono style={{ fontSize: 13, color: c.muted }}>{unit}</Mono> : null}
+            {lastCount ? <Mono style={{ fontSize: 13, color: c.muted, textAlign: 'center', maxWidth: 72 }}>{tes.lastCount}</Mono> : null}
           </Pressable>
         ) : (
           <TextInput
@@ -598,7 +626,7 @@ export function Stepper({ value, unit, onMinus, onPlus, onSet, lastCount, labels
           />
         )}
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={labels?.[1] ?? '+1'} onPress={onPlus} hitSlop={6} style={({ pressed }) => [s.stepBtn, { backgroundColor: pressed ? c.line : c.surface }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={tsv.more(name, left)} onPress={tap(onPlus)} hitSlop={6} style={({ pressed }) => [s.stepBtn, { backgroundColor: pressed ? c.line : c.surface }]}>
         <Icon name="add" size={22} color={c.ink} />
       </Pressable>
     </View>
@@ -615,7 +643,7 @@ export function Ring({ value, level, icon, sizePx = 52 }: { value: number; level
     <View style={{ width: sizePx, height: sizePx, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={sizePx} height={sizePx} style={StyleSheet.absoluteFill}>
         <Circle cx={sizePx / 2} cy={sizePx / 2} r={r - stroke} fill={bg} opacity={0.6} />
-        <Circle cx={sizePx / 2} cy={sizePx / 2} r={r} stroke={bg} strokeWidth={stroke} fill="none" />
+        <Circle cx={sizePx / 2} cy={sizePx / 2} r={r} stroke={c.lineDefault} strokeWidth={stroke} fill="none" />
         <Circle
           cx={sizePx / 2}
           cy={sizePx / 2}
@@ -625,11 +653,17 @@ export function Ring({ value, level, icon, sizePx = 52 }: { value: number; level
           fill="none"
           strokeLinecap="round"
           strokeDasharray={`${circ} ${circ}`}
-          strokeDashoffset={circ * (1 - Math.max(0.02, value))}
+          // What needs acting now is loudest: a whole ring, however little is left.
+          strokeDashoffset={level === 'now' ? 0 : circ * (1 - Math.max(0.02, value))}
           transform={`rotate(-90 ${sizePx / 2} ${sizePx / 2})`}
         />
       </Svg>
       <ItemIcon name={icon} size={sizePx * 0.4} />
+      {level === 'now' ? (
+        <View testID="ring-now" aria-hidden style={{ position: 'absolute', top: -3, right: -3, width: 18, height: 18, borderRadius: 9, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="alert-circle" size={18} color={fg} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -642,7 +676,7 @@ export function Pill({ text, level, icon }: { text: string; level: Level; icon?:
     <View style={[s.pill, { backgroundColor: bg }]}>
       {/* A shape of its own, for who can't tell the colours apart. */}
       {icon ? <Icon aria-hidden name={icon} size={13} color={fg} /> : <View style={[s.pillDot, { backgroundColor: fg }]} />}
-      <Mono style={{ color: fg, fontSize: 12, flexShrink: 1 }}>{text}</Mono>
+      <Mono style={{ color: fg, fontSize: 13, flexShrink: 1 }}>{text}</Mono>
     </View>
   );
 }
@@ -654,7 +688,7 @@ export function RangeBadge({ range }: { range: Range }) {
 
 export function FieldLabel({ children }: { children: ReactNode }) {
   const c = usePalette();
-  return <Mono style={{ fontSize: 11, color: c.muted, textTransform: 'uppercase', letterSpacing: 1.2 }}>{children}</Mono>;
+  return <Mono style={{ fontSize: 13, color: c.muted }}>{children}</Mono>;
 }
 
 /** Shared look of every text input, including the browser date/time inputs. */
@@ -720,6 +754,7 @@ export function Field({ label, bare, style, onFocus, onBlur, ref, ...p }: TextIn
         placeholderTextColor={c.muted}
         // The visible label is a separate text: name the input for screen readers too.
         accessibilityLabel={label}
+        onSubmitEditing={p.multiline ? undefined : () => saveNearest(own.current)}
         onFocus={(e) => {
           setFocused(true);
           onFocus?.(e);
@@ -735,6 +770,22 @@ export function Field({ label, bare, style, onFocus, onBlur, ref, ...p }: TextIn
   );
 }
 
+/**
+ * Web: Enter in a one-line field presses the save button of the form it is in (its own sheet's, else the
+ * screen's). A field with something of its own to do on Enter does that instead.
+ */
+function saveNearest(from: unknown) {
+  if (Platform.OS !== 'web') return;
+  for (let n = (from as HTMLElement | null)?.parentElement; n; n = n.parentElement) {
+    const save = n.querySelector<HTMLElement>('[data-testid="save-button"]');
+    if (save) {
+      if (save.getAttribute('aria-disabled') !== 'true') save.click();
+      return;
+    }
+    if (n.matches('[aria-modal="true"], [data-testid="screen"]')) return;
+  }
+}
+
 /** What a Field holds right now, even text AutoFill put there without telling the app. */
 export function fieldText(ref: { current: unknown }, fallback: string): string {
   const v = (ref.current as { value?: unknown } | null)?.value;
@@ -748,7 +799,7 @@ export function Eyebrow({ n, children }: { n?: string; children: ReactNode }) {
     <Row style={{ gap: space.sm }}>
       {n ? null : <View style={[s.eyebrowDot, { backgroundColor: c.accentText }]} />}
       {/* One text, so it reads as "01 En retard". */}
-      <Mono style={[s.eyebrow, { color: c.muted }]}>
+      <Mono accessibilityRole="header" {...level(2)} style={[s.eyebrow, { color: c.muted }]}>
         {n ? <Text style={{ color: c.accentText }}>{`${n}  `}</Text> : null}
         {children}
       </Mono>
@@ -783,24 +834,26 @@ export function Empty({ icon, scene, title, hint, action }: { icon: IconName; sc
 export function TopBar({ title, eyebrow, actions }: { title: string; eyebrow?: string; actions?: ReactNode }) {
   const c = usePalette();
   const desk = useIsDesktop();
+  const row = useRef<ComponentRef<typeof View>>(null);
+  useScreenHeading(title, row);
   return (
-    <Row style={{ justifyContent: 'space-between' }}>
-      <View style={{ flex: 1 }}>
+    <View ref={row} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.sm, rowGap: space.xs, paddingVertical: space.xs }}>
+      <View style={{ flexGrow: 1, flexShrink: 1, maxWidth: '100%' }}>
         {eyebrow ? (
-          <Mono numberOfLines={1} style={{ color: c.muted, fontSize: 13, lineHeight: 18 }}>
+          <Mono style={{ color: c.muted, fontSize: 13, lineHeight: 18 }}>
             {eyebrow}
           </Mono>
         ) : null}
-        <Title numberOfLines={1} style={{ fontSize: desk ? 40 : 30, lineHeight: desk ? 46 : 36 }}>
+        <Title style={{ fontSize: desk ? 40 : 30, lineHeight: desk ? 46 : 36 }}>
           {title}
         </Title>
       </View>
-      <Row style={{ gap: space.sm }}>
+      <Row style={{ gap: space.xs, flexWrap: 'wrap', marginLeft: 'auto', justifyContent: 'flex-end' }}>
         {actions}
-        <IconButton icon="people-outline" label={tnav.circle} onPress={() => router.push('/circle' as Href)} />
-        <IconButton icon="settings-outline" label={tnav.settings} onPress={() => router.push('/settings' as Href)} />
+        <IconButton caption icon="people-outline" label={tnav.circle} onPress={() => router.push('/circle' as Href)} />
+        <IconButton caption icon="settings-outline" label={tnav.settings} onPress={() => router.push('/settings' as Href)} />
       </Row>
-    </Row>
+    </View>
   );
 }
 
@@ -811,27 +864,31 @@ export function TopBar({ title, eyebrow, actions }: { title: string; eyebrow?: s
  * for screens whose content already starts with the title: it shows in the bar
  * only once that has scrolled away.
  */
-export function PageHeader({ title, mark, scrollTitle, onClose, back, right }: { title?: string; mark?: ReactNode; scrollTitle?: ReactNode; onClose: () => void; back?: boolean; right?: ReactNode }) {
+export function PageHeader({ title, name, mark, scrollTitle, onClose, back, right }: { title?: string; /** The page's name in the tab's title, when the bar shows none. */ name?: string; mark?: ReactNode; scrollTitle?: ReactNode; onClose: () => void; back?: boolean; right?: ReactNode }) {
   const c = usePalette();
   const scrolled = useContext(Scrolled);
   // Opened over Today: closed, not gone back from.
   const inDrop = useContext(InDrop);
   if (inDrop) back = false;
+  const row = useRef<ComponentRef<typeof View>>(null);
+  useScreenHeading(title ?? name, row);
+  // Over Today, components/Drop.tsx listens.
+  useEscape(onClose, !inDrop);
   const text = title ?? (scrolled ? scrollTitle : undefined);
   const long = (title?.length ?? 0) > 22;
   return (
-    <Row>
+    <View ref={row} style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.md }}>
       <IconButton icon={back ? 'chevron-back' : 'close'} label={back ? tnav.back : tnav.close} onPress={onClose} />
-      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+      <View style={{ flex: 1, minWidth: 120, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
         {mark}
         {text ? (
-          <Text accessibilityRole={title ? 'header' : undefined} aria-hidden={title ? undefined : true} numberOfLines={title ? 2 : 1} style={[s.h2, { flex: 1, color: c.ink, fontSize: long ? 18 : 20, lineHeight: long ? 22 : 26 }]}>
+          <Text accessibilityRole={title ? 'header' : undefined} {...level(1)} aria-hidden={title ? undefined : true} style={[s.h2, { flex: 1, color: c.ink, fontSize: long ? 18 : 20, lineHeight: long ? 22 : 26 }]}>
             {text}
           </Text>
         ) : null}
       </View>
       {right}
-    </Row>
+    </View>
   );
 }
 
@@ -858,6 +915,8 @@ const s = StyleSheet.create({
   btnCompact: { minHeight: size.tap, paddingHorizontal: space.md },
   btnIcon: { paddingHorizontal: 0, width: size.tap, borderRadius: radius.pill },
   btnLabel: { fontFamily: font.textMedium, fontSize: 16 },
+  iconCaption: { width: 'auto', height: 'auto', minWidth: size.icon, minHeight: size.tap, borderRadius: radius.md, paddingHorizontal: 6, paddingVertical: 4, gap: 2 },
+  caption: { fontFamily: font.textMedium, fontSize: 13, lineHeight: 16 },
   iconBtn: {
     width: size.icon,
     height: size.icon,
@@ -873,7 +932,7 @@ const s = StyleSheet.create({
   pillDot: { width: 6, height: 6, borderRadius: 3 },
   input: { borderWidth: 1, borderRadius: radius.md, minHeight: size.tap, paddingHorizontal: space.md, fontFamily: font.text, fontSize: 16 },
   multiline: { lineHeight: LINE, paddingTop: PAD, paddingBottom: PAD, textAlignVertical: 'center', maxHeight: FIELD_LINES * LINE + 2 * PAD + 2 },
-  eyebrow: { fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase' },
+  eyebrow: { fontSize: 13, letterSpacing: 0.4 },
   eyebrowDot: { width: 5, height: 5, borderRadius: 3 },
   emptyIcon: { width: 56, height: 56, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
 });

@@ -28,7 +28,7 @@ export function OutgoingCard({ m }: { m: Outgoing }) {
   return (
     <View testID="outgoing" style={{ alignSelf: 'flex-end', maxWidth: '92%' }}>
       <Card style={{ gap: space.xs, borderRadius: radius.lg, backgroundColor: c.accentSoft, ...(refused ? { borderColor: c.danger } : {}) }}>
-        <Muted style={{ fontSize: 12 }}>
+        <Muted style={{ fontSize: 13 }}>
           {tcircle.you} · {new Date(m.at).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' })}
         </Muted>
         {photo ? <Image source={{ uri: photoUri(photo) }} style={{ width: 240, maxWidth: '100%', borderRadius: radius.md, aspectRatio: photo.width / photo.height }} resizeMode="cover" /> : null}
@@ -36,7 +36,7 @@ export function OutgoingCard({ m }: { m: Outgoing }) {
         {m.state === 'waiting' ? (
           <Row style={{ gap: space.xs }} role="status">
             <Icon name="time-outline" size={14} color={c.muted} />
-            <Muted style={{ fontSize: 12, flexShrink: 1 }}>{m.tries ? tob.waiting : tob.sending}</Muted>
+            <Muted style={{ fontSize: 13, flexShrink: 1 }}>{m.tries ? tob.waiting : tob.sending}</Muted>
           </Row>
         ) : null}
         {refused ? (

@@ -59,10 +59,10 @@ export function CalendarHeader({ view, title, year, away, onView, onMove, onToda
       </Body>
       {year || away ? (
         <Row style={{ gap: 6 }}>
-          {year ? <Mono style={{ fontSize: 11, color: c.muted }}>{year}</Mono> : null}
+          {year ? <Mono style={{ fontSize: 13, color: c.muted }}>{year}</Mono> : null}
           {away ? (
             <View style={{ paddingHorizontal: 8, borderRadius: radius.pill, backgroundColor: c.accentSoft }}>
-              <Body numberOfLines={1} style={{ fontSize: 11, lineHeight: 18, color: c.accentText }}>{tcal.today}</Body>
+              <Body numberOfLines={1} style={{ fontSize: 13, lineHeight: 18, color: c.accentText }}>{tcal.today}</Body>
             </View>
           ) : null}
         </Row>
@@ -153,7 +153,7 @@ export function MonthGrid({ grid, month, day, today, on, onPick, onSwipe }: { gr
       <Card style={{ padding: space.sm, gap: 2 }}>
         <View style={{ flexDirection: 'row' }}>
           {grid.slice(0, 7).map((d) => (
-            <Mono key={d} aria-hidden style={{ flex: 1, textAlign: 'center', fontSize: 11, color: c.muted, paddingVertical: 2 }}>
+            <Mono key={d} aria-hidden style={{ flex: 1, textAlign: 'center', fontSize: 13, color: c.muted, paddingVertical: 2 }}>
               {date(d, { weekday: 'narrow' })}
             </Mono>
           ))}
@@ -186,7 +186,7 @@ export function DayCell({ day, events, dim, selected, today, weekday, onPress }:
       {...dayData(day)}
       onPress={() => (mv?.drag && !mv.drag.live ? mv.drop(day) : onPress())}
       style={{ flex: 1, minHeight: size.icon, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: weekday ? space.xs : 0, borderRadius: radius.md, borderWidth: 1.5, borderColor: target ? c.accent : 'transparent', backgroundColor: target ? c.accentSoft : selected ? c.accent : 'transparent', opacity: dim ? 0.4 : 1 }}>
-      {weekday ? <Mono aria-hidden style={{ fontSize: 11, color: filled ? c.onAccent : c.muted }}>{date(day, { weekday: 'narrow' })}</Mono> : null}
+      {weekday ? <Mono aria-hidden style={{ fontSize: 13, color: filled ? c.onAccent : c.muted }}>{date(day, { weekday: 'narrow' })}</Mono> : null}
       {/* Today is a ringed number, the chosen day a filled cell: both can be seen at once. */}
       <View style={{ width: 28, height: 28, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', borderWidth: today ? 1.5 : 0, borderColor: filled ? c.onAccent : c.accent, backgroundColor: today && !selected ? c.accentSoft : 'transparent' }}>
         <Body style={{ fontSize: 15, fontFamily: today ? font.textSemi : font.text, color: filled ? c.onAccent : today ? c.accentText : c.ink }}>{Number(day.slice(8))}</Body>
@@ -227,7 +227,7 @@ export function DayList({ day, events, today, compact, narrow, plain }: { day: s
     <View testID="calendar-day" {...dayData(day)} style={{ gap: space.sm, borderRadius: radius.md, outlineWidth: target ? 2 : 0, outlineStyle: 'solid', outlineColor: c.accent, outlineOffset: 4 } as object}>
       <Row style={{ gap: space.sm }}>
         {narrow ? (
-          <Mono numberOfLines={1} style={{ fontSize: 12, color: day === today ? c.accent : c.muted, textTransform: 'uppercase', letterSpacing: 1 }}>
+          <Mono numberOfLines={1} style={{ fontSize: 13, color: day === today ? c.accent : c.muted }}>
             {name}
           </Mono>
         ) : (
@@ -283,7 +283,7 @@ function EventRow({ e, first, narrow }: { e: CalEvent; first: boolean; narrow?: 
         onPress={tap}
         {...hold}
         style={({ pressed }) => [{ gap: 2, paddingVertical: space.sm, paddingLeft: space.sm, borderLeftWidth: 3, borderLeftColor: color, borderTopWidth: first ? 0 : 1, borderTopColor: c.line, opacity: moving ? 0.35 : pressed ? 0.6 : e.done ? 0.6 : 1 }, movable && holdable]}>
-        <Mono numberOfLines={1} style={{ fontSize: 11, color: e.late ? c.danger : c.muted }}>{e.late ? `${when} · ${tcal.late}` : when}</Mono>
+        <Mono numberOfLines={1} style={{ fontSize: 13, color: e.late ? c.danger : c.muted }}>{e.late ? `${when} · ${tcal.late}` : when}</Mono>
         <Body numberOfLines={3} style={{ fontSize: 14, color: e.done ? c.muted : c.ink, textDecorationLine: e.done ? 'line-through' : 'none', fontStyle: e.proposed ? 'italic' : 'normal' }}>
           {titleOf(e)}
         </Body>
@@ -296,7 +296,7 @@ function EventRow({ e, first, narrow }: { e: CalEvent; first: boolean; narrow?: 
       onPress={tap}
       {...hold}
       style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: size.tap, paddingVertical: space.sm, borderTopWidth: first ? 0 : 1, borderTopColor: c.line, opacity: moving ? 0.35 : pressed || e.done ? 0.6 : 1 }, movable && holdable]}>
-      <Mono numberOfLines={1} style={{ width: 56, fontSize: 11, color: c.muted }}>{when}</Mono>
+      <Mono numberOfLines={1} style={{ width: 56, fontSize: 13, color: c.muted }}>{when}</Mono>
       <View style={{ width: 30, height: 30, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: c.bgMuted }}>
         <ItemIcon name={iconOf(e)} size={16} color={color} />
       </View>
@@ -305,11 +305,11 @@ function EventRow({ e, first, narrow }: { e: CalEvent; first: boolean; narrow?: 
           {titleOf(e)}
         </Body>
         {note ? (
-          <Mono numberOfLines={1} style={{ fontSize: 11, color: e.late ? c.danger : c.muted }}>
+          <Mono numberOfLines={1} style={{ fontSize: 13, color: e.late ? c.danger : c.muted }}>
             {e.daily ? `${tcal.daily} · ${note}` : note}
           </Mono>
         ) : e.daily ? (
-          <Mono style={{ fontSize: 11, color: c.muted }}>{tcal.daily}</Mono>
+          <Mono style={{ fontSize: 13, color: c.muted }}>{tcal.daily}</Mono>
         ) : null}
       </View>
     </Pressable>

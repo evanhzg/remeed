@@ -147,7 +147,7 @@ export function SettingsMenu({ current }: { current?: RowKey }) {
                   <Body numberOfLines={1} style={{ flexShrink: 0 }}>{tmenu.rows[k]}</Body>
                   <Row style={{ flex: 1, justifyContent: 'flex-end', gap: 6 }}>
                     {k === 'circle' && color ? <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: c.goal[color as keyof typeof c.goal] }} /> : null}
-                    {v ? <Mono numberOfLines={1} style={{ flexShrink: 1, color: v.warn ? c.warn : c.muted, fontSize: 12 }}>{v.text}</Mono> : null}
+                    {v ? <Mono numberOfLines={1} style={{ flexShrink: 1, color: v.warn ? c.warn : c.muted, fontSize: 13 }}>{v.text}</Mono> : null}
                   </Row>
                   <Icon name="chevron-forward" size={16} color={c.muted} />
                 </Pressable>
@@ -157,7 +157,7 @@ export function SettingsMenu({ current }: { current?: RowKey }) {
         </View>
       ))}
       {guest ? <Muted testID="settings-guest" style={{ fontSize: 13, textAlign: 'center' }}>{tmenu.guestRows}</Muted> : null}
-      <Muted testID="settings-about" style={{ fontSize: 12, textAlign: 'center' }}>{`${ts.version(appVersion())} · ${status === 'consent' || kept ? tco.no : signedIn ? tsync.privacy : ts.localOnly}`}</Muted>
+      <Muted testID="settings-about" style={{ fontSize: 13, textAlign: 'center' }}>{`${ts.version(appVersion())} · ${status === 'consent' || kept ? tco.no : signedIn ? tsync.privacy : ts.localOnly}`}</Muted>
     </View>
   );
 }

@@ -241,7 +241,7 @@ function Chips({ children }: { children: React.ReactNode }) {
 
 function Label({ children }: { children: string }) {
   const c = usePalette();
-  return <Mono style={{ fontSize: 11, color: c.muted, textTransform: 'uppercase', letterSpacing: 1 }}>{children}</Mono>;
+  return <Mono style={{ fontSize: 13, color: c.muted }}>{children}</Mono>;
 }
 
 function SiteChips({ type, form, set }: { type: ItemType; form: Form; set: (k: string) => (v: string) => void }) {

@@ -281,6 +281,7 @@ function MyItem({ id }: { id: string }) {
   return (
     <Screen>
       <PageHeader
+        name={tName(item.name)}
         back
         onClose={() => leave(close)}
         right={
@@ -309,7 +310,7 @@ function MyItem({ id }: { id: string }) {
           ring
         )}
         <View style={{ flex: 1, minWidth: 200, gap: space.sm }}>
-          <Title numberOfLines={2}>{tName(item.name)}</Title>
+          <Title>{tName(item.name)}</Title>
           <Pill text={info.pill} level={info.level} />
         </View>
       </Row>
@@ -321,7 +322,7 @@ function MyItem({ id }: { id: string }) {
           <TypeSummary item={item} type={type} resolved={resolved} entries={entries} reminders={reminders} now={now} />
 
           <Row style={{ flexWrap: 'wrap' }}>
-            <Stepper value={item.qty} unit={item.unit} onMinus={() => tap(-1)} onPlus={() => tap(1)} onSet={(n) => recountStock(item.id, n)} lastCount={!!info.estimate} />
+            <Stepper name={tName(item.name)} value={item.qty} unit={item.unit} onMinus={() => tap(-1)} onPlus={() => tap(1)} onSet={(n) => recountStock(item.id, n)} lastCount={!!info.estimate} />
             <Button compact variant="soft" label="+10" onPress={() => stepStock(item.id, 10)} />
             {item.changeEveryDays || type === 'insulin' ? (
               <Button
@@ -401,7 +402,7 @@ function MyItem({ id }: { id: string }) {
                 <Fold items={moves} first={3}>{(m) => m.by ? <MoveBy key={m.id} move={m} item={item} name={who[m.by]} /> : (
                   <MoveRow key={m.id} move={m} label={fmt(m.at)}>
                     <Mono style={{ color: c.muted, fontSize: 13 }}>{fmt(m.at)}</Mono>
-                    <Mono style={{ color: c.muted, fontSize: 12, flex: 1, paddingHorizontal: space.sm }} numberOfLines={1}>
+                    <Mono style={{ color: c.muted, fontSize: 13, flex: 1, paddingHorizontal: space.sm }} numberOfLines={1}>
                       {(() => {
                         const src = moveSource(m, reminders, listName);
                         return !src ? '' : src.kind === 'reminder' ? tcs.sourceReminder(src.time ?? '') : src.kind === 'pack' ? tcs.sourcePack : tcs.sourceList(src.name ?? '');

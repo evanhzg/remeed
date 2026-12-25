@@ -36,6 +36,16 @@ export function sectionOf(path: string, last: TabPath = '/', bar: readonly TabPa
 }
 
 /**
+ * The tab a screen really is part of, to be said as selected. Settings, the circle and the other
+ * screens of no section keep a tab lit (`sectionOf`), and none of them is that tab.
+ */
+export function tabOf(path: string, bar: readonly TabPath[] = DEFAULT_BAR): TabPath | null {
+  const a = sectionOf(path, bar[0], bar);
+  const b = sectionOf(path, bar[bar.length - 1], bar);
+  return a === b ? a : null;
+}
+
+/**
  * Without an account: Plan (lists, goals, reminders) and Stock, with what they open, the glucose and meal log
  * (Suivi, kept on the phone only), Réglages, the circle (which asks to sign in) and the pages readable before anything. */
 const GUEST = ['stock', 'plan', 'follow', 'log', 'meals', 'diabetes-settings', 'objectives', 'groceries', 'item', 'lists', 'goals', 'reminder', 'add', 'due', 'settings', 'legal', 'consent', 'join', 'connect', 'meedling', 'welcome', 'design', 'circle', 'auth', 'prescriptions', 'prescription', 'visit', 'visits', 'emergency', 'sources', 'sick', 'travel', 'costs', 'wrapped', 'pouch', 'meeds'];

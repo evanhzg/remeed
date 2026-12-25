@@ -125,7 +125,7 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
   const c = usePalette();
   const guest = !useSignedIn();
   const [f, setF] = useState<Form>(() => formOf(step));
-  const [armed, press] = useConfirm();
+  const [armed, press] = useConfirm(tg.confirmDelete);
   const chapters = useGoals((g) => g.goals.find((x) => x.id === step.goalId)?.chapters);
   const all = useGoals((g) => g.steps);
   const names = chapterList(chapters, stepsOf(all, step.goalId)).map((x) => x.name);

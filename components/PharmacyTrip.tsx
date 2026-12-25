@@ -62,7 +62,7 @@ export function PharmacyTrip() {
             <Body numberOfLines={1} style={{ flex: 1 }}>
               {rx.name}
             </Body>
-            <Mono style={{ color: c.muted, fontSize: 12 }}>{trx.fill(rx.done + 1, rx.fills)}</Mono>
+            <Mono style={{ color: c.muted, fontSize: 13 }}>{trx.fill(rx.done + 1, rx.fills)}</Mono>
           </Row>
         ))}
         {ending.map((rx) => (
@@ -73,7 +73,7 @@ export function PharmacyTrip() {
             <Body numberOfLines={1} style={{ flex: 1 }}>
               {tName(l.item.name)}
             </Body>
-            <Mono style={{ color: c.muted, fontSize: 12 }}>{l.why === 'rx' ? tcs.tripRx : tcs.tripLow}</Mono>
+            <Mono style={{ color: c.muted, fontSize: 13 }}>{l.why === 'rx' ? tcs.tripRx : tcs.tripLow}</Mono>
           </Row>
         ))}
         <Row style={{ flexWrap: 'wrap', gap: space.sm }}>

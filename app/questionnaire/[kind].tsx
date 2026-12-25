@@ -58,7 +58,7 @@ function Form({ kind, onDone }: { kind: TestKind; onDone: () => void }) {
         {form.items.map((text, i) => (
           <View key={i} style={{ gap: space.md }}>
             <Card testID={`question-${i + 1}`} style={{ gap: space.sm }}>
-              <Muted style={{ fontSize: 12 }}>{tca.questionN(i + 1, ITEMS[kind])}</Muted>
+              <Muted style={{ fontSize: 13 }}>{tca.questionN(i + 1, ITEMS[kind])}</Muted>
               <Body style={{ fontFamily: font.textMedium, lineHeight: 24 }}>{text}</Body>
               {form.answers.map((a, v) => {
                 const on = answers[i] === v;
@@ -81,7 +81,7 @@ function Form({ kind, onDone }: { kind: TestKind; onDone: () => void }) {
           </View>
         ))}
         {left ? <Muted>{tca.remaining(left)}</Muted> : null}
-        <Muted style={{ fontSize: 12 }}>{tca.credit}</Muted>
+        <Muted style={{ fontSize: 13 }}>{tca.credit}</Muted>
         <SaveBar icon="checkmark" label={tca.see} onSave={save} disabled={left > 0} />
       </Screen>
       {dialog}
@@ -131,7 +131,7 @@ function Results({ kind, results, wait, onFill }: { kind: TestKind; results: Tes
           </Row>
         ))}
       </Card>
-      <Muted style={{ fontSize: 12 }}>{tca.credit}</Muted>
+      <Muted style={{ fontSize: 13 }}>{tca.credit}</Muted>
     </Screen>
   );
 }

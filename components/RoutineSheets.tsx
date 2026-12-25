@@ -137,7 +137,7 @@ function ExerciseForm({ item, blocks, onClose }: { item: ListItem; blocks: strin
         {x.measure !== 'distance' && (
           <View style={{ gap: 4 }}>
             <StepperField label={two.weight} name={two.weight} value={x.kg ?? 0} onChange={(kg) => put({ kg })} inc={kgInc} max={1000} unit="kg" />
-            <Muted style={{ fontSize: 12 }}>{two.bodyweight}</Muted>
+            <Muted style={{ fontSize: 13 }}>{two.bodyweight}</Muted>
           </View>
         )}
       </Row>

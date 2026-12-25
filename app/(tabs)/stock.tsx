@@ -84,7 +84,7 @@ function MyStock({ sides }: { sides: ReactNode }) {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <TopBar title={t.stock} eyebrow={sorted.length > 0 ? count : undefined} actions={<IconButton icon="barcode-outline" label={tscan.scan} onPress={() => setScan(true)} />} />
+        <TopBar title={t.stock} eyebrow={sorted.length > 0 ? count : undefined} actions={<IconButton caption icon="barcode-outline" label={tscan.scan} onPress={() => setScan(true)} />} />
         {sides}
         <PageTabs tabs={[{ key: 'stock', label: tpo.stock }, { key: 'pouches', label: toPut ? tpo.tabCount(toPut) : tpo.tab }]} value={part} onChange={(k) => router.setParams({ tab: k === 'stock' ? undefined : k })} />
         {part === 'pouches' ? <PouchesTab /> : null}

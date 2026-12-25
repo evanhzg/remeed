@@ -26,7 +26,7 @@ export function SwapText({ swap, original }: { swap: Swap; original: string }) {
     <View testID={`swap-${swap.kind}`} style={{ gap: 2, paddingBottom: space.xs }}>
       <Body style={{ color: c.ink2, textDecorationLine: 'line-through' }}>{original}</Body>
       <Body>{swap.text}</Body>
-      <Mono style={{ color: tint.fg, fontSize: 12 }}>{tk.kinds[swap.kind]}</Mono>
+      <Mono style={{ color: tint.fg, fontSize: 13 }}>{tk.kinds[swap.kind]}</Mono>
     </View>
   );
 }
