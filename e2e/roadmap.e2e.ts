@@ -52,6 +52,18 @@ test.describe('a preview build', () => {
     await expect(page.getByTestId('roadmap-age')).toContainText('Mis à jour');
   });
 
+  test('reads the live file again when the page is pulled down', async ({ page }) => {
+    await page.goto('./roadmap');
+    await expect(page.getByTestId('roadmap-age')).toContainText('Copie hors ligne du');
+    await page.route('**/_live/roadmap.json', (r) => r.fulfill({ json: live }));
+    await page.getByTestId('roadmap-waiting').evaluate((el) => {
+      const at = (clientY: number) => [new Touch({ identifier: 1, target: el, clientX: 100, clientY })];
+      el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: at(100), changedTouches: at(100) }));
+      el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: at(260) }));
+    });
+    await expect(page.getByTestId('roadmap-age')).toContainText('Mis à jour');
+  });
+
   test('keeps the ticks of a test across a reload, until reset', async ({ page }) => {
     await page.goto('./roadmap');
     await button(page, 'À tester').click();

@@ -137,7 +137,7 @@ function Moving({ item }: { item: Item }) {
         ))}
       </View>
       {item.label ? <Muted>{item.label}</Muted> : null}
-      {item.next ? <Body style={{ fontSize: 14 }}>{`${trm.next} : ${item.next}`}</Body> : null}
+      {item.next ? <Body style={{ fontSize: 14 }}>{trm.next(item.next)}</Body> : null}
       <Refs item={item} />
       <Found item={item} />
     </Card>
