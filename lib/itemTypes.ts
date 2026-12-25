@@ -464,9 +464,12 @@ export function usageFromNow(item: Item, patch: Partial<Item>, entries: Entry[],
   const ended = (i: Item) => typeOf(i) === 'medication' && (endOfDay(i.details?.endDate) ?? Infinity) < now;
   if (daily(before) === daily(after) && !(ended(item) && !ended({ ...item, ...patch }))) return patch;
   if (!before.estimate) return { ...patch, countedAt: now };
-  // Past days taken off the quantity: their rings are in it. Today's are not.
-  const spent = calendarDays(before.estimate.countedAt, now) > 0;
-  return { ...patch, countedAt: now, qty: before.qty, ...(spent ? { coveredTo: parseDay(dayOf(now))! } : {}) };
+  // Past days taken off the quantity: their rings are in it. The estimate counts whole days from
+  // the old count's time of day, so today's rings up to that time are in it too.
+  const old = new Date(before.estimate.countedAt);
+  const spent = calendarDays(old.getTime(), now) > 0;
+  const covered = Math.min(now, new Date(now).setHours(old.getHours(), old.getMinutes(), old.getSeconds(), old.getMilliseconds()));
+  return { ...patch, countedAt: now, qty: before.qty, ...(spent ? { coveredTo: covered } : {}) };
 }
 
 /** `resolveItem` for a whole stock, each item once. */
