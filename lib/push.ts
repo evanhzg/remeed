@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import { isIos } from './backup';
 import { isFr } from './i18n';
 import { isStandalone } from './remindersExport';
+import { inApp } from './site';
 import { supabase } from './supabase';
 
 // Public half of the VAPID pair; the private half is a secret of the push function.
@@ -84,7 +85,7 @@ export async function keepPushZone(): Promise<void> {
 
 export async function disablePush() {
   // Not `ready`: without a service worker it would wait for ever.
-  const reg = Platform.OS === 'web' && 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration('/') : undefined;
+  const reg = Platform.OS === 'web' && 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration(inApp('/')) : undefined;
   const sub = await reg?.pushManager?.getSubscription();
   if (!sub) return;
   // The phone's side first: it works offline, and the server drops a dead address by itself.
@@ -94,7 +95,7 @@ export async function disablePush() {
 
 /** The account said no: the server kept this device's address for someone in another's circle, else let it go. The phone follows. */
 export async function dropPushIfGone() {
-  const reg = Platform.OS === 'web' && 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration('/') : undefined;
+  const reg = Platform.OS === 'web' && 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration(inApp('/')) : undefined;
   const sub = await reg?.pushManager?.getSubscription();
   if (!sub) return;
   const { data, error } = await supabase.from('push_subscriptions').select('endpoint').eq('endpoint', sub.endpoint);

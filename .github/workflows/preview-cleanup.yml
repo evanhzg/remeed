@@ -1,0 +1,72 @@
+name: Preview cleanup
+
+# Takes a branch's own site (https://dev.remeed.fr/b/<slug>/, preview-branch.yml) away when its pull
+# request is closed or merged, or its branch deleted; once a day, those untouched for 14 days that no
+# open pull request comes from. https://dev.remeed.fr itself, its /_live/ and the other branches'
+# sites are never touched (scripts/preview-cleanup.sh).
+on:
+  pull_request:
+    types: [closed]
+  delete:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+# The same group as the branch's deploys (preview-branch.yml): never at the same time as one. Not
+# cancelled by the next cleanup (a merge with its branch deleted starts two): it waits its turn.
+concurrency:
+  group: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'preview-prune' || format('preview-branch-{0}', github.event.pull_request.head.ref || github.event.ref) }}
+  cancel-in-progress: false
+
+jobs:
+  clean:
+    # A branch's deletion, not a tag's; a pull request from this repository (one from a fork has no site).
+    if: >-
+      (github.event_name != 'delete' || github.event.ref_type == 'branch') &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # main's scripts, whatever started the run.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          PREVIEW_HOST: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
+          PREVIEW_PORT: ${{ secrets.VPS_PORT || '22' }}
+          BRANCH: ${{ github.event.pull_request.head.ref || (github.event_name == 'delete' && github.event.ref) || '' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          PREVIEW_KEY=~/.ssh/id_deploy sh scripts/preview-cleanup.sh
+
+  # Some of GitHub's machines can't reach the server: another one tries.
+  clean-2:
+    needs: clean
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          PREVIEW_HOST: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
+          PREVIEW_PORT: ${{ secrets.VPS_PORT || '22' }}
+          BRANCH: ${{ github.event.pull_request.head.ref || (github.event_name == 'delete' && github.event.ref) || '' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          PREVIEW_KEY=~/.ssh/id_deploy sh scripts/preview-cleanup.sh

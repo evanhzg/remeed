@@ -1,6 +1,6 @@
 import { type Href, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, Switch, View } from 'react-native';
+import { Switch, View } from 'react-native';
 import { Segments, Sheet } from '@/components/GoalsBits';
 import { Body, Button, Eyebrow, Mono, Muted, Row, usePalette } from '@/components/ui';
 import { size, space } from '@/constants/theme';
@@ -10,8 +10,9 @@ import type { Goal } from '@/lib/goals';
 import { useGoals } from '@/lib/goalsStore';
 import { tcircle, tgsh } from '@/lib/i18n';
 import { inviteError, shareOrCopy } from '@/lib/shareLink';
+import { SITE } from '@/lib/site';
 
-const ORIGIN = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://remeed.fr';
+const ORIGIN = SITE;
 
 /**
  * "Partager" on a goal (its owner): makes it visible to the circle, shows who

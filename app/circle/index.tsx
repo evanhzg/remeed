@@ -1,6 +1,6 @@
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 import { CheckinLink } from '@/components/Checkin';
 import { CircleStatus, Mark } from '@/components/CircleBits';
 import { ConsentFirst } from '@/components/Consent';
@@ -21,10 +21,11 @@ import { tcircle } from '@/lib/i18n';
 import { tpe } from '@/lib/peopleText';
 import { tseen } from '@/lib/seenText';
 import { shareOrCopy } from '@/lib/shareLink';
+import { SITE } from '@/lib/site';
 import { useOnline } from '@/lib/sync';
 
 const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
-const ORIGIN = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://remeed.fr';
+const ORIGIN = SITE;
 
 /** The circle's one home: the people, then the way to add one and the invitations waiting. */
 export default function Circle() {

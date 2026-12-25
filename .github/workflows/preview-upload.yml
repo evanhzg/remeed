@@ -1,7 +1,7 @@
 name: Preview upload
 
 # One try at uploading the preview, from a fresh machine. Some of GitHub's machines can't
-# reach the server at all: preview.yml then calls this again, which gets another one.
+# reach the server at all: preview.yml and preview-branch.yml then call this again, which gets another one.
 on:
   workflow_call:
     inputs:
@@ -9,12 +9,22 @@ on:
         description: The last try fails the run; the others only say they didn't make it.
         type: boolean
         default: false
+      slug:
+        description: A branch's own site, https://dev.remeed.fr/b/<slug>/ (empty for https://dev.remeed.fr itself).
+        type: string
+        default: ''
+      artifact:
+        description: The build to upload.
+        type: string
+        default: preview
     outputs:
       done:
         value: ${{ jobs.upload.outputs.done }}
 
 permissions:
   contents: read
+  # The page at /b/ lists the open pull requests.
+  pull-requests: read
 
 jobs:
   upload:
@@ -26,7 +36,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: preview
+          name: ${{ inputs.artifact }}
           path: dist
       - id: send
         env:
@@ -35,13 +45,22 @@ jobs:
           PREVIEW_HOST: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
           PREVIEW_PORT: ${{ secrets.VPS_PORT || '22' }}
           PREVIEW_TRIES: '2'
+          PREVIEW_SLUG: ${{ inputs.slug }}
           LAST: ${{ inputs.last }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          if PREVIEW_KEY=~/.ssh/id_deploy sh scripts/preview.sh upload; then
+          export PREVIEW_KEY=~/.ssh/id_deploy
+          if sh scripts/preview.sh upload; then
             echo "done=true" >> "$GITHUB_OUTPUT"
+            # A branch's site: the page at /b/ that lists them, as the pull requests are now. Never holds the site back.
+            if [ -n "$PREVIEW_SLUG" ]; then
+              gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 200 --json number,title,headRefName,url,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)]' > "$RUNNER_TEMP/prs.json" \
+                && sh scripts/preview.sh index "$RUNNER_TEMP/prs.json" \
+                || echo "::warning::The list at https://dev.remeed.fr/b/ was not updated."
+            fi
           elif [ "$LAST" = true ]; then
             exit 1
           else

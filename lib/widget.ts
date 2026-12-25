@@ -1,5 +1,6 @@
 import { requireConsent } from './consentStore';
 import { isFr } from './i18n';
+import { SITE } from './site';
 import { SUPABASE_URL, supabase } from './supabase';
 import { widgetScript } from './widgetScript';
 
@@ -15,7 +16,7 @@ async function sha256Hex(s: string) {
 /** A new widget's token and script; nothing is saved until `registerWidget`. Synchronous, so the copy stays in the tap. */
 export function newWidget(): { token: string; script: string } {
   const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
-  const appUrl = `${window.location.origin}/`;
+  const appUrl = `${SITE}/`;
   return { token, script: widgetScript({ feedUrl: `${SUPABASE_URL}/functions/v1/widget`, token, appUrl, lang: isFr ? 'fr' : 'en' }) };
 }
 

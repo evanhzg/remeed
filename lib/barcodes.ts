@@ -3,6 +3,7 @@
 // of Open Food Facts and its sister sites, or a US medicine (openFDA). Pure, except `fetchProduct`.
 
 import type { Item } from './predict';
+import { inApp } from './site';
 
 /** Group separator (FNC1) in GS1 codes, as scanners give it. */
 const GS = '\u001d';
@@ -130,7 +131,7 @@ async function getJson(url: string): Promise<unknown> {
 export async function fetchProduct(code: string, fr: boolean): Promise<Product | undefined> {
   if (!/^\d{8,14}$/.test(code)) return undefined;
   if (isFrenchMedicine(code)) {
-    const part = (await getJson(`/medicines/${code.slice(10, 12)}.json`)) as Record<string, unknown> | undefined;
+    const part = (await getJson(inApp(`/medicines/${code.slice(10, 12)}.json`))) as Record<string, unknown> | undefined;
     return productFromMedicine(part?.[code]);
   }
   if (isUsMedicine(code)) {

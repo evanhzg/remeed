@@ -1,7 +1,7 @@
 // What the pages of Meed Tutors and Meedlings share (docs/TUTORS.md): the help lines, a code to show, the way in.
 import { type Href, router } from 'expo-router';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { callNumber } from '@/components/CrisisLines';
 import { QrCode } from '@/components/QrCode';
 import { Body, Button, Card, Eyebrow, Field, H2, Icon, type IconName, Mono, Muted, Row, usePalette } from '@/components/ui';
@@ -10,10 +10,11 @@ import { isFr } from '@/lib/i18n';
 import { qrMatrix } from '@/lib/qr';
 import { type Answer, cancelCode, codeState, confirmCode, type Made, refused, useTutors, useTutorsOpen } from '@/lib/tutorApi';
 import { newsLine } from '@/lib/tutorPush';
+import { SITE } from '@/lib/site';
 import { codeLink, concerned, digitsOf, minutesLeft, type News, showCode, type Tutors } from '@/lib/tutors';
 import { agreed, ownAnswer, ownNews, ttu, whyNot } from '@/lib/tutorText';
 
-const ORIGIN = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'https://remeed.fr';
+const ORIGIN = SITE;
 
 export const nameOf = (n: string | null | undefined) => n || ttu.someone;
 
