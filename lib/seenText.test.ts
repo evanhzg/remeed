@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { lastSeen, type SeenRow, seenWords } from './seenText';
+
+// A British device, whatever the machine running the tests is set to: dates follow the device's region.
+vi.mock('./i18n', () => ({ isFr: false, dateLocale: 'en-GB', HM: { hour: '2-digit', minute: '2-digit' } }));
 
 const { fr, en } = seenWords;
 // Written without a zone: the device's own, like the calendar day shown.
