@@ -8,13 +8,14 @@ import { describe, expect, it } from 'vitest';
 const SOURCE = readFileSync(join(__dirname, '..', 'public', 'sw.js'), 'utf8');
 const ORIGIN = 'https://dev.example.test';
 
-function worker(base: string, opts: { swFile?: number | 'offline'; caches?: string[] } = {}) {
+function worker(base: string, opts: { swFile?: number | 'offline' | 'never'; caches?: string[] } = {}) {
   const handlers: Record<string, (e: unknown) => void> = {};
   const shown: { title: string; options: Record<string, unknown> }[] = [];
   const fetched: string[] = [];
   const opened: string[] = [];
   const deleted: string[] = [];
   const gone = { unsubscribed: false, unregistered: false };
+  const limits: number[] = [];
   const self = {
     location: { origin: ORIGIN },
     addEventListener: (type: string, fn: (e: unknown) => void) => (handlers[type] = fn),
@@ -25,15 +26,19 @@ function worker(base: string, opts: { swFile?: number | 'offline'; caches?: stri
     },
     clients: { matchAll: async () => [], openWindow: async (url: string) => void opened.push(url), claim: async () => undefined },
   };
-  const fetchFake = async (url: string) => {
+  const fetchFake = async (url: string, init?: { signal?: AbortSignal }) => {
     fetched.push(String(url));
     if (opts.swFile === 'offline') throw new TypeError('offline');
+    // A network that never answers: only the time limit ends the wait.
+    if (opts.swFile === 'never') return new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal!.reason)));
     return { ok: (opts.swFile ?? 200) === 200, status: opts.swFile ?? 200 };
   };
   const caches = { keys: async () => opts.caches ?? [], delete: async (k: string) => void deleted.push(k) };
   const code = SOURCE.replace("const BASE = '/';", `const BASE = '${base}';`).replace("const VERSION = 'dev';", "const VERSION = 'v2';");
   if (base !== '/' && code === SOURCE) throw new Error('BASE not found in sw.js');
-  runInNewContext(code, { self, fetch: fetchFake, caches, setTimeout, URL, Request, Response, console });
+  // The worker's time limit, written down, then cut short so the test doesn't wait for it.
+  const abortSignal = { timeout: (ms: number) => (limits.push(ms), AbortSignal.timeout(20)) };
+  runInNewContext(code, { self, fetch: fetchFake, caches, setTimeout, URL, Request, Response, console, AbortSignal: abortSignal });
 
   const until = async (fire: (waitUntil: (p: Promise<unknown>) => void) => void) => {
     let wait: Promise<unknown> = Promise.resolve();
@@ -49,7 +54,7 @@ function worker(base: string, opts: { swFile?: number | 'offline'; caches?: stri
   };
   const activate = () => until((waitUntil) => handlers.activate({ waitUntil }));
   const click = (url: string) => until((waitUntil) => handlers.notificationclick({ action: '', notification: { data: { url }, close: () => undefined }, waitUntil }));
-  return { push, answers, activate, click, shown, fetched, opened, deleted, gone };
+  return { push, answers, activate, click, shown, fetched, opened, deleted, gone, limits };
 }
 
 const reminder = { title: 'Comprimé', body: '21:00', url: '/plan', tag: 'p:1' };
@@ -116,6 +121,14 @@ describe('a branch site’s worker', () => {
       expect(w.shown).toHaveLength(1);
       expect(w.gone.unregistered).toBe(false);
     }
+  });
+
+  it('does not hold a message back for a network that never answers: 3 s, then it shows', async () => {
+    const w = worker(base, { swFile: 'never' });
+    await w.push(reminder);
+    expect(w.limits).toEqual([3000]);
+    expect(w.shown).toHaveLength(1);
+    expect(w.gone.unregistered).toBe(false);
   });
 
   it('once its site is taken away: shows nothing, lets go of its push address and of itself', async () => {

@@ -89,5 +89,5 @@ case "${1:-}" in
     printf 'EXPO_PUBLIC_SUPABASE_URL=https://dev.remeed.fr\nEXPO_PUBLIC_SUPABASE_KEY=%s\nEXPO_PUBLIC_VAPID_KEY=%s\nDEV_DB_PASSWORD=%s\nDEV_CRON_SECRET=%s\n' \
       "$ANON_KEY" "$VAPID_PUBLIC_KEY" "$POSTGRES_PASSWORD" "$PUSH_CRON_SECRET"
     ;;
-  *) echo "usage: $0 prepare|key|https|db|db-keys"; exit 2 ;;
+  *) echo "usage: $0 prepare|key|https|branches [--yes]|db|db-keys"; exit 2 ;;
 esac

@@ -111,7 +111,8 @@ self.addEventListener('push', (event) => {
 async function siteGone() {
   if (BASE === '/') return false;
   try {
-    return (await fetch(BASE + 'sw.js', { cache: 'no-store' })).status === 404;
+    // Not long: the message waits for the answer. Too slow is taken as "still there".
+    return (await fetch(BASE + 'sw.js', { cache: 'no-store', signal: AbortSignal.timeout(3000) })).status === 404;
   } catch {
     return false;
   }
