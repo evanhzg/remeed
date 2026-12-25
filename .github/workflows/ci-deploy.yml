@@ -79,7 +79,7 @@ jobs:
         with:
           name: blob-report-${{ matrix.shard }}
           path: blob-report
-          retention-days: 1
+          retention-days: 7
           # A re-run of the job replaces its report.
           overwrite: true
 
