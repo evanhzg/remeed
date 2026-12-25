@@ -65,6 +65,18 @@ for (const [what, width, height] of [['a page zoomed to 200 %', 195, 422], ['a f
   });
 }
 
+test('with the largest text chosen, nothing is cut and the tabs keep their words (R041, R090)', async ({ page }) => {
+  test.slow();
+  await seed(page);
+  await page.addInitScript(() => localStorage.setItem('remeed-text-size', 'larger'));
+  for (const path of ['./', 'stock', 'plan', 'follow', 'settings']) {
+    await page.goto(path);
+    await expect(page.getByTestId('screen').last()).toBeVisible();
+    await expect.poll(() => cut(page), { message: path }).toEqual([]);
+  }
+  await expect(tab(page, "Aujourd'hui").getByText("Aujourd'hui")).toBeVisible();
+});
+
 test('the list view at 360 px keeps the person’s name whole (R041)', async ({ page }) => {
   await seed(page, { list: true });
   await page.setViewportSize({ width: 360, height: 740 });
