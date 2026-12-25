@@ -93,6 +93,18 @@ export function validUntil(rx: Pick<Rx, 'from' | 'until' | 'autoUntil' | 'done' 
   // It was valid on the day of the latest pick-up, at least.
   return last && last > end ? last : end;
 }
+/**
+ * The written-down validity to keep when the form edits a record. Nothing changed: the same one.
+ * For a record counted back from its pick-ups (it ends before a year after `from`), an edit of the
+ * latest one or of the count counts back again. A new `from`, or none done, starts over from `from`.
+ */
+export function editedAutoUntil(was: Rx | undefined, now: Pick<Rx, 'from' | 'done' | 'last' | 'every'>): string | undefined {
+  if (!was?.autoUntil || now.from !== was.from) return undefined;
+  if (now.done === was.done && (now.done === 0 || now.last === was.last)) return was.autoUntil;
+  if (!now.done || !isDay(now.last) || was.autoUntil >= defaultUntil(was.from)) return undefined;
+  const end = defaultUntil(addDays(now.last, -now.every * (now.done - 1)));
+  return now.last > end ? now.last : end;
+}
 /** Past its validity: nothing more can be picked up with it. */
 export const lapsed = (rx: Rx, today: string) => today > validUntil(rx);
 /** Still has pick-ups, and its validity ends within WARN_DAYS. */

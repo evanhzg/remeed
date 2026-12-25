@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookDay, cleanRx, defaultUntil, endsOn, endsSoon, isLastFill, lapsed, lastUnits, nextFill, pickBoxes, pickUp, planTrip, type Rx, tripShown, tripToday, validUntil } from './prescriptions';
+import { bookDay, cleanRx, defaultUntil, editedAutoUntil, endsOn, endsSoon, isLastFill, lapsed, lastUnits, nextFill, pickBoxes, pickUp, planTrip, type Rx, tripShown, tripToday, validUntil } from './prescriptions';
 import { addDays } from './reminders';
 import { rxLinks } from './rxLink';
 import { rxDue } from './upcoming';
@@ -239,5 +239,23 @@ describe('a validity written by a pick-up', () => {
     expect(a.autoUntil).toBe('2028-01-10');
     expect(cleanRx({ list: [a] })).toEqual([a]);
     expect(pickUp(rx('b', { until: '2027-06-01' }), '2027-01-10')).not.toHaveProperty('autoUntil');
+  });
+});
+
+// Fourth review of #126, F-13: typed on 10 January with 3 done, then one picked up.
+describe('editing a record counted back from its pick-ups', () => {
+  const was = pickUp(rx('a', { from: '2027-01-10', done: 3, last: '2027-01-05' }), '2027-02-02');
+  const now = { from: was.from, done: was.done, last: was.last, every: was.every };
+  it('counts back again from an added pick-up or a corrected date', () => {
+    expect(was.autoUntil).toBe('2027-11-10');
+    expect(editedAutoUntil(was, { ...now, done: 5, last: '2027-03-02' })).toBe('2027-11-10');
+    expect(editedAutoUntil(was, { ...now, last: '2027-02-03' })).toBe('2027-11-11');
+    expect(editedAutoUntil(was, now)).toBe('2027-11-10');
+  });
+  it('starts over with a new first date', () => {
+    expect(editedAutoUntil(was, { ...now, from: '2027-07-10' })).toBeUndefined();
+  });
+  it('starts over when nothing is done any more', () => {
+    expect(editedAutoUntil(was, { ...now, done: 0, last: undefined })).toBeUndefined();
   });
 });
