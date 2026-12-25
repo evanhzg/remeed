@@ -93,13 +93,16 @@ test('the glucose chart never prints one time over another (R107)', async ({ pag
     const entries = [1, 5, 11, 17, 23].map((h) => ({ id: `g${h}`, kind: 'glucose', at: new Date(Date.now() - h * 3_600_000).toISOString(), value: 100 + h }));
     localStorage.setItem('remeed-diabetes', JSON.stringify({ state: { entries }, version: 0 }));
   });
-  for (const width of [260, 320, 390]) {
+  // With the usual text and the largest one (Réglages > Apparence).
+  for (const [width, text] of [[260, 'normal'], [320, 'normal'], [390, 'normal'], [280, 'larger'], [379, 'larger']] as const) {
     await page.setViewportSize({ width, height: 700 });
     await page.goto('./');
+    await page.evaluate((text) => localStorage.setItem('remeed-text-size', text), text);
+    await page.reload();
     const times = page.getByTestId('chart-time');
     await expect(times.last()).toHaveText('Maintenant');
     const boxes = await Promise.all((await times.all()).map((t) => t.boundingBox()));
-    boxes.slice(1).forEach((b, i) => expect(b!.x, `${width} px`).toBeGreaterThan(boxes[i]!.x + boxes[i]!.width));
+    boxes.slice(1).forEach((b, i) => expect(b!.x, `${width} px, ${text}`).toBeGreaterThan(boxes[i]!.x + boxes[i]!.width));
   }
 });
 

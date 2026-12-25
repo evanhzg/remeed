@@ -8,6 +8,7 @@ import { font, radius, space, type Palette } from '@/constants/theme';
 import { classify, type Entry, formatGlucose, type Range, type Settings, type Trend } from '@/lib/diabetes';
 import { dateLocale, num, t, tpump } from '@/lib/i18n';
 import { clearTicks } from '@/lib/chartTicks';
+import { useTextScale } from '@/lib/textScale';
 import { useBasalWords } from '@/lib/usePump';
 
 export const TREND_ARROW: Record<Trend, string> = { upFast: '↑↑', up: '↗', flat: '→', down: '↘', downFast: '↓↓' };
@@ -98,6 +99,7 @@ export function GlucoseChart({ entries, settings, now, bare }: { entries: Entry[
   const PAD = bare ? 0 : 30;
   const c = usePalette();
   const [w, setW] = useState(0);
+  const textScale = useTextScale();
   const end = now.getTime();
   const start = end - 24 * HOUR;
   const points = entries
@@ -109,13 +111,13 @@ export function GlucoseChart({ entries, settings, now, bare }: { entries: Entry[
   const plot = bare ? H - 6 : H - 18;
   const x = (ms: number) => PAD + ((ms - start) / (24 * HOUR)) * (w - PAD - 6);
   const y = (v: number) => 6 + (1 - (v - bottom) / (top - bottom)) * (plot - 6);
-  // Fewer times are written when they would touch: a 10 px mono letter is 6 px wide.
+  // Fewer times are written when they would touch: a mono letter of this size is 6 px wide, more with large text.
   const ticks = bare
     ? []
     : clearTicks(
         [20, 14, 8, 0].map((h) => {
           const label = h ? clock(new Date(end - h * HOUR).toISOString()) : t.nowChip;
-          return { h, label, x: x(end - h * HOUR), width: label.length * 6, anchor: h ? ('middle' as const) : ('end' as const) };
+          return { h, label, x: x(end - h * HOUR), width: label.length * 6 * textScale, anchor: h ? ('middle' as const) : ('end' as const) };
         }),
       );
 
