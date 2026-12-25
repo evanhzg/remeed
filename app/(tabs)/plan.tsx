@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { RecheckCard } from '@/components/GlucosePanel';
 import { CalendarPanel } from '@/components/CalendarPanel';
@@ -21,7 +21,8 @@ import { useGoals } from '@/lib/goalsStore';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { isFr, t, tappt, tg, tl, tName, tnav } from '@/lib/i18n';
 import { useCare, useHasDiabetes } from '@/lib/careStore';
-import { hasAt, presetsFor, type Resolved, resolve } from '@/lib/reminders';
+import { hasAt, type Preset, presetsFor, type Reminder, type Resolved, resolve } from '@/lib/reminders';
+import { ApptDateSheet } from '@/components/ApptDateSheet';
 import { useReminders, useResolvedReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
 import { REMINDER_ACCENT } from '@/lib/tint';
@@ -54,6 +55,10 @@ export default function Plan() {
   );
 }
 
+/** Already in the plan under the suggestion's name, however it was added: not offered a second time. */
+const sameVisit = (p: Preset, r: Reminder) =>
+  p.kind === 'appointment' && r.kind === 'appointment' && [p.title.fr, p.title.en].some((title) => title.toLowerCase() === r.title.trim().toLowerCase());
+
 /** Steps whose day has gone by. */
 function useLateSteps(): number {
   const goals = useGoals((s) => s.goals);
@@ -75,6 +80,7 @@ function RemindersPanel() {
   const diabetes = useHasDiabetes();
 
   const asks = useFirstOffer(list);
+  const [dating, setDating] = useState<Preset | null>(null);
   const off = useMemo(
     () => reminders.filter((r) => !r.enabled).map((r) => resolve(r, { items, entries, pump })),
     [reminders, items, entries, pump],
@@ -82,18 +88,15 @@ function RemindersPanel() {
 
   const suggestions = useMemo<Suggestion[]>(() => {
     const { addPreset, add, dismiss } = useReminders.getState();
-    const fromPresets = presetsFor(care?.conditions ?? null, { diabetes, checks: !!care?.measures.length }).filter((p) => !(pump && p.kind === 'basal') && !dismissed.includes(p.preset) && !reminders.some((r) => r.preset === p.preset)).map((p) => ({
+    const fromPresets = presetsFor(care?.conditions ?? null, { diabetes, checks: !!care?.measures.length }).filter((p) => !(pump && p.kind === 'basal') && !dismissed.includes(p.preset) && !reminders.some((r) => r.preset === p.preset || sameVisit(p, r))).map((p) => ({
       key: p.preset,
       title: isFr ? p.title.fr : p.title.en,
       hint: reminderRepeat(p),
       icon: reminderIcon(p),
       accent: REMINDER_ACCENT[p.kind],
       hide: () => dismiss(p.preset),
-      add: () => {
-        const id = addPreset(p);
-        // A follow-up needs its last date before it can be scheduled.
-        if (p.kind === 'appointment') openEditor(id);
-      },
+      // A follow-up needs a date before it can be scheduled: nothing is made without one.
+      add: () => (p.kind === 'appointment' ? setDating(p) : void addPreset(p)),
     }));
     const fromStock = items
       .filter((i) => i.changeEveryDays && !dismissed.includes(`change:${i.id}`) && !reminders.some((r) => r.kind === 'change' && r.itemId === i.id))
@@ -162,6 +165,7 @@ function RemindersPanel() {
       )}
 
       <Muted style={{ fontSize: 13 }}>{t.notAdvice}</Muted>
+      <ApptDateSheet preset={dating} onClose={() => setDating(null)} />
     </View>
   );
 }

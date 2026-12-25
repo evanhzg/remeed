@@ -162,7 +162,7 @@ function useReminderFact(): Fact {
   const c = usePalette();
   const list = useResolvedReminders().filter((r) => needsAttention(r) && r.preset !== CHECK_IN && !isPouchReminder(r));
   const late = list.some((r) => r.state === 'overdue');
-  return { icon: 'alarm-outline', value: list.length ? tx.left(list.length) : tx.none, sub: list[0]?.title ?? tx.today, color: late ? c.warn : undefined, href: '/plan', none: !list.length };
+  return { icon: 'alarm-outline', value: list.length ? tx.left(list.length) : tx.none, sub: list[0] ? (late ? `${t.overdue} · ${list[0].title}` : list[0].title) : tx.today, color: late ? c.warn : undefined, href: '/plan', none: !list.length };
 }
 
 function usePharmacy(): Fact {

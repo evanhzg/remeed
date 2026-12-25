@@ -18,13 +18,17 @@ import { tdose } from '@/lib/doseText';
 import { intakeUses } from '@/lib/consume';
 import { num as fmtNum, t, tappt, tcs, tName, tpush, tval } from '@/lib/i18n';
 import { ALERT_AFTER, alertAfter, canAlert } from '@/lib/insist';
-import { addDays, CHECK_IN, cycleDays, DEFAULT_DURATION_MIN, DOCTOLIB_BOOK_URL, DOCTOLIB_URL, hasAt, isOnce, isRoutine, parseTime, type Reminder } from '@/lib/reminders';
+import { addDays, addMonthsTo, CHECK_IN, cycleDays, DEFAULT_DURATION_MIN, DOCTOLIB_BOOK_URL, DOCTOLIB_URL, gridDay, hasAt, isOnce, isRoutine, MONTH_DAYS, parseTime, type Reminder, startOfDay, weekdaysOf } from '@/lib/reminders';
 import { tin } from '@/lib/insistText';
 import { tvi } from '@/lib/visitText';
 import { Segments } from '@/components/GoalsBits';
 import { useReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
-import { badDay, typeOf } from '@/lib/itemTypes';
+import { badDay, normTime, typeOf } from '@/lib/itemTypes';
+import { listDate } from '@/lib/dates';
+import { tplan } from '@/lib/planText';
+import type { Item } from '@/lib/predict';
+import { weekdayName } from '@/components/Reminders';
 import { useConfirm } from '@/lib/useConfirm';
 
 const close = () => (router.canGoBack() ? router.back() : router.replace('/plan' as Href));
@@ -44,6 +48,43 @@ const clockOf = (iso: string) => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
+type Unit = 'days' | 'weeks' | 'months' | 'years' | 'weekdays';
+const pad = (n: number) => String(n).padStart(2, '0');
+/** The moment of a day and a time, local. */
+const momentOf = (day: string, [h, m]: [number, number]) => new Date(`${day}T${pad(h)}:${pad(m)}:00`).toISOString();
+/** About as many days as these months: what an older version of the app repeats by. */
+const daysFor = (months: number) => (months % 12 === 0 ? (months / 12) * 365 : Math.round(months * MONTH_DAYS));
+/** A year nobody means: a slip of the date picker. */
+const farDay = (day: string) => isDay(day) && (Number(day.slice(0, 4)) < 2000 || Number(day.slice(0, 4)) > new Date().getFullYear() + 50);
+
+/**
+ * A date gone by is saved only once it is meant: said under the fields, with a way to the next day
+ * when it is just today's time that has passed. `moment`: what is about to be saved, null when
+ * nothing changed. `ok` holds Save back until then.
+ */
+function usePastDate(moment: { day: string; time: [number, number] | null } | null) {
+  const [kept, setKept] = useState('');
+  const now = Date.now();
+  const today = dayKey(new Date(now));
+  const at = moment?.time ? Date.parse(momentOf(moment.day, moment.time)) : null;
+  const past = !!moment && isDay(moment.day) && !badDay(moment.day) && !farDay(moment.day) && (moment.day < today || (at !== null && at <= now));
+  const key = past ? `${moment!.day} ${moment!.time?.join(':') ?? ''}` : '';
+  const laterToday = past && moment!.day === today && moment!.time ? `${pad(moment!.time[0])}:${pad(moment!.time[1])}` : null;
+  return {
+    ok: !past || kept === key,
+    notice: (setDay: (day: string) => void) =>
+      past && kept !== key ? (
+        <View testID="past-date" role="alert" style={{ gap: space.sm }}>
+          <Muted>{laterToday ? tplan.pastToday(laterToday) : tplan.pastDate(listDate(startOfDay(moment!.day), now, true))}</Muted>
+          <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+            {laterToday ? <Button compact icon="arrow-forward" label={tplan.tomorrowAt(laterToday)} onPress={() => setDay(addDays(today, 1))} /> : null}
+            <Button compact variant="soft" label={tplan.keepDate} onPress={() => setKept(key)} />
+          </Row>
+        </View>
+      ) : null,
+  };
+}
+
 /** An appointment: kind of visit, who, when (date + time), how long, where, and a way to Doctolib. */
 function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
   const guest = !useSignedIn();
@@ -58,7 +99,8 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
     place: r?.place ?? '',
     notes: r?.notes ?? '',
     link: r?.link ?? '',
-    weeks: r?.everyWeeks ? String(r.everyWeeks) : r?.everyDays ? String(Math.max(1, Math.round(r.everyDays / 7))) : '',
+    ...apptCycle(r),
+    personal: !!r?.personal,
     icon: r?.icon,
   }));
   const [icon, setIcon] = useState(start.icon);
@@ -70,20 +112,26 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
   const [place, setPlace] = useState(start.place);
   const [notes, setNotes] = useState(start.notes);
   const [link, setLink] = useState(start.link);
-  const [weeks, setWeeks] = useState(start.weeks);
+  const [every, setEvery] = useState(start.every);
+  const [unit, setUnit] = useState(start.unit);
+  const [personal, setPersonal] = useState(start.personal);
   const [armed, press] = useConfirm();
   const [visit, setVisit] = useState('');
-  const dirty = useDirty(start, { title, who, day, time, duration, place, notes, link, weeks, icon }) || !!visit;
+  const dirty = useDirty(start, { title, who, day, time, duration, place, notes, link, every, unit, personal, icon }) || !!visit;
   const { leave, dialog } = useLeaveGuard(dirty);
 
   const timed = isDay(day) && parseTime(time) !== null;
   const timeOk = time.trim() === '' || parseTime(time) !== null;
   // Not booked yet: the last visit, if given, says when the next one is.
   const unbooked = !!r && !timedAt && !r.nextDue;
-  const cycle = weeks !== start.weeks ? (amountOf(weeks, RULES.lead) || 0) * 7 : r ? cycleDays(r) : 0;
+  const changedCycle = every !== start.every || unit !== start.unit;
+  const n = amountOf(every, RULES.lead) || 0;
+  const months = unit === 'months' ? n : unit === 'years' ? n * 12 : 0;
+  const cycle = changedCycle ? (months ? daysFor(months) : n * 7) : r ? cycleDays(r) : 0;
   const today = dayKey(new Date());
   const visitAhead = isDay(visit) && visit > today;
-  const canSave = timeOk && !badDay(day) && !badDay(visit) && !visitAhead && !!title.trim() && !anyInvalid([duration, RULES.lead], [weeks, RULES.lead]);
+  const past = usePastDate(day !== start.day || time !== start.time ? { day, time: parseTime(time) } : null);
+  const canSave = timeOk && past.ok && !badDay(day) && !farDay(day) && !badDay(visit) && !farDay(visit) && !visitAhead && !!title.trim() && !anyInvalid([duration, RULES.lead], [every, RULES.lead]);
 
   const save = () => {
     if (!canSave) return;
@@ -96,15 +144,19 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
       notes: notes.trim() || undefined,
       link: link.trim() || undefined,
       durationMin: amountOf(duration, RULES.lead) || undefined,
-      // Shown in weeks, but a year kept in days stays a year unless it is changed here.
-      everyWeeks: weeks === start.weeks ? r?.everyWeeks : amountOf(weeks, RULES.lead) || undefined,
+      personal: personal || undefined,
+      // What isn't changed stays as it was saved.
+      ...(changedCycle ? { everyWeeks: months ? undefined : n || undefined, everyMonths: months || undefined, everyDays: months ? daysFor(months) : undefined } : {}),
+      // A monthly one keeps the day of the month chosen here.
+      ...((changedCycle ? months : r?.everyMonths) && (changedCycle || day !== start.day) ? { monthDay: isDay(day) ? Number(day.slice(8)) : undefined } : {}),
       icon,
       at,
       nextDue: isDay(day) ? day : undefined,
     };
     if (unbooked && isDay(visit)) {
       patch.lastDone = new Date(`${visit}T12:00:00`).toISOString();
-      if (!patch.nextDue && cycle) patch.nextDue = addDays(visit, cycle);
+      const by = changedCycle ? months : (r?.everyMonths ?? 0);
+      if (!patch.nextDue && cycle) patch.nextDue = by ? addMonthsTo(visit, by) : addDays(visit, cycle);
     }
     if (r) update(r.id, patch);
     else add({ kind: 'appointment', enabled: true, ...patch } as Omit<Reminder, 'id'>);
@@ -115,13 +167,15 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
     <Screen>
       <PageHeader title={r ? tappt.edit : tappt.add} onClose={() => leave(close)} right={r && <DiscussionButton kind="reminder" id={r.id} title={r.title} />} />
 
-      {r ? <Button variant="soft" icon="help-circle-outline" label={tvi.title} onPress={() => router.push(`/visit?id=${r.id}` as Href)} /> : null}
+      {r && !personal ? <Button variant="soft" icon="help-circle-outline" label={tvi.title} onPress={() => router.push(`/visit?id=${r.id}` as Href)} /> : null}
       <Field label={tappt.kindLabel} value={title} onChangeText={setTitle} autoFocus={!r} />
       <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
         {tappt.kinds.map((k) => (
           <Chip key={k} label={k} on={title.trim() === k} onPress={() => setTitle(k)} />
         ))}
       </Row>
+      <Eyebrow>{tplan.apptFor}</Eyebrow>
+      <Segments options={[{ key: 'health', label: tplan.forHealth }, { key: 'other', label: tplan.forOther }]} value={personal ? 'other' : 'health'} onChange={(k) => setPersonal(k === 'other')} />
       <IconField value={icon} auto={reminderIcon({ kind: 'appointment' })} onChange={setIcon} />
       <Field label={tappt.practitioner} value={who} onChangeText={setWho} placeholder={tappt.practitionerPh} />
 
@@ -131,9 +185,16 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
         <DateField label={unbooked ? tdose.nextVisit : tappt.date} value={day} onChange={setDay} />
         <TimeField label={tappt.time} value={time} onChange={setTime} />
       </Row>
+      {farDay(day) || farDay(visit) ? <Muted role="alert">{tplan.farDate}</Muted> : null}
+      {past.notice(setDay)}
       <Row style={{ flexWrap: 'wrap', gap: space.md }}>
         <AmountField label={tappt.duration} value={duration} onChangeText={setDuration} rule={RULES.lead} placeholder={String(DEFAULT_DURATION_MIN)} />
-        <AmountField label={tappt.everyWeeks} value={weeks} onChangeText={setWeeks} rule={RULES.lead} placeholder="—" />
+        <AmountField label={tplan.apptEvery[unit]} value={every} onChangeText={setEvery} rule={RULES.lead} placeholder="—" />
+      </Row>
+      <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+        {(['weeks', 'months', 'years'] as const).map((u) => (
+          <Chip key={u} label={tplan.units[u]} on={unit === u} onPress={() => setUnit(u)} />
+        ))}
       </Row>
       <Muted style={{ fontSize: 13 }}>{tappt.everyWeeksHint}</Muted>
       {guest ? <NoRing /> : null}
@@ -180,7 +241,8 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
     title: r?.title ?? '',
     repeat: !canOnce || (!!r && !onceAt && (isRoutine(r) || cycleDays(r) > 0)),
     time: onceAt ? onceAt.toTimeString().slice(0, 5) : (r?.time ?? ''),
-    every: r?.everyDays ? String(r.everyDays) : '',
+    ...repeatCycle(r),
+    weekdays: r ? weekdaysOf(r) : [],
     next: onceAt ? dayKey(onceAt) : (r?.nextDue ?? (r ? '' : (day ?? dayKey(new Date())))),
     done: r?.lastDone && !r.time ? dayKey(r.lastDone) : '',
     stock: r?.kind === 'change' ? '' : (r?.itemId ?? ''),
@@ -196,6 +258,10 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
   const [repeat, setRepeat] = useState(start.repeat);
   const [time, setTime] = useState(start.time);
   const [every, setEvery] = useState(start.every);
+  const [unit, setUnit] = useState<Unit>(start.unit);
+  const [weekdays, setWeekdays] = useState<number[]>(start.weekdays);
+  // Several times a day, for a new one: each becomes a reminder of its own.
+  const [times, setTimes] = useState<string[]>([]);
   const [next, setNext] = useState(start.next);
   const [done, setDone] = useState(start.done);
   const [armed, press] = useConfirm();
@@ -204,7 +270,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
   const [insist, setInsist] = useState(start.insist);
   const [alert, setAlert] = useState(start.alert);
   const [after, setAfter] = useState(start.after);
-  const dirty = useDirty(start, { title, repeat, time, every, next, done, stock, uses, insist, alert, after, icon });
+  const dirty = useDirty({ ...start, times: [] as string[] }, { title, repeat, time, times, every, unit, weekdays, next, done, stock, uses, insist, alert, after, icon });
   const { leave, dialog } = useLeaveGuard(dirty);
   const linked = items.find((i) => i.id === stock);
   const usesN = amountOf(uses, RULES.dose);
@@ -218,37 +284,59 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
   const approx = !!linked && typeOf(linked) === 'medication' && !intakeUses(linked.details ?? {}, linked.unit).exact;
 
   // Only what is on screen can hold Save back.
-  const everyDays = amountOf(every, RULES.days);
-  const timed = parseTime(time) !== null;
-  const timeOk = (time.trim() === '' ? !needsTime : timed) && (repeat || isDay(next));
+  const byDay = unit === 'weekdays';
+  // As typed, in its unit; then what that makes in days or months.
+  // Weeks, months or years left empty mean one of them, never every day.
+  const n = byDay ? undefined : unit !== 'days' && !every.trim() ? 1 : amountOf(every, RULES.days);
+  const months = n && unit === 'months' ? n : n && unit === 'years' ? n * 12 : 0;
+  const everyDays = byDay ? 1 : months ? daysFor(months) : n && unit === 'weeks' ? n * 7 : n;
+  const picked = byDay ? weekdaysOf({ weekdays }) : [];
+  const cycles = !!everyDays && (!byDay || weekdays.length > 0);
+  // The first day after `from` of this repeat.
+  const nextAfter = (from: string) =>
+    months ? addMonthsTo(from, months) : picked.length ? dayKey(new Date(gridDay({ weekdays: picked }, startOfDay(from), startOfDay(addDays(from, 1))))) : addDays(from, everyDays!);
+  const timed = parseTime(time) !== null || (repeat && times.length > 0);
+  const allTimes = repeat ? [...new Set([...times, ...(parseTime(time) ? [normTime(time)!] : [])])].sort() : [];
+  const timeOk = (time.trim() === '' ? !needsTime || times.length > 0 : parseTime(time) !== null) && (repeat || isDay(next));
   // A date on screen that is refused holds Save back: the next one, and "done on" where it shows.
-  const datesOk = !badDay(next) && !(repeat && !timed && everyDays && badDay(done));
-  const numbersOk = !anyInvalid([repeat ? every : '', RULES.days], [kind === 'custom' && linked ? uses : '', RULES.dose]);
+  const datesOk = !badDay(next) && !farDay(next) && !(repeat && !timed && cycles && (badDay(done) || farDay(done)));
+  const numbersOk = !anyInvalid([repeat && !byDay ? every : '', RULES.days], [kind === 'custom' && linked ? uses : '', RULES.dose]) && !(repeat && byDay && !weekdays.length);
+  // A time of a routine that passed today only means it starts tomorrow: no question.
+  const past = usePastDate((!repeat || !timed) && (next !== start.next || time !== start.time) ? { day: next, time: repeat ? null : parseTime(time) } : null);
   const [h, m] = parseTime(time) ?? [0, 0];
   const at = !repeat && timed && isDay(next) ? new Date(`${next}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`).toISOString() : undefined;
 
   // "Done on" sets the next date from the cycle; the next date stays editable.
   const today = dayKey(new Date());
   // Only while the field is on screen: a hidden date holds nothing back, and is not stored.
-  const doneAhead = repeat && !timed && !!everyDays && isDay(done) && !badDay(done) && done > today;
+  const doneAhead = repeat && !timed && cycles && isDay(done) && !badDay(done) && done > today;
   const onDone = (day: string) => {
     setDone(day);
     // A date that doesn't exist, or one to come, gives no next one.
-    if (isDay(day) && !badDay(day) && day <= today && everyDays) setNext(addDays(day, everyDays));
+    if (isDay(day) && !badDay(day) && !farDay(day) && day <= today && cycles) setNext(nextAfter(day));
   };
 
   const save = () => {
-    if (!timeOk || doneAhead || !datesOk || !numbersOk || (!title.trim() && kind !== 'change')) return;
+    if (!timeOk || !past.ok || doneAhead || !datesOk || !numbersOk || (!title.trim() && kind !== 'change')) return;
+    // By the month, it needs a first day to keep.
+    const first = isDay(next) ? next : months ? today : undefined;
+    // Nobody chose this date: a new one left as it was offered, or days of the week chosen anew. A date
+    // picked in the field or on the calendar stays, chosen day or not.
+    const offered = next === start.next && (r ? String(picked) !== String(start.weekdays) : !day);
     const patch: Partial<Reminder> = repeat
       ? {
           title: title.trim(),
           at: undefined,
-          time: timed ? time.trim().replace('h', ':').padStart(5, '0') : undefined,
+          time: allTimes[0],
           everyDays: timed ? (everyDays ?? 1) : everyDays,
-          nextDue: isDay(next) ? next : timed ? undefined : r?.nextDue,
+          weekdays: picked.length ? picked : undefined,
+          everyMonths: months || undefined,
+          monthDay: months && first ? (months === r?.everyMonths && first === r?.nextDue && r.monthDay ? r.monthDay : Number(first.slice(8))) : undefined,
+          // On chosen days and without a time, the date itself is what is due: an offered one moves to the first chosen.
+          nextDue: picked.length && !timed && (offered || !first) ? dayKey(new Date(gridDay({ weekdays: picked }, startOfDay(first ?? today), startOfDay(first ?? today)))) : (first ?? (timed ? undefined : r?.nextDue)),
         }
       : // Once: on a day, at a time or for the whole day. Moved to another moment, it is due again.
-        { title: title.trim(), at, time: undefined, everyDays: undefined, nextDue: next, ...(at !== r?.at || next !== r?.nextDue ? { enabled: true, later: undefined } : {}) };
+        { title: title.trim(), at, time: undefined, everyDays: undefined, weekdays: undefined, everyMonths: undefined, monthDay: undefined, nextDue: next, ...(at !== r?.at || next !== r?.nextDue ? { enabled: true, later: undefined } : {}) };
     const insists = timed && insist && kind !== 'change';
     patch.icon = icon;
     patch.insist = insists || undefined;
@@ -260,7 +348,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
       patch.uses = linked ? (usesN ?? 1) : undefined;
     }
     if (r) update(r.id, patch);
-    else add({ kind, enabled: true, ...patch } as Omit<Reminder, 'id'>);
+    else for (const each of repeat && allTimes.length ? allTimes : [patch.time]) add({ kind, enabled: true, ...patch, time: each } as Omit<Reminder, 'id'>);
     close();
   };
 
@@ -285,20 +373,60 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
         <>
           <Row style={{ flexWrap: 'wrap', gap: space.md }}>
             <TimeField label={t.timeLabel} value={time} onChange={setTime} onSubmitEditing={save} />
-            <AmountField label={t.everyDaysLabel} value={every} onChangeText={setEvery} rule={RULES.days} whyWhole={tval.wholeDays} placeholder={timed ? '1' : '—'} onSubmitEditing={save} />
+            {byDay ? null : <AmountField label={tplan.everyUnit[unit as Exclude<Unit, 'weekdays'>]} value={every} onChangeText={setEvery} rule={RULES.days} whyWhole={tval.wholeDays} placeholder={timed || unit !== 'days' ? '1' : '—'} onSubmitEditing={save} />}
           </Row>
+          {!r && kind === 'custom' ? (
+            <View style={{ gap: space.sm }}>
+              {times.length > 0 && (
+                <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+                  {times.map((hm) => (
+                    <Chip key={hm} label={`${hm}  ✕`} accessibilityLabel={tplan.removeTime(hm)} on onPress={() => setTimes(times.filter((x) => x !== hm))} />
+                  ))}
+                </Row>
+              )}
+              <Button
+                compact
+                variant="ghost"
+                icon="add"
+                label={tplan.addTime}
+                disabled={!parseTime(time)}
+                style={{ alignSelf: 'flex-start' }}
+                onPress={() => {
+                  setTimes([...new Set([...times, normTime(time)!])].sort());
+                  setTime('');
+                }}
+              />
+              {times.length > 0 ? <Muted style={{ fontSize: 13 }}>{tplan.timesHint}</Muted> : null}
+            </View>
+          ) : null}
+          <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+            {(['days', 'weeks', 'months', 'years', 'weekdays'] as const).map((u) => (
+              <Chip key={u} label={tplan.units[u]} on={unit === u} onPress={() => setUnit(u)} />
+            ))}
+          </Row>
+          {byDay ? (
+            <Row testID="weekdays" style={{ flexWrap: 'wrap', gap: space.sm }}>
+              {/* Monday first. */}
+              {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+                <Chip key={d} label={weekdayName(d)} on={weekdays.includes(d)} onPress={() => setWeekdays(weekdays.includes(d) ? weekdays.filter((x) => x !== d) : [...weekdays, d])} />
+              ))}
+            </Row>
+          ) : null}
+          {byDay && !weekdays.length ? <Muted style={{ fontSize: 13 }}>{tplan.weekdayMissing}</Muted> : null}
           {!needsTime && <Muted style={{ fontSize: 13 }}>{t.timeHint}</Muted>}
         </>
       )}
 
       {repeat && !timed && (
         <Row style={{ flexWrap: 'wrap', gap: space.md }}>
-          {everyDays ? <DateField label={t.doneOn} value={done} onChange={onDone} max={today} /> : null}
+          {cycles ? <DateField label={t.doneOn} value={done} onChange={onDone} max={today} /> : null}
           <DateField label={t.nextDueLabel} value={next} onChange={setNext} />
         </Row>
       )}
       {doneAhead ? <Muted style={{ fontSize: 13 }}>{tdose.future}</Muted> : null}
       {repeat && timed && <DateField label={t.nextDueLabel} value={next} onChange={setNext} />}
+      {farDay(next) || farDay(done) ? <Muted role="alert">{tplan.farDate}</Muted> : null}
+      {past.notice(setNext)}
       {timed || guest ? <PushPrompt text={tpush.offReminder} /> : null}
       {timed && kind !== 'change' && r?.preset !== CHECK_IN && (
         <InsistFields kind={kind} canTell={canAlert({ kind, time: repeat ? time : undefined, at, preset: r?.preset })} insist={insist} onInsist={setInsist} alert={alert} onAlert={setAlert} after={after} onAfter={setAfter} />
@@ -307,12 +435,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
       {kind === 'custom' && items.length > 0 && (
         <View style={{ gap: space.sm }}>
           <Eyebrow>{tcs.stock}</Eyebrow>
-          <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-            <Chip label={tcs.noItem} on={!stock} onPress={() => pick('')} />
-            {items.map((i) => (
-              <Chip key={i.id} label={tName(i.name)} on={stock === i.id} onPress={() => pick(i.id)} />
-            ))}
-          </Row>
+          <StockPicker items={items} value={stock} onPick={pick} />
           {linked && (
             <>
               <Row>
@@ -340,8 +463,53 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
           }
         />
       )}
-      <SaveBar onSave={save} disabled={!timeOk || doneAhead || !datesOk || !numbersOk || (!title.trim() && kind !== 'change') || (!!r && !dirty)} />
+      <SaveBar onSave={save} disabled={!timeOk || !past.ok || doneAhead || !datesOk || !numbersOk || (!title.trim() && kind !== 'change') || (!!r && !dirty)} />
       {dialog}
     </Screen>
   );
+}
+
+/** Above this many, the items are searched rather than all laid out. */
+const ALL_CHIPS = 8;
+
+function StockPicker({ items, value, onPick }: { items: Item[]; value: string; onPick: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const long = items.length > ALL_CHIPS;
+  const plain = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+  const found = items.filter((i) => plain(tName(i.name)).includes(plain(q.trim())));
+  const shown = !long ? items : open ? found.slice(0, ALL_CHIPS) : items.filter((i) => i.id === value);
+  const choose = (id: string) => {
+    onPick(id);
+    setOpen(false);
+    setQ('');
+  };
+  return (
+    <>
+      {long && open ? <Field label={tplan.findItem} value={q} onChangeText={setQ} autoFocus /> : null}
+      <Row testID="stock-picker" style={{ flexWrap: 'wrap', gap: space.sm }}>
+        <Chip label={tcs.noItem} on={!value} onPress={() => choose('')} />
+        {shown.map((i) => (
+          <Chip key={i.id} label={tName(i.name)} on={value === i.id} onPress={() => choose(i.id)} />
+        ))}
+      </Row>
+      {long && open && !found.length ? <Muted>{tplan.noMatch}</Muted> : null}
+      {long && !open ? <Button compact variant="soft" icon="search" label={tplan.linkItem} onPress={() => setOpen(true)} style={{ alignSelf: 'flex-start' }} /> : null}
+    </>
+  );
+}
+
+/** How an appointment repeats, as the form asks it: weeks, months or years. A year kept in days reads as a year. */
+function apptCycle(r?: Reminder): { every: string; unit: 'weeks' | 'months' | 'years' } {
+  if (r?.everyMonths) return r.everyMonths % 12 === 0 ? { every: String(r.everyMonths / 12), unit: 'years' } : { every: String(r.everyMonths), unit: 'months' };
+  if (r?.everyWeeks) return { every: String(r.everyWeeks), unit: 'weeks' };
+  if (r?.everyDays && r.everyDays % 365 === 0) return { every: String(r.everyDays / 365), unit: 'years' };
+  return { every: r?.everyDays ? String(Math.max(1, Math.round(r.everyDays / 7))) : '', unit: 'weeks' };
+}
+
+/** The same for a reminder. Saved in days, it stays in days: what is on screen is what was chosen. */
+function repeatCycle(r?: Reminder): { every: string; unit: Unit } {
+  if (r && weekdaysOf(r).length) return { every: '', unit: 'weekdays' };
+  if (r?.everyMonths) return r.everyMonths % 12 === 0 ? { every: String(r.everyMonths / 12), unit: 'years' } : { every: String(r.everyMonths), unit: 'months' };
+  return { every: r?.everyDays ? String(r.everyDays) : '', unit: 'days' };
 }

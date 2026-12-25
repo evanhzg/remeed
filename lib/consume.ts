@@ -9,7 +9,7 @@ import { listKindFor } from './lists';
 import type { Item } from './predict';
 import { lowStock, rxDue } from './upcoming';
 import { learnable, logDone } from './reminderLearn';
-import { addAnswer, backed, consumes, doneOn, hasAt, isRoutine, nextRoutine, parseTime, type Reminder, startOfDay } from './reminders';
+import { addAnswer, backed, consumes, doneOn, hasAt, isRoutine, nextRoutine, parseTime, type Reminder, startOfDay, weekdaysOf } from './reminders';
 import type { Move } from './store';
 
 export { doseToUnits };
@@ -160,6 +160,13 @@ export function todaysIntakes(reminders: Reminder[], moves: Move[], itemId: stri
 
 export const STALE_DAYS = 3;
 
+/** The most days between two rings: on chosen days of the week, the longest gap between them. */
+function longestWait(r: Reminder): number {
+  const days = weekdaysOf(r);
+  if (!days.length) return Math.round(r.everyDays ?? 1);
+  return Math.max(...days.map((d, i) => (days[(i + 1) % days.length] - d + 7) % 7 || 7));
+}
+
 /**
  * Days since the last ticked intake, when the item has intake reminders and none was ticked for
  * STALE_DAYS (more for a treatment taken every few days). Null when all is fine or nothing to say.
@@ -171,7 +178,7 @@ export function staleIntakeDays(item: Item, reminders: Reminder[], moves: Move[]
   if (!mine.length) return null;
   const end = item.details?.endDate;
   if (end && end < dayKey(new Date(now))) return null;
-  const every = Math.max(1, ...mine.map((r) => Math.round(r.everyDays ?? 1)));
+  const every = Math.max(1, ...mine.map(longestWait));
   const lastUse = moves.reduce((best, m) => (m.itemId === item.id && m.reason === 'use' && m.reminderId ? Math.max(best, m.at) : best), 0);
   const since = Math.max(lastUse, item.createdAt ?? 0);
   const days = Math.floor((now - since) / DAY);

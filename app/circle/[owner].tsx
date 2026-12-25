@@ -26,6 +26,7 @@ import { numberOf } from '@/lib/outline';
 import { boxWord } from '@/lib/packs';
 import { type Item, status } from '@/lib/predict';
 import { seeing } from '@/lib/itemTypes';
+import { listDate } from '@/lib/dates';
 import { estimateLine } from '@/lib/estimateText';
 import { consumes, doneOn, type Reminder, resolveAll } from '@/lib/reminders';
 import { occurrenceKey, occurrenceOf, planUse } from '@/lib/consume';
@@ -209,7 +210,7 @@ function Reminders({ pump, name, owner, share, reminders, items, moves, entries,
         <Row key={r.id} style={{ justifyContent: 'space-between' }}>
           <View style={{ flex: 1 }}>
             <Body>{r.title}</Body>
-            {r.dueAt ? <Muted>{new Date(r.dueAt).toLocaleString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short', ...(r.at || r.time ? { hour: '2-digit', minute: '2-digit' } : {}) })}</Muted> : null}
+            {r.dueAt ? <Muted>{`${listDate(r.dueAt)}${r.at || r.time ? ` ${clock(r.dueAt)}` : ''}`}</Muted> : null}
           </View>
           {editor && r.kind !== 'basal' && r.kind !== 'check' && r.kind !== 'change' && (
             <Button compact variant="warm" icon="checkmark" label={t.markDone} accessibilityLabel={`${t.markDone} · ${r.title}`} onPress={() => markDone(r.id)} />

@@ -225,7 +225,8 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
         </Row>
         {/* There before it has anything to say, so that what appears in it is read out. */}
         <View role="status">{f.remind && isDay(f.due) ? <NoRing step /> : null}</View>
-        {step.due && !isStepDone(step) ? (
+        {/* Also without a date: tomorrow or next week is one tap, no date field to fill. */}
+        {!isStepDone(step) ? (
           <Button compact variant="soft" icon="arrow-redo-outline" label={tg.postpone} onPress={onPostpone} style={{ alignSelf: 'flex-start' }} />
         ) : null}
       </View>

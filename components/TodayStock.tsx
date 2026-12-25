@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { ItemCard } from '@/components/ItemCard';
 import { Prop3D } from '@/components/Prop3D';
@@ -7,9 +8,12 @@ import { Button, Empty, Eyebrow, Icon, Mark, Muted, Row, Title, usePalette } fro
 import { radius, space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { t } from '@/lib/i18n';
+import { tfl } from '@/lib/flowText';
 import { sortByUrgency, status } from '@/lib/predict';
 import { useStore } from '@/lib/store';
 import { useSee } from '@/lib/useSee';
+
+const FIRST = 3;
 
 /** Aujourd'hui: what to change or buy, now, soon and later. */
 export function TodayStock() {
@@ -25,6 +29,11 @@ export function TodayStock() {
   const upcoming = upcomingLines(items, entries, moves, listed);
   const count = new Set([...listed, ...upcoming.map((l) => l.item.id)]).size;
   const allGood = count === 0 && items.length > 0;
+  // The most urgent first; the rest a tap away. One left over is shown rather than hidden.
+  const [all, setAll] = useState(false);
+  const cut = listed.size > FIRST + 1;
+  const shownNow = cut && !all ? now.slice(0, FIRST) : now;
+  const shownSoon = cut && !all ? soon.slice(0, FIRST - shownNow.length) : soon;
 
   return (
     <>
@@ -56,18 +65,19 @@ export function TodayStock() {
         <Empty icon="cube-outline" scene="blister" title={t.emptyStock} action={<Button icon="add" label={t.addFirst} onPress={() => router.push('/add')} />} />
       ) : null}
 
-      {now.length > 0 && (
+      {shownNow.length > 0 && (
         <View style={{ gap: space.sm }}>
           <Eyebrow n="01">{t.dueNow}</Eyebrow>
-          {now.map((i) => <ItemCard key={i.id} item={i} />)}
+          {shownNow.map((i) => <ItemCard key={i.id} item={i} />)}
         </View>
       )}
-      {soon.length > 0 && (
+      {shownSoon.length > 0 && (
         <View style={{ gap: space.sm }}>
           <Eyebrow n={now.length ? '02' : '01'}>{t.restockSoon}</Eyebrow>
-          {soon.map((i) => <ItemCard key={i.id} item={i} />)}
+          {shownSoon.map((i) => <ItemCard key={i.id} item={i} />)}
         </View>
       )}
+      {cut ? <Button compact variant="ghost" icon={all ? 'chevron-up' : 'chevron-down'} label={all ? tfl.less : tfl.others(listed.size - FIRST)} aria-expanded={all} onPress={() => setAll(!all)} style={{ alignSelf: 'center' }} /> : null}
       <Upcoming lines={upcoming} />
     </>
   );
