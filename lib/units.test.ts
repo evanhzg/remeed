@@ -28,4 +28,10 @@ describe('a unit beside its count', () => {
     expect(unitWord(3, 'boîte de compresses', true)).toBe('boîtes de compresses');
     expect(unitWord(2, 'mois', true)).toBe('mois');
   });
+  it('keeps a final s that belongs to the word, and measures', () => {
+    for (const u of ['repas', 'vis', 'souris', 'brebis', 'radis', 'lens', 'gas']) expect(unitWord(1, u, false)).toBe(u);
+    expect(unitWord(1, 'lenses', false)).toBe('lens');
+    expect(unitWord(2, 'lens', false)).toBe('lenses');
+    for (const u of ['mmol', 'mEq', 'gtt', 'comp', 'oz']) expect(unitWord(2, u, false)).toBe(u);
+  });
 });

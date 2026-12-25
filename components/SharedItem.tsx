@@ -14,7 +14,7 @@ import { threadKey, threadPath } from '@/lib/circle';
 import { longDay } from '@/lib/careFormat';
 import { sharedMoves, useNames, useSharedStock } from '@/lib/householdApi';
 import { thh } from '@/lib/householdText';
-import { num, t, tcircle, tName, tpk } from '@/lib/i18n';
+import { num, t, tcircle, tName, tpk, unitFor } from '@/lib/i18n';
 import { boxWord } from '@/lib/packs';
 import { resolveItem } from '@/lib/itemTypes';
 import { fill } from '@/lib/predict';
@@ -129,7 +129,7 @@ function Signed({ owner, id, me }: { owner: string; id: string; me: string }) {
         </>
       ) : (
         <>
-          <Mono style={{ fontSize: 28 }} testID="shared-qty">{`${num(item.qty)} ${item.unit}`}</Mono>
+          <Mono style={{ fontSize: 28 }} testID="shared-qty">{`${num(item.qty)} ${unitFor(item.qty, item.unit)}`}</Mono>
           <Muted>{thh.viewOnly}</Muted>
         </>
       )}

@@ -185,7 +185,9 @@ describe('stock, prescription and open insulin', () => {
 
   it('covers below-minimum without a usage rate, and an empty stock, in English', () => {
     const other: Item = { ...base, id: 'o', name: 'Wipes', qty: 1 };
-    expect(at('2026-12-15T10:00:00', { items: [other], lang: 'en' })[0].body).toContain('Low stock: 1 pcs of Wipes.');
+    expect(at('2026-12-15T10:00:00', { items: [other], lang: 'en' })[0].body).toContain('Low stock: 1 pc of Wipes.');
+    const pills = { ...other, unit: 'comprimés' };
+    expect(at('2026-12-15T10:00:00', { items: [pills] })[0].body).toContain('Stock bas\u00a0: 1 comprimé de Wipes.');
     expect(at('2026-12-15T10:00:00', { items: [{ ...other, qty: 0 }], lang: 'en' })[0].body).toContain('No Wipes left.');
   });
 

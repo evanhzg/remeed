@@ -4,7 +4,7 @@ import { SELLER, sellerReady } from './seller';
 // owner is registered and someone qualified has read it (docs/REMEED-DESIGN.md).
 // Written for remeed wherever it runs, web or phone app: name no browser here.
 
-export type Section = { title: string; lines: string[] };
+export type Section = { title: string; lines: string[]; link?: { label: string; url: string } };
 export type LegalPart = 'vente' | 'mentions' | 'donnees';
 
 const or = (v: string, what: string) => v.trim() || `[${what} : à compléter]`;
@@ -64,7 +64,7 @@ export function legal(s: typeof SELLER = SELLER): Record<LegalPart, Section[]> {
     mentions: [
       // Public before anything is sold: what is not known yet is left out, never shown as a blank.
       { title: 'Éditeur', lines: [sellerReady(s) ? `${who}, ${where}. SIRET : ${s.siret}. E-mail : ${mail}. Téléphone : ${s.phone}. Directeur de la publication : ${s.name}.` : `${or(s.name, 'nom et prénom')}. E-mail : ${mail}. Directeur de la publication : ${or(s.name, 'nom et prénom')}.`] },
-      { title: "Hébergement du site et de l’application web", lines: ['Hostinger International Ltd., 61 Lordou Vironos Street, 6023 Larnaca, Chypre. hostinger.com'] },
+      { title: "Hébergement du site et de l’application web", lines: ['Hostinger International Ltd., 61 Lordou Vironos Street, 6023 Larnaca, Chypre.'], link: { label: 'Contacter Hostinger', url: 'https://www.hostinger.com/contacts' } },
       { title: 'Hébergement des comptes et des données', lines: ['Supabase, Inc., sur des serveurs situés à Francfort (Allemagne). supabase.com'] },
     ],
     donnees: [

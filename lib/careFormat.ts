@@ -1,7 +1,7 @@
 // Values, averages and the summary for the doctor, in words. Pure: dates come in, text comes out.
 import { band, type Care, type Check, defOf, keysOf, lastDays, maxScore, resultsOf, score, summary, type Track } from './care';
 import { measureName, tca } from './careText';
-import { dateLocale, isFr, num, tName } from './i18n';
+import { dateLocale, isFr, num, tName, unitFor } from './i18n';
 import type { Item } from './predict';
 
 const round = (n: number, d = 1) => String(Number(n.toFixed(d)));
@@ -86,6 +86,6 @@ export function report({ care, tracks, days, now, treatments, glucose, notes }: 
 /** A treatment as noted in the stock: "Doliprane : 1 comprimé · 08:00". */
 export function treatmentLine(i: Item): string {
   const d = i.details;
-  const dose = d?.dose ? `${num(d.dose)} ${d.doseUnit ?? ''}`.trim() : '';
+  const dose = d?.dose ? `${num(d.dose)} ${unitFor(d.dose, d.doseUnit ?? '')}`.trim() : '';
   return [tName(i.name), [dose, d?.times?.join(', ')].filter(Boolean).join(' · ')].filter(Boolean).join(' : ');
 }

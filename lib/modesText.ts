@@ -1,4 +1,5 @@
 // Words of the sick-day and trip pages (lib/modes.ts).
+import { isOne } from './units';
 import { tca } from './careText';
 import { formatGlucose, type Unit } from './diabetes';
 import { dateLocale, isFr, num, HM, unitFor } from './i18n';
@@ -181,7 +182,7 @@ const fr: typeof en = {
   pack: 'À emporter',
   packHint: 'Usage par jour de votre stock × jours × marge.',
   need: (need, unit, have) => `${need} ${unitFor(need, unit)} · vous en avez ${have}`,
-  missing: (n, unit) => `${n} ${unitFor(n, unit)} manquant${n > 1 ? 's' : ''}`,
+  missing: (n, unit) => `${n} ${unitFor(n, unit)} manquant${isOne(n, true) ? '' : 's'}`,
   noPace: "Les articles sans rythme connu ne sont pas comptés : indiquez leur usage par jour sur leur fiche.",
   undo: 'Annuler',
   makeList: 'Créer la liste de bagages',

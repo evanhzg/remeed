@@ -77,8 +77,56 @@ test('an unknown address says so, with a named way home', async ({ page }) => {
   await expect(page).not.toHaveURL(/nulle-part/);
 });
 
+test('a task made by the old reading can have its price taken off', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('remeed-lists')) return;
+    const lists = [{ id: 'l', name: 'Papiers', kind: 'todo', createdAt: 1, updatedAt: 1 }];
+    const entries = [{ id: 'e', listId: 'l', text: 'Rendre à Sam', price: 2000, done: false, createdAt: 1, updatedAt: 1 }];
+    localStorage.setItem('remeed-lists', JSON.stringify({ state: { lists, entries, history: {}, prices: {}, seeded: true }, version: 0 }));
+  });
+  await page.goto('lists/l');
+  await button(page, /^Modifier Rendre/).tap();
+  await field(page, 'Prix (facultatif)').fill('');
+  await button(page, 'Enregistrer').tap();
+  await expect(page.getByTestId('entry-price')).toHaveCount(0);
+});
+
+test('"Other" gives neutral examples', async ({ page }) => {
+  await page.goto('add');
+  await page.getByText('Tout le reste').tap();
+  await expect(field(page, 'Type')).toHaveAttribute('placeholder', 'taille 4, paquet de 40…');
+});
+
+test.describe('on a British phone', () => {
+  test.use({ locale: 'en-GB' });
+
+  test('the day comes before the month', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-24T13:18:00+01:00'));
+    await page.goto('');
+    await expect(page.getByText(/Thursday,? 24 December/)).toBeVisible();
+  });
+});
+
 test.describe('on an American phone', () => {
   test.use({ locale: 'en-US' });
+
+  test('"1,000" typed in a number step is a thousand', async ({ page }) => {
+    await page.goto('plan');
+    await button(page, 'Goals').tap();
+    await button(page, 'New goal').tap();
+    await field(page, 'Title').fill('Walk');
+    await button(page, 'Create').tap();
+    await button(page, 'Number').tap();
+    await field(page, 'Target').fill('2000');
+    await field(page, 'Unit').fill('km');
+    await page.getByRole('textbox', { name: /one per line/i }).fill('Distance');
+    await button(page, 'Add (1)').tap();
+    const value = field(page, 'Distance: value');
+    await value.fill('1,000');
+    await value.press('Enter');
+    await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
+  });
+
 
   test('dates and the clock are American, and so are the installed app’s words', async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-24T13:18:00+01:00'));

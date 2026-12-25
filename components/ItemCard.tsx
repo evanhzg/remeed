@@ -161,7 +161,7 @@ export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCa
         <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
           {item.box?.size && (!shared || shared.change) ? <BoxRestock item={item} simple onAdd={shared?.change} /> : (replace ?? (info.estimate ? <View /> : <Muted>{tit.inStock}</Muted>))}
           {shared && !shared.change ? (
-            <Mono style={{ fontSize: 17 }}>{`${num(item.qty)} ${item.unit}`}</Mono>
+            <Mono style={{ fontSize: 17 }}>{`${num(item.qty)} ${unitFor(item.qty, item.unit)}`}</Mono>
           ) : (
             <Stepper value={item.qty} unit={item.unit} onMinus={() => (shared?.change ?? ((d) => stepStock(item.id, d)))(-1)} onPlus={() => (shared?.change ?? ((d) => stepStock(item.id, d)))(1)} onSet={onSet} lastCount={!!info.estimate} />
           )}

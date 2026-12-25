@@ -1,9 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { Segments } from '@/components/GoalsBits';
 import { DesignName } from '@/components/DesignName';
-import { Body, Card, goBack, Muted, PageHeader, Screen } from '@/components/ui';
+import { Body, Button, Card, goBack, Muted, PageHeader, Screen } from '@/components/ui';
 import { font, space } from '@/constants/theme';
 import { isFr } from '@/lib/i18n';
 import { legal, PRIVACY_EN, type LegalPart } from '@/lib/legalText';
@@ -37,6 +37,7 @@ export default function Legal() {
                 <DesignName>{l}</DesignName>
               </Muted>
             ))}
+            {s.link ? <Button compact variant="ghost" icon="open-outline" label={s.link.label} onPress={() => void Linking.openURL(s.link!.url)} style={{ alignSelf: 'flex-start' }} /> : null}
           </View>
         ))}
       </Card>

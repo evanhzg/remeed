@@ -1,6 +1,6 @@
 import { canWrite, parseThread } from './circle';
 import { myShareIn, ownerRecords, writeRecord } from './circleApi';
-import { capitalizeFirst, type List, type ListItem, nextOrder, parseEntry } from './lists';
+import { capitalizeFirst, type List, type ListItem, nextOrder, readEntry } from './lists';
 import { useLists } from './listsStore';
 import { useWriting } from './writingPrefs';
 
@@ -43,7 +43,7 @@ export async function addSuggestion(me: string, owner: string, thread: string, n
   const siblings = recs.filter((r) => r.store === 'listItem').map((r) => r.data as unknown as ListItem).filter((e) => e.listId === target.id);
   const now = Date.now();
   const id = uid();
-  const parsed = parseEntry(name);
+  const parsed = readEntry(target.kind, name);
   if (useWriting.getState().capitalize) parsed.text = capitalizeFirst(parsed.text);
   const entry: ListItem = { id, listId: target.id, ...parsed, done: false, addedBy: me, createdAt: now, updatedAt: now, order: nextOrder(siblings) };
   await writeRecord(owner, 'listItem', id, entry as unknown as Record<string, unknown>);

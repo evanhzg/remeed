@@ -4,6 +4,7 @@
 // to the phone's wall clock first, so the shared reminder logic, which reads
 // local hours, sees the phone's local time.
 
+import { unitWord } from './units';
 import { DEFAULT_SETTINGS, type Entry, formatGlucose, type Settings } from './diabetes';
 import type { Item, StockMove } from './predict';
 import { dayKey } from './diabetes';
@@ -103,7 +104,7 @@ const TEXT = {
     name: (name: string) => NAMES_FR[name] ?? name,
     stock: (name: string) => `Bientôt à court : ${name}`,
     stockDays: (name: string, n: number) => `Plus que ~${n} jour${n > 1 ? 's' : ''} de ${name}.`,
-    stockQty: (name: string, qty: number, unit: string) => `Stock bas : ${qty} ${unit} de ${name}.`,
+    stockQty: (name: string, qty: number, unit: string) => `Stock bas : ${qty} ${unitWord(qty, unit, true)} de ${name}.`,
     stockOut: (name: string) => `Plus de ${name} en stock.`,
     stockAction: "Pensez à l’ordonnance / la pharmacie.",
     rx: (name: string) => `Fin d’ordonnance : ${name}`,
@@ -134,7 +135,7 @@ const TEXT = {
     name: (name: string) => name,
     stock: (name: string) => `Running low: ${name}`,
     stockDays: (name: string, n: number) => `Only ~${n} day${n > 1 ? 's' : ''} of ${name} left.`,
-    stockQty: (name: string, qty: number, unit: string) => `Low stock: ${qty} ${unit} of ${name}.`,
+    stockQty: (name: string, qty: number, unit: string) => `Low stock: ${qty} ${unitWord(qty, unit, false)} of ${name}.`,
     stockOut: (name: string) => `No ${name} left.`,
     stockAction: 'Think about your prescription / the pharmacy.',
     rx: (name: string) => `Prescription ending: ${name}`,

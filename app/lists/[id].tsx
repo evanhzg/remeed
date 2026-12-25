@@ -17,7 +17,7 @@ import { IconField, ItemIcon } from '@/components/ItemIcon';
 import { euros } from '@/lib/costsText';
 import { productName, productOf, suggestProducts } from '@/lib/groceries';
 import { defaultIcon } from '@/lib/icons';
-import { isFr, t, tcs, tk, tl, tst, num } from '@/lib/i18n';
+import { isFr, t, tcs, tk, tl, tst, num, unitFor } from '@/lib/i18n';
 import { tscan } from '@/lib/scanText';
 import { aisleOf, catGroups, isShopList, type List, type ListItem, listTotals, normalize, qtyLabel, readEntry, sections, sortLists, suggest } from '@/lib/lists';
 import { tlx } from '@/lib/listsText';
@@ -73,7 +73,7 @@ export default function ListScreen() {
     // Several rows from one line, or a row that grew: said, and taken back in one tap.
     const last = merged[merged.length - 1];
     if (added + merged.length > 1) undoable(tlx.addedMany(added + merged.length), undo);
-    else if (last) undoable(tlx.mergedInto(last.text, qtyLabel(last, num).replace('× ', '×\u00a0')), undo);
+    else if (last) undoable(tlx.mergedInto(last.text, qtyLabel(last, num, unitFor).replace('× ', '×\u00a0')), undo);
     setTyped('');
     input.current?.focus();
   };
@@ -95,7 +95,7 @@ export default function ListScreen() {
   // "2 lait" then a suggestion: the suggestion, with the 2.
   const parsed = readEntry(list.kind, typed);
   const withQty = (text: string) =>
-    [parsed.qty && parsed.text !== typed.trim() ? `${parsed.qty}${parsed.unit ? ` ${parsed.unit}` : ''}` : '', text, parsed.price === undefined ? '' : `${parsed.price / 100} €`].filter(Boolean).join(' ');
+    [parsed.qty && parsed.text !== typed.trim() ? `${parsed.qty}${parsed.unit ? ` ${unitFor(parsed.qty, parsed.unit)}` : ''}` : '', text, parsed.price === undefined ? '' : `${parsed.price / 100} €`].filter(Boolean).join(' ');
 
   // Left to get, how many in all, and the money once something has a price.
   const total = toBuy.length + taken.length;

@@ -392,7 +392,7 @@ export function TypeEditor({
               <Pressable
                 key={hm}
                 accessibilityRole="button"
-                accessibilityLabel={`${hm} ✕`}
+                accessibilityLabel={`${showTime(hm)} ✕`}
                 onPress={() => setTimes(times.filter((x) => x !== hm))}
                 style={{ minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1, borderColor: c.accent, backgroundColor: c.accent, justifyContent: 'center' }}>
                 <Text style={{ fontFamily: font.textMedium, fontSize: 14, color: c.onAccent }}>{`${showTime(hm)}  ✕`}</Text>

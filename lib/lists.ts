@@ -96,14 +96,18 @@ export const isShopList = (kind: ListKind | undefined) => kind !== 'todo' && kin
 /** What was typed, read the way this list reads it. */
 export const readEntry = (kind: ListKind | undefined, input: string): Parsed => (isShopList(kind) ? parseEntry(input) : { text: input.trim().replace(/\s+/g, ' ') });
 
+/** A part that is only a number, an amount or a price: it belongs to the words before it ("pain, 2 €"). */
+const AMOUNT_ONLY = new RegExp(`^(?:[x×] ?)?\\d+(?:[.,]\\d+)?(?: ?(?:€(?: ?\\d{2})?|${UNIT}|[x×](?: ?\\d+(?:[.,]\\d+)? ?${UNIT})?|${PACKS}))?$`, 'i');
+
 /**
- * "tomates, oignons, ail" on a groceries or pharmacy list: one row each. A comma between two
- * digits is a decimal one ("lait 1,5 L"), and a price keeps its own.
+ * "tomates, oignons, ail" on a groceries list: one row each. A comma between two digits is a
+ * decimal one ("lait 1,5 L"), and a pharmacy line or a task keeps its commas ("Doliprane 1000 mg,
+ * comprimé"): there only ";" and new lines part them. A line with a bare amount stays whole.
  */
 export function splitList(kind: ListKind | undefined, input: string): string[] {
-  if (kind !== 'groceries' && kind !== 'pharmacy') return [input];
-  const parts = input.split(/\s*(?:[;\n]|,(?!\d)|(?<!\d),)\s*/).filter(Boolean);
-  return parts.length ? parts : [input];
+  if (kind === 'workout') return [input];
+  const parts = input.split(kind === 'groceries' ? /\s*(?:[;\n]|,(?!\d)|(?<!\d),)\s*/ : /\s*[;\n]\s*/).filter(Boolean);
+  return parts.length && !parts.some((p) => AMOUNT_ONLY.test(p.trim())) ? parts : [input];
 }
 
 /**
@@ -112,7 +116,11 @@ export function splitList(kind: ListKind | undefined, input: string): string[] {
  */
 export function sameEntry(all: ListItem[], listId: string, like: Parsed, cat?: string): ListItem | undefined {
   const name = normalize(like.text);
-  return all.find((e) => e.listId === listId && !e.done && !e.home && !e.session && !e.note && !e.brand && !e.variant && normalize(e.text) === name && normalize(e.unit ?? '') === normalize(like.unit ?? '') && (e.cat ?? '') === (cat ?? ''));
+  if (!name) return undefined;
+  const same = all.filter((e) => e.listId === listId && !e.done && !e.home && !e.session && !e.note && !e.brand && !e.variant && normalize(e.text) === name && normalize(e.unit ?? '') === normalize(like.unit ?? ''));
+  // Typed in a category, only that category's row; typed at the top, the unfiled row first, else any.
+  if (cat) return same.find((e) => e.cat === cat);
+  return same.find((e) => !e.cat) ?? same[0];
 }
 
 /** The counts added up. The price of a weight or a volume is the whole line's, so it adds up too. */
@@ -166,10 +174,10 @@ function parseAmount(s: string): Parsed {
   return { text: s };
 }
 
-/** "500 g", "× 2" or nothing. */
-export function qtyLabel(e: Pick<ListItem, 'qty' | 'unit'>, fmt: (n: number) => string = String): string {
+/** "500 g", "× 2" or nothing. `agree` puts the unit in the number of its count: "3 boîtes". */
+export function qtyLabel(e: Pick<ListItem, 'qty' | 'unit'>, fmt: (n: number) => string = String, agree: (n: number, unit: string) => string = (_, unit) => unit): string {
   if (e.qty === undefined) return e.unit ?? '';
-  return e.unit ? `${fmt(e.qty)} ${e.unit}` : `× ${fmt(e.qty)}`;
+  return e.unit ? `${fmt(e.qty)} ${agree(e.qty, e.unit)}` : `× ${fmt(e.qty)}`;
 }
 
 /* ---------- Prices ---------- */
@@ -234,7 +242,9 @@ export function normalize(s: string): string {
     .replace(/œ/g, 'oe')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .split(/[^a-z0-9]+/)
+    .normalize('NFC')
+    // Every script and emoji is kept: "молоко", "تمر" and "🍌" are three different things.
+    .split(/[^\p{L}\p{M}\p{N}\p{So}\p{Sk}]+/u)
     .filter(Boolean)
     .map((w) => (w.length > 3 ? w.replace(/[sx]$/, '') : w))
     .join(' ');

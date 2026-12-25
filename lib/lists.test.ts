@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { aisleOf, groupByAisle, linePrice, type List, type ListItem, listTotals, moveOrder, pastPrice, keepPrices, priceKey, nextOrder, parseEntry, pendingFor, PUT_BACK, redundantSeeds, remember, restockQty, sections, splitEntries, suggest, swapOf, takenPatch, listKindFor, readEntry, splitList } from './lists';
+import { aisleOf, groupByAisle, linePrice, type List, type ListItem, listTotals, moveOrder, pastPrice, keepPrices, priceKey, nextOrder, parseEntry, pendingFor, PUT_BACK, redundantSeeds, remember, restockQty, sections, splitEntries, suggest, swapOf, takenPatch, listKindFor, readEntry, splitList, sameEntry, qtyLabel } from './lists';
+import { unitWord } from './units';
 import { keyOf, planPull, planPush, type Row } from './syncCore';
 
 const entry = (id: string, p: Partial<ListItem> = {}): ListItem => ({ id, listId: 'a', text: id, done: false, createdAt: 1, updatedAt: 1, ...p });
@@ -233,11 +234,39 @@ describe('grocery entries', () => {
     expect(splitList('groceries', 'lait 1,5 L')).toEqual(['lait 1,5 L']);
     expect(splitList('todo', 'appeler, puis écrire')).toEqual(['appeler, puis écrire']);
   });
+  it('keeps a pharmacy line or a task whole at its commas, and parts them at ";" and new lines', () => {
+    for (const line of ['Doliprane 1000 mg, comprimé', 'Lantus 100 U/ml, stylo']) expect(splitList('pharmacy', line)).toEqual([line]);
+    expect(splitList('pharmacy', 'Doliprane; Lantus')).toEqual(['Doliprane', 'Lantus']);
+    expect(splitList('todo', 'appeler Sam\nécrire à Ana')).toEqual(['appeler Sam', 'écrire à Ana']);
+  });
+  it('keeps the line whole when a part is only a number, an amount or a price', () => {
+    for (const line of ['pain,2 €', 'pain, 2 €', 'café, 3€50', 'beurre demi-sel, 250 g', 'eau, 6x1L', 'thon, 2 boîtes', 'œufs, 12', 'lait, x2']) expect(splitList('groceries', line)).toEqual([line]);
+    expect(splitList('groceries', 'pain 2 €, lait')).toEqual(['pain 2 €', 'lait']);
+  });
   it('knows world food and pets', () => {
     for (const [text, aisle] of [['Dattes', 'pantry'], ['feuilles de brick', 'fresh'], ['vermicelles', 'pantry'], ['croquettes chat', 'pets'], ['litière', 'pets']]) expect(aisleOf(text)).toBe(aisle);
   });
   it('a patch added as "Other" goes to the pharmacy', () => {
     expect(listKindFor('other', 'Patch')).toBe('pharmacy');
     expect(listKindFor('other', 'Lait')).toBe('groceries');
+  });
+});
+
+describe('the same thing again', () => {
+  const row = (id: string, text: string, more: object = {}) => ({ id, listId: 'l', text, done: false, createdAt: 1, updatedAt: 1, ...more }) as ListItem;
+  it('is told apart in every script and by emoji', () => {
+    const all = ['молоко', 'تمر', '豆腐', '🍌', 'が'].map((t) => row(t, t));
+    for (const text of ['хлеб', 'حليب', '米', '🍎', 'か']) expect(sameEntry(all, 'l', { text })).toBeUndefined();
+    for (const text of ['Молоко', 'تمر', '🍌']) expect(sameEntry(all, 'l', { text })?.id).toBe(text.toLowerCase());
+  });
+  it('is found in a category when typed at the top, the unfiled row first', () => {
+    const filed = row('filed', 'Lait', { cat: 'Frais' });
+    expect(sameEntry([filed], 'l', { text: 'lait' })?.id).toBe('filed');
+    expect(sameEntry([filed, row('top', 'lait')], 'l', { text: 'lait' })?.id).toBe('top');
+    expect(sameEntry([row('top', 'lait')], 'l', { text: 'lait' }, 'Frais')).toBeUndefined();
+  });
+  it('agrees a pack unit with its count', () => {
+    expect(qtyLabel({ qty: 3, unit: 'boîte' }, String, (n, u) => unitWord(n, u, true))).toBe('3 boîtes');
+    expect(qtyLabel({ qty: 6, unit: '× 1 L' }, String, (n, u) => unitWord(n, u, true))).toBe('6 × 1 L');
   });
 });

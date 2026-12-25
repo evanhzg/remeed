@@ -158,7 +158,8 @@ export const useLists = create<State>()(
           const cat = extra?.cat ? catsOf(listId).find((c) => c.name === extra.cat) : undefined;
           const sub = subFor(parsed.text, cat);
           // The same thing again keeps the price it had here.
-          const price = parsed.price ?? pastPrice(entries, listId, parsed) ?? prices[listId]?.[priceKey(parsed)];
+          const shop = isShopList(get().lists.find((l) => l.id === listId)?.kind);
+          const price = shop ? (parsed.price ?? pastPrice(entries, listId, parsed) ?? prices[listId]?.[priceKey(parsed)]) : undefined;
           const entry: ListItem = {
             ...parsed,
             ...(price !== undefined ? { price } : {}),

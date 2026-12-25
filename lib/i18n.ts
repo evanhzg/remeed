@@ -593,6 +593,8 @@ export const isFr = chosen ? chosen === 'fr' : !locale.toLowerCase().startsWith(
 export const t = isFr ? fr : en;
 /** The app's language gives the words, the device's region the dates and the clock: "en-US" reads "Dec 24, 1:18 PM". */
 export const dateLocale = locale.toLowerCase().startsWith(isFr ? 'fr' : 'en') ? locale : isFr ? 'fr-FR' : 'en-GB';
+/** The keypad writes decimals with a comma: "1,250" is one and a quarter there, a thousand elsewhere. */
+export const commaDecimal = new Intl.NumberFormat(locale).format(1.1).includes(',');
 const clock12 = !!new Intl.DateTimeFormat(dateLocale, { hour: 'numeric' }).resolvedOptions().hour12;
 /** Hours and minutes: "08:05" on a 24 h clock, "8:05 AM" on a 12 h one. */
 export const HM = { hour: clock12 ? 'numeric' : '2-digit', minute: '2-digit' } as const;
@@ -1063,8 +1065,8 @@ const titEn = {
   rxLead: 'Warn before the end (days)',
   notes: 'Notes',
   perDay: (n: number, d: string, unit: string, every: number): string => {
-    const dose = `${d} ${unitFor(d, unit)}`.trim();
-    if (every > 1) return `${dose}${n > 1 ? `, ${n} times` : ''} every ${every} days`;
+    const dose = unit.trim() ? `${d} ${unitFor(d, unit)}` : `dose of ${d}`;
+    if (every > 1) return n > 1 ? `${dose} ${n === 2 ? 'twice' : `${n} times`} a day, every ${every} days` : `${dose} every ${every} days`;
     return n > 1 ? `${dose}, ${n} times a day` : `${dose} a day`;
   },
   nextIntakes: (s: string): string => `Next: ${s}`,
@@ -1158,8 +1160,8 @@ const titFr: typeof titEn = {
   rxLead: 'Prévenir avant la fin (jours)',
   notes: 'Notes',
   perDay: (n, d, unit, every) => {
-    const dose = `${d} ${unitFor(d, unit)}`.trim();
-    if (every > 1) return `${dose}${n > 1 ? `, ${n} fois` : ''} tous les ${every} jours`;
+    const dose = unit.trim() ? `${d} ${unitFor(d, unit)}` : `dose de ${d}`;
+    if (every > 1) return n > 1 ? `${dose} ${n} fois par jour, tous les ${every} jours` : `${dose} tous les ${every} jours`;
     return n > 1 ? `${dose}, ${n} fois par jour` : `${dose} par jour`;
   },
   nextIntakes: (s) => `Prochaines : ${s}`,

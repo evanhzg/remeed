@@ -7,7 +7,7 @@ import { StepperField } from '@/components/StepperField';
 import { Body, Button, Field, Icon, Mono, Muted, Row, SaveBar, usePalette } from '@/components/ui';
 import { radius, size, space } from '@/constants/theme';
 import { useSignedIn } from '@/lib/account';
-import { isFr, num, tg, tgc, tgd, tgt, tpush, tst } from '@/lib/i18n';
+import { commaDecimal, num, tg, tgc, tgd, tgt, tpush, tst } from '@/lib/i18n';
 import { amountInc, secInc, targetInc } from '@/lib/steps';
 import { durationText, formatClock, MAX_TIMER_SEC, parseDuration } from '@/lib/timers';
 import {
@@ -131,7 +131,7 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
   const names = chapterList(chapters, stepsOf(all, step.goalId)).map((x) => x.name);
   const set = <K extends keyof Form>(k: K) => (v: Form[K]) => setF((x) => ({ ...x, [k]: v }));
   const stops = parseStops(f.stops);
-  const target = parseAmount(f.target, isFr);
+  const target = parseAmount(f.target, commaDecimal);
   const needsTarget = f.kind === 'counter' || f.kind === 'number';
   const duration = parseDuration(f.duration);
   const valid = !!f.title.trim() && (f.kind !== 'slider' || !!stops) && (!needsTarget || (target !== undefined && target > 0)) && (f.kind !== 'timer' || duration !== undefined);
@@ -146,7 +146,7 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
 
   const save = () => {
     if (!valid) return;
-    const value = parseAmount(f.value, isFr) ?? 0;
+    const value = parseAmount(f.value, commaDecimal) ?? 0;
     const kindFields: Partial<Step> =
       f.kind === 'check'
         ? { done: step.kind === 'check' ? !!step.done : false }
@@ -194,7 +194,7 @@ function StepForm({ step, siblings, onClose, onPostpone }: { step: Step; sibling
       )}
       {needsTarget && (
         <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-          <StepperField label={tg.value} name={tg.value} value={parseAmount(f.value, isFr) ?? 0} onChange={(v) => set('value')(num(v))} inc={f.kind === 'counter' ? 1 : amountInc(target ?? 0, f.unit)} />
+          <StepperField label={tg.value} name={tg.value} value={parseAmount(f.value, commaDecimal) ?? 0} onChange={(v) => set('value')(num(v))} inc={f.kind === 'counter' ? 1 : amountInc(target ?? 0, f.unit)} />
           <StepperField label={tg.target} name={tg.target} value={target} onChange={(v) => set('target')(num(v))} inc={targetInc} />
           {f.kind === 'number' && <Field label={tg.unit} value={f.unit} onChangeText={set('unit')} placeholder="km" />}
         </Row>

@@ -21,7 +21,7 @@ import { qtyInc } from '@/lib/steps';
 import { useStore } from '@/lib/store';
 import { tun } from '@/lib/undoText';
 import { deleteEntry, undoable } from '@/lib/undo';
-import { isFr, num, t, th, tk, tl, tst, tName } from '@/lib/i18n';
+import { isFr, num, t, th, tk, tl, tst, tName, unitFor } from '@/lib/i18n';
 
 type Props = { entry: ListItem; siblings?: ListItem[]; /** Its number, in a list with an order of its own. */ n?: string; /** The product's icon before its name. */ icons?: boolean; /** The last of its card: no line under it. */ last?: boolean };
 
@@ -43,7 +43,7 @@ export function ListEntryRow({ entry, siblings, n, icons, last }: Props) {
   const [asking, setAsking] = useState(false);
   const stock = useStore((s) => (entry.itemId ? s.items.find((i) => i.id === entry.itemId) : undefined));
   const todo = useLists((s) => s.lists.find((l) => l.id === entry.listId)?.kind === 'todo');
-  const qty = qtyLabel(entry, num);
+  const qty = qtyLabel(entry, num, unitFor);
   const home = !!entry.home && !entry.done;
   const taken = entry.done || home;
   const swap = swapOf(entry);
@@ -161,7 +161,7 @@ export function ListEntryTile({ entry, siblings, icons }: Props) {
   const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState(false);
   const todo = useLists((s) => s.lists.find((l) => l.id === entry.listId)?.kind === 'todo');
-  const qty = qtyLabel(entry, num);
+  const qty = qtyLabel(entry, num, unitFor);
   const price = linePrice(entry);
   const icon = entry.icon ?? (icons ? defaultIcon(entry.text) : undefined);
   const more = [qty, entry.brand, entry.variant, entry.note].filter(Boolean).join(' · ');
@@ -285,20 +285,22 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
       </Row>
       <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <StepperField label={tl.qty} name={tl.qty} value={parseFloat(qty.replace(',', '.')) || undefined} onChange={(v) => setQty(v ? num(v) : '')} inc={(v) => qtyInc(v, unit)} empty={unit ? 0 : 1} />
-        {todo ? null : <Field label={tl.unit} value={unit} onChangeText={setUnit} />}
+        {todo && !entry.unit ? null : <Field label={tl.unit} value={unit} onChangeText={setUnit} />}
       </Row>
-      {/* A task has no unit, price or brand. */}
-      {todo ? null : (
+      {/* A task has no unit, price or brand; one the old reading gave is shown, to be taken off. */}
+      {todo && entry.price === undefined ? null : (
         <>
-      <Row>
-        <Field label={tlx.price} value={price} onChangeText={setPrice} inputMode="decimal" maxLength={12} onSubmitEditing={save} />
-      </Row>
-      {bad && <Muted style={{ fontSize: 13, color: c.danger }}>{tlx.priceBad}</Muted>}
-      <Row style={{ flexWrap: 'wrap' }}>
-        <Field label={tic.brand} value={brand} onChangeText={setBrand} maxLength={60} />
-        <Field label={tic.variant} value={variant} onChangeText={setVariant} placeholder={tic.variantHint} maxLength={60} />
-      </Row>
+          <Row>
+            <Field label={tlx.price} value={price} onChangeText={setPrice} inputMode="decimal" maxLength={12} onSubmitEditing={save} />
+          </Row>
+          {bad && <Muted style={{ fontSize: 13, color: c.danger }}>{tlx.priceBad}</Muted>}
         </>
+      )}
+      {todo ? null : (
+        <Row style={{ flexWrap: 'wrap' }}>
+          <Field label={tic.brand} value={brand} onChangeText={setBrand} maxLength={60} />
+          <Field label={tic.variant} value={variant} onChangeText={setVariant} placeholder={tic.variantHint} maxLength={60} />
+        </Row>
       )}
       <Row>
         <Field label={tl.note} value={note} onChangeText={setNote} onSubmitEditing={save} />

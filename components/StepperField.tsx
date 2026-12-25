@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
 import { FieldLabel, Icon, Mono, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
-import { isFr, num, tst } from '@/lib/i18n';
+import { commaDecimal, num, tst } from '@/lib/i18n';
 import { parseAmount } from '@/lib/goals';
 import { stepTo } from '@/lib/steps';
 
@@ -35,7 +35,7 @@ type Props = {
  * −  12  + : tap to step, hold to go fast, or tap the number to type it.
  * Used wherever a number is asked for in lists, goals and workouts.
  */
-const typedAmount = (text: string) => parseAmount(text, isFr);
+const typedAmount = (text: string) => parseAmount(text, commaDecimal);
 
 export function StepperField({ label, name, value, onChange, inc = 1, min = 0, max = 1e6, unit, suffix, format = num, parse = typedAmount, empty = 0, lazy, readOnly, less, more, big }: Props) {
   const c = usePalette();
