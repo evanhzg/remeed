@@ -10,6 +10,8 @@ export default defineConfig({
   testMatch: '**/*.e2e.ts',
   fullyParallel: true,
   forbidOnly: CI,
+  // GitHub's 4-core runners: with 4 workers, tests time out waiting for the page.
+  workers: CI ? 2 : undefined,
   retries: CI ? 1 : 0,
   reporter: CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {

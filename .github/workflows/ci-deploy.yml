@@ -53,7 +53,6 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-        workers: [2, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -71,14 +70,14 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       # Chromium only: WebKit is much heavier to install (run it locally).
       - run: npx playwright install --with-deps chromium
-      - run: npm run e2e -- --project=android --shard=${{ matrix.shard }}/4 --reporter=list,blob --workers=${{ matrix.workers }}
+      - run: npm run e2e -- --project=android --shard=${{ matrix.shard }}/4 --reporter=list,blob
         env:
           E2E_SKIP_BUILD: '1'
       # Passing shards too: the merged report covers every test.
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: blob-report-${{ matrix.workers }}-${{ matrix.shard }}
+          name: blob-report-${{ matrix.shard }}
           path: blob-report
           retention-days: 1
           # A re-run of the job replaces its report.
@@ -88,7 +87,7 @@ jobs:
   # The deploy does not wait for it.
   e2e-report:
     needs: e2e
-    if: false
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
