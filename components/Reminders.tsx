@@ -19,7 +19,9 @@ import { changeItem, undoable } from '@/lib/undo';
 import { basalWords, dateLocale, num, t, tappt, tcs, tl, tName, tval } from '@/lib/i18n';
 import { tfl } from '@/lib/flowText';
 import { tin } from '@/lib/insistText';
-import { CHECK_IN, consumes, cycleDays, dayDiff, hasAt, isRoutine, type Reminder, type Resolved, isOnce, ringDone, typeTime, zoneChange } from '@/lib/reminders';
+import { CHECK_IN, consumes, cycleDays, dayDiff, hasAt, isRoutine, monthsOf, type Reminder, type Resolved, isOnce, ringDone, typeTime, weekdaysOf, zoneChange } from '@/lib/reminders';
+import { listDate } from '@/lib/dates';
+import { tplan } from '@/lib/planText';
 import { badDay, normTime, typeOf } from '@/lib/itemTypes';
 import { ErrorUnder } from '@/components/AmountField';
 import { listKindFor } from '@/lib/lists';
@@ -49,7 +51,8 @@ export function reminderIcon(r: Pick<Reminder, 'kind' | 'itemId' | 'icon'>): str
 
 export function reminderTitle(r: Resolved): string {
   if (r.kind === 'change') return t.changeOf(tName(r.title));
-  if (r.kind === 'basal' && (r.state === 'overdue' || r.state === 'today')) return basalWords(!!r.pump).notTaken;
+  // "Not taken yet" only once its time has passed: before, it is just due at that time.
+  if (r.kind === 'basal' && r.state === 'overdue') return basalWords(!!r.pump).notTaken;
   return r.title;
 }
 
@@ -58,10 +61,19 @@ export function appointmentWhen(r: Resolved): string {
   const at = new Date(r.dueAt!).toISOString();
   if (r.days === 0 && r.state !== 'overdue') return tappt.todayAt(clock(at));
   if (r.days === 1) return tappt.tomorrowAt(clock(at));
-  return `${new Date(r.dueAt!).toLocaleDateString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short' })} ${clock(at)}`;
+  return `${listDate(r.dueAt!)} ${clock(at)}`;
 }
 
+/** Late is said in words, not only in colour. */
+export const isLate = (r: Resolved) => r.state === 'overdue';
+
 export function reminderLabel(r: Resolved): string {
+  const when = whenOf(r);
+  // "3 d late" says it already.
+  return isLate(r) && !(!r.missed && !r.laterAt && !isRoutine(r) && !hasAt(r) && r.kind !== 'change') ? `${t.overdue} · ${when}` : when;
+}
+
+function whenOf(r: Resolved): string {
   if (r.missed) return tdose.missed(missedWhen(r.missed));
   if (r.lastDone && (isDoneOneOff(r) || (r.state === 'done' && isOnce(r) && !r.skipped))) return tdose.doneOn(Date.parse(r.lastDone));
   if (r.skipped) return tin.skipped;
@@ -71,10 +83,20 @@ export function reminderLabel(r: Resolved): string {
   if (r.state === 'done') return t.doneToday;
   if (r.kind === 'change') return t.changeIn(r.days ?? 0);
   if (isRoutine(r) && r.days === 0) return r.time!;
-  return t.dueIn(r.days ?? 0);
+  const days = r.days ?? 0;
+  // Further than tomorrow, or gone by, the date itself is said too.
+  return days > 1 || days < 0 ? `${t.dueIn(days)} · ${listDate(r.dueAt!)}` : t.dueIn(days);
 }
 
-export function reminderRepeat(r: Pick<Reminder, 'time' | 'kind' | 'everyDays' | 'everyWeeks' | 'at'>): string {
+/** 2023-01-01 was a Sunday: the short name of a day of the week, 0 being Sunday. */
+export const weekdayName = (d: number) => new Date(2023, 0, 1 + d).toLocaleDateString(dateLocale, { weekday: 'short' });
+
+export function reminderRepeat(r: Pick<Reminder, 'time' | 'kind' | 'everyDays' | 'everyWeeks' | 'everyMonths' | 'weekdays' | 'at'>): string {
+  const time = isRoutine(r) ? r.time! : '';
+  if (monthsOf(r)) return tplan.everyMonth(monthsOf(r), time);
+  // Monday first.
+  const days = weekdaysOf(r).sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+  if (days.length) return tplan.everyWeekday(days.map(weekdayName).join(', '), time);
   if (isRoutine(r)) return t.dailyAt(r.time!, Math.max(1, Math.round(r.everyDays ?? 0)));
   if (r.everyWeeks && r.everyWeeks > 0) return tappt.everyW(Math.round(r.everyWeeks));
   const every = cycleDays(r);
@@ -140,7 +162,7 @@ const isMedicine = (r: Reminder) => r.kind === 'basal' || consumes(r) || !!r.pre
 /** "Hier 23:00", or the day and time: the ring that was not answered. */
 function missedWhen(ring: number): string {
   const time = clock(new Date(ring).toISOString());
-  return dayDiff(ring, Date.now()) === 1 ? tdose.yesterday(time) : `${new Date(ring).toLocaleDateString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short' })} ${time}`;
+  return dayDiff(ring, Date.now()) === 1 ? tdose.yesterday(time) : `${listDate(ring)} ${time}`;
 }
 
 /** An earlier ring set aside, with a way back. */
@@ -205,7 +227,7 @@ export function ReminderRow({ r, compact, offer = true, line }: { r: Resolved; c
               </Mono>
             ) : null}
             <Row style={{ gap: space.sm }}>
-              <Pill text={reminderLabel(r)} level={stateLevel(r)} />
+              <Pill text={reminderLabel(r)} level={stateLevel(r)} icon={isLate(r) ? 'alert-circle' : undefined} />
               {/* "08:15" says it all for something of every day at that time. */}
               {!compact && !(isRoutine(r) && cycleDays(r) <= 1 && now) && reminderRepeat(r) ? <Mono numberOfLines={1} style={{ color: c.muted, fontSize: 12, flexShrink: 1 }}>{reminderRepeat(r)}</Mono> : null}
             </Row>
@@ -245,7 +267,7 @@ export function ReminderRow({ r, compact, offer = true, line }: { r: Resolved; c
       {travelled ? <Mono testID="zone-changed" style={{ color: c.warn, fontSize: 12 }}>{tdose.zone(travelled.hours)}</Mono> : null}
       {offer && !r.missed ? <LearnOffer r={r} /> : null}
       {planNext && !compact ? (
-        <Mono style={{ color: c.muted, fontSize: 12 }}>{tappt.proposed(new Date(r.next!).toLocaleDateString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + clock(new Date(r.next!).toISOString()))}</Mono>
+        <Mono style={{ color: c.muted, fontSize: 12 }}>{tappt.proposed(listDate(r.next!) + ' ' + clock(new Date(r.next!).toISOString()))}</Mono>
       ) : null}
     </View>
   );

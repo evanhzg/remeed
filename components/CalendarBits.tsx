@@ -16,6 +16,7 @@ import { useGoals } from '@/lib/goalsStore';
 import { dateLocale } from '@/lib/i18n';
 import { startOfDay } from '@/lib/reminders';
 import { useReminders } from '@/lib/remindersStore';
+import { listDate } from '@/lib/dates';
 
 export const date = (day: string, o: Intl.DateTimeFormatOptions) => new Date(startOfDay(day)).toLocaleDateString(dateLocale, o);
 export const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -210,8 +211,9 @@ export function DayList({ day, events, today, compact, narrow, plain }: { day: s
   const [daily, setDaily] = useState<string>();
   const [adding, setAdding] = useState<string>();
   const target = !!mv?.drag && mv.drag.over === day && day !== mv.drag.e.day;
-  const full = date(day, { weekday: 'long', day: 'numeric', month: 'long' });
-  const name = narrow ? upper(date(day, { weekday: 'short', day: 'numeric' })) : compact ? upper(date(day, { weekday: 'long', day: 'numeric' })) : upper(full);
+  const full = listDate(startOfDay(day), Date.now(), true);
+  // A column of the week sits under a header that says the month; a list of days doesn't.
+  const name = narrow ? upper(date(day, { weekday: 'short', day: 'numeric' })) : upper(compact ? listDate(startOfDay(day), Date.now(), true) : full);
   const lines = compact ? events : events.filter(standsOut);
   const folded = compact ? [] : events.filter((e) => !standsOut(e));
   const card = (list: CalEvent[]) => (

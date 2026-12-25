@@ -634,13 +634,14 @@ export function Ring({ value, level, icon, sizePx = 52 }: { value: number; level
 }
 
 /** Status pill: a small dot plus the text, so the colour is never the only cue. */
-export function Pill({ text, level }: { text: string; level: Level }) {
+export function Pill({ text, level, icon }: { text: string; level: Level; icon?: IconName }) {
   const c = usePalette();
   const { fg, bg } = levelColors(c, level);
   return (
     <View style={[s.pill, { backgroundColor: bg }]}>
-      <View style={[s.pillDot, { backgroundColor: fg }]} />
-      <Mono style={{ color: fg, fontSize: 12 }}>{text}</Mono>
+      {/* A shape of its own, for who can't tell the colours apart. */}
+      {icon ? <Icon aria-hidden name={icon} size={13} color={fg} /> : <View style={[s.pillDot, { backgroundColor: fg }]} />}
+      <Mono style={{ color: fg, fontSize: 12, flexShrink: 1 }}>{text}</Mono>
     </View>
   );
 }
