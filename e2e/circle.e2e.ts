@@ -54,7 +54,7 @@ test('an incomplete invitation link says so without asking the server', async ({
 
 test('signed out, sharing and chat only ask to sign in', async ({ page }) => {
   await page.goto('settings/circle');
-  await expect(page.getByTestId('circle-card').or(page.getByText(/Connectez-vous d’abord : le partage/))).toBeVisible();
+  await expect(page.getByTestId('circle-card').or(page.getByText(/Connectez-vous d’abord\s: le partage/))).toBeVisible();
   await expect(button(page, 'Créer le lien')).toHaveCount(0);
 
   await page.goto('circle');

@@ -68,7 +68,7 @@ test('create a goal, add a step of each kind, act on each, postpone, and keep it
 
   // Postpone three times: the third shows quietly.
   const postpone = async (choice: RegExp | string) => {
-    await stepRow(page, 'Sorties').getByRole('button', { name: /^(Reporter|Planifier) « Sorties »$/ }).tap();
+    await stepRow(page, 'Sorties').getByRole('button', { name: /^(Reporter|Planifier) «\sSorties\s»$/ }).tap();
     await page.getByTestId('postpone-sheet').getByRole('button', { name: choice }).tap();
     await expect(page.getByTestId('postpone-sheet')).toHaveCount(0);
   };

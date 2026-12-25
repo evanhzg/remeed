@@ -283,13 +283,13 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
       <Row>
         <Field label={todo ? tlx.task : tl.text} value={text} onChangeText={setText} onSubmitEditing={save} />
       </Row>
-      {/* A task has no quantity, price or brand. */}
-      {todo ? null : (
-        <>
       <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <StepperField label={tl.qty} name={tl.qty} value={parseFloat(qty.replace(',', '.')) || undefined} onChange={(v) => setQty(v ? num(v) : '')} inc={(v) => qtyInc(v, unit)} empty={unit ? 0 : 1} />
-        <Field label={tl.unit} value={unit} onChangeText={setUnit} />
+        {todo ? null : <Field label={tl.unit} value={unit} onChangeText={setUnit} />}
       </Row>
+      {/* A task has no unit, price or brand. */}
+      {todo ? null : (
+        <>
       <Row>
         <Field label={tlx.price} value={price} onChangeText={setPrice} inputMode="decimal" maxLength={12} onSubmitEditing={save} />
       </Row>

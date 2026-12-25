@@ -84,7 +84,7 @@ test('spare sensors say how long they last and when to order (R102)', async ({ p
   await expect(card(page, 'Libre 3')).toContainText('réserve : 42 jours');
   await expect(card(page, 'Libre 3')).toContainText('à commander avant le');
   await page.goto('item/libre');
-  await expect(page.getByText(/réserve : 42 jours · à commander avant le/)).toBeVisible();
+  await expect(page.getByText(/réserve\s: 42 jours · à commander avant le/)).toBeVisible();
 });
 
 test('a daily use added long after the count applies from now, not to all that time', async ({ page }) => {

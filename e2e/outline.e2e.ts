@@ -117,7 +117,7 @@ test('a to-do list: numbered, quantities stepped, entries duplicated and reorder
   await field(page, 'Nom de la liste').fill('Maison');
   await button(page, 'À faire').tap();
   await button(page, 'Créer').tap();
-  const input = field(page, 'Ajouter un article');
+  const input = field(page, 'Ajouter une tâche');
   for (const text of ['Vitres', 'Poussière', 'Linge']) {
     await input.fill(text);
     await input.press('Enter');

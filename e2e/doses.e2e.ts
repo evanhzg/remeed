@@ -127,8 +127,8 @@ test('a changed dose and time change the reminders, not add to them', async ({ p
   await button(page, 'Enregistrer').tap();
   await expect(page.getByTestId('undo-toast')).toContainText('Rappels mis à jour : 09:00, 20:00');
   expect((await saved(page)).map((r) => [r.time, r.title, r.uses]).sort()).toEqual([
-    ['09:00', 'Lamotrigine · 2 comprimé', 2],
-    ['20:00', 'Lamotrigine · 2 comprimé', 2],
+    ['09:00', 'Lamotrigine · 2 comprimés', 2],
+    ['20:00', 'Lamotrigine · 2 comprimés', 2],
   ]);
 });
 

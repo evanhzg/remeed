@@ -140,7 +140,7 @@ test('a pick-up offers its boxes for the stock: as many as last time, to confirm
   await expect(ask).toContainText('2 boîtes (60)');
   await expect(ask).toContainText('1 boîte (30)');
   await expect(ask).toContainText('Coton');
-  await ask.getByRole('button', { name: /^Bandelettes : .*moins/i }).tap();
+  await ask.getByRole('button', { name: /^Bandelettes\s: .*moins/i }).tap();
   const qty = () => page.evaluate(() => (JSON.parse(localStorage.getItem('remeed-v1')!).state.items as { qty: number }[]).map((i) => i.qty));
   expect(await qty()).toEqual([5, 5, 5]);
   await button(page, 'Ajouter au stock').tap();
