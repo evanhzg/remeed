@@ -85,6 +85,11 @@ const api = (process.env.EXPO_PUBLIC_SUPABASE_URL || `https://${real}`).replace(
 if (!['dev.remeed.fr', real].includes(api) || !!preview !== (api !== real)) throw new Error(`stamp-sw: ${preview ? 'a preview' : 'this'} build has the wrong database, see docs/DEPLOY.md`);
 const code = fs.readdirSync(dist, { recursive: true }).map(String).filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(path.join(dist, f), 'utf8'));
 if (!code.some((c) => c.includes(api)) || (preview && code.some((c) => c.includes(real)))) throw new Error('stamp-sw: the app was built for another database (an old build cache?)');
+// The roadmap screen is for dev.remeed.fr only (metro.config.js): nothing of it in the real app,
+// and a preview build that lost it says so. These are its address, its live file and a storage key.
+for (const mark of ['./roadmap.tsx', '/_live/roadmap.json', 'remeed-dev-ticks']) {
+  if (code.some((c) => c.includes(mark)) !== !!preview) throw new Error(`stamp-sw: ${preview ? `the preview build lacks "${mark}"` : `"${mark}" is in this build`}, see metro.config.js`);
+}
 const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
 const policy = [
   "default-src 'self'",
