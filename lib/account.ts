@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { watchSession } from './session';
+import { SESSION_KEY, storedUser, watchSession } from './session';
 
 /**
  * Whether someone is signed in, for what the app shows: without an account, only Plan
@@ -14,14 +14,26 @@ const read = (fn: () => boolean): boolean => {
   }
 };
 const forced = () => read(() => localStorage.getItem('remeed-test-signed-in') === '1');
-const saved = () => forced() || read(() => Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k)));
+const savedKey = () => Object.keys(localStorage).find((k) => SESSION_KEY.test(k));
+const saved = () => forced() || read(() => !!savedKey());
+const savedEmail = (): string | undefined => {
+  try {
+    return JSON.parse(localStorage.getItem(savedKey()!)!).user?.email;
+  } catch {
+    return undefined;
+  }
+};
 
-export const useAccount = create<{ signedIn: boolean }>(() => ({ signedIn: saved() }));
+export const useAccount = create<{ signedIn: boolean; email?: string }>(() => ({ signedIn: saved(), email: savedEmail() }));
 
 if (typeof window !== 'undefined' && !forced()) {
   watchSession(
-    (session) => useAccount.setState({ signedIn: !!session }),
-    () => useAccount.setState({ signedIn: true }),
+    (session) => useAccount.setState({ signedIn: !!session, email: session?.user.email }),
+    () => {
+      useAccount.setState({ signedIn: true });
+      // On a phone's own storage there is no localStorage to have read it from.
+      void storedUser().then((u) => u && useAccount.setState({ email: u.email }));
+    },
   );
 }
 

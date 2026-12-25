@@ -5,6 +5,7 @@ import { QuickSignIn, SignInOptions } from '@/components/QuickSignIn';
 import { CodeEntry } from '@/components/Tutors';
 import { Body, Button, Card, Eyebrow, Field, fieldText, Muted, Row, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
+import { useAccount, useSignedIn } from '@/lib/account';
 import { dateLocale, tauth, tsafe, tsync } from '@/lib/i18n';
 import { deleteAccount, signIn, signUp, syncNow, useSync } from '@/lib/sync';
 import { deletionRefusal, useTutors } from '@/lib/tutorApi';
@@ -33,10 +34,23 @@ function explain(e: unknown, bad: string) {
 
 const when = (iso: string) => new Date(iso).toLocaleString(dateLocale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+/**
+ * Who Réglages shows as signed in. `away`: the sync hasn't got to them (no network and an expired token,
+ * or not read yet), so the address is the stored session's. That is not signed out.
+ */
+export function useShownAccount() {
+  const sync = useSync();
+  const signedIn = useSignedIn();
+  const stored = useAccount((s) => s.email);
+  const reached = sync.status !== 'off' && !!sync.email;
+  const email = reached ? sync.email : signedIn ? stored : undefined;
+  return { ...sync, email, away: !reached && !!email };
+}
+
 /** Réglages: sign in or out, and the sync state. */
 export function SyncCard() {
   const c = usePalette();
-  const { status, email, lastSync } = useSync();
+  const { status, email, lastSync, away } = useShownAccount();
   const { state: tutors } = useTutors();
   const minor = !!tutors?.open && !!tutors.me && tutors.me.band !== 'adult';
   const made = isMadeAccount(email);
@@ -55,7 +69,18 @@ export function SyncCard() {
     }
   };
   if (status === 'other') return <OtherAccount email={email} />;
-  if (status !== 'off' && email) {
+  if (away && email) {
+    // Only what works without the server.
+    return (
+      <Card style={{ gap: space.md }}>
+        <Eyebrow>{tsync.title}</Eyebrow>
+        <Body>{made ? ttu.signedAs : tsync.signedInAs(email)}</Body>
+        <Muted>{status === 'error' ? tsync.away : tsync.syncing}</Muted>
+        <SignOut away />
+      </Card>
+    );
+  }
+  if (email) {
     return (
       <Card style={{ gap: space.md }}>
         <Eyebrow>{tsync.title}</Eyebrow>

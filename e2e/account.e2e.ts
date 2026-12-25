@@ -228,3 +228,54 @@ test('notifications refused: it says where to allow them, without a button that 
   await expect(page.getByTestId('push-prompt')).toContainText('Réglages de l’iPhone');
   await expect(button(page, 'Activer les notifications')).toHaveCount(0);
 });
+
+// F-13: no network and an access token past its hour is out of reach, not signed out.
+test('offline with an expired token, Réglages still says who is signed in and lets them sign out', async ({ page }) => {
+  await page.clock.install();
+  await device(page, A, A);
+  await server(page);
+  await page.route(/supabase\.co\/auth\//, (route) => route.abort());
+  await page.addInitScript((key) => {
+    const kept = JSON.parse(localStorage.getItem(key) ?? 'null');
+    if (kept) localStorage.setItem(key, JSON.stringify({ ...kept, expires_at: Math.floor(Date.now() / 1000) - 60 }));
+  }, SESSION_KEY);
+  // Supabase retries for half a minute before it says it cannot renew: that half minute is played.
+  const wait = async (done: () => Promise<boolean>) => {
+    for (let i = 0; i < 80 && !(await done()); i++) {
+      await page.clock.runFor(1000);
+      await page.waitForTimeout(50);
+    }
+  };
+  const away = "Hors d'atteinte : la synchro reprendra au retour du réseau.";
+
+  await page.goto('settings');
+  const account = page.getByRole('link', { name: /^Compte, / }).first();
+  // At once, before Supabase has given up.
+  await expect(account).toHaveAccessibleName('Compte, b@test.invalid');
+  await wait(() => page.getByText(away).isVisible());
+  await expect(page.getByText(away)).toBeVisible();
+
+  await account.tap();
+  await expect(page.getByText('Connecté : b@test.invalid')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'E-mail', exact: true })).toHaveCount(0);
+  await button(page, 'Se déconnecter').tap();
+  const asked = page.getByTestId('sign-out');
+  await wait(() => asked.isVisible());
+  // No remembered "yes": not to be promised that the account has it.
+  await expect(asked).toContainText('Vos données ne sont que sur cet appareil');
+  await button(page, 'Se déconnecter sans effacer').tap();
+  const form = page.getByRole('textbox', { name: 'E-mail', exact: true });
+  await wait(() => form.isVisible());
+  await expect(form).toBeVisible();
+  await expect(button(page, 'Se déconnecter')).toHaveCount(0);
+});
+
+test('signed out, Réglages shows the sign-in form', async ({ page }) => {
+  await server(page);
+  await page.addInitScript(() => localStorage.setItem('remeed-nav-prefs', JSON.stringify({ state: { tabs: ['today', 'stock', 'plan', 'follow'], topics: [], seen: 2 }, version: 0 })));
+  await page.goto('settings');
+  await expect(page.getByRole('link', { name: /^Compte, Non connecté/ })).toBeVisible();
+  await page.goto('settings/account');
+  await expect(page.getByRole('textbox', { name: 'E-mail', exact: true })).toBeVisible();
+  await expect(button(page, 'Se déconnecter')).toHaveCount(0);
+});
