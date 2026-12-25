@@ -13,12 +13,14 @@ import { GoalMark, IconField } from '@/components/ItemIcon';
 import { GroupedSteps } from '@/components/GoalsGroups';
 import { PeopleLegend, PersonColorsProvider, useOwnPersonColors } from '@/components/PersonColors';
 import { DateField } from '@/components/Reminders';
+import { Chip } from '@/components/diabetes';
 import { Body, Button, Card, Field, Muted, PageHeader, Row, SaveBar, Screen } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { tg, tgs, tgsh } from '@/lib/i18n';
-import { type Accent, chapterList, type Goal, goalProgress, isDay, isStepDone, localDay, type Priority, stepsOf } from '@/lib/goals';
+import { type Accent, chapterList, type Goal, goalProgress, isDay, isStepDone, localDay, type Priority, postponeDay, stepsOf } from '@/lib/goals';
 import { useGoals, useGoalsReady } from '@/lib/goalsStore';
 import { useConfirm } from '@/lib/useConfirm';
+import { undoable } from '@/lib/undo';
 
 export default function GoalScreen() {
   const { id, add } = useLocalSearchParams<{ id: string; add?: string }>();
@@ -138,6 +140,24 @@ function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void }) {
         <DateField label={tg.targetDate} value={target} onChange={setTarget} />
         {target ? <Button compact variant="ghost" icon="close" label={tg.noDate} onPress={() => setTarget('')} /> : null}
       </Row>
+      {!goal.archived && (
+        <Row style={{ flexWrap: 'wrap', gap: space.sm, alignItems: 'center' }}>
+          <Muted>{tg.postpone}</Muted>
+          {(['tomorrow', 'weekend', 'nextWeek'] as const).map((k) => (
+            <Chip
+              key={k}
+              label={tg.choices[k]}
+              on={false}
+              onPress={() => {
+                const before = goal.target;
+                editGoal(goal.id, { target: postponeDay(k, localDay()) });
+                undoable(tg.choices[k], () => editGoal(goal.id, { target: before }));
+                onClose();
+              }}
+            />
+          ))}
+        </Row>
+      )}
       {!goal.archived && (
         <Button
           compact
