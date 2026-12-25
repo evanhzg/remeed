@@ -1161,7 +1161,7 @@ const titFr: typeof titEn = {
   notes: 'Notes',
   perDay: (n, d, unit, every) => {
     const dose = unit.trim() ? `${d} ${unitFor(d, unit)}` : `dose de ${d}`;
-    if (every > 1) return n > 1 ? `${dose} ${n} fois par jour, tous les ${every} jours` : `${dose} tous les ${every} jours`;
+    if (every > 1) return n > 1 ? `${dose}${unit.trim() ? '' : ','} ${n} fois par jour, tous les ${every} jours` : `${dose} tous les ${every} jours`;
     return n > 1 ? `${dose}, ${n} fois par jour` : `${dose} par jour`;
   },
   nextIntakes: (s) => `Prochaines : ${s}`,

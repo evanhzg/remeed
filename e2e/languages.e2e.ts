@@ -77,18 +77,20 @@ test('an unknown address says so, with a named way home', async ({ page }) => {
   await expect(page).not.toHaveURL(/nulle-part/);
 });
 
-test('a task made by the old reading can have its price taken off', async ({ page }) => {
+test('a task made by the old reading can have its price and unit taken off', async ({ page }) => {
   await page.addInitScript(() => {
     if (localStorage.getItem('remeed-lists')) return;
     const lists = [{ id: 'l', name: 'Papiers', kind: 'todo', createdAt: 1, updatedAt: 1 }];
-    const entries = [{ id: 'e', listId: 'l', text: 'Rendre à Sam', price: 2000, done: false, createdAt: 1, updatedAt: 1 }];
+    const entries = [{ id: 'e', listId: 'l', text: 'Rendre à Sam', price: 2000, qty: 2, unit: 'kg', done: false, createdAt: 1, updatedAt: 1 }];
     localStorage.setItem('remeed-lists', JSON.stringify({ state: { lists, entries, history: {}, prices: {}, seeded: true }, version: 0 }));
   });
   await page.goto('lists/l');
   await button(page, /^Modifier Rendre/).tap();
   await field(page, 'Prix (facultatif)').fill('');
+  await field(page, 'Unité').fill('');
   await button(page, 'Enregistrer').tap();
   await expect(page.getByTestId('entry-price')).toHaveCount(0);
+  await expect(entries(page)).not.toContainText('kg');
 });
 
 test('"Other" gives neutral examples', async ({ page }) => {

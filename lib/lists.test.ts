@@ -242,6 +242,16 @@ describe('grocery entries', () => {
   it('keeps the line whole when a part is only a number, an amount or a price', () => {
     for (const line of ['pain,2 €', 'pain, 2 €', 'café, 3€50', 'beurre demi-sel, 250 g', 'eau, 6x1L', 'thon, 2 boîtes', 'œufs, 12', 'lait, x2']) expect(splitList('groceries', line)).toEqual([line]);
     expect(splitList('groceries', 'pain 2 €, lait')).toEqual(['pain 2 €', 'lait']);
+    for (const line of ['pain, 2 euros', 'pain, €2', 'jambon, 6 tranches']) expect(splitList('groceries', line)).toEqual([line]);
+  });
+  it('reads a line kept whole without the comma in the name', () => {
+    for (const line of ['pain,2 €', 'pain, 2 €']) expect(readEntry('groceries', line)).toEqual({ text: 'pain', price: 200 });
+    expect(readEntry('groceries', 'thon, 2 boîtes')).toEqual({ text: 'thon', qty: 2, unit: 'boîtes' });
+    expect(readEntry('groceries', 'beurre demi-sel, 250 g')).toEqual({ text: 'beurre demi-sel', qty: 250, unit: 'g' });
+    expect(readEntry('groceries', 'thon, 2 boîtes, 3 €')).toEqual({ text: 'thon', qty: 2, unit: 'boîtes', price: 300 });
+    expect(readEntry('groceries', 'lait, x2')).toEqual({ text: 'lait', qty: 2 });
+    expect(readEntry('groceries', 'lait 1,5 L')).toEqual({ text: 'lait', qty: 1.5, unit: 'L' });
+    expect(readEntry('todo', 'payer, 20 €')).toEqual({ text: 'payer, 20 €' });
   });
   it('knows world food and pets', () => {
     for (const [text, aisle] of [['Dattes', 'pantry'], ['feuilles de brick', 'fresh'], ['vermicelles', 'pantry'], ['croquettes chat', 'pets'], ['litière', 'pets']]) expect(aisleOf(text)).toBe(aisle);

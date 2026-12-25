@@ -96,8 +96,12 @@ export const isShopList = (kind: ListKind | undefined) => kind !== 'todo' && kin
 /** What was typed, read the way this list reads it. */
 export const readEntry = (kind: ListKind | undefined, input: string): Parsed => (isShopList(kind) ? parseEntry(input) : { text: input.trim().replace(/\s+/g, ' ') });
 
-/** A part that is only a number, an amount or a price: it belongs to the words before it ("pain, 2 €"). */
-const AMOUNT_ONLY = new RegExp(`^(?:[x×] ?)?\\d+(?:[.,]\\d+)?(?: ?(?:€(?: ?\\d{2})?|${UNIT}|[x×](?: ?\\d+(?:[.,]\\d+)? ?${UNIT})?|${PACKS}))?$`, 'i');
+/** A number, an amount or a price, as typed after the words: "12", "250 g", "x2", "2 boîtes", "2 €", "€2", "6 tranches". */
+const AMOUNT = new RegExp(String.raw`(?:€ ?\d+(?:[.,]\d{1,2})?|(?:[x×] ?)?\d+(?:[.,]\d+)?(?: ?(?:€(?: ?\d{2})?|euros?|${UNIT}|[x×](?: ?\d+(?:[.,]\d+)? ?${UNIT})?|${PACKS}|tranches?|pi[eè]ces?|slices?|pieces?))?)`).source;
+/** A part that is only one: it belongs to the words before it ("pain, 2 €"). */
+const AMOUNT_ONLY = new RegExp(`^${AMOUNT}$`, 'i');
+/** The comma before one, at the end of a line kept whole: it separates, and is not part of the name. */
+const COMMA_AMOUNT = new RegExp(`(\\D) ?, ?(?=${AMOUNT}(?:$| ))`, 'gi');
 
 /**
  * "tomates, oignons, ail" on a groceries list: one row each. A comma between two digits is a
@@ -132,7 +136,7 @@ export function mergedPatch(e: ListItem, more: Parsed): Partial<ListItem> {
 }
 
 export function parseEntry(input: string): Parsed {
-  const s = input.trim().replace(/\s+/g, ' ');
+  const s = input.trim().replace(/\s+/g, ' ').replace(COMMA_AMOUNT, '$1 ');
   // A price is read only at the end and with its €: "lait 1,20€", "café 3€50". A plain number never is one.
   const m = PRICE.exec(s);
   if (!m) return parseAmount(s);
