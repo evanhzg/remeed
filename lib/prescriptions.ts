@@ -23,11 +23,20 @@ export type Rx = {
   every: number;
   /** Stock items it covers. */
   items: string[];
+  /** Last day it is valid (YYYY-MM-DD); not set: VALID_MONTHS after `from` (validUntil). */
+  until?: string;
+  /** Days of notice before a pick-up; not set: Today shows it a week ahead and the push waits for the day. */
+  lead?: number;
 };
 
 export const DEFAULT_EVERY = 28;
 export const MAX_FILLS = 24;
 export const MAX_EVERY = 366;
+/** A prescription without a date of its own is taken as valid this long. */
+export const VALID_MONTHS = 12;
+/** An end of validity this close is said, with the reminder to book the doctor. */
+export const WARN_DAYS = 30;
+export const MAX_LEAD = 60;
 /** Pick-ups this close to the first one wait for a single trip. */
 export const GROUP_DAYS = 7;
 const MAX_RX = 50;
@@ -56,29 +65,61 @@ export function cleanRx(v: unknown): Rx[] | null {
       ...(last ? { last } : {}),
       every: int(r.every, 1, MAX_EVERY) ?? DEFAULT_EVERY,
       items: Array.isArray(r.items) ? [...new Set(r.items.filter((i): i is string => typeof i === 'string' && i.length <= 64))].slice(0, MAX_ITEMS) : [],
+      ...(isDay(r.until) ? { until: r.until } : {}),
+      ...(int(r.lead, 0, MAX_LEAD) !== null ? { lead: int(r.lead, 0, MAX_LEAD)! } : {}),
     });
   }
   return out;
 }
 
-/** The day the next pick-up opens, or null when none is left. */
-export function nextFill(rx: Rx): string | null {
-  if (rx.done >= rx.fills) return null;
-  return rx.done > 0 && rx.last ? addDays(rx.last, rx.every) : rx.from;
+/** The same day VALID_MONTHS later (29 February: 28). */
+export function defaultUntil(from: string): string {
+  const [y, m, d] = from.split('-').map(Number);
+  const last = new Date(y, m - 1 + VALID_MONTHS + 1, 0).getDate();
+  return dayOf(new Date(y, m - 1 + VALID_MONTHS, Math.min(d, last), 12).getTime());
+}
+export const validUntil = (rx: Pick<Rx, 'from' | 'until'>): string => rx.until ?? defaultUntil(rx.from);
+/** Past its validity: nothing more can be picked up with it. */
+export const lapsed = (rx: Rx, today: string) => today > validUntil(rx);
+/** Still has pick-ups, and its validity ends within WARN_DAYS. */
+export const endsSoon = (rx: Rx, today: string) => rx.done < rx.fills && !lapsed(rx, today) && validUntil(rx) <= addDays(Date.parse(`${today}T12:00:00`), WARN_DAYS);
+
+/** The day the pick-up after the latest one opens, whether or not the prescription is still valid then. */
+const dueDay = (rx: Rx) => (rx.done > 0 && rx.last ? addDays(rx.last, rx.every) : rx.from);
+
+/** The day the next pick-up opens, or null: none left, or the prescription is no longer valid by then. */
+export function nextFill(rx: Rx, today: string): string | null {
+  if (rx.done >= rx.fills || lapsed(rx, today)) return null;
+  const due = dueDay(rx);
+  return due > validUntil(rx) ? null : due;
 }
 
-/** Days kept to get an appointment before the last pick-up is used up. */
+/** No pick-up can follow the one that is next, picked up on its day or today. */
+export function isLastFill(rx: Rx, today: string): boolean {
+  const due = nextFill(rx, today);
+  return !!due && (rx.done + 1 >= rx.fills || addDays(due > today ? due : today, rx.every) > validUntil(rx));
+}
+
+/** The day this prescription stops giving anything: what it gives is used up, or its validity ends. */
+export function endsOn(rx: Rx): string {
+  const left = rx.fills - rx.done;
+  const covered = left > 0 ? addDays(dueDay(rx), rx.every * left) : addDays(rx.last ?? rx.from, rx.every);
+  const until = validUntil(rx);
+  return covered < until ? covered : until;
+}
+
+/** Days kept to get an appointment before the prescription ends. */
 export const BOOK_LEAD_DAYS = 21;
 export const bookPreset = (rx: Pick<Rx, 'id'>) => `rx-book:${rx.id}`;
 
 /**
- * The day to book the next appointment, once at most one pick-up is left: BOOK_LEAD_DAYS before
- * what it gives is used up, and not before tomorrow. Null while there are more.
+ * The day to book the next appointment, once at most one pick-up is left or the validity ends soon:
+ * BOOK_LEAD_DAYS before it ends (endsOn), and not before tomorrow. Null otherwise.
  */
 export function bookDay(rx: Rx, now: number): string | null {
-  if (rx.fills - rx.done > 1) return null;
-  const last = nextFill(rx) ?? rx.last ?? rx.from;
-  const day = addDays(last, rx.every - BOOK_LEAD_DAYS);
+  const today = dayOf(now);
+  if (rx.fills - rx.done > 1 && !lapsed(rx, today) && !endsSoon(rx, today)) return null;
+  const day = addDays(Date.parse(`${endsOn(rx)}T12:00:00`), -BOOK_LEAD_DAYS);
   const tomorrow = addDays(now, 1);
   return day > tomorrow ? day : tomorrow;
 }
@@ -96,6 +137,9 @@ export function pickBoxes(rx: Pick<Rx, 'items'>, items: Item[], moves: { itemId:
   return { lines: covered.filter((i) => i.box?.size).map((item) => ({ item, boxes: Math.min(MAX_BOXES, last(item.id)) })), rest: covered.filter((i) => !i.box?.size) };
 }
 export const MAX_BOXES = 99;
+/** The units last added by hand, as typed text; '' the first time. */
+export const lastUnits = (itemId: string, moves: { itemId: string; reason: string; delta: number; at: number }[]): string =>
+  String(moves.filter((m) => m.itemId === itemId && m.reason === 'restock').sort((a, b) => b.at - a.at)[0]?.delta ?? '');
 
 /** The day this item runs out at its current use, or null when unknown. */
 export function runOutDay(item: Item, entries: Entry[], moves: StockMove[], now: number): string | null {
@@ -121,7 +165,7 @@ export function planTrip(list: Rx[], items: Item[], entries: Entry[], moves: Sto
   const today = dayOf(now);
   const all = list
     .flatMap((rx): Fill[] => {
-      const due = nextFill(rx);
+      const due = nextFill(rx, today);
       return due ? [{ rx, due }] : [];
     })
     .sort((a, b) => a.due.localeCompare(b.due) || a.rx.id.localeCompare(b.rx.id));
@@ -141,14 +185,24 @@ export function planTrip(list: Rx[], items: Item[], entries: Entry[], moves: Sto
     const limit = later(later(soonest, first), today);
     fills = fills.filter((f) => f.due <= limit);
   }
+  // Nor past the last day one of them is valid.
+  while (fills.length > 1 && fills[fills.length - 1].due > fills.map((f) => validUntil(f.rx)).sort()[0]) fills = fills.slice(0, -1);
   const day = later(fills[fills.length - 1].due, today);
   return { day, fills, short: outs(fills).filter((o) => o.day < day).map((o) => o.item) };
 }
 
-/** The push for the trip, on its day and not before: one per group, however many days it waits. */
-export function tripToday(list: Rx[], items: Item[], entries: Entry[], moves: StockMove[], now: number): { key: string; trip: Trip } | null {
+/** Is the trip close enough to be on Today: a week ahead, or the longest notice asked by one of them. */
+export const tripShown = (trip: Trip, now: number) => trip.day <= addDays(now, Math.max(...trip.fills.map((f) => f.rx.lead ?? GROUP_DAYS)));
+
+/**
+ * The push for the trip: on its day, and once before it when one of its prescriptions asks for
+ * notice (`ahead`). One each per group, however many days it waits.
+ */
+export function tripToday(list: Rx[], items: Item[], entries: Entry[], moves: StockMove[], now: number): { key: string; trip: Trip; ahead: boolean } | null {
   const trip = planTrip(list, items, entries, moves, now);
-  if (!trip || trip.day !== dayOf(now)) return null;
+  if (!trip) return null;
+  const ahead = trip.day !== dayOf(now);
+  if (ahead && trip.day > addDays(now, Math.max(0, ...trip.fills.map((f) => f.rx.lead ?? 0)))) return null;
   const { rx, due } = trip.fills[trip.fills.length - 1];
-  return { key: `rx:${rx.id}:${due}`, trip };
+  return { key: `rx:${rx.id}:${due}${ahead ? ':ahead' : ''}`, trip, ahead };
 }

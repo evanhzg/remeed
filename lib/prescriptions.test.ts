@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bookDay, cleanRx, nextFill, pickBoxes, pickUp, planTrip, type Rx, tripToday } from './prescriptions';
+import { bookDay, cleanRx, defaultUntil, endsOn, endsSoon, isLastFill, lapsed, lastUnits, nextFill, pickBoxes, pickUp, planTrip, type Rx, tripShown, tripToday, validUntil } from './prescriptions';
+import { rxLinks } from './rxLink';
 import type { Item } from './predict';
 
 const rx = (id: string, o: Partial<Rx> = {}): Rx => ({ id, name: id, from: '2027-01-10', fills: 6, done: 0, every: 28, items: [], ...o });
@@ -9,17 +10,17 @@ const at = (day: string, hour = '10:00') => new Date(`${day}T${hour}:00`).getTim
 describe('pick-ups', () => {
   it('opens on the first day, then every N days after the latest', () => {
     const a = rx('a');
-    expect(nextFill(a)).toBe('2027-01-10');
+    expect(nextFill(a, '2027-01-05')).toBe('2027-01-10');
     const b = pickUp(a, '2027-01-12');
     expect(b).toMatchObject({ done: 1, last: '2027-01-12' });
-    expect(nextFill(b)).toBe('2027-02-09');
+    expect(nextFill(b, '2027-01-12')).toBe('2027-02-09');
   });
   it('counts calendar days across the clock change', () => {
-    expect(nextFill(rx('a', { done: 1, last: '2027-03-15' }))).toBe('2027-04-12');
+    expect(nextFill(rx('a', { done: 1, last: '2027-03-15' }), '2027-03-15')).toBe('2027-04-12');
   });
   it('ends after the last one', () => {
     const a = pickUp(rx('a', { fills: 2, done: 1, last: '2027-01-10' }), '2027-02-07');
-    expect(nextFill(a)).toBeNull();
+    expect(nextFill(a, '2027-02-07')).toBeNull();
     expect(pickUp(a, '2027-03-07')).toBe(a);
   });
 });
@@ -92,5 +93,83 @@ describe('what a pick-up may add to the stock', () => {
     const { lines, rest } = pickBoxes({ items: ['a', 'b', 'c', 'gone'] }, items, [move('a', 1, 4), move('a', 3, 2), move('a', 5), move('a', 6, 9, 'correct'), move('d', 9, 7)]);
     expect(lines.map((l) => [l.item.id, l.boxes])).toEqual([['a', 2], ['b', 1]]);
     expect(rest.map((i) => i.id)).toEqual(['c']);
+  });
+});
+
+// R030 (B10-10): dated 10 January 2025, 1 of 6 fills done, seen in December 2026.
+describe('validity', () => {
+  const old = rx('old', { from: '2025-01-10', done: 1, last: '2025-01-10' });
+  it('is a year from the first pick-up unless said otherwise', () => {
+    expect(validUntil(old)).toBe('2026-01-10');
+    expect(validUntil(rx('a', { until: '2027-04-01' }))).toBe('2027-04-01');
+    expect(defaultUntil('2028-02-29')).toBe('2029-02-28');
+  });
+  it('proposes no pick-up once over', () => {
+    expect(lapsed(old, '2026-12-25')).toBe(true);
+    expect(nextFill(old, '2026-12-25')).toBeNull();
+    expect(planTrip([old], [], [], [], at('2026-12-25'))).toBeNull();
+    expect(tripToday([old], [], [], [], at('2026-12-25'))).toBeNull();
+  });
+  it('nor one that would open after its last day', () => {
+    const a = rx('a', { done: 1, last: '2027-01-05', until: '2027-01-31' });
+    expect(nextFill(a, '2027-01-06')).toBeNull();
+    expect(isLastFill(rx('a', { until: '2027-01-31' }), '2027-01-10')).toBe(true);
+  });
+  it('a grouped trip does not wait past a last day', () => {
+    const t = planTrip([rx('a', { until: '2027-01-12' }), rx('b', { from: '2027-01-14' })], [], [], [], at('2027-01-05'))!;
+    expect(t.fills.map((f) => f.rx.id)).toEqual(['a']);
+    expect(t.day).toBe('2027-01-10');
+  });
+  it('warns a month before, and then offers the doctor', () => {
+    const a = rx('a', { until: '2027-03-01' });
+    expect(endsSoon(a, '2027-01-05')).toBe(false);
+    expect(endsSoon(a, '2027-01-30')).toBe(true);
+    expect(bookDay(a, at('2027-01-05'))).toBeNull();
+    expect(bookDay(a, at('2027-01-30'))).toBe('2027-02-08');
+  });
+  it('ends with its supply or its validity, the earlier', () => {
+    expect(endsOn(rx('a', { fills: 3 }))).toBe('2027-04-04');
+    expect(endsOn(rx('a', { until: '2027-02-01' }))).toBe('2027-02-01');
+  });
+});
+
+// R097 (B10-11).
+describe('notice before a pick-up', () => {
+  const list = [rx('a', { from: '2027-01-20', lead: 10 })];
+  it('is on Today that early, a week ahead when not asked', () => {
+    const now = at('2027-01-10');
+    expect(tripShown(planTrip(list, [], [], [], now)!, now)).toBe(true);
+    expect(tripShown(planTrip([rx('a', { from: '2027-01-20' })], [], [], [], now)!, now)).toBe(false);
+  });
+  it('pushes once ahead and once on the day', () => {
+    expect(tripToday(list, [], [], [], at('2027-01-09'))).toBeNull();
+    expect(tripToday(list, [], [], [], at('2027-01-10'))?.key).toBe('rx:a:2027-01-20:ahead');
+    expect(tripToday(list, [], [], [], at('2027-01-20'))?.key).toBe('rx:a:2027-01-20');
+  });
+  it('is kept in the synced record, with the validity', () => {
+    const a = rx('a', { lead: 3, until: '2027-06-01' });
+    expect(cleanRx({ list: [a] })).toEqual([a]);
+    expect(cleanRx({ list: [{ ...a, lead: 'x', until: 'soon' }] })).toEqual([rx('a')]);
+  });
+});
+
+// R076 (B2-11, B10-12): one end date, the record's.
+describe('the medicines a prescription covers', () => {
+  const med = (id: string, details = {}) => ({ ...item(id, 5), type: 'medication', details }) as Item;
+  const list = [rx('a', { fills: 3, items: ['m'], by: 'Dr A' })];
+  it('take its end and author, whatever was typed on them', () => {
+    expect(rxLinks([med('m', { rxEnd: '2027-01-22', dose: 1 }), med('other', { rxEnd: '2027-02-02' })], list)).toEqual([{ id: 'm', details: { rxEnd: '2027-04-04', dose: 1, prescriber: 'Dr A' } }]);
+    expect(rxLinks([med('m', { rxEnd: '2027-04-04', prescriber: 'Dr A' })], list)).toEqual([]);
+  });
+  it('lose it with the record or the link', () => {
+    expect(rxLinks([med('m', { rxEnd: '2027-04-04' })], [], list)).toEqual([{ id: 'm', details: { rxEnd: undefined } }]);
+  });
+});
+
+describe('the quantity asked for without a box size', () => {
+  it('starts from the last time, else empty', () => {
+    const moves = [{ itemId: 'a', reason: 'restock', delta: 28, at: 1 }, { itemId: 'a', reason: 'restock', delta: 14, at: 2 }, { itemId: 'a', reason: 'use', delta: -1, at: 3 }];
+    expect(lastUnits('a', moves)).toBe('14');
+    expect(lastUnits('b', moves)).toBe('');
   });
 });

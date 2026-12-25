@@ -13,9 +13,11 @@ import { measureName, tca } from '@/lib/careText';
 import { tagp } from '@/lib/agpText';
 import { dayKey } from '@/lib/diabetes';
 import { tName } from '@/lib/i18n';
-import { typeOf } from '@/lib/itemTypes';
+import { dayOf, typeOf } from '@/lib/itemTypes';
 import { useReminders } from '@/lib/remindersStore';
+import { endsSoon, isLastFill, lapsed, validUntil } from '@/lib/prescriptions';
 import { useRx } from '@/lib/rxStore';
+import { trx } from '@/lib/rxText';
 import { useStore } from '@/lib/store';
 import { before, leftOver, MAX_AFTER, MAX_QUESTION, MAX_QUESTIONS, type Visit, visitFor, visitToday } from '@/lib/visits';
 import { useVisits, visitId } from '@/lib/visitsStore';
@@ -189,7 +191,10 @@ function Changed({ since, now }: { since?: string; now: number }) {
       const a = averageOf(id, checks, days, now, care.custom);
       return a?.change && a.change !== tca.steady ? [`${measureName(id, care.custom)} : ${a.text}, ${a.change}`] : [];
     }),
-    ...rx.flatMap((r) => (r.done >= r.fills ? [tvi.rxOver(r.name)] : r.done + 1 === r.fills ? [tvi.rxLast(r.name)] : [])),
+    ...rx.flatMap((r) => {
+      const today = dayOf(now);
+      return r.done >= r.fills || lapsed(r, today) ? [tvi.rxOver(r.name)] : endsSoon(r, today) ? [`${r.name} : ${trx.endsSoon(validUntil(r))}`] : isLastFill(r, today) ? [tvi.rxLast(r.name)] : [];
+    }),
   ];
   return (
     <Card testID="visit-changed" style={{ gap: space.sm }}>
