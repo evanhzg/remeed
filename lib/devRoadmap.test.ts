@@ -9,6 +9,18 @@ describe('the preview roadmap', () => {
     expect(r.whatToTest.length).toBeGreaterThan(0);
   });
 
+  // The repository is public: the bundled copy says only what has shipped. The rest is in the live file.
+  it('keeps the bundled copy to what has shipped', () => {
+    expect([snapshot.waiting, snapshot.active, snapshot.extras, snapshot.decisions]).toEqual([[], [], [], []]);
+    for (const p of snapshot.phases) {
+      expect(p.backlog).toEqual([]);
+      for (const i of p.items) expect(Object.keys(i).sort()).toEqual(['key', 'pr', 'stage', 'title']);
+      for (const i of p.items) expect(i.stage).toBe('merged');
+    }
+    for (const t of snapshot.whatToTest) expect(t.where).toBe('prod');
+    expect(JSON.stringify(snapshot)).not.toMatch(/"next"|evanhzg\/evan/);
+  });
+
   it('refuses what is not a roadmap', () => {
     for (const bad of [null, '<html>', [], {}, { schema: 2, generatedAt: '2026-12-25', phases: [] }, { schema: 1, phases: [] }]) expect(parseRoadmap(bad)).toBeNull();
   });
