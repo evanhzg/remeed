@@ -4,24 +4,23 @@
 
 import type { Entry } from './diabetes';
 import { DEFAULT_OPEN_DAYS, dayOf, openExpiry, parseDay, resolveItem, rxState, typeOf } from './itemTypes';
-import { DAY_MS, effectiveUsage, type Item } from './predict';
+import { DAY_MS, type Item, type StockMove, status } from './predict';
 
 /** Show an open insulin this many days before it has to be thrown away. */
 export const OPEN_SOON_DAYS = 3;
 
 /**
  * Below the minimum, or running out within `leadDays` (predict.ts's run-out warning).
- * `daysLeft` is null when the usage is unknown.
+ * `daysLeft` is null when the usage is unknown; `qty` is what is probably left.
  */
-export function lowStock(raw: Item, entries: Entry[], now: number): { daysLeft: number | null } | null {
+export function lowStock(raw: Item, entries: Entry[], moves: StockMove[], now: number): { daysLeft: number | null; qty: number } | null {
   // A finished treatment has nothing left to restock.
   const end = parseDay(raw.details?.endDate);
   if (typeOf(raw) === 'medication' && end !== null && dayOf(end) < dayOf(now)) return null;
-  const item = resolveItem(raw, entries, now);
-  const usage = effectiveUsage(item);
+  const item = resolveItem(raw, entries, moves, now);
   const qty = Math.max(0, item.qty);
-  const daysLeft = usage ? qty / usage : null;
-  return qty <= item.minQty || (daysLeft !== null && daysLeft <= item.leadDays) ? { daysLeft } : null;
+  const { daysLeft } = status(item, now);
+  return qty <= item.minQty || (daysLeft !== null && daysLeft <= item.leadDays) ? { daysLeft, qty } : null;
 }
 
 /** The medication's prescription, once inside its warning window (or over). */

@@ -3,7 +3,7 @@ import { button, expect, tab, test } from './fixtures';
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date('2027-01-12T09:00:00Z') }); // 10:00 in Paris
   await page.addInitScript(() => {
-    const item = (id: string, name: string, type: string, unit: string, qty: number, extra: object = {}) => ({ id, name, icon: 'cube', unit, qty, minQty: 2, leadDays: 7, createdAt: 1, type, ...extra });
+    const item = (id: string, name: string, type: string, unit: string, qty: number, extra: object = {}) => ({ id, name, icon: 'cube', unit, qty, minQty: 2, leadDays: 7, createdAt: Date.now(), type, ...extra });
     if (!localStorage.getItem('remeed-v1')) {
       localStorage.setItem(
         'remeed-v1',

@@ -15,13 +15,12 @@ import {
   FORMAT_UNITS,
   INSULINS,
   type InsulinFormat,
-  INSULIN_WINDOW_DAYS,
   badDay,
   type ItemType,
   PUMP_SETS,
   SENSOR_MODELS,
   dayOf,
-  insulinDailyUnits,
+  insulinBasis,
   joinDateTime,
   nextIntakes,
   nextSite,
@@ -37,7 +36,8 @@ import {
   timeOf,
   unitsLeft,
 } from '@/lib/itemTypes';
-import { DAY_MS, type Item, daysUntil } from '@/lib/predict';
+import { DAY_MS, type Item, daysUntil, status } from '@/lib/predict';
+import { orderText, tes } from '@/lib/estimateText';
 
 /* ---------- Formatting ---------- */
 
@@ -177,15 +177,17 @@ export function TypeSummary({ item, type, resolved, entries, now }: { item: Item
         strong: true,
       });
     }
+    const s = status(resolved, now);
+    if (s.spareDays !== null && s.reorderAt !== null && item.qty > 0) lines.push({ text: `${tes.spares(Math.floor(s.spareDays))} · ${orderText(s.reorderAt, now)}` });
     const next = nextSite(d.sites, sitesFor(type));
     if (next) lines.push({ text: tit.nextSite(siteLabel(next)) });
     if (type === 'sensor' && d.warmupHours) lines.push({ text: tit.warmupInfo(num(d.warmupHours)) });
   } else if (type === 'insulin') {
-    const left = unitsLeft(item.qty, d);
+    const left = unitsLeft(resolved.qty, d);
     if (left !== null) lines.push({ text: tit.unitsLeft(left), strong: true });
-    const daily = insulinDailyUnits(entries, d.kind ?? 'rapid', now);
-    if (daily !== null && resolved.usagePerDay) {
-      lines.push({ text: tit.usageFromLog(num(Math.round(daily * 10) / 10), num(Math.round(resolved.usagePerDay * 100) / 100), INSULIN_WINDOW_DAYS) });
+    const basis = insulinBasis(entries, d.kind ?? 'rapid', now);
+    if (basis && resolved.usagePerDay) {
+      lines.push({ text: tit.usageFromLog(num(Math.round(basis.daily * 10) / 10), num(Math.round(resolved.usagePerDay * 100) / 100), basis.days) });
     } else if (!item.usagePerDay) lines.push({ text: tval.usageManualInsulin });
     const open = openExpiry(d);
     if (open !== null && d.openedAt) {

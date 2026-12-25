@@ -71,7 +71,28 @@ export function mergeItem(base: Obj, mine: Obj, theirs: Obj): Obj {
   }
   const [b, m, t] = [base.qty, mine.qty, theirs.qty];
   if (typeof b === 'number' && typeof m === 'number' && typeof t === 'number') out.qty = Math.max(0, Math.round((t + m - b) * 1000) / 1000);
+  // Counted on both sides: two counts don't add up, the later one stands with its number.
+  // Counted on one side only, or taken back: the rules above.
+  if (mine.countedAt !== base.countedAt && theirs.countedAt !== base.countedAt && typeof mine.countedAt === 'number' && typeof theirs.countedAt === 'number') {
+    const later = theirs.countedAt > mine.countedAt ? theirs : mine;
+    out.countedAt = later.countedAt;
+    out.qty = later.qty;
+  }
   return out;
+}
+
+/** `theirs`, counted at the latest recount of it among the rows that this device has never had: a member's count is only a move. */
+function withCount(theirs: Obj, id: string, since: unknown, rows: Row[], local: LocalMap, known: Known): Obj {
+  // Never back: not before what they already say, nor before the count we started from.
+  const counted = Math.max(typeof since === 'number' ? since : 0, typeof theirs.countedAt === 'number' ? theirs.countedAt : 0);
+  let at = counted;
+  for (const r of rows) {
+    const key = keyOf(r.store, r.id);
+    const m = r.data;
+    if (r.store !== 'move' || r.deleted || key in local || key in known || !isObj(m)) continue;
+    if (m.itemId === id && m.reason === 'correct' && typeof m.at === 'number' && m.at > at) at = m.at;
+  }
+  return at > counted ? { ...theirs, countedAt: at } : theirs;
 }
 
 /** The version our own change started from: the one last seen, or the one we sent if it did arrive. */
@@ -108,7 +129,7 @@ export function planPull(local: LocalMap, known: Known, rows: Row[], base: Base 
       } else if (r.store === 'item' && key in local && isObj(local[key])) {
         const ours = local[key];
         const from = baseOf(base[key], r);
-        let merged = from && !r.deleted && isObj(r.data) ? mergeItem(from, ours, r.data) : ours;
+        let merged = from && !r.deleted && isObj(r.data) ? mergeItem(from, ours, withCount(r.data, r.id, from.countedAt, rows, local, known)) : ours;
         // Restored from an older backup: what was kept from the circle since stays so.
         if (merged.private === undefined && isObj(r.data) && r.data.private === true) merged = { ...merged, private: true };
         if (hash(merged) !== mine) changes.push({ store: 'item', id: r.id, value: merged });

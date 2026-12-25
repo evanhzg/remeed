@@ -16,6 +16,7 @@ import { sharedMoves, useNames, useSharedStock } from '@/lib/householdApi';
 import { thh } from '@/lib/householdText';
 import { num, t, tcircle, tName, tpk } from '@/lib/i18n';
 import { boxWord } from '@/lib/packs';
+import { resolveItem } from '@/lib/itemTypes';
 import { fill } from '@/lib/predict';
 import { tscan } from '@/lib/scanText';
 import { tseen } from '@/lib/seenText';
@@ -79,7 +80,7 @@ function Signed({ owner, id, me }: { owner: string; id: string; me: string }) {
   }
 
   const name = stock.name || tcircle.someone;
-  const info = cardInfo(item, []);
+  const info = cardInfo(item, [], stock.moves);
   const about = [[item.brand, item.variant].filter(Boolean).join(' · '), item.category, item.box ? tpk.boxOf(boxWord(item.box.label, 1, tpk.words), item.box.size, item.unit) : '', item.expiresAt ? tscan.expiry(longDay(item.expiresAt)) : ''].filter(Boolean);
   const [n, m] = [amount(count), amount(min)];
   const save = async () => {
@@ -92,7 +93,7 @@ function Signed({ owner, id, me }: { owner: string; id: string; me: string }) {
     <Screen>
       {header}
       <Row style={{ flexWrap: 'wrap', gap: space.lg }}>
-        <Ring value={fill(item)} level={info.level} icon={item.icon} sizePx={72} />
+        <Ring value={fill(resolveItem(item, [], stock.moves, Date.now()))} level={info.level} icon={item.icon} sizePx={72} />
         <View style={{ flex: 1, minWidth: 200, gap: space.sm }}>
           <Eyebrow>{thh.at(name)}</Eyebrow>
           <Title numberOfLines={2}>{tName(item.name)}</Title>
@@ -100,6 +101,7 @@ function Signed({ owner, id, me }: { owner: string; id: string; me: string }) {
         </View>
       </Row>
       <StockTrouble stock={stock} />
+      {info.estimate ? <Muted testID="estimate">{info.estimate}</Muted> : null}
       {about.map((line) => (
         <Muted key={line}>{line}</Muted>
       ))}
@@ -107,7 +109,7 @@ function Signed({ owner, id, me }: { owner: string; id: string; me: string }) {
       {editor ? (
         <>
           <Row style={{ flexWrap: 'wrap' }}>
-            <Stepper value={num(item.qty)} unit={item.unit} onMinus={() => void stock.change(id, -1)} onPlus={() => void stock.change(id, 1)} />
+            <Stepper value={num(item.qty)} unit={item.unit} onMinus={() => void stock.change(id, -1)} onPlus={() => void stock.change(id, 1)} onSet={(n) => n !== item.qty && void stock.change(id, Math.round((n - item.qty) * 1000) / 1000, { reason: 'correct' })} lastCount={!!info.estimate} />
           </Row>
           <BoxRestock item={item} onAdd={(delta, boxes) => void stock.change(id, delta, { boxes })} />
           <Row>

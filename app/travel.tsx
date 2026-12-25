@@ -91,10 +91,11 @@ function TripForm({ trip, onDone }: { trip?: Trip; onDone: () => void }) {
 function TripView({ trip, onEdit }: { trip: Trip; onEdit: () => void }) {
   const diabetes = useHasDiabetes();
   const items = useStore((s) => s.items);
+  const moves = useStore((s) => s.moves);
   const entries = useDiabetes((s) => s.entries);
   const reminders = useReminders((s) => s.reminders);
   const days = tripDays(trip);
-  const rows = useMemo(() => packing(items, entries, days, trip.margin, Date.now()), [items, entries, days, trip.margin]);
+  const rows = useMemo(() => packing(items, entries, moves, days, trip.margin, Date.now()), [items, entries, moves, days, trip.margin]);
   const byId = new Map(items.map((i) => [i.id, i]));
   const missing = rows.filter((r) => r.missing > 0);
   const home = deviceZone();

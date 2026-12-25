@@ -14,6 +14,7 @@ import { useDays } from '@/lib/daysStore';
 import { formatGlucose } from '@/lib/diabetes';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { useGoals } from '@/lib/goalsStore';
+import { seeing } from '@/lib/itemTypes';
 import { dateLocale, num, t, tName } from '@/lib/i18n';
 import { DAY_MS } from '@/lib/predict';
 import { useReminders } from '@/lib/remindersStore';
@@ -62,6 +63,7 @@ function Week() {
   const diabetes = useHasDiabetes();
   const checks = useChecks();
   const items = useStore((s) => s.items);
+  const moves = useStore((s) => s.moves);
   const reminders = useReminders((s) => s.reminders);
   const goals = useGoals((s) => s.goals);
   const steps = useGoals((s) => s.steps);
@@ -74,8 +76,8 @@ function Week() {
   }, [shown, key, seeWeek]);
 
   const w = useMemo(
-    () => weekReview({ now, days, entries, settings, diabetes, checks, items, reminders, goals, steps }),
-    [now, days, entries, settings, diabetes, checks, items, reminders, goals, steps],
+    () => weekReview({ now, days, entries, settings, diabetes, checks, items, see: seeing(entries, moves, now), reminders, goals, steps }),
+    [now, days, entries, moves, settings, diabetes, checks, items, reminders, goals, steps],
   );
   const unit = settings.unit;
 

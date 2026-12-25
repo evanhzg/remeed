@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
     const now = Date.now();
     const days = (n: number) => new Date(now - n * 86_400_000).toISOString();
     const base = () => db.from('records').select('store,id,data').eq('user_id', userId).eq('deleted', false);
-    const [rest, entries, cgm, checks] = await Promise.all([
+    const [rest, entries, cgm, checks, moves] = await Promise.all([
       base().in('store', ['reminder', 'item', 'settings', 'goal', 'step']),
       // 15 days: insulin use per day is averaged over the last 14.
       // Newest first: a read is capped at 1000 rows, and the pump adds up to some 50 a day.
@@ -35,9 +35,11 @@ Deno.serve(async (req) => {
       base().eq('store', 'cgm').gte('data->>at', new Date(now - 24 * 3_600_000).toISOString()),
       // Only when the last check-in was: what it says never leaves the account.
       db.from('records').select('at:data->>at').eq('user_id', userId).eq('deleted', false).eq('store', 'track').eq('data->>kind', 'check').order('data->>at', { ascending: false }).limit(1),
+      // Stock history, newest first: what is left is estimated from it.
+      base().eq('store', 'move').order('data->>at', { ascending: false }).limit(1000),
     ]);
-    for (const r of [rest, entries, cgm, checks]) if (r.error) throw r.error;
-    const all = [...(rest.data as Rec[]), ...(entries.data as Rec[]), ...(cgm.data as Rec[])];
+    for (const r of [rest, entries, cgm, checks, moves]) if (r.error) throw r.error;
+    const all = [...(rest.data as Rec[]), ...(entries.data as Rec[]), ...(cgm.data as Rec[]), ...(moves.data as Rec[])];
     const of = (store: string) => all.filter((r) => r.store === store).map((r) => r.data);
     const setting = (id: string) => all.find((r) => r.store === 'settings' && r.id === id)?.data;
 
@@ -49,6 +51,8 @@ Deno.serve(async (req) => {
       reminders: of('reminder') as any,
       // deno-lint-ignore no-explicit-any
       items: of('item') as any,
+      // deno-lint-ignore no-explicit-any
+      moves: of('move') as any,
       // deno-lint-ignore no-explicit-any
       entries: of('entry') as any,
       // deno-lint-ignore no-explicit-any

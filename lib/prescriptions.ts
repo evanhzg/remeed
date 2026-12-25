@@ -4,7 +4,7 @@
 
 import type { Entry } from './diabetes';
 import { dayOf, resolveItem } from './itemTypes';
-import { effectiveUsage, type Item } from './predict';
+import { type Item, status, type StockMove } from './predict';
 import { addDays } from './reminders';
 
 export type Rx = {
@@ -98,10 +98,9 @@ export function pickBoxes(rx: Pick<Rx, 'items'>, items: Item[], moves: { itemId:
 export const MAX_BOXES = 99;
 
 /** The day this item runs out at its current use, or null when unknown. */
-export function runOutDay(item: Item, entries: Entry[], now: number): string | null {
-  const it = resolveItem(item, entries, now);
-  const usage = effectiveUsage(it);
-  return usage ? addDays(dayOf(now), Math.floor(Math.max(0, it.qty) / usage)) : null;
+export function runOutDay(item: Item, entries: Entry[], moves: StockMove[], now: number): string | null {
+  const { runOutAt } = status(resolveItem(item, entries, moves, now), now);
+  return runOutAt === null ? null : dayOf(Math.max(now, runOutAt));
 }
 
 export type Fill = { rx: Rx; due: string };
@@ -118,7 +117,7 @@ export type Trip = {
  * the day the last of them opens. It never waits past the day a covered item runs out, unless
  * nothing can be picked up sooner.
  */
-export function planTrip(list: Rx[], items: Item[], entries: Entry[], now: number): Trip | null {
+export function planTrip(list: Rx[], items: Item[], entries: Entry[], moves: StockMove[], now: number): Trip | null {
   const today = dayOf(now);
   const all = list
     .flatMap((rx): Fill[] => {
@@ -133,7 +132,7 @@ export function planTrip(list: Rx[], items: Item[], entries: Entry[], now: numbe
   const outs = (of: Fill[]) =>
     items.flatMap((item) => {
       if (!of.some((f) => f.rx.items.includes(item.id))) return [];
-      const day = runOutDay(item, entries, now);
+      const day = runOutDay(item, entries, moves, now);
       return day ? [{ item, day }] : [];
     });
   const later = (a: string, b: string) => (a > b ? a : b);
@@ -147,8 +146,8 @@ export function planTrip(list: Rx[], items: Item[], entries: Entry[], now: numbe
 }
 
 /** The push for the trip, on its day and not before: one per group, however many days it waits. */
-export function tripToday(list: Rx[], items: Item[], entries: Entry[], now: number): { key: string; trip: Trip } | null {
-  const trip = planTrip(list, items, entries, now);
+export function tripToday(list: Rx[], items: Item[], entries: Entry[], moves: StockMove[], now: number): { key: string; trip: Trip } | null {
+  const trip = planTrip(list, items, entries, moves, now);
   if (!trip || trip.day !== dayOf(now)) return null;
   const { rx, due } = trip.fills[trip.fills.length - 1];
   return { key: `rx:${rx.id}:${due}`, trip };

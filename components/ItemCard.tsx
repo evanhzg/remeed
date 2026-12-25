@@ -10,16 +10,26 @@ import { useDiabetes } from '@/lib/diabetesStore';
 import { thh } from '@/lib/householdText';
 import { num, t, tit, tName } from '@/lib/i18n';
 import { nextSite, openExpiry, resolveItem, rxState, sitesFor, typeOf } from '@/lib/itemTypes';
-import { daysUntil, fill, type Item, type Level, status } from '@/lib/predict';
-import { changeItem, stepStock } from '@/lib/undo';
+import { daysUntil, fill, type Item, type Level, type StockMove, status } from '@/lib/predict';
+import { estimateLine, orderText, tes } from '@/lib/estimateText';
+import { useStore } from '@/lib/store';
+import { changeItem, recountStock, stepStock } from '@/lib/undo';
+
+/** How long it lasts at its use per day: an estimate. Never "out" while some is left. */
+function lasts(item: Item, daysLeft: number): string {
+  if (daysLeft < 1 && item.qty > 0) return t.lessThanDay;
+  // Counted as empty is no guess.
+  if ((item.estimate?.stored ?? item.qty) <= 0) return t.daysLeft(0);
+  return tes.days(Math.floor(daysLeft));
+}
 
 export function statusLabel(item: Item, now = Date.now()): string {
   const s = status(item, now);
   if (s.reason === 'change' && s.nextChangeAt) return t.changeIn(daysUntil(s.nextChangeAt, now));
   if (s.reason === 'expiry' && item.expiresAt) return t.expiresIn(daysUntil(item.expiresAt, now));
   if (s.reason === 'low') return s.level === 'now' ? t.daysLeft(0) : t.low;
-  // Never "out" while some is left.
-  if (s.daysLeft !== null) return s.daysLeft < 1 && item.qty > 0 ? t.lessThanDay : t.daysLeft(Math.floor(s.daysLeft));
+  if (s.spareDays !== null) return tes.spares(Math.floor(s.spareDays));
+  if (s.daysLeft !== null) return lasts(item, s.daysLeft);
   if (s.nextChangeAt) return t.changeIn(daysUntil(s.nextChangeAt, now));
   return `${item.qty} ${item.unit}`;
 }
@@ -27,8 +37,8 @@ export function statusLabel(item: Item, now = Date.now()): string {
 const RANK: Record<Level, number> = { ok: 0, soon: 1, now: 2 };
 
 /** The most useful line for each kind of item. */
-export function cardInfo(raw: Item, entries: Parameters<typeof resolveItem>[1], now = Date.now()): { pill: string; level: Level; sub: string | null } {
-  const item = resolveItem(raw, entries, now);
+export function cardInfo(raw: Item, entries: Parameters<typeof resolveItem>[1], moves: StockMove[], now = Date.now()): { pill: string; level: Level; sub: string | null; estimate: string | null } {
+  const item = resolveItem(raw, entries, moves, now);
   const s = status(item, now);
   const type = typeOf(raw);
   const d = raw.details ?? {};
@@ -36,7 +46,7 @@ export function cardInfo(raw: Item, entries: Parameters<typeof resolveItem>[1], 
   let level = s.level;
   let sub: string | null = raw.changeEveryDays ? `↻ ${raw.changeEveryDays}${t.dayShort}` : null;
   if ((type === 'sensor' || type === 'pumpSite') && s.nextChangeAt) {
-    sub = tit.cardChange(fmtShort(s.nextChangeAt));
+    sub = [tit.cardChange(fmtShort(s.nextChangeAt)), s.spareDays !== null && s.reorderAt !== null && item.qty > 0 ? orderText(s.reorderAt, now) : null].filter(Boolean).join(' · ');
   } else if (type === 'insulin') {
     const open = openExpiry(d);
     sub = open !== null ? tit.discardIn(daysUntil(open, now)) : null;
@@ -53,14 +63,14 @@ export function cardInfo(raw: Item, entries: Parameters<typeof resolveItem>[1], 
     sub = parts.filter(Boolean).join(' · ') || null;
   }
   // Below the minimum kept in stock: the pill says it's low, the line how long it lasts.
-  if (s.reason === 'low' && s.level === 'soon' && s.daysLeft !== null) sub = [s.daysLeft < 1 ? t.lessThanDay : t.daysLeft(Math.floor(s.daysLeft)), sub].filter(Boolean).join(' · ');
-  return { pill, level, sub };
+  if (s.reason === 'low' && s.level === 'soon' && s.daysLeft !== null) sub = [s.spareDays !== null ? tes.spares(Math.floor(s.spareDays)) : lasts(item, s.daysLeft), sub].filter(Boolean).join(' · ');
+  return { pill, level, sub, estimate: estimateLine(item, now) };
 }
 
 const fmtShort = (ts: number) => fmtDateTime(ts);
 
 /** Where it opens, and what can be done from here; without `change`, it is only looked at. */
-export type SharedCard = { href: string; change?: (delta: number, boxes?: number) => void; send?: ReactNode };
+export type SharedCard = { href: string; moves: StockMove[]; change?: (delta: number, boxes?: number) => void; count?: (qty: number) => void; send?: ReactNode };
 const NO_LOG: Parameters<typeof resolveItem>[1] = [];
 
 /**
@@ -75,7 +85,11 @@ export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCa
   const log = useDiabetes((st) => st.entries);
   // My own doses say nothing about someone else's insulin.
   const entries = shared ? NO_LOG : log;
-  const info = cardInfo(item, entries);
+  const mine = useStore((st) => st.moves);
+  const moves = shared?.moves ?? mine;
+  const info = cardInfo(item, entries, moves);
+  const seen = resolveItem(item, entries, moves, Date.now());
+  const onSet = shared ? shared.count : (n: number) => recountStock(item.id, n);
   const type = typeOf(item);
   const boxed = !!item.box?.size;
   const replace =
@@ -98,7 +112,7 @@ export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCa
             accessibilityRole="link"
             onPress={() => router.push(`/item/${item.id}` as Href)}
             style={({ pressed }) => [st.top, { flex: 1, padding: space.md, paddingBottom: space.md, borderRadius: radius.lg, backgroundColor: pressed ? c.bgSubtle : 'transparent' }]}>
-            <Ring value={fill(resolveItem(item, entries))} level={info.level} icon={item.icon} sizePx={44} />
+            <Ring value={fill(seen)} level={info.level} icon={item.icon} sizePx={44} />
             <View style={{ flex: 1, gap: 2 }}>
               <Row style={{ gap: space.xs }}>
                 <Body style={{ fontSize: 16, flexShrink: 1 }} numberOfLines={2}>
@@ -106,10 +120,10 @@ export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCa
                 </Body>
                 {item.private ? <PrivateMark /> : null}
               </Row>
-              <Muted numberOfLines={2} style={{ fontSize: 13, lineHeight: 18 }}>{[info.pill, info.sub ?? (item.brand || item.variant)].filter(Boolean).join(' · ')}</Muted>
+              <Muted numberOfLines={2} style={{ fontSize: 13, lineHeight: 18 }}>{[info.pill, info.estimate, info.sub ?? (item.brand || item.variant)].filter(Boolean).join(' · ')}</Muted>
             </View>
           </Pressable>
-          <Stepper value={item.qty} unit={item.unit} onMinus={() => stepStock(item.id, -1)} onPlus={() => stepStock(item.id, 1)} />
+          <Stepper value={item.qty} unit={item.unit} onMinus={() => stepStock(item.id, -1)} onPlus={() => stepStock(item.id, 1)} onSet={onSet} lastCount={!!info.estimate} />
         </Row>
       </Card>
     );
@@ -121,7 +135,7 @@ export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCa
         accessibilityRole="link"
         onPress={() => router.push((shared?.href ?? `/item/${item.id}`) as Href)}
         style={({ pressed }) => [st.top, { backgroundColor: pressed ? c.bgSubtle : 'transparent' }]}>
-        <Ring value={fill(resolveItem(item, entries))} level={info.level} icon={item.icon} />
+        <Ring value={fill(seen)} level={info.level} icon={item.icon} />
         <View style={{ flex: 1, gap: 4 }}>
           <Row style={{ gap: space.xs }}>
             <Body style={{ fontSize: 17, flexShrink: 1 }} numberOfLines={2}>
@@ -135,21 +149,23 @@ export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCa
             </Muted>
           ) : null}
           <Pill text={info.pill} level={info.level} />
-          {info.sub ? <Mono numberOfLines={1} style={{ color: c.muted, fontSize: 12 }}>{info.sub}</Mono> : null}
+          {info.sub ? <Mono numberOfLines={2} style={{ color: c.muted, fontSize: 12 }}>{info.sub}</Mono> : null}
+          {info.estimate ? <Mono testID="estimate" style={{ color: c.muted, fontSize: 12 }}>{info.estimate}</Mono> : null}
         </View>
         <Icon name="chevron-forward" size={18} color={c.muted} />
       </Pressable>
       <View style={[st.bottom, { borderTopColor: c.line }]}>
         <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
-          {item.box?.size && (!shared || shared.change) ? <BoxRestock item={item} simple onAdd={shared?.change} /> : (replace ?? <Muted>{tit.inStock}</Muted>)}
+          {item.box?.size && (!shared || shared.change) ? <BoxRestock item={item} simple onAdd={shared?.change} /> : (replace ?? (info.estimate ? <View /> : <Muted>{tit.inStock}</Muted>))}
           {shared && !shared.change ? (
             <Mono style={{ fontSize: 17 }}>{`${num(item.qty)} ${item.unit}`}</Mono>
           ) : (
-            <Stepper value={item.qty} unit={item.unit} onMinus={() => (shared?.change ?? ((d) => stepStock(item.id, d)))(-1)} onPlus={() => (shared?.change ?? ((d) => stepStock(item.id, d)))(1)} />
+            <Stepper value={item.qty} unit={item.unit} onMinus={() => (shared?.change ?? ((d) => stepStock(item.id, d)))(-1)} onPlus={() => (shared?.change ?? ((d) => stepStock(item.id, d)))(1)} onSet={onSet} lastCount={!!info.estimate} />
           )}
         </Row>
-        {below || (shared ? shared.send : info.level !== 'ok') ? (
+        {below || (info.estimate && !shared) || (shared ? shared.send : info.level !== 'ok') ? (
           <Row testID="item-actions" style={{ gap: space.sm, flexWrap: 'wrap' }}>
+            {info.estimate && !shared ? <Button compact variant="soft" icon="create-outline" label={tes.recount} onPress={() => router.push(`/item/${item.id}?count=1` as Href)} /> : null}
             {below}
             {shared ? shared.send : info.level !== 'ok' ? <ListSendButton item={item} short /> : null}
           </Row>

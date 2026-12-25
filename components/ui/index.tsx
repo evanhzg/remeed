@@ -1,5 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { type Href, router } from 'expo-router';
+import { tes } from '@/lib/estimateText';
+import { RULES, readAmount } from '@/lib/input';
 import { Children, type ComponentProps, type ComponentRef, createContext, isValidElement, type ReactNode, type Ref, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import {
   Keyboard,
@@ -556,16 +558,44 @@ export function IconButton({ icon, label, onPress, tone = 'surface', on, disable
 }
 
 /** Big −/+ stepper with the quantity in mono, the core gesture of remeed. */
-export function Stepper({ value, unit, onMinus, onPlus }: { value: number | string; unit?: string; onMinus: () => void; onPlus: () => void }) {
+export function Stepper({ value, unit, onMinus, onPlus, onSet, lastCount }: { value: number | string; unit?: string; onMinus: () => void; onPlus: () => void; /** Tapping the number types it instead. */ onSet?: (n: number) => void; /** The number is the last count, what is left is estimated beside it: said under it. */ lastCount?: boolean }) {
   const c = usePalette();
+  // The text being typed, or null while the number is only shown.
+  const [typed, setTyped] = useState<string | null>(null);
+  const read = typed === null ? {} : readAmount(typed, RULES.stock);
+  /** Enter says "this is the count", even unchanged; leaving the field only writes another number. */
+  const commit = (entered: boolean) => {
+    if (typed === null) return;
+    if (read.value !== undefined && (entered || String(read.value) !== String(value).replace(',', '.'))) onSet?.(read.value);
+    setTyped(null);
+  };
   return (
     <View style={[s.stepper, { backgroundColor: c.bgMuted }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="−1" onPress={onMinus} hitSlop={6} style={({ pressed }) => [s.stepBtn, { backgroundColor: pressed ? c.line : c.surface }]}>
         <Icon name="remove" size={22} color={c.ink} />
       </Pressable>
       <View style={{ minWidth: 44, alignItems: 'center' }}>
-        <Mono style={{ fontSize: 18, fontFamily: font.monoMedium }}>{value}</Mono>
-        {unit ? <Mono style={{ fontSize: 10, color: c.muted }}>{unit}</Mono> : null}
+        {typed === null ? (
+          <Pressable disabled={!onSet} accessibilityRole={onSet ? 'button' : undefined} accessibilityLabel={onSet ? tes.countButton(String(value), unit ?? '', !!lastCount) : undefined} onPress={() => setTyped(String(value))} hitSlop={6} style={{ alignItems: 'center', minWidth: 44 }}>
+            <Mono style={{ fontSize: 18, fontFamily: font.monoMedium, textDecorationLine: onSet ? 'underline' : 'none', textDecorationColor: c.muted }}>{value}</Mono>
+            {unit ? <Mono style={{ fontSize: 10, color: c.muted }}>{unit}</Mono> : null}
+            {lastCount ? <Mono style={{ fontSize: 10, color: c.muted, textAlign: 'center', maxWidth: 72 }}>{tes.lastCount}</Mono> : null}
+          </Pressable>
+        ) : (
+          <TextInput
+            autoFocus
+            selectTextOnFocus
+            value={typed}
+            onChangeText={setTyped}
+            onSubmitEditing={() => commit(true)}
+            onBlur={() => commit(false)}
+            accessibilityLabel={tes.typeCount(unit ?? '')}
+            keyboardType="decimal-pad"
+            inputMode="decimal"
+            enterKeyHint="done"
+            style={[{ width: 64, minHeight: 36, padding: 0, textAlign: 'center', fontFamily: font.monoMedium, fontSize: 18, color: read.error ? c.danger : c.ink }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
+          />
+        )}
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="+1" onPress={onPlus} hitSlop={6} style={({ pressed }) => [s.stepBtn, { backgroundColor: pressed ? c.line : c.surface }]}>
         <Icon name="add" size={22} color={c.ink} />
