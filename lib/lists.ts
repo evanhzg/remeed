@@ -145,8 +145,9 @@ export function parseEntry(input: string, groceries = false): Parsed {
   const s = groceries ? typed.replace(COMMA_AMOUNT, ' ') : typed;
   // A price is read only at the end and with its €: "lait 1,20€", "café 3€50". A plain number never is one.
   const m = PRICE.exec(s);
-  if (!m) return parseAmount(s);
-  return { ...parseAmount(m[1]), price: Math.round(Number(m[4] ? m[4].replace(',', '.') : `${m[2]}.${m[3]}`) * 100) };
+  const read = m ? { ...parseAmount(m[1]), price: Math.round(Number(m[4] ? m[4].replace(',', '.') : `${m[2]}.${m[3]}`) * 100) } : parseAmount(s);
+  // Something was taken off the line: no comma is left hanging at the end of the name.
+  return read.text === s ? read : { ...read, text: read.text.replace(/[ ,]+$/, '') || read.text };
 }
 
 const PRICE = /^(.*\S) (?:(\d{1,5}) ?€ ?(\d{2})|(\d{1,5}(?:[.,]\d{1,2})?) ?€)$/;

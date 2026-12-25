@@ -262,7 +262,8 @@ describe('grocery entries', () => {
     for (const kind of ['groceries', 'pharmacy', 'custom'] as const) {
       for (const line of ['Doliprane, 1000 mg, comprimé', 'chambre, 2 lits']) expect(readEntry(kind, line)).toEqual({ text: line });
     }
-    expect(readEntry('pharmacy', 'Doliprane, 1000 mg')).toEqual({ text: 'Doliprane,', qty: 1000, unit: 'mg' });
+    expect(readEntry('pharmacy', 'Doliprane, 1000 mg')).toEqual({ text: 'Doliprane', qty: 1000, unit: 'mg' });
+    expect(readEntry('pharmacy', 'Doliprane, 3 €')).toEqual({ text: 'Doliprane', price: 300 });
   });
   it('knows world food and pets', () => {
     for (const [text, aisle] of [['Dattes', 'pantry'], ['feuilles de brick', 'fresh'], ['vermicelles', 'pantry'], ['croquettes chat', 'pets'], ['litière', 'pets']]) expect(aisleOf(text)).toBe(aisle);
