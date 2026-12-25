@@ -16,11 +16,11 @@ permissions:
   contents: read
   pull-requests: read
 
-# The same group as the branch's deploys (preview-branch.yml): a push being uploaded is stopped,
-# then the site goes.
+# The same group as the branch's deploys (preview-branch.yml): never at the same time as one. Not
+# cancelled by the next cleanup (a merge with its branch deleted starts two): it waits its turn.
 concurrency:
   group: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'preview-prune' || format('preview-branch-{0}', github.event.pull_request.head.ref || github.event.ref) }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   clean:

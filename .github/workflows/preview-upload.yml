@@ -58,8 +58,7 @@ jobs:
             # A branch's site: the page at /b/ that lists them, as the pull requests are now. Never holds the site back.
             if [ -n "$PREVIEW_SLUG" ]; then
               gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 200 --json number,title,headRefName,url,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)]' > "$RUNNER_TEMP/prs.json" \
-                && node scripts/preview-site.js index "$RUNNER_TEMP/prs.json" > "$RUNNER_TEMP/index.html" \
-                && sh scripts/preview.sh index "$RUNNER_TEMP/index.html" \
+                && sh scripts/preview.sh index "$RUNNER_TEMP/prs.json" \
                 || echo "::warning::The list at https://dev.remeed.fr/b/ was not updated."
             fi
           elif [ "$LAST" = true ]; then

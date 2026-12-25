@@ -8,11 +8,12 @@ const API = '';
 const BASE = '/';
 const SHELL = BASE + 'index.html';
 // Cache Storage is shared by every app on the origin: only touch our own. A branch's preview
-// names its caches after its folder ("remeed-b/<branch>/<version>"), which the root's never are.
-const PREFIX = 'remeed-' + BASE.slice(1);
+// names its caches after its folder ("remeed@b/<branch>/<version>"): not "remeed-", which the
+// root's worker clears, today's and every older one.
+const PREFIX = BASE === '/' ? 'remeed-' : 'remeed@' + BASE.slice(1);
 const CACHE = PREFIX + VERSION;
-/** One of our own caches, from an older version. Not one of a branch's preview, whose names go on with a "/". */
-const outdated = (key) => key.startsWith(PREFIX) && key !== CACHE && !key.slice(PREFIX.length).includes('/');
+/** One of our own caches, from an older version. */
+const outdated = (key) => key.startsWith(PREFIX) && key !== CACHE;
 /** In this app's folder. At the root, the branches' previews (/b/<branch>/) have their own workers and are left to them. */
 const mine = (pathname) => pathname.startsWith(BASE) && (BASE !== '/' || !pathname.startsWith('/b/'));
 
@@ -87,7 +88,7 @@ self.addEventListener('push', (event) => {
   // "Tout va bien ?": its two answers, and the token they use.
   const check = msg.check && typeof msg.check.token === 'string' ? { token: msg.check.token } : null;
   if (check && Array.isArray(msg.actions)) actions.push(...msg.actions.filter((a) => a && (a.action === 'check-ok' || a.action === 'check-help') && typeof a.title === 'string').slice(0, 2));
-  event.waitUntil(
+  const ring = () =>
     self.registration.showNotification(msg.title || 'remeed', {
       body: msg.body || '',
       tag: msg.tag,
@@ -97,9 +98,31 @@ self.addEventListener('push', (event) => {
       // A call for help stays on screen until it is seen.
       ...(msg.loud === true ? { requireInteraction: true, renotify: !!msg.tag, vibrate: [400, 200, 400, 200, 400] } : {}),
       ...(actions.length ? { actions: actions.map((a) => ({ action: a.action, title: a.title })) } : {}),
-    }).then(() => (check ? tellServer('arrived', check.token) : null)),
-  );
+    }).then(() => (check ? tellServer('arrived', check.token) : null));
+  event.waitUntil(siteGone().then((gone) => (gone ? leave() : ring())));
 });
+
+/**
+ * A branch's preview whose site was taken away (preview-cleanup.yml): its worker and push address
+ * stay on the phone, and the dev server goes on sending to them. A tap would open a missing page.
+ * Only a clear "not found" for this very file counts: offline or any other answer, the message shows.
+ * Never at the root (remeed.fr, dev.remeed.fr).
+ */
+async function siteGone() {
+  if (BASE === '/') return false;
+  try {
+    return (await fetch(BASE + 'sw.js', { cache: 'no-store' })).status === 404;
+  } catch {
+    return false;
+  }
+}
+
+/** Lets go of the push address and of this worker: nothing more comes, nothing is shown. */
+async function leave() {
+  const sub = await self.registration.pushManager.getSubscription();
+  if (sub) await sub.unsubscribe().catch(() => undefined);
+  await self.registration.unregister();
+}
 
 /** Hands a token to the reminder-action function, with this device's push address, which it is tied to. null: no answer, or refused. */
 async function tellServer(action, token) {

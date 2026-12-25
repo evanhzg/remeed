@@ -19,5 +19,4 @@ if [ -n "${BRANCH:-}" ]; then
 fi
 # shellcheck disable=SC2086 # one name a word
 sh scripts/preview.sh prune $open
-node scripts/preview-site.js index "$tmp/prs.json" > "$tmp/index.html"
-sh scripts/preview.sh index "$tmp/index.html"
+sh scripts/preview.sh index "$tmp/prs.json"
