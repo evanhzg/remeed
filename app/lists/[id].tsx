@@ -73,7 +73,7 @@ export default function ListScreen() {
     // Several rows from one line, or a row that grew: said, and taken back in one tap.
     const last = merged[merged.length - 1];
     if (added + merged.length > 1) undoable(tlx.addedMany(added + merged.length), undo);
-    else if (last) undoable(tlx.mergedInto(last.text, qtyLabel(last, num)), undo);
+    else if (last) undoable(tlx.mergedInto(last.text, qtyLabel(last, num).replace('× ', '×\u00a0')), undo);
     setTyped('');
     input.current?.focus();
   };
