@@ -44,15 +44,13 @@ export function AppNav({ children }: { children: ReactNode }) {
   const path = usePathname();
   const insets = useSafeAreaInsets();
   const pinned = useNavPrefs((p) => p.tabs);
-  // Without an account: Plan, Stock and the log. The + stays; sign-in is in the header (and the sidebar).
+  // Without an account: Plan, Stock and the log. The + stays; sign-in has its own labelled place, last on the bar.
   const guest = !useSignedIn();
   const diabetes = useHasDiabetes();
   const TABS: Tab[] = (guest ? (diabetes ? GUEST_DIABETES_TABS : GUEST_TABS) : pinned).map((id) => ({ href: NAV_META[id].href, label: NAV_META[id].label, icon: NAV_META[id].icon, iconOn: NAV_META[id].iconOn }));
   const bar = TABS.map((x) => x.href);
-  // A guest's odd tab leaves a place empty, so that the + stays in the middle.
-  const spare = guest && TABS.length % 2 === 1;
   // The middle button sits between the two halves of the bar.
-  const split = guest ? (diabetes ? 2 : 1) : 2;
+  const split = 2;
   // First launch (and any new set-up version): the set-up screen, before anything else.
   const prefsReady = useNavPrefsReady();
   const seen = useNavPrefs((p) => p.seen);
@@ -206,7 +204,20 @@ export function AppNav({ children }: { children: ReactNode }) {
         {TABS.slice(split).map((tab) => (
           <TabBtn key={tab.href} {...tab} on={tab.href === section} tap={taps[tab.href] ?? 0} onPress={() => press(tab.href)} onLayout={keep(setTabs, tab.href)} onIconLayout={setIcon} />
         ))}
-        {spare ? <View style={st.tab} /> : null}
+        {guest ? (
+          <>
+            {/* Without the log, its place stays empty: the + keeps the middle. */}
+            {TABS.length < 3 ? <View style={st.tab} /> : null}
+            <Pressable accessibilityRole="button" accessibilityLabel={tnav.signIn} testID="nav-sign-in" onPress={() => router.push('/settings/account')} style={st.tab}>
+              <View style={st.indicator}>
+                <Icon name="log-in-outline" size={22} color={c.accentText} />
+              </View>
+              <Text numberOfLines={1} style={{ fontFamily: font.textMedium, fontSize: 11, color: c.accentText }}>
+                {tnav.signIn}
+              </Text>
+            </Pressable>
+          </>
+        ) : null}
       </View>
       )}
     </View>

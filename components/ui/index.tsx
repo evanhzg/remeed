@@ -29,7 +29,6 @@ import { PATHS } from '@/lib/iconPaths';
 import { footerLift } from '@/lib/keyboard';
 import { useColorScheme } from '@/components/useColorScheme';
 import { DESKTOP_BREAKPOINT, font, paletteOf, radius, size, space, type Palette } from '@/constants/theme';
-import { useSignedIn } from '@/lib/account';
 import { usePaint } from '@/lib/designStore';
 import type { Range } from '@/lib/diabetes';
 import { isDirty } from '@/lib/dirty';
@@ -781,8 +780,6 @@ export function Empty({ icon, scene, title, hint, action }: { icon: IconName; sc
  */
 export function TopBar({ title, eyebrow, actions }: { title: string; eyebrow?: string; actions?: ReactNode }) {
   const c = usePalette();
-  // Without an account, the way in has its name (the + stays for adding).
-  const guest = !useSignedIn();
   const desk = useIsDesktop();
   return (
     <Row style={{ justifyContent: 'space-between' }}>
@@ -798,7 +795,6 @@ export function TopBar({ title, eyebrow, actions }: { title: string; eyebrow?: s
       </View>
       <Row style={{ gap: space.sm }}>
         {actions}
-        {guest && !desk ? <Button compact variant="soft" label={tnav.signIn} onPress={() => router.push('/settings/account' as Href)} /> : null}
         <IconButton icon="people-outline" label={tnav.circle} onPress={() => router.push('/circle' as Href)} />
         <IconButton icon="settings-outline" label={tnav.settings} onPress={() => router.push('/settings' as Href)} />
       </Row>
