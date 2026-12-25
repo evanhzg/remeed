@@ -18,6 +18,7 @@ import { useSignedIn } from '@/lib/account';
 import { useHasDiabetes } from '@/lib/careStore';
 import { useSync } from '@/lib/sync';
 import { useDrop } from '@/lib/dropStore';
+import { devEntry } from '@/lib/devEntry';
 import { guestMay, isModalPath, isTabPath, sectionOf, type TabPath } from '@/lib/nav';
 
 /** The bar without an account; Suivi joins it with diabetes, for the log kept on the phone. */
@@ -31,7 +32,7 @@ const frost = Platform.OS === 'web' ? ({ backdropFilter: 'blur(18px) saturate(1.
 
 /** Readable before the set-up: an invitation, the QR code of someone available, and the legal texts (French law: one tap from anywhere). */
 // Back from a sign-in page (app/auth.tsx) the tour waits: it goes on where it was once the session is made.
-const opensFirst = (path: string) => path.startsWith('/join') || path === '/connect' || path === '/meedling' || path === '/legal' || path === '/auth';
+const opensFirst = (path: string) => path.startsWith('/join') || path === '/connect' || path === '/meedling' || path === '/legal' || path === '/auth' || path === devEntry?.path;
 
 /**
  * The app's navigation around every screen: the bottom bar on phones, the

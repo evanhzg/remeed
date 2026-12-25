@@ -24,6 +24,7 @@ import { isSubscribed } from '@/lib/push';
 import { useSignedIn } from '@/lib/account';
 import { DIABETES_ROWS, guestRow, hrefOf, MENU, type RowKey } from '@/lib/settingsMenu';
 import { tco } from '@/lib/consentText';
+import { devEntry } from '@/lib/devEntry';
 import { useOnline, useSync } from '@/lib/sync';
 import { accountName } from '@/lib/tutorText';
 import { useTodayLayout } from '@/lib/todayStore';
@@ -109,6 +110,21 @@ export function SettingsMenu({ current }: { current?: RowKey }) {
           </Card>
         )}
       </Pressable>
+
+      {devEntry ? (
+        <Pressable accessibilityRole="link" accessibilityLabel={devEntry.title} onPress={() => router.push(devEntry!.path as Href)}>
+          {({ pressed }) => (
+            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, backgroundColor: pressed ? c.accentSoft : c.surface }}>
+              <Icon name="map-outline" size={20} color={c.accentText} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Body style={{ fontFamily: font.textMedium }}>{devEntry!.title}</Body>
+                <Muted style={{ fontSize: 13 }}>{devEntry!.hint}</Muted>
+              </View>
+              <Icon name="chevron-forward" size={16} color={c.muted} />
+            </Card>
+          )}
+        </Pressable>
+      ) : null}
 
       <RewardTiles />
 

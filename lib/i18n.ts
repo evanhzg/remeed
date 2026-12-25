@@ -586,6 +586,7 @@ const chosen = (() => {
 export const isFr = chosen ? chosen === 'fr' : !locale.toLowerCase().startsWith('en');
 export const t = isFr ? fr : en;
 export const dateLocale = isFr ? 'fr-FR' : 'en-GB';
+export const turnUpright = isFr ? 'Redressez votre téléphone' : 'Turn your phone upright';
 /** French writes 5,6 rather than 5.6. */
 export const num = (v: string | number) => (isFr ? String(v).replace('.', ',') : String(v));
 export const tName = (n: string) => (isFr ? templateNamesFr[n] ?? n : n);
