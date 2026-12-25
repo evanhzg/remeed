@@ -78,6 +78,8 @@ export function mergeItem(base: Obj, mine: Obj, theirs: Obj): Obj {
     out.countedAt = later.countedAt;
     out.qty = later.qty;
   }
+  // What either side's quantity covers stays covered.
+  if (mine.coveredTo !== base.coveredTo && theirs.coveredTo !== base.coveredTo && typeof mine.coveredTo === 'number' && typeof theirs.coveredTo === 'number') out.coveredTo = Math.max(mine.coveredTo, theirs.coveredTo);
   return out;
 }
 

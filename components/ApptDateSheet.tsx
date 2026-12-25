@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Segments, Sheet } from '@/components/GoalsBits';
-import { DateField, reminderRepeat, TimeField } from '@/components/Reminders';
+import { DateField } from '@/components/DateField';
+import { reminderRepeat, TimeField } from '@/components/Reminders';
 import { Button, Muted, Row } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { dayKey } from '@/lib/diabetes';

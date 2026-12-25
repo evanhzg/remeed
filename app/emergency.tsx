@@ -4,7 +4,7 @@ import { Platform, View } from 'react-native';
 import { callNumber } from '@/components/CrisisLines';
 import { Chip } from '@/components/diabetes';
 import { QrCode } from '@/components/QrCode';
-import { DateField } from '@/components/Reminders';
+import { DateField } from '@/components/DateField';
 import { Body, Button, Card, Eyebrow, Field, FieldLabel, goBack, H2, IconButton, Muted, PageHeader, Row, SaveBar, Screen, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { saveFile } from '@/lib/backup';

@@ -18,8 +18,9 @@ fi
 grep -q 'content="remeed dev"' dist/index.html || { echo "dist/ is not a preview build"; exit 1; }
 key=${PREVIEW_KEY:-$HOME/.ssh/remeed_deploy}
 to=${PREVIEW_HOST:-deploy@213.130.147.107}
+# /_live is uploaded on its own (the roadmap the preview shows): a deploy leaves it alone.
 for i in $(seq "${PREVIEW_TRIES:-5}"); do
-  rsync -az --delete -e "ssh -i $key -p ${PREVIEW_PORT:-22} -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=20" dist/ "$to:/var/www/dev.remeed.fr/" && { echo "https://dev.remeed.fr is up to date"; exit 0; }
+  rsync -az --delete --exclude=/_live/ -e "ssh -i $key -p ${PREVIEW_PORT:-22} -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=20" dist/ "$to:/var/www/dev.remeed.fr/" && { echo "https://dev.remeed.fr is up to date"; exit 0; }
   echo "attempt $i failed"; sleep 10
 done
 exit 1

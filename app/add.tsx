@@ -4,10 +4,11 @@ import { useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { AmountField } from '@/components/AmountField';
 import { Chip } from '@/components/diabetes';
-import { DateField, TimeField } from '@/components/Reminders';
+import { DateField, ExpiryField } from '@/components/DateField';
+import { TimeField } from '@/components/Reminders';
 import { Body, Button, Eyebrow, Field, Muted, Row, SaveBar, Screen, useDirty, useLeaveGuard, usePalette, type IconName, PageHeader, goBack, pressedState } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
-import { isFr, num as fmtNum, t, tcs, tit, tName, tpush, tval } from '@/lib/i18n';
+import { isFr, num as fmtNum, t, tcs, tit, tName, tpush, tsv, tval } from '@/lib/i18n';
 import { NoRing, PushPrompt } from '@/components/PushPrompt';
 import { useSignedIn } from '@/lib/account';
 import { useReminders } from '@/lib/remindersStore';
@@ -26,14 +27,17 @@ import {
   SENSOR_MODELS,
   badDay,
   intakeReminders,
+  dayOf,
+  defaultMinQty,
   normTime,
   normUnit,
-  parseDay,
   posologyUsage,
   sameUnit,
   stockUnitFor,
 } from '@/lib/itemTypes';
 import type { Item } from '@/lib/predict';
+import { expiryAt } from '@/lib/expiry';
+import { tscan } from '@/lib/scanText';
 import { defaultIcon } from '@/lib/icons';
 import { tic } from '@/lib/iconsText';
 import { makeItem, TEMPLATES, useStore } from '@/lib/store';
@@ -84,13 +88,18 @@ export default function Add() {
   const [times, setTimes] = useState<string[]>([]);
   // Giving intake times means being reminded at them, unless said otherwise.
   const [remind, setRemind] = useState(true);
+  // What was added without leaving the form: then Enter goes on to the next one too.
+  const [added, setAdded] = useState<string[]>([]);
+  // A scan's name, code and date are for the first item only.
+  const scan = added.length ? {} : scanned;
+  const scannedDay = Number(scan.expires) > 0 ? dayOf(Number(scan.expires)) : '';
   const set = (k: string) => (v: string) => setF((p) => ({ ...p, [k]: v }));
   const patch = (o: Record<string, string>) => setF((p) => ({ ...p, ...o }));
 
   const pick = (x: ItemType) => {
     setType(x);
     setTimes([]);
-    setF({ ...defaults(x), ...(scanned.name && (x === 'other' || x === 'supply' || x === 'medication') ? { name: scanned.name } : {}) });
+    setF({ ...defaults(x), ...(scan.name && (x === 'other' || x === 'supply' || x === 'medication') ? { name: scan.name } : {}), ...(scannedDay ? { expiry: scannedDay } : {}) });
   };
 
   const nameOf = () => {
@@ -105,6 +114,7 @@ export default function Add() {
   const pending = asNeeded ? null : normTime(f.newTime ?? '');
   const badTime = !asNeeded && !!f.newTime?.trim() && !pending;
   const allTimes = asNeeded ? [] : pending ? [...new Set([...times, pending])].sort() : times;
+  const everyN = type === 'medication' && !asNeeded && (amountOf(f.everyDays, RULES.days) ?? 1) > 1;
   const needsStrength = type === 'medication' && !!f.doseUnit?.trim() && !sameUnit(f.doseUnit, f.unit);
   const changeDefault = String(TEMPLATES.find((x) => x.key === (type ? TEMPLATE_KEY[type] : ''))?.changeEveryDays ?? '');
   // Every number on screen, with what it may be: what can't be saved as typed blocks Save and says why.
@@ -114,18 +124,22 @@ export default function Add() {
         [f.qty, RULES.stock],
         ...(type === 'sensor' || type === 'pumpSite' ? [[f.changeEveryDays ?? changeDefault, { ...RULES.cycle, required: true }] as [string, Rule]] : []),
         ...(type === 'insulin' ? ([[f.unitsPerContainer, { ...RULES.container, required: true }], [f.unitsPerDay, RULES.unitsPerDay]] as [string | undefined, Rule][]) : []),
-        ...(type === 'medication' ? ([[f.dose, RULES.dose], ...(needsStrength ? [[f.strength, RULES.dose]] : []), ...(asNeeded ? [[f.minQty, RULES.stock]] : [])] as [string | undefined, Rule][]) : []),
+        ...(type === 'medication' ? ([[f.dose, RULES.dose], ...(needsStrength ? [[f.strength, RULES.dose]] : []), ...(asNeeded ? [[f.minQty, RULES.stock]] : [[f.everyDays, RULES.days]])] as [string | undefined, Rule][]) : []),
         ...(type === 'supply' ? [[f.perDay, RULES.perDay] as [string | undefined, Rule]] : []),
+        ...(type === 'supply' || type === 'other' ? [[f.changeEveryDays, RULES.cycle] as [string | undefined, Rule]] : []),
       ];
-  const valid = !anyInvalid(...numbers) && !badTime && !(asNeeded && badDay(f.expiry));
+  const valid = !anyInvalid(...numbers) && !badTime && !badDay(f.expiry) && !(everyN && badDay(f.startDay));
 
-  const save = async () => {
+  const save = async (another = false) => {
     if (!type || sending || !canSave) return;
     const tpl = TEMPLATES.find((x) => x.key === (type === 'supply' && f.supply ? f.supply : TEMPLATE_KEY[type]))!;
     const name = nameOf() || tName(tpl.name) || t.custom;
     const qty = amountOf(f.qty) ?? 0;
     const now = Date.now();
-    const extra: Partial<Item> = { type, name, ...(scanned.code ? { codes: [scanned.code] } : {}), ...(Number(scanned.expires) > 0 ? { expiresAt: Number(scanned.expires) } : {}) };
+    const extra: Partial<Item> = { type, name, ...(scan.code ? { codes: [scan.code] } : {}) };
+    // The scanned day keeps its moment; a typed one lasts until its end.
+    const expiresAt = scannedDay && f.expiry === scannedDay ? Number(scan.expires) : expiryAt(f.expiry);
+    if (expiresAt !== undefined) extra.expiresAt = expiresAt;
     if (type === 'sensor' || type === 'pumpSite') {
       extra.changeEveryDays = amountOf(f.changeEveryDays) ?? tpl.changeEveryDays;
       extra.lastChangedAt = now;
@@ -143,17 +157,16 @@ export default function Add() {
         format,
         unitsPerContainer: perContainer,
       };
+      extra.minQty = defaultMinQty('insulin', extra.details, extra.unit);
     } else if (type === 'medication') {
-      const details = { dose: amountOf(f.dose), doseUnit: f.doseUnit?.trim() || undefined, strength: needsStrength ? amountOf(f.strength) : undefined, times: allTimes };
+      const details = { dose: amountOf(f.dose), doseUnit: f.doseUnit?.trim() || undefined, strength: needsStrength ? amountOf(f.strength) : undefined, times: allTimes, ...(asNeeded ? {} : { everyDays: amountOf(f.everyDays), startDay: everyN ? f.startDay || undefined : undefined }) };
       extra.unit = f.unit?.trim() || tpl.unit;
       extra.details = details;
       extra.usagePerDay = posologyUsage(details, extra.unit);
       if (asNeeded) {
         // Only the count and the expiry date: no run-out, and a small minimum to keep.
         extra.minQty = amountOf(f.minQty) ?? 1;
-        const expiry = parseDay(f.expiry);
-        if (expiry !== null) extra.expiresAt = expiry;
-      }
+      } else extra.minQty = defaultMinQty('medication', details, extra.unit);
     } else if (type === 'supply') {
       extra.usagePerDay = amountOf(f.perDay);
       extra.minQty = f.supply ? tpl.minQty : 1;
@@ -161,6 +174,11 @@ export default function Add() {
       extra.unit = f.unit?.trim() || tpl.unit;
       extra.brand = f.brand?.trim() || undefined;
       extra.variant = f.variant?.trim() || undefined;
+    }
+    const every = type === 'supply' || type === 'other' ? amountOf(f.changeEveryDays, RULES.cycle) : undefined;
+    if (every) {
+      extra.changeEveryDays = every;
+      extra.lastChangedAt = now;
     }
     // Tobacco, a lighter, a product of the catalogue: its own drawing from the start.
     const drawn = type === 'other' || (type === 'supply' && !f.supply) ? defaultIcon(name) : undefined;
@@ -171,7 +189,8 @@ export default function Add() {
       setFailed(false);
       try {
         await addShared(owner, item);
-        router.replace(sharedItemPath(owner, item.id) as Href);
+        if (another) next(name);
+        else router.replace(sharedItemPath(owner, item.id) as Href);
       } catch {
         setFailed(true);
       } finally {
@@ -184,8 +203,17 @@ export default function Add() {
       const reminders = useReminders.getState();
       intakeReminders({ id, name, unit: extra.unit }, extra.details!, reminders.reminders, now, now, fmtNum).forEach((r) => reminders.add(r));
     }
-    router.replace(`/item/${id}`);
+    if (another) next(name);
+    else router.replace(`/item/${id}`);
   };
+  // The same kind again, empty.
+  const next = (name: string) => {
+    setAdded((a) => [...a, name]);
+    setF(defaults(type!));
+    setTimes([]);
+  };
+  /** Enter. */
+  const submit = () => void save(added.length > 0);
 
   // Leaving asks only once something was chosen or typed beyond the defaults.
   const dirty = useDirty(type ? { f: defaults(type), times: [] } : {}, type ? { f, times } : {});
@@ -193,10 +221,11 @@ export default function Add() {
   // A new item: Save is on as soon as the required fields are valid.
   const filled =
     type === null ? false : type === 'medication' ? !!nameOf() && !!amountOf(f.dose) && (asNeeded || allTimes.length > 0) : type === 'sensor' || type === 'pumpSite' || type === 'insulin' ? !!nameOf() : type === 'other' || !diabetes ? !!nameOf() : true;
-  const canSave = filled && valid;
+  // Right after one was added, the emptied form is not another item: something must be typed or chosen.
+  const canSave = filled && valid && (!added.length || dirty);
 
   const qtyField = (unit?: string) => (
-    <AmountField label={`${t.qty}${unit ? ` (${unit})` : ''}`} value={f.qty} onChangeText={set('qty')} rule={RULES.stock} placeholder="0" style={{ maxWidth: 160 }} />
+    <AmountField onSubmitEditing={submit} label={`${t.qty}${unit ? ` (${unit})` : ''}`} value={f.qty} onChangeText={set('qty')} rule={RULES.stock} placeholder="0" style={{ maxWidth: 160 }} />
   );
   const chips = (children: React.ReactNode) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{children}</View>;
 
@@ -234,11 +263,13 @@ export default function Add() {
         })}
       </View>
 
+      {added.length ? <Muted role="status" testID="added">{tsv.added(added[added.length - 1])}</Muted> : null}
       {type && (
-        <View style={{ gap: space.lg }}>
+        // A new one each time: the first field takes the focus again.
+        <View key={added.length} style={{ gap: space.lg }}>
           {(type === 'sensor' || type === 'pumpSite') && (
             <>
-              <Field label={type === 'sensor' ? tit.model : tit.setName} value={f.model} onChangeText={set('model')} autoFocus />
+              <Field onSubmitEditing={submit} label={type === 'sensor' ? tit.model : tit.setName} value={f.model} onChangeText={set('model')} autoFocus />
               {chips(
                 (type === 'sensor' ? SENSOR_MODELS : PUMP_SETS).map((m) => (
                   <Chip
@@ -250,7 +281,7 @@ export default function Add() {
                 )),
               )}
               <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                <AmountField label={type === 'sensor' ? tit.wearDays : t.changeEvery} value={f.changeEveryDays ?? changeDefault} onChangeText={set('changeEveryDays')} rule={{ ...RULES.cycle, required: true }} />
+                <AmountField onSubmitEditing={submit} label={type === 'sensor' ? tit.wearDays : t.changeEvery} value={f.changeEveryDays ?? changeDefault} onChangeText={set('changeEveryDays')} rule={{ ...RULES.cycle, required: true }} />
                 {qtyField()}
               </Row>
               <Muted>{isFr ? 'Posé maintenant : modifiable sur la fiche.' : 'Placed now: editable on the item screen.'}</Muted>
@@ -259,7 +290,7 @@ export default function Add() {
 
           {type === 'insulin' && (
             <>
-              <Field label={tit.brand} value={f.brand} onChangeText={set('brand')} autoFocus />
+              <Field onSubmitEditing={submit} label={tit.brand} value={f.brand} onChangeText={set('brand')} autoFocus />
               {chips(INSULINS.map((i) => <Chip key={i.name} label={i.name} on={f.brand === i.name} onPress={() => patch({ brand: i.name, kind: i.kind })} />))}
               {chips(
                 <>
@@ -273,11 +304,11 @@ export default function Add() {
                 )),
               )}
               <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                <AmountField label={tit.perContainer} value={f.unitsPerContainer} onChangeText={set('unitsPerContainer')} rule={{ ...RULES.container, required: true }} />
+                <AmountField onSubmitEditing={submit} label={tit.perContainer} value={f.unitsPerContainer} onChangeText={set('unitsPerContainer')} rule={{ ...RULES.container, required: true }} />
                 {qtyField(tit.formatUnits[(f.format as InsulinFormat) || 'pen'])}
               </Row>
               <Row>
-                <AmountField label={tval.unitsPerDay} value={f.unitsPerDay} onChangeText={set('unitsPerDay')} rule={RULES.unitsPerDay} placeholder="—" />
+                <AmountField onSubmitEditing={submit} label={tval.unitsPerDay} value={f.unitsPerDay} onChangeText={set('unitsPerDay')} rule={RULES.unitsPerDay} placeholder="—" />
               </Row>
               <Muted>{tit.disclaimer}</Muted>
             </>
@@ -285,16 +316,16 @@ export default function Add() {
 
           {type === 'medication' && (
             <>
-              <Field label={t.name} value={f.name} onChangeText={set('name')} autoFocus />
+              <Field onSubmitEditing={submit} label={t.name} value={f.name} onChangeText={set('name')} autoFocus />
               <Row style={{ flexWrap: 'wrap', alignItems: 'flex-start' }}>
-                <AmountField label={tit.dose} value={f.dose} onChangeText={set('dose')} rule={RULES.dose} style={{ maxWidth: 140 }} />
-                <Field label={tit.doseUnit} value={f.doseUnit} onChangeText={(v) => patch({ doseUnit: v, ...(f.ownUnit ? {} : { unit: stockUnitFor(v, f.unit, PIECES()) }) })} />
+                <AmountField onSubmitEditing={submit} label={tit.dose} value={f.dose} onChangeText={set('dose')} rule={RULES.dose} style={{ maxWidth: 140 }} />
+                <Field onSubmitEditing={submit} label={tit.doseUnit} value={f.doseUnit} onChangeText={(v) => patch({ doseUnit: v, ...(f.ownUnit ? {} : { unit: stockUnitFor(v, f.unit, PIECES()) }) })} />
               </Row>
               {chips(tit.doseUnits.map((u) => <Chip key={u} label={u} on={normUnit(f.doseUnit) === normUnit(u)} onPress={() => patch({ doseUnit: u, ...(f.ownUnit ? {} : { unit: stockUnitFor(u, f.unit, PIECES()) }) })} />))}
               {needsStrength ? (
                 <View style={{ gap: 4 }}>
                   <Row>
-                    <AmountField label={tcs.strength(f.doseUnit!.trim())} value={f.strength} onChangeText={set('strength')} rule={RULES.dose} placeholder="1000" />
+                    <AmountField onSubmitEditing={submit} label={tcs.strength(f.doseUnit!.trim())} value={f.strength} onChangeText={set('strength')} rule={RULES.dose} placeholder="1000" />
                   </Row>
                   <Muted style={{ fontSize: 13 }}>{f.strength?.trim() ? tcs.strengthHint : tval.noStrength}</Muted>
                 </View>
@@ -318,7 +349,16 @@ export default function Add() {
                         )),
                       )}
                     <Row style={{ alignItems: 'flex-start' }}>
-                      <TimeField label={tit.time} value={f.newTime ?? ''} onChange={set('newTime')} />
+                      <TimeField
+                        label={tit.time}
+                        value={f.newTime ?? ''}
+                        onChange={set('newTime')}
+                        onSubmitEditing={() => {
+                          if (!pending) return;
+                          setTimes(allTimes);
+                          set('newTime')('');
+                        }}
+                      />
                       <Button
                         compact
                         variant="soft"
@@ -353,14 +393,19 @@ export default function Add() {
                   </>
                 )}
               </View>
+              {!asNeeded ? (
+                <Row style={{ flexWrap: 'wrap', alignItems: 'flex-start' }}>
+                  <AmountField onSubmitEditing={submit} label={tit.everyN} value={f.everyDays} onChangeText={set('everyDays')} rule={RULES.days} whyWhole={tval.wholeDays} placeholder="1" />
+                  {everyN ? <DateField label={tit.startDay} value={f.startDay ?? ''} onChange={set('startDay')} /> : null}
+                </Row>
+              ) : null}
               {asNeeded ? (
                 <Row style={{ flexWrap: 'wrap', alignItems: 'flex-start' }}>
-                  <DateField label={tval.expiry} value={f.expiry ?? ''} onChange={set('expiry')} />
-                  <AmountField label={t.minQty} value={f.minQty} onChangeText={set('minQty')} rule={RULES.stock} placeholder="1" />
+                  <AmountField onSubmitEditing={submit} label={t.minQty} value={f.minQty} onChangeText={set('minQty')} rule={RULES.stock} placeholder="1" />
                 </Row>
               ) : null}
               <Row style={{ flexWrap: 'wrap', alignItems: 'flex-start' }}>
-                <Field label={t.unit} value={f.unit} onChangeText={(v) => patch({ unit: v, ownUnit: '1' })} />
+                <Field onSubmitEditing={submit} label={t.unit} value={f.unit} onChangeText={(v) => patch({ unit: v, ownUnit: '1' })} />
                 {qtyField(f.unit?.trim())}
               </Row>
               <Muted>{tit.disclaimer}</Muted>
@@ -369,7 +414,7 @@ export default function Add() {
 
           {type === 'supply' && (
             <>
-              <Field label={tit.supplyName} value={f.name} onChangeText={set('name')} autoFocus />
+              <Field onSubmitEditing={submit} label={tit.supplyName} value={f.name} onChangeText={set('name')} autoFocus />
               {diabetes && chips(
                 SUPPLIES.map((k) => {
                   const tpl = TEMPLATES.find((x) => x.key === k)!;
@@ -377,7 +422,7 @@ export default function Add() {
                 }),
               )}
               <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                <AmountField label={t.perDay} value={f.perDay} onChangeText={set('perDay')} rule={RULES.perDay} placeholder="—" />
+                <AmountField onSubmitEditing={submit} label={t.perDay} value={f.perDay} onChangeText={set('perDay')} rule={RULES.perDay} placeholder="—" />
                 {qtyField()}
               </Row>
             </>
@@ -386,21 +431,30 @@ export default function Add() {
           {type === 'other' && (
             <>
               <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                <Field label={t.name} value={f.name} onChangeText={set('name')} autoFocus />
+                <Field onSubmitEditing={submit} label={t.name} value={f.name} onChangeText={set('name')} autoFocus />
                 {qtyField()}
               </Row>
               <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                <Field label={tic.brand} value={f.brand} onChangeText={set('brand')} placeholder="Fleur du Pays" maxLength={60} />
-                <Field label={tic.variant} value={f.variant} onChangeText={set('variant')} placeholder={tic.variantHint} maxLength={60} />
+                <Field onSubmitEditing={submit} label={tic.brand} value={f.brand} onChangeText={set('brand')} placeholder="Fleur du Pays" maxLength={60} />
+                <Field onSubmitEditing={submit} label={tic.variant} value={f.variant} onChangeText={set('variant')} placeholder={tic.variantHint} maxLength={60} />
               </Row>
             </>
           )}
+
+          {type === 'supply' || type === 'other' ? (
+            <Row>
+              <AmountField onSubmitEditing={submit} label={t.changeEvery} value={f.changeEveryDays} onChangeText={set('changeEveryDays')} rule={RULES.cycle} placeholder="—" />
+            </Row>
+          ) : null}
+          <Row style={{ alignItems: 'flex-start' }}>
+            <ExpiryField onSubmitEditing={submit} label={tscan.field} value={f.expiry ?? ''} onChange={set('expiry')} />
+          </Row>
 
           <Muted>{isFr ? 'Le reste se règle ensuite sur la fiche.' : 'You can fine-tune the rest on the item screen.'}</Muted>
         </View>
       )}
       {failed ? <Muted role="alert" style={{ color: c.danger }}>{thh.notDone}</Muted> : null}
-      <SaveBar icon="checkmark" onSave={() => void save()} disabled={!canSave || sending} />
+      <SaveBar icon="checkmark" onSave={() => void save()} disabled={!canSave || sending} {...(type ? { cancelLabel: tsv.another, cancelDisabled: !canSave || sending, onCancel: () => void save(true) } : {})} />
       {dialog}
     </Screen>
   );

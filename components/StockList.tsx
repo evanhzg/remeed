@@ -4,13 +4,14 @@ import { Pressable, View } from 'react-native';
 import { ChipBar } from '@/components/Flow';
 import { ItemIcon } from '@/components/ItemIcon';
 import { cardInfo, PrivateMark } from '@/components/ItemCard';
-import { Body, Eyebrow, Icon, levelColors, Mono, Row, usePalette } from '@/components/ui';
+import { Body, Eyebrow, Field, Icon, levelColors, Mono, Row, Stepper, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
-import { tit, tName, tsv } from '@/lib/i18n';
+import { num, tit, tName, tsv } from '@/lib/i18n';
 import { seeing, typeOf } from '@/lib/itemTypes';
 import { type Item, type StockMove } from '@/lib/predict';
 import { useStore } from '@/lib/store';
+import { recountStock, stepStock } from '@/lib/undo';
 import { groupStock, STOCK_SORTS, type StockGroup, type StockSort } from '@/lib/stockView';
 
 export const groupTitle = (g: StockGroup, sort: StockSort): string => {
@@ -20,12 +21,21 @@ export const groupTitle = (g: StockGroup, sort: StockSort): string => {
   return '';
 };
 
-/** The sort choices, one tap each. */
-export function SortChips({ value, onChange }: { value: StockSort; onChange: (s: StockSort) => void }) {
+/** Above a long stock. */
+export function StockSearch({ value, onChange }: { value: string; onChange: (q: string) => void }) {
+  return (
+    <Row>
+      <Field bare label={tsv.search} value={value} onChangeText={onChange} autoCorrect={false} inputMode="search" enterKeyHint="search" />
+    </Row>
+  );
+}
+
+/** The sort choices, one tap each. Without `diabetes`, nothing is sorted by it. */
+export function SortChips({ value, onChange, diabetes }: { value: StockSort; onChange: (s: StockSort) => void; diabetes: boolean }) {
   const c = usePalette();
   return (
     <ChipBar label={tsv.sortBy}>
-      {STOCK_SORTS.map((k) => {
+      {STOCK_SORTS.filter((k) => diabetes || k !== 'diabetes').map((k) => {
         const on = k === value;
         return (
           <Pressable
@@ -43,8 +53,14 @@ export function SortChips({ value, onChange }: { value: StockSort; onChange: (s:
   );
 }
 
-/** Everything in plain rows: a colour dot, the name, how much is left. No cards, no buttons. `hrefOf`: someone else's stock, opened there. */
-export function StockList({ items, sort, hrefOf, moves: theirs }: { items: Item[]; sort: StockSort; hrefOf?: (id: string) => string; moves?: StockMove[] }) {
+/** Grouped sorts carry a title above each group. */
+const GROUPED: StockSort[] = ['diabetes', 'type', 'category'];
+
+/**
+ * Everything in plain rows: a colour dot, the name, how much is left with −1/+1. `hrefOf`: someone
+ * else's stock, opened there, and counted only with `change`.
+ */
+export function StockList({ items, sort, hrefOf, moves: theirs, change }: { items: Item[]; sort: StockSort; hrefOf?: (id: string) => string; moves?: StockMove[]; change?: (id: string, delta: number) => void }) {
   const c = usePalette();
   const log = useDiabetes((s) => s.entries);
   const entries = hrefOf ? [] : log;
@@ -56,7 +72,7 @@ export function StockList({ items, sort, hrefOf, moves: theirs }: { items: Item[
     <View style={{ gap: space.lg }}>
       {groups.map((g) => (
         <View key={g.key || '_'} testID="stock-group">
-          {sort !== 'urgency' && sort !== 'low' && sort !== 'new' ? (
+          {GROUPED.includes(sort) ? (
             <Row style={{ justifyContent: 'space-between', paddingBottom: space.xs }}>
               <Eyebrow>{groupTitle(g, sort)}</Eyebrow>
               <Mono style={{ color: c.muted, fontSize: 13 }}>{g.items.length}</Mono>
@@ -65,29 +81,35 @@ export function StockList({ items, sort, hrefOf, moves: theirs }: { items: Item[
           {g.items.map((i) => {
             const info = cardInfo(i, entries, moves, now);
             const { fg } = levelColors(c, info.level);
-            const meta = [[i.brand, i.variant].filter(Boolean).join(' '), sort !== 'type' ? tit.types[typeOf(i)] : '', sort !== 'category' ? i.category : '', info.sub].filter(Boolean).join(' · ');
+            const meta = [info.expiry, info.sub, [i.brand, i.variant].filter(Boolean).join(' '), sort !== 'type' ? tit.types[typeOf(i)] : '', sort !== 'category' ? i.category : ''].filter(Boolean).join(' · ');
+            const step = change ?? (hrefOf ? undefined : stepStock);
+            // The quantity is said once, on the right: the line under it only says something else.
+            const state = info.pill !== `${i.qty} ${i.unit}` ? info.pill : null;
             return (
-              <Pressable
-                key={i.id}
-                testID="stock-row"
-                accessibilityRole="link"
-                accessibilityLabel={tsv.open(tName(i.name))}
-                onPress={() => router.push((hrefOf?.(i.id) ?? `/item/${i.id}`) as Href)}
-                style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: c.line, backgroundColor: pressed ? c.bgMuted : 'transparent' }]}>
-                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: fg }} />
-                <ItemIcon name={i.icon} size={20} />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Row style={{ gap: space.xs }}>
-                    <Body numberOfLines={1} style={{ fontSize: 17, flexShrink: 1 }}>{tName(i.name)}</Body>
-                    {i.private ? <PrivateMark /> : null}
-                  </Row>
-                  {meta ? <Mono numberOfLines={1} style={{ color: c.muted, fontSize: 12 }}>{meta}</Mono> : null}
-                </View>
-                <View style={{ alignItems: 'flex-end', gap: 2 }}>
-                  <Mono style={{ fontSize: 15, color: c.ink }}>{`${i.qty} ${i.unit}`}</Mono>
-                  <Mono numberOfLines={1} style={{ fontSize: 12, color: info.level === 'ok' ? c.muted : fg }}>{info.pill}</Mono>
-                </View>
-              </Pressable>
+              <View key={i.id} testID="stock-row" style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, borderBottomWidth: 1, borderBottomColor: c.line }}>
+                <Pressable
+                  accessibilityRole="link"
+                  accessibilityLabel={tsv.open(tName(i.name))}
+                  onPress={() => router.push((hrefOf?.(i.id) ?? `/item/${i.id}`) as Href)}
+                  style={({ pressed }) => [{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56, paddingVertical: space.sm, backgroundColor: pressed ? c.bgMuted : 'transparent' }]}>
+                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: fg }} />
+                  <ItemIcon name={i.icon} size={20} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Row style={{ gap: space.xs }}>
+                      <Body numberOfLines={2} style={{ fontSize: 16, flexShrink: 1 }}>{tName(i.name)}</Body>
+                      {i.private ? <PrivateMark /> : null}
+                    </Row>
+                    {state ? <Mono numberOfLines={1} style={{ fontSize: 12, color: info.level === 'ok' ? c.muted : fg }}>{state}</Mono> : null}
+                    {info.estimate ? <Mono testID="estimate" style={{ color: c.muted, fontSize: 12 }}>{info.estimate}</Mono> : null}
+                    {meta ? <Mono numberOfLines={1} style={{ color: c.muted, fontSize: 12 }}>{meta}</Mono> : null}
+                  </View>
+                </Pressable>
+                {step ? (
+                  <Stepper labels={[tsv.less(tName(i.name)), tsv.more(tName(i.name))]} value={i.qty} unit={i.unit} onMinus={() => step(i.id, -1)} onPlus={() => step(i.id, 1)} onSet={hrefOf ? undefined : (n) => recountStock(i.id, n)} lastCount={!!info.estimate} />
+                ) : (
+                  <Mono style={{ fontSize: 15, color: c.ink }}>{`${num(i.qty)} ${i.unit}`}</Mono>
+                )}
+              </View>
             );
           })}
         </View>

@@ -6,7 +6,7 @@
 // phone's wall clock first, where the shared reminder logic reads its hours.
 
 import type { ActionClaims } from './actionToken';
-import { occurrenceKey, planDone, planUse } from './consume';
+import { alreadyCounted, occurrenceKey, planDone, planUse } from './consume';
 import { dayKey, type Entry } from './diabetes';
 import { ringLater, waiting } from './insist';
 import type { Item } from './predict';
@@ -75,7 +75,8 @@ export function planAction(i: ActionInput): ActionResult {
   // The app's own patch (lastDone, the habit's log); the occurrence is the ring's, read on the phone's clock.
   const { patch } = planDone(r, when, i.now, { day: o.day, off: -offsetMs(i.tz, when) / 60_000 });
   const writes: Write[] = [{ store: 'reminder', id: r.id, data: { ...r, ...patch } }];
-  if (consumes(r)) {
+  // Counted since the ring: the count already has it.
+  if (consumes(r) && !alreadyCounted(i.items, i.moves, r.itemId!, when)) {
     const plan = planUse(i.items, i.moves, { id: i.moveId, itemId: r.itemId!, uses: r.uses!, reminderId: r.id, occurrence: i.claims.o, at: when });
     const item = plan?.items.find((x) => x.id === r.itemId);
     if (plan && item) writes.push({ store: 'move', id: plan.move.id, data: plan.move }, { store: 'item', id: item.id, data: item });

@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import NotFound from '@/app/+not-found';
 import { ConditionPicker } from '@/components/ConditionPicker';
 import { Prop3D } from '@/components/Prop3D';
-import { DateField } from '@/components/Reminders';
+import { DateField } from '@/components/DateField';
 import { Checkbox, CodeShown, nameOf, Problem, StorageTerms, Tile, Title, TutorsStatus, useAsk } from '@/components/Tutors';
 import { Body, Button, Card, Field, goBack, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';

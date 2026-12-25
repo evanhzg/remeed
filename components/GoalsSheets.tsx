@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, Switch, View } from 'react-native';
 import { fmtDay, Label, PriorityPicker, Segments, Sheet } from '@/components/GoalsBits';
 import { NoRing } from '@/components/PushPrompt';
-import { DateField } from '@/components/Reminders';
+import { DateField } from '@/components/DateField';
 import { StepperField } from '@/components/StepperField';
 import { Body, Button, Field, Icon, Mono, Muted, Row, SaveBar, usePalette } from '@/components/ui';
 import { radius, size, space } from '@/constants/theme';
