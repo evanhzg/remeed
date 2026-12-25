@@ -8,17 +8,18 @@ const { useStore } = await import('./store');
 const { useReminders } = await import('./remindersStore');
 const { completeReminder } = await import('./consumeActions');
 const { planAction } = await import('./reminderAction');
-const { defaultMinQty, intakeReminders, nextIntakes, upcomingIntakes, dayOf } = await import('./itemTypes');
+const { usageFromNow, defaultMinQty, intakeReminders, nextIntakes, upcomingIntakes, dayOf } = await import('./itemTypes');
 const { reconcileIntakes } = await import('./intakes');
 const { groupStock, searchStock } = await import('./stockView');
 const { status } = await import('./predict');
+const { mergeItem } = await import('./syncCore');
 
 const at = (s: string) => new Date(s).getTime();
 const item = (o: Partial<Item> & { id: string }): Item => ({ name: o.id, icon: 'cube', unit: 'u', qty: 10, minQty: 1, leadDays: 7, createdAt: at('2026-12-01T10:00'), ...o });
 
 describe('a late tick after the daily use changed (F-17)', () => {
-  // Counted 15 on the 25th at 09:00, when the dose became 2: the 24th's 23:00 is in that count.
-  const med = item({ id: 'i', type: 'medication', unit: 'comprimés', qty: 15, countedAt: at('2026-12-25T09:00') });
+  // 15 written on the 25th at 09:00 from the estimate, the dose becoming 2: the 24th's 23:00 is in it.
+  const med = item({ id: 'i', type: 'medication', unit: 'comprimés', qty: 15, countedAt: at('2026-12-25T09:00'), coveredTo: at('2026-12-25T00:00') });
   const r: Reminder = { id: 'r', kind: 'custom', title: 'Cp', time: '23:00', everyDays: 1, enabled: true, itemId: 'i', uses: 2 };
 
   beforeEach(() => {
@@ -44,7 +45,7 @@ describe('a late tick after the daily use changed (F-17)', () => {
     try {
       const paris = (iso: string) => Date.parse(`${iso}+01:00`);
       const now = paris('2026-12-25T00:30:00');
-      const counted = { ...med, countedAt: now - 10 * 60_000 };
+      const counted = { ...med, coveredTo: now - 10 * 60_000 };
       const res = planAction({
         action: 'done',
         claims: { r: 'r', d: '2026-12-24', o: '2026-12-24 23:00', t: paris('2026-12-24T23:00:00') },
@@ -59,6 +60,56 @@ describe('a late tick after the daily use changed (F-17)', () => {
     } finally {
       process.env.TZ = zone;
     }
+  });
+});
+
+describe('what a saved quantity covers (review F-1)', () => {
+  const r: Reminder = { id: 'r', kind: 'custom', title: 'Cp', time: '23:00', everyDays: 1, enabled: true, itemId: 'i', uses: 1 };
+  const details = { dose: 1, doseUnit: 'comprimé', times: ['23:00'] };
+  const med = (o: Partial<Item> = {}) => item({ id: 'i', type: 'medication', unit: 'comprimés', qty: 15, usagePerDay: 1, details, ...o });
+  const stored = () => useStore.getState().items[0];
+  const edit = (patch: Partial<Item>, now: string) => useStore.getState().update('i', usageFromNow(stored(), patch, [], useStore.getState().moves, at(now)));
+  const start = (it: Item) => {
+    useStore.setState({ items: [it], moves: [] });
+    useReminders.setState({ reminders: [r] });
+  };
+
+  it('takes last night’s dose after a strength is typed: the count never had it', () => {
+    start(med({ usagePerDay: undefined, details: { ...details, dose: 500, doseUnit: 'mg' } }));
+    edit({ details: { ...details, dose: 500, doseUnit: 'mg', strength: 500 }, usagePerDay: 1 }, '2026-12-25T09:00');
+    completeReminder(r, at('2026-12-24T23:00'));
+    expect(stored().qty).toBe(14);
+  });
+
+  it('takes a dose ticked after a count and a dose change of the same morning', () => {
+    start(med());
+    vi.useFakeTimers({ now: at('2026-12-25T07:00') });
+    useStore.getState().recount('i', 15);
+    vi.useRealTimers();
+    edit({ details: { ...details, dose: 2 }, usagePerDay: 2 }, '2026-12-25T09:00');
+    completeReminder(r, at('2026-12-25T08:00'));
+    expect(stored().qty).toBe(14);
+  });
+
+  it('skips a ring of a past day once the estimate is saved as the count', () => {
+    start(med({ countedAt: at('2026-12-20T09:00') }));
+    edit({ details: { ...details, dose: 2 }, usagePerDay: 2 }, '2026-12-25T09:00');
+    const qty = stored().qty;
+    expect(completeReminder(r, at('2026-12-24T23:00')).move).toBeNull();
+    expect(stored().qty).toBe(qty);
+  });
+
+  it('forgets what an undone recount covered', () => {
+    start(med());
+    const id = useStore.getState().recount('i', 10);
+    expect(stored().coveredTo).toBeDefined();
+    useStore.getState().undoMoves([id]);
+    expect(stored().coveredTo).toBeUndefined();
+  });
+
+  it('keeps the wider cover when two devices wrote one', () => {
+    expect(mergeItem({ qty: 9, coveredTo: 1 }, { qty: 9, coveredTo: 5 }, { qty: 9, coveredTo: 3 }).coveredTo).toBe(5);
+    expect(mergeItem({ qty: 9, coveredTo: 1 }, { qty: 9, coveredTo: 3 }, { qty: 9, coveredTo: 5 }).coveredTo).toBe(5);
   });
 });
 

@@ -209,7 +209,8 @@ export default function Add() {
   // A new item: Save is on as soon as the required fields are valid.
   const filled =
     type === null ? false : type === 'medication' ? !!nameOf() && !!amountOf(f.dose) && (asNeeded || allTimes.length > 0) : type === 'sensor' || type === 'pumpSite' || type === 'insulin' ? !!nameOf() : type === 'other' || !diabetes ? !!nameOf() : true;
-  const canSave = filled && valid;
+  // Right after one was added, the emptied form is not another item: something must be typed or chosen.
+  const canSave = filled && valid && (!added.length || dirty);
 
   const qtyField = (unit?: string) => (
     <AmountField onSubmitEditing={submit} label={`${t.qty}${unit ? ` (${unit})` : ''}`} value={f.qty} onChangeText={set('qty')} rule={RULES.stock} placeholder="0" style={{ maxWidth: 160 }} />

@@ -6,9 +6,9 @@ import { Platform, View } from 'react-native';
 import { ErrorUnder } from '@/components/AmountField';
 import { Field, Mono, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
-import { readExpiry, showExpiry } from '@/lib/expiry';
+import { longPast, readExpiry, showExpiry } from '@/lib/expiry';
 import { tval } from '@/lib/i18n';
-import { badDay } from '@/lib/itemTypes';
+import { badDay, parseDay } from '@/lib/itemTypes';
 
 /** A day picker: the browser's date input on web, YYYY-MM-DD text on native. */
 export function DateField({ label, value, onChange, onFocus, onBlur, max }: { label: string; value: string; onChange: (day: string) => void; onFocus?: () => void; onBlur?: () => void; max?: string }) {
@@ -62,15 +62,17 @@ export function ExpiryField({ label, value, onChange, onSubmitEditing }: { label
   const [focused, setFocused] = useState(false);
   // While typing, the text stays as typed; once left, a readable one is written one way.
   const text = typed && typed.out === value && (focused || !readExpiry(typed.text)) ? typed.text : showExpiry(value);
-  const refused = !!text.trim() && !readExpiry(text) && (!focused || text.length >= 8);
+  // A date already stored is not questioned.
+  const refused = parseDay(value) === null && !!text.trim() && !readExpiry(text) && (!focused || text.length >= 8);
   return (
-    <ErrorUnder error={refused ? tval.expiryBad : null}>
+    <ErrorUnder error={!refused ? null : longPast(text) ? tval.expiryPast : tval.expiryBad}>
       {(tied) => (
         <Field
           label={label}
           value={text}
           onChangeText={(next) => {
-            const out = readExpiry(next) ?? next;
+            // A refused date must not pass for a stored one.
+            const out = readExpiry(next) ?? (parseDay(next) === null ? next : `${next} ?`);
             setTyped({ text: next, out });
             onChange(out);
           }}

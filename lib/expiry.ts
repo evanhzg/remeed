@@ -4,13 +4,28 @@
 import { parseDay } from './itemTypes';
 
 const pad = (n: number) => String(n).padStart(2, '0');
+/** A box this old is not in a cupboard: '12/03' is a day and month without its year. */
+const PAST_YEARS = 3;
 const lastDay = (year: number, month: number) => new Date(year, month, 0).getDate();
 
 /**
  * '03/2027', '3/27', '0327', '032027' → the month's last day; '31/03/2027', '31032027' and
  * '2027-03-31' → that day; '2027-03' → the month's last day. Null when it can't be read.
  */
-export function readExpiry(text: string): string | null {
+export function readExpiry(text: string, now: number = Date.now()): string | null {
+  const day = readDay(text);
+  return day && !isOld(day, now) ? day : null;
+}
+
+const isOld = (day: string, now: number) => Number(day.slice(0, 4)) < new Date(now).getFullYear() - PAST_YEARS;
+
+/** Read as a date, but of a year long past: the field says why it is refused. */
+export function longPast(text: string, now: number = Date.now()): boolean {
+  const day = readDay(text);
+  return !!day && isOld(day, now);
+}
+
+function readDay(text: string): string | null {
   const s = text.trim();
   const iso = /^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$/.exec(s);
   const day = /^(\d{1,2})[/. -](\d{1,2})[/. -](\d{4}|\d{2})$/.exec(s) ?? /^(\d{2})(\d{2})(\d{4})$/.exec(s);

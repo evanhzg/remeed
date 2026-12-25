@@ -100,11 +100,12 @@ export function StockList({ items, sort, hrefOf, moves: theirs, change }: { item
                       {i.private ? <PrivateMark /> : null}
                     </Row>
                     {state ? <Mono numberOfLines={1} style={{ fontSize: 12, color: info.level === 'ok' ? c.muted : fg }}>{state}</Mono> : null}
+                    {info.estimate ? <Mono testID="estimate" style={{ color: c.muted, fontSize: 12 }}>{info.estimate}</Mono> : null}
                     {meta ? <Mono numberOfLines={1} style={{ color: c.muted, fontSize: 12 }}>{meta}</Mono> : null}
                   </View>
                 </Pressable>
                 {step ? (
-                  <Stepper value={i.qty} unit={i.unit} onMinus={() => step(i.id, -1)} onPlus={() => step(i.id, 1)} onSet={hrefOf ? undefined : (n) => recountStock(i.id, n)} lastCount={!!info.estimate} />
+                  <Stepper labels={[tsv.less(tName(i.name)), tsv.more(tName(i.name))]} value={i.qty} unit={i.unit} onMinus={() => step(i.id, -1)} onPlus={() => step(i.id, 1)} onSet={hrefOf ? undefined : (n) => recountStock(i.id, n)} lastCount={!!info.estimate} />
                 ) : (
                   <Mono style={{ fontSize: 15, color: c.ink }}>{`${num(i.qty)} ${i.unit}`}</Mono>
                 )}

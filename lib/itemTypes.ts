@@ -3,7 +3,7 @@
 // Reminders and arithmetic only, never dosing advice.
 
 import type { Entry, InsulinType } from './diabetes';
-import { countedAt, DAY_MS, effectiveUsage, estimateQty, isCycle, type Item, type StockMove } from './predict';
+import { calendarDays, countedAt, DAY_MS, effectiveUsage, estimateQty, isCycle, type Item, type StockMove } from './predict';
 import type { Reminder } from './reminders';
 
 export type ItemType = 'sensor' | 'pumpSite' | 'insulin' | 'medication' | 'supply' | 'other';
@@ -463,7 +463,10 @@ export function usageFromNow(item: Item, patch: Partial<Item>, entries: Entry[],
   // A finished treatment taken up again takes nothing for the time in between.
   const ended = (i: Item) => typeOf(i) === 'medication' && (endOfDay(i.details?.endDate) ?? Infinity) < now;
   if (daily(before) === daily(after) && !(ended(item) && !ended({ ...item, ...patch }))) return patch;
-  return { ...patch, countedAt: now, ...(before.estimate ? { qty: before.qty } : {}) };
+  if (!before.estimate) return { ...patch, countedAt: now };
+  // Past days taken off the quantity: their rings are in it. Today's are not.
+  const spent = calendarDays(before.estimate.countedAt, now) > 0;
+  return { ...patch, countedAt: now, qty: before.qty, ...(spent ? { coveredTo: parseDay(dayOf(now))! } : {}) };
 }
 
 /** `resolveItem` for a whole stock, each item once. */

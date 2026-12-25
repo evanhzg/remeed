@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expiryAt, readExpiry, showExpiry } from './expiry';
+import { expiryAt, longPast, readExpiry, showExpiry } from './expiry';
 
 describe('a typed expiry date', () => {
   it('reads a month as its last day', () => {
@@ -19,6 +19,15 @@ describe('a typed expiry date', () => {
     expect(showExpiry('2027-03-31')).toBe('03/2027');
     expect(showExpiry('2027-03-15')).toBe('15/03/2027');
     expect(showExpiry('13/20')).toBe('13/20');
+  });
+
+  it('refuses a year long past: a day and month typed without theirs', () => {
+    const now = new Date(2026, 11, 25).getTime();
+    expect(readExpiry('12/03', now)).toBeNull();
+    expect(longPast('12/03', now)).toBe(true);
+    // A box that ran out not long ago is still one.
+    expect(readExpiry('12/23', now)).toBe('2023-12-31');
+    expect(longPast('13/2027', now)).toBe(false);
   });
 
   it('lasts until the end of the day', () => {

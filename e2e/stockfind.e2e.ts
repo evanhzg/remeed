@@ -96,7 +96,7 @@ test('the list takes one out in place and says the quantity once (R053)', async 
   await page.goto('stock');
   const row = rows(page).first();
   await expect(row.getByText('pcs')).toHaveCount(1);
-  await row.getByRole('button', { name: '−1' }).tap();
+  await row.getByRole('button', { name: 'Retirer 1 : Compresses' }).tap();
   await expect(row).toContainText('2');
   await expect(page).toHaveURL(/\/stock$/);
 });
@@ -167,4 +167,36 @@ test('without diabetes, a change cycle is set on add and the next change date sh
   await expect(page.getByText(/à changer .*24 janv/)).toBeVisible();
   await page.goto('stock');
   await expect(card(page, 'Lentilles')).toContainText(/Changer .*24 janv/);
+});
+
+test('a day and month without the year is refused, and the field says why (F-2)', async ({ page }) => {
+  await page.goto('add');
+  await page.getByRole('button', { name: /Autre Tout/ }).tap();
+  await field(page, 'Nom').fill('Sirop');
+  await field(page, 'Péremption (mois/année)').fill('12/03');
+  await field(page, 'Nom').focus();
+  await expect(page.getByRole('alert')).toContainText('passée depuis longtemps');
+  await expect(button(page, 'Enregistrer')).toBeDisabled();
+  await field(page, 'Péremption (mois/année)').fill('2003-12-31');
+  await expect(button(page, 'Enregistrer')).toBeDisabled();
+});
+
+test('an estimated item says its estimate in the list, and its buttons name it (F-3, F-5)', async ({ page }) => {
+  await seed(page, [item('a', 'Aiguilles', { qty: 20, unit: 'pcs', type: 'supply', usagePerDay: 1, createdAt: Date.now() - 5 * 86_400_000 })], { stockList: true });
+  await page.goto('stock');
+  const row = rows(page).first();
+  await expect(row.getByTestId('estimate')).toContainText('15');
+  await expect(row.getByRole('button', { name: 'Retirer 1 : Aiguilles' })).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Ajouter 1 : Aiguilles' })).toBeVisible();
+});
+
+test('the form emptied by “save + another” cannot be saved as it is (F-4)', async ({ page }) => {
+  await page.goto('add');
+  await page.getByRole('button', { name: /Consommable/ }).tap();
+  await button(page, 'Enregistrer + un autre').tap();
+  await expect(page.getByTestId('added')).toBeVisible();
+  await expect(button(page, 'Enregistrer + un autre')).toBeDisabled();
+  await expect(button(page, 'Enregistrer')).toBeDisabled();
+  await field(page, /^Quantité/).fill('5');
+  await expect(button(page, 'Enregistrer + un autre')).toBeEnabled();
 });
