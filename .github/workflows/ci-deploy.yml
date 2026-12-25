@@ -77,6 +77,44 @@ jobs:
             test-results
           retention-days: 7
 
+  # What only dev.remeed.fr has (the roadmap), built as a preview. A job of its own, which the
+  # deploy does not wait for: a page of the preview never holds back remeed.fr.
+  e2e-preview:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The version is worked out from the history (scripts/version.js).
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium
+      # No database: the address is all the build checks.
+      - run: npm run build:web && npm run e2e -- --project=android roadmap
+        env:
+          E2E_SKIP_BUILD: '1'
+          EXPO_OFFLINE: '1'
+          PREVIEW: e2e
+          EXPO_PUBLIC_SUPABASE_URL: https://dev.remeed.fr
+          EXPO_PUBLIC_SUPABASE_KEY: e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-preview
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
+
   deploy:
     # Only main deploys, and only once the VPS secrets exist.
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

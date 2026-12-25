@@ -41,8 +41,8 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin || !url.pathname.startsWith(BASE)) return;
-  // On dev.remeed.fr the account's data comes from the same address: never kept here.
-  if (/^\/(auth|rest|realtime|functions)\/v1\//.test(url.pathname)) return;
+  // On dev.remeed.fr the account's data and the preview's live file come from the same address: never kept here.
+  if (/^\/((auth|rest|realtime|functions)\/v1|_live)\//.test(url.pathname)) return;
 
   if (request.mode === 'navigate') {
     // Every route is the same SPA shell, so it is cached under one key.
