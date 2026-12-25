@@ -27,14 +27,14 @@ test('set a box size and add two boxes', async ({ page }) => {
 
   // On the item: one box per tap, or several at once.
   await c.getByRole('link').tap();
-  const one = button(page, '+1 boîte (30)');
+  const one = button(page, /^\+1 boîte \(30\)/);
   expect((await one.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await one.tap();
   await expect(page.getByText('+30 · 1 boîte')).toBeVisible();
   await button(page, 'Plus de boîtes').tap();
   await button(page, '+2 boîtes (60)').tap();
   await expect(page.getByText('+60 · 2 boîtes')).toBeVisible();
-  await expect(button(page, '+1 boîte (30)')).toBeVisible();
+  await expect(button(page, /^\+1 boîte \(30\)/)).toBeVisible();
 });
 
 test('create a pack, add it from quick add, then undo', async ({ page }) => {

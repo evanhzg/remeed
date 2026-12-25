@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { type RefObject, useCallback } from 'react';
+import { type RefObject, useCallback, useRef } from 'react';
 import { Platform } from 'react-native';
 
 /** The page's address when a header last came to the front: null until the first screen of the visit. */
@@ -38,6 +38,9 @@ export function useScreenHeading(title: string | undefined, header: RefObject<un
  * does not take the same press as its "no".
  */
 export function useEscape(close: () => void, on = true) {
+  // The latest: screens make a new one at every render, and one of those may fall between down and up.
+  const latest = useRef(close);
+  latest.current = close;
   useFocusEffect(
     useCallback(() => {
       if (Platform.OS !== 'web' || !on) return;
@@ -49,7 +52,7 @@ export function useEscape(close: () => void, on = true) {
         if (e.key !== 'Escape') return;
         const mine = press && !press.defaultPrevented;
         press = null;
-        if (mine) close();
+        if (mine) latest.current();
       };
       document.addEventListener('keydown', down);
       document.addEventListener('keyup', up);
@@ -57,6 +60,6 @@ export function useEscape(close: () => void, on = true) {
         document.removeEventListener('keydown', down);
         document.removeEventListener('keyup', up);
       };
-    }, [close, on]),
+    }, [on]),
   );
 }

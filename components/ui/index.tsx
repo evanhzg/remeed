@@ -848,7 +848,7 @@ export function TopBar({ title, eyebrow, actions }: { title: string; eyebrow?: s
           {title}
         </Title>
       </View>
-      <Row style={{ gap: space.xs, flexWrap: 'wrap', marginLeft: 'auto', justifyContent: 'flex-end' }}>
+      <Row style={{ gap: space.xs, flexWrap: 'wrap', marginLeft: 'auto', justifyContent: 'flex-end', flexShrink: 1, maxWidth: '100%' }}>
         {actions}
         <IconButton caption icon="people-outline" label={tnav.circle} onPress={() => router.push('/circle' as Href)} />
         <IconButton caption icon="settings-outline" label={tnav.settings} onPress={() => router.push('/settings' as Href)} />

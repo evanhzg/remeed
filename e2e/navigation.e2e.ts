@@ -119,7 +119,8 @@ test('a gear opens the settings, which keep the tab bar', async ({ page }) => {
   await expect(button(page, 'Réglages')).toHaveText(/./);
   await button(page, 'Réglages').tap();
   await expect(tab(page, 'Stock')).toBeVisible();
-  await expect(tab(page, 'Stock')).toHaveAttribute('aria-selected', 'true');
+  // Lit, to say where the screen was opened from, but not said as selected: it is not that tab (a11y.e2e.ts).
+  await expect(tab(page, 'Stock')).toHaveAttribute('aria-selected', 'false');
 
   // The header stays put while the page scrolls.
   const back = button(page, 'Retour');

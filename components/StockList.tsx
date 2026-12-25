@@ -128,7 +128,7 @@ export function StockList({ items, sort, hrefOf, moves: theirs, change }: { item
 export function ViewToggle({ list, onChange }: { list: boolean; onChange: (list: boolean) => void }) {
   const c = usePalette();
   return (
-    <View accessibilityLabel={tsv.view} style={{ flexDirection: 'row', padding: 4, borderRadius: radius.pill, backgroundColor: c.bgMuted }}>
+    <View accessibilityLabel={tsv.view} style={{ flexDirection: 'row', flexWrap: 'wrap', padding: 4, borderRadius: 26, backgroundColor: c.bgMuted }}>
       {([false, true] as const).map((v) => {
         const on = v === list;
         return (
@@ -140,7 +140,7 @@ export function ViewToggle({ list, onChange }: { list: boolean; onChange: (list:
             onPress={() => onChange(v)}
             style={{ flexDirection: 'row', gap: 6, minHeight: size.tap - 4, paddingHorizontal: space.md, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill, backgroundColor: on ? c.surface : 'transparent', boxShadow: on ? c.shadowCard : undefined }}>
             <Icon name={v ? 'list-outline' : 'albums-outline'} size={18} color={on ? c.accentText : c.muted} />
-            <Mono style={{ fontSize: 13, color: on ? c.accentText : c.muted }}>{v ? tsv.list : tsv.cards}</Mono>
+            <Body style={{ fontSize: 14, fontFamily: on ? font.textMedium : font.text, color: on ? c.accentText : c.muted }}>{v ? tsv.list : tsv.cards}</Body>
           </Pressable>
         );
       })}

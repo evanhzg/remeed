@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable } from 'react-native';
-import { Button, Icon, Mono, Row, usePalette } from '@/components/ui';
+import { Body, Button, Icon, Row, usePalette } from '@/components/ui';
 import { size, space } from '@/constants/theme';
 import { tcs, tl, tName } from '@/lib/i18n';
 import { typeOf } from '@/lib/itemTypes';
@@ -23,7 +23,7 @@ export function ListSendButton({ item, short }: { item: Item; short?: boolean })
   const label = tcs.toListNamed(targetName);
   return (
     <>
-      <Row style={[{ gap: space.xs, flexWrap: 'wrap' }, short && { flexGrow: 1 }]}>
+      <Row style={[{ gap: space.xs, flexWrap: 'wrap', flexShrink: 1, maxWidth: '100%' }, short && { flexGrow: 1 }]}>
         <Button
           compact
           variant="outline"
@@ -40,7 +40,7 @@ export function ListSendButton({ item, short }: { item: Item; short?: boolean })
             aria-expanded={other}
             onPress={() => setOther(!other)}
             style={{ flexDirection: 'row', gap: 4, minWidth: size.tap, minHeight: size.tap, paddingHorizontal: space.xs, alignItems: 'center', justifyContent: 'center' }}>
-            <Mono style={{ fontSize: 13, color: c.ink2 }}>{tcs.otherList}</Mono>
+            <Body style={{ fontSize: 14, color: c.ink2 }}>{tcs.otherList}</Body>
             <Icon name={other ? 'chevron-up' : 'chevron-down'} size={18} color={c.ink2} />
           </Pressable>
         )}

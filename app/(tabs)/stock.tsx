@@ -90,7 +90,7 @@ function MyStock({ sides }: { sides: ReactNode }) {
         {part === 'pouches' ? <PouchesTab /> : null}
         {part === 'stock' && sorted.length > 0 && (
           <View style={{ gap: space.sm }}>
-            <Row style={{ gap: space.sm }}>
+            <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
               <ViewToggle list={list} onChange={(on) => useNavPrefs.getState().setStockList(on)} />
               <View style={{ flex: 1 }} />
               <Button compact variant="soft" icon="gift-outline" label={tpk.title} onPress={() => setPacks(true)} />

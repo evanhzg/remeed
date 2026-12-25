@@ -1,0 +1,244 @@
+import type { Page } from '@playwright/test';
+import { button, CONFIRM_MS, expect, field, tab, test } from './fixtures';
+
+// The testers' steps of R011, R032, R033, R041, R052, R089, R090, R095 and R101.
+
+const item = (id: string, name: string, extra: object = {}) => ({ id, name, icon: 'cube', unit: 'cp', qty: 40, minQty: 1, leadDays: 7, createdAt: Date.now() - 1000, type: 'other', ...extra });
+const LONG = 'Metformine Biogaran 1000 mg comprimés pelliculés';
+const STOCK = [
+  item('m', LONG, { type: 'medication' }),
+  item('e', 'Doliprane 1 g · Mme Petit', { expiresAt: Date.now() - 86_400_000 }),
+  item('s', 'Bandelettes', { qty: 2, minQty: 5 }),
+];
+
+async function seed(page: Page, { list = false, reminders = true } = {}) {
+  await page.addInitScript(
+    ({ items, list, reminders, long }) => {
+      if (localStorage.getItem('seeded')) return;
+      localStorage.setItem('seeded', '1');
+      localStorage.setItem('remeed-v1', JSON.stringify({ state: { items, moves: [] }, version: 2 }));
+      localStorage.setItem('remeed-nav-prefs', JSON.stringify({ state: { tabs: ['today', 'stock', 'plan', 'follow'], topics: [], seen: 2, stockList: list, stockSort: 'urgency' }, version: 0 }));
+      if (reminders) {
+        const r = { id: 'r1', kind: 'custom', title: `Prendre ${long}`, time: '00:01', everyDays: 1, enabled: true, createdAt: Date.now() - 86_400_000, updatedAt: 1 };
+        localStorage.setItem('remeed-reminders', JSON.stringify({ state: { reminders: [r], dismissed: [] }, version: 1 }));
+      }
+    },
+    { items: STOCK, list, reminders, long: LONG },
+  );
+}
+
+/** Words cut short, by an ellipsis or a line limit, and boxes that leave the window (not inside a sideways scroller). */
+const cut = (page: Page) =>
+  page.evaluate(() => {
+    const bad: string[] = [];
+    const scrollsSideways = (el: Element) => {
+      for (let n = el.parentElement; n; n = n.parentElement) if (/auto|scroll/.test(getComputedStyle(n).overflowX) && n.scrollWidth > n.clientWidth + 1) return true;
+      return false;
+    };
+    for (const el of document.querySelectorAll<HTMLElement>('[data-testid="screen"] div, [data-testid="screen"] h1, [data-testid="screen"] h2, [role="tablist"] div')) {
+      if (!el.offsetParent || el.closest('[aria-hidden="true"]')) continue;
+      const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim());
+      if (!own) continue;
+      const st = getComputedStyle(el);
+      const clipped = st.overflow !== 'visible' && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2);
+      const box = el.getBoundingClientRect();
+      const out = (box.right > window.innerWidth + 1 || box.left < -1) && !scrollsSideways(el);
+      if (clipped || out) bad.push(`${clipped ? 'cut' : 'out'}: ${el.textContent!.trim().slice(0, 60)}`);
+    }
+    return bad;
+  });
+
+const SCREENS = ['./', 'stock', 'plan', 'follow', 'item/m', 'settings', 'add', 'log'];
+
+for (const [what, width, height] of [['a page zoomed to 200 %', 195, 422], ['a folded phone', 344, 882]] as const) {
+  test(`${what}: no name, title or button is cut (R041)`, async ({ page }) => {
+    test.slow();
+    await seed(page);
+    await page.setViewportSize({ width, height });
+    for (const path of SCREENS) {
+      await page.goto(path);
+      await expect(page.getByTestId('screen').last()).toBeVisible();
+      await expect.poll(() => cut(page), { message: path }).toEqual([]);
+    }
+    await page.goto('stock');
+    await expect(page.getByTestId('item-card').filter({ hasText: LONG })).toBeVisible();
+  });
+}
+
+test('the list view at 360 px keeps the person’s name whole (R041)', async ({ page }) => {
+  await seed(page, { list: true });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('stock');
+  await expect(page.getByTestId('stock-row').filter({ hasText: 'Mme Petit' })).toBeVisible();
+  await expect.poll(() => cut(page)).toEqual([]);
+});
+
+test('the page can be pinched, and its text follows the browser’s size and the one chosen (R011, R090)', async ({ page }) => {
+  await seed(page);
+  await page.goto('stock');
+  const viewport = await page.locator('meta[name="viewport"]').getAttribute('content');
+  expect(viewport).not.toContain('maximum-scale');
+  expect(viewport).not.toContain('user-scalable');
+  // A two-finger move is left to the browser.
+  expect(await page.evaluate(() => document.body.dispatchEvent(new Event('gesturestart', { bubbles: true, cancelable: true })))).toBe(true);
+
+  const name = page.getByTestId('item-card').getByText('Bandelettes', { exact: true });
+  const px = () => name.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const usual = await px();
+  await page.evaluate(() => (document.documentElement.style.fontSize = '32px'));
+  expect(await px()).toBeCloseTo(usual * 2, 0);
+
+  await page.goto('settings/look');
+  await page.getByTestId('text-size').getByRole('button', { name: 'Très grande' }).or(page.getByTestId('text-size').getByRole('radio', { name: 'Très grande' })).tap();
+  await page.goto('stock');
+  await expect.poll(px).toBeCloseTo(usual * 1.3, 0);
+});
+
+test('the page says which language it speaks (R033)', async ({ page }) => {
+  await page.goto('stock');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+  await page.evaluate(() => localStorage.setItem('remeed-lang', 'en'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+});
+
+test.describe('an English phone', () => {
+  test.use({ locale: 'en-US' });
+  test('is read in English (R033)', async ({ page }) => {
+    await page.goto('stock');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  });
+});
+
+test('−1, +1, Done and the other list say which thing they act on, and what changed is said (R032)', async ({ page }) => {
+  await seed(page);
+  await page.goto('stock');
+  await button(page, `−1 ${LONG} (reste 40 cp)`).tap();
+  await expect(page.locator('#said')).toHaveText(`${LONG} : reste 39 cp`);
+  await expect(button(page, `+1 ${LONG} (reste 39 cp)`)).toBeVisible();
+  await expect(button(page, 'Autre liste · Bandelettes')).toBeVisible();
+
+  await page.goto('plan');
+  await expect(button(page, `Fait · Prendre ${LONG}`)).toBeVisible();
+
+  await page.goto('item/s');
+  await button(page, 'Supprimer').tap();
+  await expect(page.locator('#said')).toHaveText('Toucher encore pour supprimer');
+});
+
+test('levels have shapes, not only colours, and what is urgent shows a whole ring (R052)', async ({ page }) => {
+  await seed(page, { list: true });
+  await page.goto('stock');
+  const glyph = (level: string) => page.getByTestId(`level-${level}`).first().innerText();
+  const [now, soon, ok] = [await glyph('now'), await glyph('soon'), await glyph('ok')];
+  expect(new Set([now, soon, ok]).size).toBe(3);
+  await button(page, 'Cartes').tap();
+  await expect(page.getByTestId('ring-now')).toHaveCount(1);
+});
+
+test('day by day bars have a legend, stripes for "below" and each day’s numbers (R052)', async ({ page }) => {
+  await page.addInitScript(() => {
+    const at = (days: number, value: number, n: number) => ({ id: `g${n}`, kind: 'glucose', value, at: new Date(Date.now() - days * 86_400_000).toISOString(), updatedAt: 1 });
+    localStorage.setItem('remeed-diabetes', JSON.stringify({ state: { entries: [at(1, 55, 1), at(1, 120, 2), at(2, 260, 3), at(2, 110, 4)] }, version: 0 }));
+  });
+  await page.goto('follow?tab=trends');
+  const bars = page.getByTestId('day-bars');
+  for (const word of ['Au-dessus', 'Dans la cible', 'Sous']) await expect(page.getByTestId('day-legend')).toContainText(word);
+  expect(await bars.getByTestId('bar-below').first().evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('repeating-linear-gradient');
+  await bars.getByRole('button', { name: /1 sous la cible, 1 dedans, 0 au-dessus/ }).tap();
+  await expect(page.getByTestId('day-numbers')).toContainText('1 sous la cible, 1 dedans');
+});
+
+test('each screen has its title, one main landmark, its heading first, and takes the focus (R089)', async ({ page }) => {
+  await seed(page);
+  await page.goto('stock');
+  await expect(page).toHaveTitle('Stock · remeed');
+  await expect(page.getByRole('main')).toHaveCount(1);
+  const first = () => page.getByTestId('screen').filter({ visible: true }).last().locator('h1, h2, h3').first().evaluate((el) => `${el.tagName} ${el.textContent}`);
+  expect(await first()).toBe('H1 Stock');
+
+  await button(page, 'Réglages').tap();
+  await expect(page).toHaveTitle('Réglages · remeed');
+  await expect(page.getByRole('heading', { level: 1, name: 'Réglages' })).toBeFocused();
+  // Settings keep a tab lit, and are none of the tabs.
+  await expect(page.getByRole('tab', { selected: true })).toHaveCount(0);
+  await expect(page.getByRole('main')).toHaveCount(1);
+
+  await button(page, 'Retour').tap();
+  await expect(tab(page, 'Stock')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('Escape closes the add and log screens, "n" and "/" open and search, Enter saves (R095)', async ({ page }) => {
+  const many = Array.from({ length: 12 }, (_, n) => item(`j${n}`, `Bocal ${n}`));
+  await page.addInitScript((items) => {
+    if (!localStorage.getItem('remeed-v1')) localStorage.setItem('remeed-v1', JSON.stringify({ state: { items, moves: [] }, version: 2 }));
+  }, many);
+  await page.goto('stock');
+  await expect(page.getByTestId('item-card').first()).toBeVisible();
+  await page.keyboard.press('/');
+  await expect(page.getByRole('searchbox')).toBeFocused();
+  await page.getByRole('searchbox').blur();
+
+  await page.keyboard.press('n');
+  await expect(page).toHaveURL(/\/add$/);
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/stock$/);
+
+  await page.keyboard.press('n');
+  await page.getByRole('button', { name: /Autre Tout/ }).tap();
+  await field(page, 'Nom').fill('Pansements');
+  await field(page, 'Quantité').fill('3');
+  // With something typed, Escape asks first, and the same press does not answer.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('discard-dialog')).toBeVisible();
+  await button(page, 'Continuer').tap();
+  await field(page, 'Quantité').press('Enter');
+  await expect(page).not.toHaveURL(/\/add$/);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('remeed-v1'))).toContain('Pansements');
+
+  await page.goto('follow');
+  await page.getByRole('heading', { level: 1 }).waitFor();
+  await page.keyboard.press('n');
+  await expect(page).toHaveURL(/\/log$/);
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/follow$/);
+});
+
+test('a second press is still needed to delete (R032)', async ({ page }) => {
+  await seed(page);
+  await page.goto('item/s');
+  await button(page, 'Supprimer').tap();
+  await page.waitForTimeout(CONFIRM_MS);
+  await button(page, 'Toucher encore pour supprimer').tap();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('remeed-v1'))).not.toContain('Bandelettes');
+});
+
+test('the header and view buttons are written as well as drawn (R101)', async ({ page }) => {
+  await seed(page);
+  await page.goto('stock');
+  const header = page.getByTestId('screen-header').last();
+  for (const word of ['Scanner', 'Cercle', 'Réglages']) await expect(header.getByRole('button', { name: word }).getByText(word)).toBeVisible();
+  for (const word of ['Cartes', 'Liste']) await expect(button(page, word).getByText(word)).toBeVisible();
+  await expect(page.getByText('Autre liste').first()).toBeVisible();
+});
+
+test('reordering keeps the reading order of the screen (R089)', async ({ page }) => {
+  await page.addInitScript(() => {
+    const step = (n: number, title: string) => ({ id: `s${n}`, goalId: 'g1', title, kind: 'check', createdAt: n, updatedAt: 1 });
+    localStorage.setItem('remeed-goals', JSON.stringify({
+      state: { goals: [{ id: 'g1', title: 'Mieux dormir', accent: 'sage', groupBy: 'chapter', createdAt: 1, updatedAt: 1 }], steps: [step(1, 'Zumba'), step(2, 'Marcher'), step(3, 'Lire')] },
+      version: 1,
+    }));
+  });
+  await page.goto('goals/g1');
+  await button(page, 'Réorganiser').tap();
+  const order = () => page.getByTestId('reorder-row').evaluateAll((rows) => {
+    const texts = (list: Element[]) => list.map((r) => r.textContent);
+    return { read: texts(rows), seen: texts([...rows].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)) };
+  });
+  await expect.poll(async () => (await order()).read).toEqual((await order()).seen);
+  await button(page, 'Descendre Zumba').tap();
+  await page.waitForTimeout(300);
+  const after = await order();
+  expect(after.read).toEqual(after.seen);
+});
