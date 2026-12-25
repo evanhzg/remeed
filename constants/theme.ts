@@ -258,3 +258,7 @@ export const size = { tap: 48, icon: 44, maxContent: 1100, sidebar: 232, bar: 64
 
 /** Width at which the app switches to the desktop layout (sidebar + panes). */
 export const DESKTOP_BREAKPOINT = 900;
+/** Below this width (counted in default-size text, lib/textScale.ts), rows put their controls under their words. */
+export const NARROW_BREAKPOINT = 380;
+/** Below this one, the tab bars show icons only: a word would be cut. */
+export const TINY_BREAKPOINT = 340;

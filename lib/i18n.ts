@@ -585,6 +585,8 @@ const chosen = (() => {
 
 export const isFr = chosen ? chosen === 'fr' : !locale.toLowerCase().startsWith('en');
 export const t = isFr ? fr : en;
+// Screen readers take their voice from the page's language (public/index.html sets it too, before the app).
+if (typeof document !== 'undefined') document.documentElement.lang = isFr ? 'fr' : 'en';
 export const dateLocale = isFr ? 'fr-FR' : 'en-GB';
 export const turnUpright = isFr ? 'Redressez votre téléphone' : 'Turn your phone upright';
 /** French writes 5,6 rather than 5.6. */

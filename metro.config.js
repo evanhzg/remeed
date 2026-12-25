@@ -12,4 +12,12 @@ if (process.env.PREVIEW) {
   config.resolver.blockList = [config.resolver.blockList ?? []].flat().concat(/[\\/]app[\\/]roadmap\.tsx$/);
 }
 
+// Web: text sizes in rem (lib/rnwUnits.js).
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (platform === 'web' && moduleName.endsWith('/normalizeValueWithProperty') && /[\\/]react-native-web[\\/]/.test(context.originModulePath)) {
+    return { type: 'sourceFile', filePath: require.resolve('./lib/rnwUnits.js') };
+  }
+  return context.resolveRequest(context, moduleName, platform);
+};
+
 module.exports = config;
