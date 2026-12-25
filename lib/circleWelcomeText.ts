@@ -38,7 +38,7 @@ const en = {
   homeBody: 'What is shared with you is in My circle, also reached from Settings → Sharing.',
   homeOpen: (name: string) => `See ${name}'s space`,
   circles: 'My circle',
-  invited: 'I was invited: sign in',
+  invited: 'I was invited',
 
   joined: (name: string) => `${name} joined your circle.`,
   tell: (name: string) => `Tell ${name} if a reminder goes unanswered`,
@@ -80,7 +80,7 @@ const fr: typeof en = {
   homeBody: 'Ce qu’on partage avec vous est dans Mon cercle, aussi accessible par Réglages → Partage.',
   homeOpen: (name) => `Voir l'espace de ${name}`,
   circles: 'Mon cercle',
-  invited: 'J’ai été invité·e : me connecter',
+  invited: 'J’ai été invité·e',
 
   joined: (name) => `${name} a rejoint votre cercle.`,
   tell: (name) => `Prévenir ${name} si un rappel reste sans réponse`,

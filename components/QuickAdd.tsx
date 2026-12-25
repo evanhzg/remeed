@@ -9,13 +9,14 @@ import { font, radius, size, space } from '@/constants/theme';
 import { tg, tnav, tpk } from '@/lib/i18n';
 import { useCare, useHasDiabetes } from '@/lib/careStore';
 import { tca } from '@/lib/careText';
+import { useSignedIn } from '@/lib/account';
 import { tfl } from '@/lib/flowText';
 import { QUICK_ADD, type QuickAdd, quickAdds } from '@/lib/quickAdd';
 
 const native = Platform.OS !== 'web';
 const frost = Platform.OS === 'web' ? ({ backdropFilter: 'blur(14px) saturate(1.4)', WebkitBackdropFilter: 'blur(14px) saturate(1.4)' } as object) : null;
 
-const useActions = () => quickAdds({ diabetes: useHasDiabetes(), checks: useCare((s) => !!s.care?.measures.length) });
+const useActions = () => quickAdds({ diabetes: useHasDiabetes(), checks: useCare((s) => !!s.care?.measures.length), guest: !useSignedIn() });
 const labelOf = (a: QuickAdd) => (a.key === 'goal' ? tg.quickAdd : a.key === 'pack' ? tpk.quickAdd : a.key === 'check' ? tca.check : tnav[a.key]);
 
 /**

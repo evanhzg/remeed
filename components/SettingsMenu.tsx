@@ -21,7 +21,8 @@ import { useMyColor } from '@/lib/myColor';
 import { useNavPrefs } from '@/lib/navPrefsStore';
 import { usePrefs } from '@/lib/prefs';
 import { isSubscribed } from '@/lib/push';
-import { DIABETES_ROWS, hrefOf, MENU, type RowKey } from '@/lib/settingsMenu';
+import { useSignedIn } from '@/lib/account';
+import { DIABETES_ROWS, guestRow, hrefOf, MENU, type RowKey } from '@/lib/settingsMenu';
 import { tco } from '@/lib/consentText';
 import { useOnline, useSync } from '@/lib/sync';
 import { accountName } from '@/lib/tutorText';
@@ -81,7 +82,10 @@ export function SettingsMenu({ current }: { current?: RowKey }) {
   // Beside its page, a row swaps the page; alone, it opens it.
   const open = (k: RowKey) => (desk && hrefOf(k).startsWith('/settings/') ? router.replace(hrefOf(k) as Href) : router.push(hrefOf(k) as Href));
   const diabetes = useHasDiabetes();
-  const shown = (k: RowKey) => (!diabetes && DIABETES_ROWS.includes(k) ? false : k === 'install' ? web && !installed() : k === 'push' || k === 'widget' || k === 'sensor' ? web : true);
+  const guest = !useSignedIn();
+  // The widget is an iPhone one: not offered on Android.
+  const android = web && /Android/.test(navigator.userAgent);
+  const shown = (k: RowKey) => (guest && !guestRow(k) ? false : !diabetes && DIABETES_ROWS.includes(k) ? false : k === 'install' ? web && !installed() : k === 'widget' ? web && !android : k === 'push' || k === 'sensor' ? web : true);
 
   return (
     <View testID="settings-menu" style={{ gap: space.md }}>
@@ -135,6 +139,7 @@ export function SettingsMenu({ current }: { current?: RowKey }) {
           </Card>
         </View>
       ))}
+      {guest ? <Muted testID="settings-guest" style={{ fontSize: 13, textAlign: 'center' }}>{tmenu.guestRows}</Muted> : null}
       <Muted testID="settings-about" style={{ fontSize: 12, textAlign: 'center' }}>{`${ts.version(appVersion())} · ${status === 'consent' ? tco.no : signedIn ? tsync.privacy : ts.localOnly}`}</Muted>
     </View>
   );

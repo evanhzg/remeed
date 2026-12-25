@@ -1,6 +1,6 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Animated, Platform, ScrollView, View } from 'react-native';
+import { Animated, Platform, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Backdrop } from '@/components/Backdrop';
 import { rangeColor } from '@/components/diabetes';
@@ -12,7 +12,7 @@ import { Stage3D } from '@/components/Stage3D';
 import { SignInForm } from '@/components/SyncCard';
 import { CodeEntry } from '@/components/Tutors';
 import { ThemePicker } from '@/components/ThemePicker';
-import { Body, Button, Display, IconButton, Muted, RangeBadge, Row, Title, usePalette } from '@/components/ui';
+import { Body, Button, Display, Icon, IconButton, Muted, RangeBadge, Row, Title, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { useSignedIn } from '@/lib/account';
 import { dismissBoot } from '@/lib/boot';
@@ -20,6 +20,7 @@ import type { ConditionId } from '@/lib/care';
 import { useCare, useHasDiabetes } from '@/lib/careStore';
 import { circlesIBelong, useMe } from '@/lib/circleApi';
 import { useHelping, useNothingOfMine } from '@/lib/circleHome';
+import { takeEntry } from '@/lib/entry';
 import { useAnswer } from '@/lib/consentStore';
 import { tcw } from '@/lib/circleWelcomeText';
 import { tca } from '@/lib/careText';
@@ -27,6 +28,7 @@ import { classify, formatGlucose } from '@/lib/diabetes';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { useGoals } from '@/lib/goalsStore';
 import { num, tmenu, tsu, tsync, ttr } from '@/lib/i18n';
+import { guestMay } from '@/lib/nav';
 import { suggestTabs } from '@/lib/navPrefs';
 import { ONBOARDING_VERSION, useNavPrefs } from '@/lib/navPrefsStore';
 import type { SceneId } from '@/lib/scene3d';
@@ -34,7 +36,7 @@ import { useStore } from '@/lib/store';
 import { useSync } from '@/lib/sync';
 import { accountName } from '@/lib/tutorText';
 
-const ALL = ['hello', 'look', 'health', 'glucose', 'feel', 'stock', 'reminders', 'circle', 'account', 'topics', 'bar', 'done'] as const;
+const ALL = ['hello', 'health', 'glucose', 'feel', 'stock', 'reminders', 'circle', 'look', 'account', 'topics', 'bar', 'done'] as const;
 type Step = (typeof ALL)[number];
 const SCENE: Record<Step, SceneId> = { hello: 'tablet', look: 'tablet', health: 'tablet', glucose: 'drop', feel: 'tablet', stock: 'blister', reminders: 'bell', circle: 'circle', account: 'tablet', topics: 'tablet', bar: 'tablet', done: 'party' };
 
@@ -43,8 +45,8 @@ const LOW = 2;
 const PEOPLE = 4;
 
 /**
- * The first start: light or dark (kept at once), what remeed does, with things
- * to play with (nothing is saved), then what matters and what goes on the bar. "Passer" leaves at any
+ * The first start: what remeed does, with things to play with (nothing is saved),
+ * light or dark (kept at once), then what matters and what goes on the bar. "Passer" leaves at any
  * time and changes nothing. Shown once, and from Réglages whenever wanted.
  */
 export default function Welcome() {
@@ -62,7 +64,9 @@ export default function Welcome() {
     const prefs = useNavPrefs.getState();
     prefs.finish();
     if (signedIn) prefs.endSetup();
-    router.replace(signedIn ? '/' : '/plan');
+    // A link opened on a first visit: there, unless it needs an account nobody has.
+    const entry = takeEntry();
+    router.replace((entry && (signedIn || guestMay(entry.split('?')[0])) ? entry : signedIn ? '/' : '/plan') as Href);
   };
   // What they live with decides which of the two health screens follow.
   const knew = useHasDiabetes();
@@ -168,8 +172,17 @@ export default function Welcome() {
   const play: Partial<Record<Step, ReactNode>> = {
     hello: (
       <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
+        <View testID="tour-proofs" style={{ gap: space.xs }}>
+          {ttr.proofs.map((p) => (
+            <Row key={p} style={{ gap: space.sm }}>
+              <Icon name="checkmark-circle" size={18} color={c.accentText} />
+              <Body style={{ flex: 1 }}>{p}</Body>
+            </Row>
+          ))}
+        </View>
+        {!signedIn ? <Button compact variant="ghost" icon="log-in-outline" label={ttr.haveAccount} onPress={() => setAt(STEPS.indexOf('account'))} /> : null}
+        {!signedIn && firstStart ? <Button compact variant="ghost" icon="people-outline" label={tcw.invited} onPress={() => router.push('/join')} /> : null}
         <Muted>{ttr.touch}</Muted>
-        {!signedIn && firstStart ? <Button compact variant="ghost" icon="people-outline" label={tcw.invited} onPress={() => setAt(STEPS.indexOf('account'))} /> : null}
       </View>
     ),
     look: <ThemePicker />,
@@ -230,11 +243,22 @@ export default function Welcome() {
     done: [tsu.doneTitle, tsu.doneHint],
   };
 
+  // What is shown here but not there without an account.
+  const accountOnly: Partial<Record<Step, boolean>> = { glucose: !guestMay('/log'), feel: !guestMay('/check'), circle: true };
+  // On a short phone the sign-in form needs the room of the picture, so "Create my account" shows.
+  const short = useWindowDimensions().height < 760 && step === 'account' && !signedIn;
+
   const words = (
     <FadeUp key={step}>
       <View style={{ gap: space.sm }}>
         <Title style={{ fontSize: 30, lineHeight: 34 }}>{text[step][0]}</Title>
-        <Body>{text[step][1]}</Body>
+        <Body>{short ? ttr.accountShort : text[step][1]}</Body>
+        {!signedIn && accountOnly[step] ? (
+          <Row testID="tour-account-only" style={{ gap: space.xs }}>
+            <Icon name="person-circle-outline" size={16} color={c.muted} />
+            <Muted style={{ fontSize: 13 }}>{ttr.needsAccount}</Muted>
+          </Row>
+        ) : null}
         {step === 'topics' && existing ? <Muted>{tsu.existing}</Muted> : null}
       </View>
       {play[step]}
@@ -264,7 +288,7 @@ export default function Welcome() {
         </Row>
 
         {/* One canvas for the whole tour, from edge to edge and up behind the header. It shrinks when there is something to choose. */}
-        <View style={[{ marginHorizontal: -space.lg }, story ? { flex: 1, minHeight: 200, marginTop: -48 } : { height: 120 }]}>
+        <View style={[{ marginHorizontal: -space.lg }, story ? { flex: 1, minHeight: 140, marginTop: -48 } : { height: 120 }, short && { display: 'none' }]}>
           <Stage3D
             scene={SCENE[step]}
             count={step === 'stock' ? left : step === 'circle' ? people : undefined}

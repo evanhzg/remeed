@@ -1,4 +1,4 @@
-import { router, usePathname, useRootNavigationState } from 'expo-router';
+import { router, useGlobalSearchParams, usePathname, useRootNavigationState } from 'expo-router';
 import { appVersion } from '@/lib/appVersion';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type LayoutChangeEvent, type LayoutRectangle, Platform, Pressable, StyleSheet, Text, type DimensionValue, View } from 'react-native';
@@ -11,15 +11,18 @@ import { Icon, Mono, TabBarHeight, useIsDesktop, usePalette, type IconName } fro
 import { font, radius, size, space } from '@/constants/theme';
 import { NAV_META } from '@/components/navMeta';
 import { dismissBoot } from '@/lib/boot';
+import { entryHref, keepEntry } from '@/lib/entry';
 import { tnav } from '@/lib/i18n';
 import { useNavPrefs, useNavPrefsReady, ONBOARDING_VERSION } from '@/lib/navPrefsStore';
 import { useSignedIn } from '@/lib/account';
+import { useHasDiabetes } from '@/lib/careStore';
 import { useSync } from '@/lib/sync';
 import { useDrop } from '@/lib/dropStore';
 import { guestMay, isModalPath, isTabPath, sectionOf, type TabPath } from '@/lib/nav';
 
-/** The bar without an account. */
+/** The bar without an account; Suivi joins it with diabetes, for the log kept on the phone. */
 const GUEST_TABS = ['stock', 'plan'] as const;
+const GUEST_DIABETES_TABS = ['stock', 'plan', 'follow'] as const;
 
 type Tab = { href: TabPath; label: string; icon: IconName; iconOn: IconName };
 
@@ -41,18 +44,26 @@ export function AppNav({ children }: { children: ReactNode }) {
   const path = usePathname();
   const insets = useSafeAreaInsets();
   const pinned = useNavPrefs((p) => p.tabs);
-  // Without an account: Plan and Stock only, and the + becomes the way in.
+  // Without an account: Plan, Stock and the log. The + stays; sign-in is in the header (and the sidebar).
   const guest = !useSignedIn();
-  const TABS: Tab[] = (guest ? GUEST_TABS : pinned).map((id) => ({ href: NAV_META[id].href, label: NAV_META[id].label, icon: NAV_META[id].icon, iconOn: NAV_META[id].iconOn }));
+  const diabetes = useHasDiabetes();
+  const TABS: Tab[] = (guest ? (diabetes ? GUEST_DIABETES_TABS : GUEST_TABS) : pinned).map((id) => ({ href: NAV_META[id].href, label: NAV_META[id].label, icon: NAV_META[id].icon, iconOn: NAV_META[id].iconOn }));
   const bar = TABS.map((x) => x.href);
+  // A guest's odd tab leaves a place empty, so that the + stays in the middle.
+  const spare = guest && TABS.length % 2 === 1;
   // The middle button sits between the two halves of the bar.
-  const split = guest ? 1 : 2;
+  const split = guest ? (diabetes ? 2 : 1) : 2;
   // First launch (and any new set-up version): the set-up screen, before anything else.
   const prefsReady = useNavPrefsReady();
   const seen = useNavPrefs((p) => p.seen);
   const navKey = useRootNavigationState()?.key;
+  const params = useGlobalSearchParams();
   useEffect(() => {
-    if (prefsReady && navKey && seen < ONBOARDING_VERSION && path !== '/welcome' && !opensFirst(path)) router.replace('/welcome');
+    if (prefsReady && navKey && seen < ONBOARDING_VERSION && path !== '/welcome' && !opensFirst(path)) {
+      // Where the link pointed: the tour goes there when it ends.
+      keepEntry(entryHref(path, params));
+      router.replace('/welcome');
+    }
   }, [prefsReady, navKey, seen, path]);
   // The loader of public/index.html goes once the first screen is there; the tour lifts it itself.
   useEffect(() => {
@@ -144,11 +155,11 @@ export function AppNav({ children }: { children: ReactNode }) {
               accessibilityRole="button"
               accessibilityLabel={tnav.signIn}
               onPress={() => router.push('/settings/account')}
-              style={({ pressed }) => [st.sideAdd, { backgroundColor: pressed ? c.accentPress : c.accent, boxShadow: c.shadowAccent }]}>
-              <Icon name="log-in-outline" size={20} color={c.onAccent} />
-              <Text style={{ fontFamily: font.textMedium, color: c.onAccent, fontSize: 15 }}>{tnav.signIn}</Text>
+              style={({ pressed }) => [st.sideAdd, { marginBottom: space.sm, borderWidth: 1, borderColor: c.lineDefault, backgroundColor: pressed ? c.accentSoft : 'transparent' }]}>
+              <Icon name="log-in-outline" size={20} color={c.accentText} />
+              <Text style={{ fontFamily: font.textMedium, color: c.accentText, fontSize: 15 }}>{tnav.signIn}</Text>
             </Pressable>
-          ) : (
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={tnav.quickAdd}
@@ -158,7 +169,6 @@ export function AppNav({ children }: { children: ReactNode }) {
             <Icon name="add" size={20} color={c.onAccent} />
             <Text style={{ fontFamily: font.textMedium, color: c.onAccent, fontSize: 15 }}>{tnav.quickTitle}</Text>
           </Pressable>
-          )}
           <Mono style={{ fontSize: 11, color: c.muted, padding: space.md }}>{`remeed ${appVersion()}`}</Mono>
         </View>
       )}
@@ -173,20 +183,6 @@ export function AppNav({ children }: { children: ReactNode }) {
           <TabBtn key={tab.href} {...tab} on={tab.href === section} tap={taps[tab.href] ?? 0} onPress={() => press(tab.href)} onLayout={keep(setTabs, tab.href)} onIconLayout={setIcon} />
         ))}
         <View style={st.fabSlot}>
-          {guest ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={tnav.signIn}
-              testID="nav-sign-in"
-              onPress={() => router.push('/settings/account')}
-              style={({ pressed }) => [st.fab, { backgroundColor: c.bg, boxShadow: c.shadowAccent }, pressed && { transform: [{ scale: 0.96 }] }]}>
-              {({ pressed }) => (
-                <View style={[st.fabDisc, { backgroundColor: pressed ? c.accentPress : c.accent }]}>
-                  <Icon name="log-in-outline" size={26} color={c.onAccent} />
-                </View>
-              )}
-            </Pressable>
-          ) : (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={tnav.quickAdd}
@@ -206,11 +202,11 @@ export function AppNav({ children }: { children: ReactNode }) {
               </View>
             )}
           </Pressable>
-          )}
         </View>
         {TABS.slice(split).map((tab) => (
           <TabBtn key={tab.href} {...tab} on={tab.href === section} tap={taps[tab.href] ?? 0} onPress={() => press(tab.href)} onLayout={keep(setTabs, tab.href)} onIconLayout={setIcon} />
         ))}
+        {spare ? <View style={st.tab} /> : null}
       </View>
       )}
     </View>

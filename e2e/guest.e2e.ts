@@ -1,28 +1,70 @@
-import { button, expect, tab, test } from './fixtures';
+import { button, expect, field, tab, test } from './fixtures';
 
 test.use({ guest: true });
 
-test('without an account: Plan and Stock only, and the + is the way in', async ({ page }) => {
+test('without an account: Plan and Stock only, the + adds, and signing in has its name', async ({ page }) => {
   await page.goto('./');
   // Today isn't for guests: Plan instead.
   await expect(page).toHaveURL(/\/plan$/);
   await expect(page.getByRole('heading', { name: 'Plan' })).toBeVisible();
   const bar = page.getByRole('tablist');
-  await expect(bar.getByRole('tab')).toHaveCount(2);
+  await expect(bar.getByRole('tab')).toHaveCount(3);
   await expect(tab(page, 'Stock')).toBeVisible();
   await expect(tab(page, "Aujourd'hui")).toHaveCount(0);
-  await expect(tab(page, 'Suivi')).toHaveCount(0);
-  await expect(button(page, 'Ajout rapide')).toHaveCount(0);
+  await expect(tab(page, 'Suivi')).toBeVisible();
+  // R036: the big button adds what a guest has, and nothing that needs an account.
+  await page.getByRole('button', { name: 'Ajout rapide' }).tap();
+  const sheet = page.getByRole('dialog', { name: 'Ajouter' });
+  await expect(sheet.getByRole('button', { name: 'Article de stock' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Rappel' })).toBeVisible();
+  for (const name of ['Glycémie', 'Insuline', 'Repas · glucides']) await expect(sheet.getByRole('button', { name })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Point du jour' })).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Article de stock' }).tap();
+  await expect(page).toHaveURL(/\/add$/);
+  await page.goto('plan');
   await tab(page, 'Stock').tap();
   await expect(page.getByRole('heading', { name: 'Stock' })).toBeVisible();
-  // A link to elsewhere lands on Plan.
-  await page.goto('follow');
-  await expect(page).toHaveURL(/\/plan$/);
-  await page.goto('log');
+  // A link to what needs an account lands on Plan.
+  await page.goto('check');
   await expect(page).toHaveURL(/\/plan$/);
   await button(page, 'Connexion').tap();
   await expect(page).toHaveURL(/\/settings\/account$/);
   await expect(page.getByRole('textbox', { name: 'E-mail', exact: true })).toBeVisible();
+});
+
+// R037: the glucose and meal log work without an account, on this phone only.
+test('without an account: a glucose value and a meal are noted, and said to stay on the phone', async ({ page }) => {
+  await page.goto('log?focus=glucose');
+  await expect(page.getByTestId('local-only')).toContainText('Gardé sur ce téléphone seulement');
+  await field(page, /^Glycémie/).fill('112');
+  await button(page, 'Enregistrer').tap();
+  await page.goto('follow?view=journal');
+  await expect(page.getByTestId('local-only')).toContainText('Un compte ajoute la synchronisation et le partage');
+  await expect(page.getByTestId('journal-day')).toBeVisible();
+  await page.goto('meals');
+  await expect(page).toHaveURL(/\/meals$/);
+  await expect(page.getByTestId('local-only')).toBeVisible();
+  await page.goto('follow?view=tools');
+  await expect(page.getByTestId('follow-tools')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Semaine/ })).toHaveCount(0);
+});
+
+test('without an account: the circle says what sharing is and offers to sign in', async ({ page }) => {
+  await page.goto('circle');
+  await expect(page.getByText('Avec un compte, vous invitez un proche')).toBeVisible();
+  await button(page, 'Créer un compte ou se connecter').tap();
+  await expect(page).toHaveURL(/\/settings\/account$/);
+});
+
+test('without an account: Réglages lists only what the app has', async ({ page }) => {
+  await page.goto('settings');
+  const menu = page.getByTestId('settings-menu');
+  await expect(menu.getByRole('link', { name: /^Ma santé/ })).toBeVisible();
+  for (const name of [/^Page Aujourd/, /^Navigation/, /^Notifications/, /^Widget/, /^Capteur/]) await expect(menu.getByRole('link', { name })).toHaveCount(0);
+  await expect(page.getByTestId('settings-guest')).toContainText('Avec un compte');
+  await page.goto('settings/nav');
+  await expect(page.getByTestId('nav-settings')).toHaveCount(0);
+  await expect(button(page, 'Se connecter')).toBeVisible();
 });
 
 test('without an account: remeed design leads to what meeds are, without a count', async ({ page }) => {
@@ -55,5 +97,57 @@ test.describe('the welcome tour', () => {
     await expect(page.getByRole('heading', { name: "Qu'est-ce qui compte le plus pour vous ?" })).toHaveCount(0);
     await button(page, 'Commencer').tap();
     await expect(page).toHaveURL(/\/plan$/);
+  });
+
+  test('the first screen says why remeed, and takes someone with an account to it', async ({ page }) => {
+    await page.goto('./');
+    await expect(page.getByTestId('tour-proofs')).toContainText('Gratuit');
+    await expect(page.getByTestId('tour-proofs')).toContainText('hors ligne');
+    await expect(page.getByTestId('tour-proofs')).toContainText('vos données restent sur cet appareil');
+    await button(page, "J'ai déjà un compte").tap();
+    await expect(field(page, 'E-mail')).toBeVisible();
+  });
+
+  test('someone invited is given a place for the invitation', async ({ page }) => {
+    await page.goto('./');
+    await button(page, 'J’ai été invité·e').tap();
+    await expect(page).toHaveURL(/\/join$/);
+    await field(page, 'Lien d’invitation').fill('bonjour');
+    await button(page, 'Continuer').tap();
+    await expect(page.getByTestId('paste-bad')).toBeVisible();
+    // The join page asks the server who invites: not what this test is about.
+    await page.route(/supabase\.(co|in)\/functions\/v1\/circle/, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify({ owner_name: 'Ana', scopes: ['stock'], role: 'viewer' }) }));
+    await field(page, 'Lien d’invitation').fill(`Rejoins-moi : https://remeed.fr/join?code=${'a'.repeat(32)}`);
+    await button(page, 'Continuer').tap();
+    await expect(page).toHaveURL(/\/join\?code=a{32}$/);
+    await expect(page.getByText('Ana vous invite dans son cercle.')).toBeVisible();
+  });
+
+  // The smallest phone the testers used.
+  test('on a small phone, "Créer mon compte" shows without scrolling', async ({ page }) => {
+    // As in production: Google and passkeys above the e-mail form.
+    await page.route(/supabase\.(co|in)\/auth\/v1\/settings/, (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ external: { google: true }, passkeys_enabled: true }) }));
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto('./');
+    await button(page, "J'ai déjà un compte").tap();
+    await expect(button(page, 'Créer mon compte')).toBeInViewport({ ratio: 1 });
+  });
+
+  test('a link opened on a first visit is where the tour ends', async ({ page }) => {
+    await page.goto('plan?tab=lists');
+    await expect(page).toHaveURL(/\/welcome$/);
+    await button(page, 'Passer').tap();
+    await expect(page).toHaveURL(/\/plan\?tab=lists$/);
+  });
+
+  // R028: skipping leaves the health question unanswered, not answered "no".
+  test('after skipping the welcome, every kind of supply is offered', async ({ page }) => {
+    await page.goto('./');
+    await button(page, 'Passer').tap();
+    await expect(page).toHaveURL(/\/plan$/);
+    await page.goto('add');
+    for (const name of [/Insuline/, /Capteur/, /Cathéter/]) await expect(page.getByRole('button', { name }).first()).toBeVisible();
+    await button(page, 'Un type manque ? Dire avec quoi vous vivez').tap();
+    await expect(page).toHaveURL(/\/settings\/care$/);
   });
 });

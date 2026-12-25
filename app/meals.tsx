@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { LocalOnly } from '@/components/LocalOnly';
 import { FoodForm, optionDetail } from '@/components/Meals';
 import { Body, Button, Card, Empty, Eyebrow, Field, Muted, Row, SaveBar, Screen, Stepper, useDirty, useLeaveGuard, usePalette, PageHeader, goBack } from '@/components/ui';
 import { space } from '@/constants/theme';
@@ -21,6 +22,7 @@ export default function Meals() {
   return (
     <Screen>
       <PageHeader back title={tm.title} onClose={() => goBack('/')} />
+      <LocalOnly link />
       <Muted>{tm.checkValues}</Muted>
 
       {!foods.length && editing !== 'new-food' && <Empty icon="restaurant-outline" title={tm.emptyTitle} hint={tm.emptyHint} />}

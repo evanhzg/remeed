@@ -7,6 +7,7 @@ import { Body, Button, Card, Empty, Icon, Muted, usePalette } from '@/components
 import { font, size, space } from '@/constants/theme';
 import { type Check, type Custom, dayOf, EMPTY_CARE } from '@/lib/care';
 import { formatValue, idsIn } from '@/lib/careFormat';
+import { useSignedIn } from '@/lib/account';
 import { useCare, useCareReady, useChecks, useHasDiabetes } from '@/lib/careStore';
 import { measureName, tca } from '@/lib/careText';
 import { type DaySummary, type Entry, formatGlucose, groupByDay } from '@/lib/diabetes';
@@ -27,6 +28,8 @@ function dayTitle(day: string) {
 /** Suivi, what was noted: a line a day, the last one open; a tap opens the others. */
 export function FollowJournal() {
   const diabetes = useHasDiabetes();
+  // Without an account the check-in doesn't open: the log does.
+  const logs = !useSignedIn() || diabetes;
   const ready = useDiabetesReady();
   const careReady = useCareReady();
   const entries = useDiabetes((s) => s.entries);
@@ -52,7 +55,7 @@ export function FollowJournal() {
       <Empty
         icon="create-outline"
         title={tfl.emptyJournal}
-        action={<Button icon="add" label={diabetes ? t.logAction : tca.check} onPress={() => router.push((diabetes ? '/log' : '/check') as Href)} />}
+        action={<Button icon="add" label={logs ? t.logAction : tca.check} onPress={() => router.push((logs ? '/log' : '/check') as Href)} />}
       />
     );
   return (

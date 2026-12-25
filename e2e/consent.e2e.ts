@@ -127,6 +127,23 @@ test('before an answer, nothing of the person leaves; the question comes by itse
   expect(said(s.seen)).not.toContain('Stylos');
 });
 
+// R037: what a guest noted goes with them into the account they make.
+test('the glucose and meals noted without an account are carried into it on agreeing', async ({ page }) => {
+  await device(page);
+  await page.addInitScript(() => {
+    if (localStorage.getItem('remeed-diabetes')) return;
+    localStorage.setItem('remeed-diabetes', JSON.stringify({ state: { entries: [{ id: 'g1', kind: 'glucose', value: 112, at: '2026-12-20T08:00:00.000Z', note: 'invité glycémie' }] }, version: 0 }));
+    localStorage.setItem('remeed-meals', JSON.stringify({ state: { foods: [{ id: 'f1', name: 'Pain invité', carbs: 25 }], meals: [] }, version: 0 }));
+  });
+  const s = await server(page, UNANSWERED);
+  await page.goto('stock');
+  await page.getByRole('checkbox').tap();
+  await button(page, 'Accepter et synchroniser').tap();
+  const sent = () => said(s.seen.filter((r) => r.method === 'POST' && DATA.test(r.path)));
+  await expect.poll(sent).toContain('invité glycémie');
+  expect(sent()).toContain('Pain invité');
+});
+
 test('agreeing needs the box, then everything is sent', async ({ page }) => {
   await device(page);
   const s = await server(page, UNANSWERED);

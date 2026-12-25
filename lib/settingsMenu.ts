@@ -1,6 +1,8 @@
 // Réglages as a short menu: which page is where. Pure data; the pages are in
 // components/SettingsSections.tsx.
 
+import { guestMay } from './nav';
+
 export const SECTIONS = ['account', 'care', 'sensor', 'look', 'today', 'nav', 'push', 'widget', 'shortcuts', 'install', 'circle', 'data'] as const;
 export type Section = (typeof SECTIONS)[number];
 export const isSection = (s: string | undefined): s is Section => (SECTIONS as readonly string[]).includes(s ?? '');
@@ -21,3 +23,9 @@ export const MENU: { key: 'health' | 'display' | 'phone' | 'people'; rows: RowKe
 export const DIABETES_ROWS: readonly RowKey[] = ['diabetes', 'sensor', 'meals', 'shortcuts'];
 
 export const hrefOf = (k: RowKey): string => (k in ELSEWHERE ? ELSEWHERE[k as keyof typeof ELSEWHERE] : `/settings/${k}`);
+
+/** Pages about what only an account has: a guest's app has no Today, no bar to choose, nothing online. */
+const ACCOUNT_ROWS: readonly RowKey[] = ['today', 'nav', 'push', 'sensor', 'widget'];
+
+/** A row a guest is offered: its page is about something their app has. */
+export const guestRow = (k: RowKey): boolean => !ACCOUNT_ROWS.includes(k) && guestMay(k === 'shortcuts' ? '/log' : hrefOf(k));
