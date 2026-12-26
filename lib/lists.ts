@@ -136,6 +136,82 @@ export function sameEntry(all: ListItem[], listId: string, like: Parsed, cat?: s
   return same.find((e) => !e.cat) ?? same[0];
 }
 
+/**
+ * A new entry from one typed part, as this list reads it: its amount, its price from the last time
+ * (this list's entries, then `prices` kept from cleared ones), and the aisle of its category.
+ */
+export function makeEntry(o: {
+  id: string;
+  listId: string;
+  kind: ListKind | undefined;
+  input: string;
+  now: number;
+  /** Every entry of the list (for the price and the order). */
+  entries: ListItem[];
+  cats?: Cat[];
+  capitalize?: boolean;
+  prices?: Record<string, number>;
+  extra?: Partial<Pick<ListItem, 'itemId' | 'qty' | 'cat' | 'addedBy'>>;
+}): ListItem | undefined {
+  const parsed: Parsed = readEntry(o.kind, o.input);
+  if (!parsed.text) return undefined;
+  if (o.capitalize) parsed.text = capitalizeFirst(parsed.text);
+  const cat = o.extra?.cat ? o.cats?.find((c) => c.name === o.extra!.cat) : undefined;
+  const sub = subFor(parsed.text, cat);
+  // The same thing again keeps the price it had here.
+  const price = isShopList(o.kind) ? (parsed.price ?? pastPrice(o.entries, o.listId, parsed) ?? o.prices?.[priceKey(parsed)]) : undefined;
+  return {
+    ...parsed,
+    ...(price !== undefined ? { price } : {}),
+    ...o.extra,
+    cat: cat?.name,
+    ...(sub ? { sub } : {}),
+    id: o.id,
+    listId: o.listId,
+    done: false,
+    createdAt: o.now,
+    updatedAt: o.now,
+    order: nextOrder(o.entries.filter((e) => e.listId === o.listId)),
+  };
+}
+
+/**
+ * What one typed line does to a list: "a, b" is two rows on a shopping list, and something already
+ * on it is added to its row (also when typed twice in the line). `make` writes each new row.
+ */
+export function applyTyped(
+  entries: ListItem[],
+  listId: string,
+  kind: ListKind | undefined,
+  input: string,
+  cat: string | undefined,
+  make: (part: string, entries: ListItem[]) => ListItem | undefined,
+): { entries: ListItem[]; added: ListItem[]; merged: { before: ListItem; after: ListItem }[] } {
+  let all = entries;
+  const added: ListItem[] = [];
+  const merged: { before: ListItem; after: ListItem }[] = [];
+  for (const part of splitList(kind, input)) {
+    const parsed = readEntry(kind, part);
+    const same = parsed.text && isShopList(kind) ? sameEntry(all, listId, parsed, cat) : undefined;
+    if (same) {
+      const after = { ...same, ...mergedPatch(same, parsed) };
+      all = all.map((e) => (e.id === same.id ? after : e));
+      const fresh = added.findIndex((e) => e.id === same.id);
+      if (fresh >= 0) added[fresh] = after;
+      else {
+        const at = merged.findIndex((m) => m.before.id === same.id);
+        merged.splice(at < 0 ? merged.length : at, at < 0 ? 0 : 1, { before: at < 0 ? same : merged[at].before, after });
+      }
+      continue;
+    }
+    const entry = make(part, all);
+    if (!entry) continue;
+    all = [...all, entry];
+    added.push(entry);
+  }
+  return { entries: all, added, merged };
+}
+
 /** The counts added up. The price of a weight or a volume is the whole line's, so it adds up too. */
 export function mergedPatch(e: ListItem, more: Parsed): Partial<ListItem> {
   const sum = (a: number, b: number) => Math.round((a + b) * 1000) / 1000;

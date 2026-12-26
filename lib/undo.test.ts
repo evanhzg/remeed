@@ -210,6 +210,7 @@ describe('deletes', () => {
 describe('reusing a list', () => {
   const list = (kind: 'groceries' | 'todo' = 'groceries') => useLists.setState({ lists: [{ id: 'l', name: 'L', kind, createdAt: 1, updatedAt: 1 }], entries: [], history: {}, cleared: {} });
   const rows = () => useLists.getState().entries.map((e) => [e.text, e.done, !!e.home]).sort();
+  const src = () => ({ list: useLists.getState().lists[0], putAllBack: () => useLists.getState().putAllBack('l'), addMany: (t: string[], cat?: string) => useLists.getState().addMany('l', t, cat) });
   afterEach(() => setActor(null));
 
   it('puts every ticked entry back with one undo, at home staying at home', () => {
@@ -218,7 +219,7 @@ describe('reusing a list', () => {
     const ids = ['milk', 'bread', 'eggs', 'jam'].map((t) => add('l', t)!);
     useLists.getState().toggleHome(ids[3]);
     for (const id of ids.slice(0, 3)) useLists.getState().tick(id);
-    putAllBack('l');
+    putAllBack(src());
     expect(rows()).toEqual([['Bread', false, false], ['Eggs', false, false], ['Jam', false, true], ['Milk', false, false]]);
     expect(toast().text).toBe(isFr ? '3 articles remis à prendre' : '3 items back to get');
     undo();
@@ -228,10 +229,10 @@ describe('reusing a list', () => {
   it('says "to do" on a task list, and nothing when nothing is ticked', () => {
     list('todo');
     useLists.getState().tick(useLists.getState().add('l', 'Call')!);
-    putAllBack('l');
+    putAllBack(src());
     expect(toast().text).toBe(isFr ? '1 tâche remise à faire' : '1 task back to do');
     useToast.getState().hide();
-    putAllBack('l');
+    putAllBack(src());
     expect(useToast.getState().toast).toBeNull();
   });
 
@@ -249,7 +250,7 @@ describe('reusing a list', () => {
 
   it('adds the picked usual items in one tap, with one undo', () => {
     list();
-    addUsual('l', ['Milk', 'Bread', 'Eggs']);
+    addUsual(src(), ['Milk', 'Bread', 'Eggs']);
     expect(rows().map((r) => r[0])).toEqual(['Bread', 'Eggs', 'Milk']);
     expect(toast().text).toBe(isFr ? '3 articles ajoutés' : '3 items added');
     undo();
@@ -262,7 +263,7 @@ describe('reusing a list', () => {
     useLists.getState().tick(id);
     useLists.getState().restocked(id);
     const at = useLists.getState().entries[0].restockedAt;
-    putAllBack('l');
+    putAllBack(src());
     expect(useLists.getState().entries[0].restockedAt).toBeUndefined();
     undo();
     expect(useLists.getState().entries[0]).toMatchObject({ done: true, restockedAt: at });
@@ -270,7 +271,7 @@ describe('reusing a list', () => {
 
   it('adds the usual items in the category on screen', () => {
     useLists.setState({ lists: [{ id: 'l', name: 'L', kind: 'groceries', createdAt: 1, updatedAt: 1, cats: [{ name: 'Marché' }] }], entries: [], history: {}, cleared: {} });
-    addUsual('l', ['Pommes'], 'Marché');
+    addUsual(src(), ['Pommes'], 'Marché');
     expect(useLists.getState().entries[0].cat).toBe('Marché');
   });
 

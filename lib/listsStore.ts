@@ -11,8 +11,8 @@ import { copyName, placesOf, type Section } from './outline';
 import { boxWord } from './packs';
 import { useStore } from './store';
 import {
-  addCat, addSub, type Cat, freeName, moveCat, subFor,
-  type List, type ListItem, type ListKind, listKindFor, moveOrder, needsPharmacy, PHARMACY_SEED_ID, nextOrder, type Parsed, isShopList, mergedPatch, pendingFor, readEntry, sameEntry, splitList, PUT_BACK, redundantSeeds, remember, SEED_PREFIX, sortLists, type Swap, takenPatch, ticked, capitalizeFirst, keepPrices, pastPrice, priceKey } from './lists';
+  addCat, addSub, applyTyped, type Cat, freeName, makeEntry, moveCat,
+  type List, type ListItem, type ListKind, listKindFor, moveOrder, needsPharmacy, PHARMACY_SEED_ID, nextOrder, pendingFor, PUT_BACK, redundantSeeds, remember, SEED_PREFIX, sortLists, type Swap, takenPatch, ticked, keepPrices } from './lists';
 import { useWriting } from './writingPrefs';
 import { blockList, type Exercise, exercisesOf, newWeights, type Session } from './workout';
 
@@ -161,65 +161,43 @@ export const useLists = create<State>()(
           return found?.id ?? get().addList(isFr ? 'Courses' : 'Groceries', 'groceries');
         },
         add: (listId, input, extra) => {
-          const parsed: Parsed = readEntry(get().lists.find((l) => l.id === listId)?.kind, input);
-          if (!parsed.text) return undefined;
-          if (useWriting.getState().capitalize) parsed.text = capitalizeFirst(parsed.text);
-          const id = uid();
           const now = Date.now();
           const { entries, history, lists, prices } = get();
-          const cat = extra?.cat ? catsOf(listId).find((c) => c.name === extra.cat) : undefined;
-          const sub = subFor(parsed.text, cat);
-          // The same thing again keeps the price it had here.
-          const shop = isShopList(get().lists.find((l) => l.id === listId)?.kind);
-          const price = shop ? (parsed.price ?? pastPrice(entries, listId, parsed) ?? prices[listId]?.[priceKey(parsed)]) : undefined;
-          const entry: ListItem = {
-            ...parsed,
-            ...(price !== undefined ? { price } : {}),
-            ...extra,
-            cat: cat?.name,
-            ...(sub ? { sub } : {}),
-            id,
-            listId,
-            done: false,
-            createdAt: now,
-            updatedAt: now,
-            order: nextOrder(entries.filter((e) => e.listId === listId)),
-          };
+          const kind = lists.find((l) => l.id === listId)?.kind;
+          const entry = makeEntry({ id: uid(), listId, kind, input, now, entries, cats: catsOf(listId), capitalize: useWriting.getState().capitalize, prices: prices[listId], extra });
+          if (!entry) return undefined;
           set({
             entries: [...entries, entry],
-            history: { ...history, [listId]: remember(history[listId] ?? [], parsed.text) },
+            history: { ...history, [listId]: remember(history[listId] ?? [], entry.text) },
             // A list that has been used is no longer a disposable first list.
             lists: lists.map((l) => (l.id === listId && l.updatedAt === l.createdAt ? { ...l, updatedAt: Math.max(now, l.createdAt + 1) } : l)),
           });
-          return id;
+          return entry.id;
         },
         addTyped: (listId, input, extra) => {
           const kind = get().lists.find((l) => l.id === listId)?.kind;
-          const added: string[] = [];
-          const before: ListItem[] = [];
-          const merged: ListItem[] = [];
-          for (const part of splitList(kind, input)) {
-            const parsed = readEntry(kind, part);
-            const same = parsed.text && isShopList(kind) ? sameEntry(get().entries, listId, parsed, extra?.cat) : undefined;
-            if (same) {
-              if (!added.includes(same.id) && !before.some((e) => e.id === same.id)) before.push(same);
-              patch(same.id, mergedPatch(same, parsed));
-              merged.push(get().entries.find((e) => e.id === same.id)!);
-              continue;
-            }
-            const id = get().add(listId, part, extra);
-            if (id) added.push(id);
-          }
+          const now = Date.now();
+          const capitalize = useWriting.getState().capitalize;
+          const prices = get().prices[listId];
+          const r = applyTyped(get().entries, listId, kind, input, extra?.cat, (part, entries) => makeEntry({ id: uid(), listId, kind, input: part, now, entries, cats: catsOf(listId), capitalize, prices, extra }));
+          const changed = new Map(r.merged.map((m) => [m.after.id, { ...m.after, updatedAt: now }]));
+          const { history, lists } = get();
+          set({
+            entries: [...get().entries.map((e) => changed.get(e.id) ?? e), ...r.added],
+            history: r.added.length ? { ...history, [listId]: r.added.reduce((h, e) => remember(h, e.text), history[listId] ?? []) } : history,
+            lists: r.added.length ? lists.map((l) => (l.id === listId && l.updatedAt === l.createdAt ? { ...l, updatedAt: Math.max(now, l.createdAt + 1) } : l)) : lists,
+          });
+          const added = r.added.map((e) => e.id);
           const undo = () =>
             set({
               entries: get()
                 .entries.filter((e) => !added.includes(e.id))
                 .map((e) => {
-                  const was = before.find((x) => x.id === e.id);
+                  const was = r.merged.find((m) => m.before.id === e.id)?.before;
                   return was ? { ...was, updatedAt: Date.now() } : e;
                 }),
             });
-          return { added: added.length, merged, undo };
+          return { added: added.length, merged: r.merged.map((m) => m.after), undo };
         },
         edit: (id, p) => patch(id, p),
         addCat: (listId, name) => patchList(listId, (l) => ({ cats: addCat(l.cats, name) })),

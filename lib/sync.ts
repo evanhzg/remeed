@@ -59,6 +59,7 @@ import { SUPABASE_URL, supabase } from './supabase';
 import { followDisk, oneTab } from './tabs';
 import { forgetTutors } from './tutorStore';
 import { applyToList, type Base, type Change, type ItemPush, missingHere, type Known, keyOf, type LocalMap, planItems, planPull, planPush, type Row, settleItems, type Store } from './syncCore';
+import { forgetShared } from './sharedLists';
 
 // Two-way sync of the local stores with public.records. Runs after a change,
 // when the app comes back to the front, and every few minutes; offline it
@@ -387,6 +388,8 @@ async function run() {
       return;
     }
     await leaveAccount();
+    // Signed out (here or in another tab): lists others share leave this phone.
+    forgetShared();
     useGuestQuestion.setState({ ask: null });
     useSync.setState({ status: 'off', email: undefined });
     return;
@@ -691,6 +694,7 @@ export async function signOut() {
   // First, while the account may still remove them. Offline, the phone's own side is enough.
   await disablePush().catch(() => undefined);
   await leaveAccount();
+  forgetShared();
   await supabase.auth.signOut({ scope: 'local' });
   await forgetTutors();
   useSync.setState({ status: 'off', email: undefined, error: undefined });

@@ -38,7 +38,21 @@ const en = {
   takenBy: (name: string | undefined, when: string, task: boolean): string => `${task ? 'done' : 'taken'}${name ? ` by ${name}` : ''} · ${when}`,
   sharedWith: (names: string): string => `Shared with ${names}`,
   and: 'and',
+  // Lists others share with me.
+  sharedWithMe: 'Shared with me',
+  whose: (name: string): string => `${name}'s`,
+  ownersList: (name: string): string => `${name}'s list`,
+  viewOnly: (name: string): string => `${name} lets you see this list`,
+  offline: (when: string, _day: boolean): string => `Offline · as of ${when} · changes need a connection`,
+  notShared: 'This list is no longer shared with you.',
+  notSentOffline: 'Not sent: no connection',
+  notSentAccess: 'Not sent: you no longer have access to this list.',
+  ok: 'OK',
+  openInMine: 'Open in my lists',
 };
+
+/** "de Lucas", "d’Ana". */
+const deName = (name: string) => (/^[aeiouyhàâäéèêëîïôöùûüœæ]/i.test(name) ? `d’${name}` : `de ${name}`);
 
 const fr: typeof en = {
   toGet: (n) => `${n} à prendre`,
@@ -74,6 +88,16 @@ const fr: typeof en = {
   takenBy: (name, when, task) => `${task ? 'faite' : 'pris'}${name ? ` par ${name}` : ''} · ${when}`,
   sharedWith: (names) => `Partagée avec ${names}`,
   and: 'et',
+  sharedWithMe: 'Partagées avec moi',
+  whose: (name) => deName(name),
+  ownersList: (name) => `Liste ${deName(name)}`,
+  viewOnly: (name) => `${name} vous laisse voir cette liste`,
+  offline: (when, day) => `Hors ligne · vu ${day ? 'le' : 'à'} ${when} · les changements demandent une connexion`,
+  notShared: 'Cette liste n’est plus partagée avec vous.',
+  notSentOffline: 'Pas envoyé\u00a0: pas de connexion',
+  notSentAccess: 'Pas envoyé\u00a0: vous n’avez plus accès à cette liste.',
+  ok: 'OK',
+  openInMine: 'Ouvrir dans mes listes',
 };
 
 /** "Manon", "Manon and Zoé", "Manon, Zoé and Lucas". */

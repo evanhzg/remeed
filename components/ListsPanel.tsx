@@ -9,7 +9,10 @@ import { Body, Button, Empty, Eyebrow, Field, FieldLabel, Icon, Mono, Row, SaveB
 import { font, size, space } from '@/constants/theme';
 import { euros } from '@/lib/costsText';
 import { TEMPLATES } from '@/lib/exercises';
-import { isFr, tcs, tl, two } from '@/lib/i18n';
+import { isFr, tcircle, tcs, tl, two } from '@/lib/i18n';
+import { useMe } from '@/lib/circleApi';
+import { openable, ownersFor, type SharedOwner, useSharedLists } from '@/lib/sharedLists';
+import { useSharedListsLive } from '@/components/SharedLists';
 import { type List, type ListItem, type ListKind, listTotals, sortLists, splitEntries } from '@/lib/lists';
 import { useLists, useListsReady } from '@/lib/listsStore';
 import { tlx } from '@/lib/listsText';
@@ -42,6 +45,7 @@ export function ListsPanel() {
       )}
       {lists.length > 0 && (grid ? <Grid>{cards}</Grid> : <View style={{ gap: space.sm }}>{cards}</View>)}
       <Button variant="soft" icon="add" label={tl.newList} onPress={() => setAdding(true)} />
+      <SharedWithMe tile={grid} />
       <Sheet open={adding} title={tl.newList} onClose={() => setAdding(false)} testID="new-list-sheet">
         {adding && <NewList close={() => setAdding(false)} />}
       </Sheet>
@@ -109,12 +113,28 @@ function listFacts(list: List, entries: ListItem[]): string {
   return [shop ? tlx.toGet(open.length) : remaining(open.length), left ? euros(left) : ''].filter(Boolean).join(' · ');
 }
 
-/** Its colour fills up as things are ticked. */
-function ListCard({ list, tile }: { list: List; tile: boolean }) {
+/** Plan → Lists, under my own: the lists others share with me, each with whose it is. Nothing signed out or with none. */
+function SharedWithMe({ tile }: { tile: boolean }) {
+  const me = useMe()?.id;
+  useSharedListsLive(me);
+  const owners = useSharedLists((s) => ownersFor(s, me));
+  const cards = owners.flatMap((o) => sortLists(openable(o)).map((l) => <ListCard key={`${o.id}/${l.id}`} list={l} tile={tile} owner={o} />));
+  if (!cards.length) return null;
+  return (
+    <View testID="shared-lists" style={{ gap: space.sm, marginTop: space.md }}>
+      <Eyebrow>{tlx.sharedWithMe}</Eyebrow>
+      {tile ? <Grid>{cards}</Grid> : <View style={{ gap: space.sm }}>{cards}</View>}
+    </View>
+  );
+}
+
+/** Its colour fills up as things are ticked. `owner`: someone else's list, from the copy of what they share. */
+function ListCard({ list, tile, owner }: { list: List; tile: boolean; owner?: SharedOwner }) {
   const c = usePalette();
   const accent = KIND_ACCENT[list.kind];
   const t = tintOf(c, accent);
-  const entries = useLists((s) => s.entries);
+  const own = useLists((s) => s.entries);
+  const entries = owner?.entries ?? own;
   const { open, home, done } = splitEntries(entries, list.id);
   const share = list.kind !== 'workout' && done.length ? done.length / (open.length + done.length) : 0;
   const over = share === 1 && !home.length;
@@ -126,6 +146,7 @@ function ListCard({ list, tile }: { list: List; tile: boolean }) {
         {list.name}
       </Body>
       {list.for ? <NamePill tag={list.for} /> : null}
+      {owner ? <Mono testID="list-owner" style={{ color: c.ink2, fontSize: 13 }}>{tlx.whose(owner.name || tcircle.someone)}</Mono> : null}
       <Mono style={{ color: c.ink2, fontSize: 13 }}>{facts}</Mono>
     </View>
   );
@@ -136,7 +157,7 @@ function ListCard({ list, tile }: { list: List; tile: boolean }) {
       <Fill value={share} color={t.fill} />
       <Pressable
         accessibilityRole="link"
-        onPress={() => router.push(`/lists/${list.id}`)}
+        onPress={() => router.push(owner ? `/lists/${list.id}?owner=${owner.id}` : `/lists/${list.id}`)}
         style={({ pressed }) => [
           { gap: space.md, padding: space.md, backgroundColor: pressed ? t.fill : 'transparent' },
           tile ? { flexGrow: 1, minHeight: 138, justifyContent: 'space-between' } : { flexDirection: 'row', alignItems: 'center', minHeight: size.tap + 24 },
