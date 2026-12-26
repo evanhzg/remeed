@@ -24,7 +24,8 @@ import { defaultIcon } from '@/lib/icons';
 import { isFr, t, tcircle, tcs, tk, tl, tst, num, unitFor } from '@/lib/i18n';
 import { tscan } from '@/lib/scanText';
 import { aisleOf, catGroups, isShopList, type List, type ListItem, listTotals, normalize, qtyLabel, readEntry, sections, sortLists, suggest, USUAL_CHIPS, usualItems } from '@/lib/lists';
-import { nameList, sameDay, takenWhen, tlx } from '@/lib/listsText';
+import { doneWhen, sameDay } from '@/lib/dates';
+import { nameList, tlx } from '@/lib/listsText';
 import { useMe } from '@/lib/circleApi';
 import { useSharedLists } from '@/lib/sharedLists';
 import { usePlanView } from '@/lib/planView';
@@ -175,7 +176,7 @@ function ListBody({ src, add }: { src: ListSource; add?: string }) {
         {sheet === 'cats' ? (
           <CatsPanel list={list} />
         ) : sheet === 'usual' ? (
-          <UsualPicker key={list.id} items={usual} close={() => setSheet(undefined)} onAdd={(texts) => addUsual(src, texts)} />
+          <UsualPicker key={list.id} items={usual} close={() => setSheet(undefined)} onAdd={(texts) => addUsual(src, texts, scope)} />
         ) : sheet ? (
           <ListOptions
             src={src}
@@ -234,7 +235,7 @@ function ListBody({ src, add }: { src: ListSource; add?: string }) {
             </Pressable>
           ))}
           {usual.length > USUAL_CHIPS && (
-            <Button compact variant="soft" icon="list-outline" testID="see-all" label={tlx.seeAll(usual.length)} accessibilityLabel={tlx.seeAllLabel(usual.length)} aria-expanded={sheet === 'usual'} onPress={() => setSheet('usual')} />
+            <Button compact variant="soft" icon="list-outline" testID="see-all" label={tlx.seeAll(usual.length)} accessibilityLabel={tlx.seeAllLabel(usual.length, todo)} aria-expanded={sheet === 'usual'} onPress={() => setSheet('usual')} />
           )}
         </ChipBar>
       )}
@@ -374,7 +375,7 @@ function SharedLines({ shared }: { shared: NonNullable<ListSource['shared']> }) 
       </Muted>
       {shared.status === 'offline' && shared.at ? (
         <Muted testID="shared-offline" style={{ fontSize: 13 }}>
-          {tlx.offline(takenWhen(shared.at), !sameDay(shared.at))}
+          {tlx.offline(doneWhen(shared.at), !sameDay(shared.at))}
         </Muted>
       ) : null}
     </View>

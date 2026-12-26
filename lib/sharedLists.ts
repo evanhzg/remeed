@@ -151,19 +151,19 @@ export function sharedActions(me: string, owner: string, listId: string, capital
     },
     putAllBack: () => {
       const was = ticked(entries(), listId);
-      for (const e of was) write({ ...e, ...PUT_BACK, home: e.home, updatedAt: Date.now() });
+      for (const e of was) write({ ...e, ...PUT_BACK, home: e.home, restockedAt: undefined, updatedAt: Date.now() });
       const undo = () => {
         for (const w of was) {
           const e = entries().find((x) => x.id === w.id);
-          if (e && !e.done) write({ ...e, done: true, doneAt: w.doneAt, doneBy: w.doneBy, swap: w.swap, updatedAt: Date.now() });
+          if (e && !e.done) write({ ...e, done: true, doneAt: w.doneAt, doneBy: w.doneBy, swap: w.swap, restockedAt: w.restockedAt, updatedAt: Date.now() });
         }
       };
       return { count: was.length, undo };
     },
-    addMany: (texts: string[]) => {
+    addMany: (texts: string[], cat?: string) => {
       let added = 0;
       for (const text of texts) {
-        const e = make(text, entries(), Date.now());
+        const e = make(text, entries(), Date.now(), cat);
         if (e) {
           write(e);
           added++;

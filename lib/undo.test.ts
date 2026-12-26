@@ -210,7 +210,7 @@ describe('deletes', () => {
 describe('reusing a list', () => {
   const list = (kind: 'groceries' | 'todo' = 'groceries') => useLists.setState({ lists: [{ id: 'l', name: 'L', kind, createdAt: 1, updatedAt: 1 }], entries: [], history: {}, cleared: {} });
   const rows = () => useLists.getState().entries.map((e) => [e.text, e.done, !!e.home]).sort();
-  const src = () => ({ list: useLists.getState().lists[0], putAllBack: () => useLists.getState().putAllBack('l'), addMany: (t: string[]) => useLists.getState().addMany('l', t) });
+  const src = () => ({ list: useLists.getState().lists[0], putAllBack: () => useLists.getState().putAllBack('l'), addMany: (t: string[], cat?: string) => useLists.getState().addMany('l', t, cat) });
   afterEach(() => setActor(null));
 
   it('puts every ticked entry back with one undo, at home staying at home', () => {
@@ -255,6 +255,34 @@ describe('reusing a list', () => {
     expect(toast().text).toBe(isFr ? '3 articles ajoutés' : '3 items added');
     undo();
     expect(rows()).toEqual([]);
+  });
+
+  it('forgets a restock when putting all back, and brings it back with the undo', () => {
+    list('pharmacy' as never);
+    const id = useLists.getState().add('l', 'Bandelettes')!;
+    useLists.getState().tick(id);
+    useLists.getState().restocked(id);
+    const at = useLists.getState().entries[0].restockedAt;
+    putAllBack(src());
+    expect(useLists.getState().entries[0].restockedAt).toBeUndefined();
+    undo();
+    expect(useLists.getState().entries[0]).toMatchObject({ done: true, restockedAt: at });
+  });
+
+  it('adds the usual items in the category on screen', () => {
+    useLists.setState({ lists: [{ id: 'l', name: 'L', kind: 'groceries', createdAt: 1, updatedAt: 1, cats: [{ name: 'Marché' }] }], entries: [], history: {}, cleared: {} });
+    addUsual(src(), ['Pommes'], 'Marché');
+    expect(useLists.getState().entries[0].cat).toBe('Marché');
+  });
+
+  it('forgets what was cleared once "Clear ticked" is undone', () => {
+    list();
+    useLists.setState({ cleared: { l: ['Jam'] } });
+    useLists.getState().tick(useLists.getState().add('l', 'milk')!);
+    clearTicked('l');
+    expect(useLists.getState().cleared?.l).toEqual(['Milk']);
+    undo();
+    expect(useLists.getState().cleared?.l).toEqual(['Jam']);
   });
 
   it('notes who ticked an entry, and forgets it once put back', () => {

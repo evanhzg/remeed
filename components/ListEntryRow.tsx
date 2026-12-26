@@ -11,7 +11,8 @@ import { radius, size, space } from '@/constants/theme';
 import { parseEuros, typedEuros } from '@/lib/costs';
 import { euros } from '@/lib/costsText';
 import { PersonLine, useListPeopleContext } from '@/components/ListPeople';
-import { takenWhen, tlx } from '@/lib/listsText';
+import { doneWhen } from '@/lib/dates';
+import { tlx } from '@/lib/listsText';
 import type { Item } from '@/lib/predict';
 import { IconField, ItemIcon } from '@/components/ItemIcon';
 import { defaultIcon } from '@/lib/icons';
@@ -231,9 +232,10 @@ function useWho(entry: ListItem, todo: boolean): { person?: ListPerson; text: st
   if (entry.done) {
     if (!entry.doneBy || !entry.doneAt) return { text: '' };
     const person = people.other(entry.doneBy);
-    return { person, text: tlx.takenBy(person?.name, takenWhen(entry.doneAt), todo) };
+    return { person, text: tlx.takenBy(person?.name, doneWhen(entry.doneAt), todo) };
   }
-  const person = people.other(entry.addedBy);
+  // Only while it is to get: at home, nobody has to fetch it.
+  const person = entry.home ? undefined : people.other(entry.addedBy);
   return person ? { person, text: tlx.addedBy(person.name, todo) } : { text: '' };
 }
 

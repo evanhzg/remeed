@@ -33,7 +33,7 @@ export type ListSource = {
   /** `undo` is missing when what was added can't be taken back from here (a member never deletes). */
   addTyped: (input: string, extra?: { cat?: string }) => { added: number; merged: ListItem[]; undo?: () => void };
   putAllBack: () => { count: number; undo: () => void };
-  addMany: (texts: string[]) => { added: number; undo?: () => void };
+  addMany: (texts: string[], cat?: string) => { added: number; undo?: () => void };
 };
 
 const Ctx = createContext<ListSource | null>(null);
@@ -69,7 +69,7 @@ export function useOwnListSource(id: string): ListSource | undefined {
       edit: (e, patch) => st().edit(e, patch),
       addTyped: (input, extra) => st().addTyped(list.id, input, extra),
       putAllBack: () => st().putAllBack(list.id),
-      addMany: (texts) => st().addMany(list.id, texts),
+      addMany: (texts, cat) => st().addMany(list.id, texts, cat),
     };
   }, [list, entries, history, cleared]);
 }
