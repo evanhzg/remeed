@@ -19,6 +19,7 @@ import { enterOpensLinks } from '@/lib/enterLinks';
 import { retryFailedFont } from '@/lib/iconRetry';
 import { useDrop } from '@/lib/dropStore';
 import { startOutbox } from '@/lib/outboxStore';
+import { startSharedLists } from '@/lib/sharedLists';
 import { keepPushZone } from '@/lib/push';
 import { startSync } from '@/lib/sync';
 
@@ -38,6 +39,7 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
 if (typeof window !== 'undefined') {
   startSync();
   startOutbox();
+  startSharedLists();
   startDayTally();
   // Back from a trip, or just landed: reminders follow the phone's time zone.
   const zone = () => void keepPushZone().catch(() => undefined);

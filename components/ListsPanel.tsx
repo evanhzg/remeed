@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { NamePill } from '@/components/People';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
@@ -121,7 +122,7 @@ function SharedWithMe({ tile }: { tile: boolean }) {
   const queue = useSharedLists((s) => queueFor(s, me));
   const cards = owners.flatMap((o) => sortLists(openable(o)).map((l) => <ListCard key={`${o.id}/${l.id}`} list={l} tile={tile} owner={o} />));
   // Changes refused for a list that is no longer here: said here, since its screen is gone.
-  const gone = queue.filter((w) => !owners.some((o) => o.id === w.owner && o.lists.some((l) => l.id === w.entry.listId)));
+  const gone = queue.filter((w) => w.state === 'refused' && !owners.some((o) => o.id === w.owner && o.lists.some((l) => l.id === w.entry.listId)));
   if (!cards.length && !gone.length) return null;
   return (
     <View testID="shared-lists" style={{ gap: space.sm, marginTop: space.md }}>
@@ -149,6 +150,7 @@ function ListCard({ list, tile, owner }: { list: List; tile: boolean; owner?: Sh
       <Body style={{ fontSize: 17, fontFamily: font.textMedium }}>
         {list.name}
       </Body>
+      {list.for ? <NamePill tag={list.for} /> : null}
       {owner ? <Mono testID="list-owner" style={{ color: c.ink2, fontSize: 13 }}>{tlx.whose(owner.name || tcircle.someone)}</Mono> : null}
       <Mono style={{ color: c.ink2, fontSize: 13 }}>{facts}</Mono>
     </View>

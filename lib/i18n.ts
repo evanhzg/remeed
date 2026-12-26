@@ -3147,7 +3147,7 @@ const menuEn = {
   designOn: 'Active',
   designOff: 'Your own look',
   rows: {
-    account: 'Account', care: 'My health', diabetes: 'Diabetes', sensor: 'Sensor and pump', meals: 'Meals and foods', emergency: 'Emergency card', look: 'Appearance', today: 'Today page', nav: 'Navigation', push: 'Notifications', widget: 'iPhone widget', shortcuts: 'Shortcuts',
+    account: 'Account', care: 'My health', people: 'People and pets', diabetes: 'Diabetes', sensor: 'Sensor and pump', meals: 'Meals and foods', emergency: 'Emergency card', look: 'Appearance', today: 'Today page', nav: 'Navigation', push: 'Notifications', widget: 'iPhone widget', shortcuts: 'Shortcuts',
     install: 'Install the app', circle: 'Circle and my colour', sources: 'Data sources', data: 'My data',
   },
   signedOut: 'Not signed in: your data stays on this device',
@@ -3181,7 +3181,7 @@ const menuFr: typeof menuEn = {
   designOn: 'Actif',
   designOff: 'Votre allure',
   rows: {
-    account: 'Compte', care: 'Ma santé', diabetes: 'Diabète', sensor: 'Capteur et pompe', meals: 'Repas et aliments', emergency: 'Carte d’urgence', look: 'Apparence', today: "Page Aujourd’hui", nav: 'Navigation', push: 'Notifications', widget: 'Widget iPhone', shortcuts: 'Raccourcis',
+    account: 'Compte', care: 'Ma santé', people: 'Personnes et animaux', diabetes: 'Diabète', sensor: 'Capteur et pompe', meals: 'Repas et aliments', emergency: 'Carte d’urgence', look: 'Apparence', today: "Page Aujourd’hui", nav: 'Navigation', push: 'Notifications', widget: 'Widget iPhone', shortcuts: 'Raccourcis',
     install: "Installer l’app", circle: 'Cercle et ma couleur', sources: 'Sources des données', data: 'Mes données',
   },
   signedOut: 'Non connecté : vos données restent sur cet appareil',

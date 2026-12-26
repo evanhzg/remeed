@@ -45,7 +45,7 @@ export function Chip({ label, on, onPress, accessibilityLabel, dot }: { label: s
         on && { boxShadow: c.shadowAccent },
       ]}>
       {on ? <Icon name="checkmark" size={16} color={c.onAccent} /> : dot ? <View aria-hidden style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: dot }} /> : null}
-      <Text style={{ fontFamily: font.textMedium, fontSize: 14, color: on ? c.onAccent : c.ink }}>{label}</Text>
+      <Text style={{ flexShrink: 1, fontFamily: font.textMedium, fontSize: 14, color: on ? c.onAccent : c.ink }}>{label}</Text>
     </Pressable>
   );
 }
@@ -157,6 +157,7 @@ export function GlucoseChart({ entries, settings, now, bare }: { entries: Entry[
 }
 
 const st = StyleSheet.create({
-  chip: { minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
+  // A long label (a person's name) wraps inside the chip on a narrow or zoomed screen, never past its edge.
+  chip: { minHeight: 44, maxWidth: '100%', paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48, borderTopWidth: 1, paddingVertical: space.xs },
 });

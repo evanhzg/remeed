@@ -80,7 +80,7 @@ export function SignOut({ away }: { away?: boolean }) {
       <Muted style={onlyHere ? { color: c.warn } : undefined}>{onlyHere ? tsafe.signOutLocal : tsafe.signOutBody}</Muted>
       {unsent && !onlyHere ? <Muted style={{ color: c.warn }}>{tsafe.unsent(unsent)}</Muted> : null}
       {shared ? <Muted testID="unsent-shared" style={{ color: c.warn }}>{tsafe.unsentShared(shared)}</Muted> : null}
-      <Button variant={unsent || onlyHere ? 'danger' : 'primary'} icon="log-out-outline" label={tsafe.outErase} disabled={busy} onPress={erase} />
+      <Button variant={unsent || onlyHere || shared ? 'danger' : 'primary'} icon="log-out-outline" label={tsafe.outErase} disabled={busy} onPress={erase} />
       <Button variant={shared ? 'danger' : 'soft'} label={tsafe.outKeep} disabled={busy} onPress={run(signOut)} />
       <Button variant="ghost" label={tsafe.cancel} disabled={busy} onPress={() => setAsking(false)} />
       {note ? <Muted style={{ color: c.danger }}>{note}</Muted> : null}

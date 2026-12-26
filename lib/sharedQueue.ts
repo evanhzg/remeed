@@ -16,6 +16,8 @@ export type Waiting = {
   me: string;
   owner: string;
   entry: ListItem;
+  /** Not in the owner's records when first changed here: inserted. Otherwise only updated while still there. */
+  isNew?: boolean;
   /** When it was made, epoch ms. */
   at: number;
   tries: number;
@@ -27,10 +29,12 @@ export type Waiting = {
 
 export const keyOf = (owner: string, entryId: string) => `${owner}|${entryId}`;
 
-/** The queue with this change in it, replacing what waited for the same entry. */
-export function enqueue(list: Waiting[], me: string, owner: string, entry: ListItem, now: number): Waiting[] {
+/** The queue with this change in it, replacing what waited for the same entry (a new entry stays new until it is sent). */
+export function enqueue(list: Waiting[], me: string, owner: string, entry: ListItem, now: number, isNew = false): Waiting[] {
   const key = keyOf(owner, entry.id);
-  return [...list.filter((w) => w.key !== key), { key, me, owner, entry, at: now, tries: 0, nextAt: 0, state: 'waiting' }];
+  const before = list.find((w) => w.key === key && w.state === 'waiting');
+  const fresh = isNew || !!before?.isNew;
+  return [...list.filter((w) => w.key !== key), { key, me, owner, entry, ...(fresh ? { isNew: true } : {}), at: now, tries: 0, nextAt: 0, state: 'waiting' }];
 }
 
 /** The next that may go now, oldest first. */
@@ -42,7 +46,9 @@ export function wakeAt(list: Waiting[], me: string): number | null {
   return at.length ? Math.min(...at) : null;
 }
 
-export const verdict = (a: Answer): Verdict => answerOf(a);
+/** The entry's owner removed it: the change has nowhere to go, and leaves the queue. */
+export const GONE = 'gone';
+export const verdict = (a: Answer): Verdict => (a.code === GONE ? { is: 'sent' } : answerOf(a));
 
 /**
  * The queue after an answer about `key`. A newer change made while it was on its way stays: only
@@ -82,7 +88,7 @@ export function cleanQueue(raw: unknown): Waiting[] {
   return (raw as Partial<Waiting>[]).flatMap((w) =>
     w && text(w.key) && text(w.me) && text(w.owner) && w.entry && text(w.entry.id) && text(w.entry.listId)
       ? [{
-          key: w.key, me: w.me, owner: w.owner, entry: w.entry,
+          key: w.key, me: w.me, owner: w.owner, entry: w.entry, ...(w.isNew ? { isNew: true } : {}),
           at: Number(w.at) || 0, tries: Number(w.tries) || 0, nextAt: Number(w.nextAt) || 0,
           state: w.state === 'refused' ? ('refused' as const) : ('waiting' as const),
           ...(w.state === 'refused' ? { why: w.why ?? ('other' as const) } : {}),

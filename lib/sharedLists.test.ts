@@ -11,6 +11,8 @@ const api = vi.hoisted(() => ({
   lose: 0,
   /** Reads answer, writes don't. */
   putDown: false,
+  /** Who the server sees as signed in. */
+  session: 'u-manon' as string | undefined,
   /** Holds the next owner read until released. */
   gate: null as Promise<void> | null,
   written: [] as { owner: string; id: string; data: Record<string, unknown> }[],
@@ -26,10 +28,15 @@ vi.mock('./circleApi', () => ({
     if (api.gate) await api.gate;
     return answer;
   },
-  // Like the database: written by its id, a row lands once however often it is sent.
-  putRecord: async (_me: string, owner: string, store: string, id: string, data: Record<string, unknown>) => {
+  GONE: 'gone',
+  sessionUser: async () => api.session,
+  onSignedIn: () => undefined,
+  // Like the database: written by its id, a row lands once however often it is sent; an update
+  // changes only a row still there.
+  putRecord: async (_me: string, owner: string, store: string, id: string, data: Record<string, unknown>, mode?: 'new' | 'update') => {
     if (api.down || api.putDown) return { status: 0, message: 'Failed to fetch' };
     if (api.refuse || !api.people.some((p) => p.owner_id === owner && p.role === 'editor')) return { status: 403, code: '42501', message: 'new row violates row-level security policy' };
+    if (mode === 'update' && !(api.recs[owner] ?? []).some((r) => r.id === id)) return { status: 200, code: 'gone' };
     api.written.push({ owner, id, data });
     api.recs[owner] = [...(api.recs[owner] ?? []).filter((r) => r.id !== id), { store, id, data }];
     if (api.lose > 0) {
@@ -39,7 +46,7 @@ vi.mock('./circleApi', () => ({
     return { status: 201, code: '23505' };
   },
 }));
-const { dropUnsent, flushShared, forgetShared, listChange, loadShared, openable, ownersFor, queueFor, unsentShared, quickGroceries, sharedActions, sharedHistory, useSharedLists } = await import('./sharedLists');
+const { dropUnsent, flushShared, forgetShared, forgetSharedCopy, fromOtherTab, listChange, loadShared, startSharedLists, openable, ownersFor, queueFor, unsentShared, quickGroceries, sharedActions, sharedHistory, useSharedLists } = await import('./sharedLists');
 const { useLists } = await import('./listsStore');
 
 const ME = 'u-manon';
@@ -61,6 +68,7 @@ beforeEach(() => {
   api.refuse = false;
   api.lose = 0;
   api.putDown = false;
+  api.session = ME;
   api.gate = null;
   api.written = [];
 });
@@ -204,6 +212,86 @@ describe('Realtime', () => {
 
 describe('offline on a shared list (V17–V19)', () => {
   beforeEach(() => loadShared(ME));
+
+  it('a change made offline never brings back an entry its owner removed meanwhile', async () => {
+    api.down = true;
+    sharedActions(ME, LUCAS, 'l').tick('Lait');
+    await flush();
+    // Lucas clears it at home.
+    api.recs[LUCAS] = api.recs[LUCAS].filter((r) => r.id !== 'Lait');
+    api.down = false;
+    await loadShared(ME);
+    await flush();
+    expect(api.recs[LUCAS].some((r) => r.id === 'Lait')).toBe(false);
+    expect(unsentShared(ME)).toBe(0);
+    expect(theirs().some((e) => e.id === 'Lait')).toBe(false);
+  });
+
+  it('an entry added offline is new until it is sent, even changed again', async () => {
+    api.down = true;
+    const act = sharedActions(ME, LUCAS, 'l');
+    act.addTyped('beurre');
+    const id = theirs().find((e) => e.text === 'beurre')!.id;
+    act.tick(id);
+    await flush();
+    expect(useSharedLists.getState().queue.map((w) => [w.entry.id, w.isNew, w.entry.done])).toEqual([[id, true, true]]);
+    api.down = false;
+    await loadShared(ME);
+    await flush();
+    expect(api.recs[LUCAS].find((r) => r.id === id)?.data).toMatchObject({ done: true });
+  });
+
+  it('back online with no lists screen open, what waits goes at once; another tab’s saved queue wins', async () => {
+    const win = new EventTarget();
+    const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    startSharedLists({ win, doc });
+    await flush();
+    api.down = true;
+    sharedActions(ME, LUCAS, 'l').tick('Lait');
+    await flush();
+    api.down = false;
+    // Waiting 5 s after the failure: only the event sends it now.
+    expect(api.written).toEqual([]);
+    win.dispatchEvent(new Event('online'));
+    await flush();
+    expect(api.written.map((w) => w.id)).toEqual(['Lait']);
+    api.down = true;
+    sharedActions(ME, LUCAS, 'l').tick('Pain');
+    await flush();
+    win.dispatchEvent(Object.assign(new Event('storage'), { key: 'remeed-shared-lists', newValue: JSON.stringify({ state: { queue: [] } }) }));
+    expect(useSharedLists.getState().queue).toEqual([]);
+  });
+
+  it('another tab’s saved queue replaces this one’s, and nothing broken is taken', () => {
+    fromOtherTab(JSON.stringify({ state: { queue: [{ key: `${LUCAS}|Lait`, me: ME, owner: LUCAS, entry: entry('Lait', { done: true }), at: 1, tries: 0, nextAt: 0, state: 'waiting' }, { key: 'x' }] } }));
+    expect(useSharedLists.getState().queue.map((w) => w.entry.id)).toEqual(['Lait']);
+    fromOtherTab('not json');
+    expect(useSharedLists.getState().queue).toHaveLength(1);
+  });
+
+  it('a sign-out I didn’t choose drops their lists but keeps my waiting changes, sent when I am back', async () => {
+    api.down = true;
+    sharedActions(ME, LUCAS, 'l').tick('Lait');
+    await flush();
+    forgetSharedCopy();
+    expect([useSharedLists.getState().owners, unsentShared(ME)]).toEqual([[], 1]);
+    api.down = false;
+    await loadShared(ME);
+    await flush();
+    expect(api.written.map((w) => w.id)).toEqual(['Lait']);
+  });
+
+  it('a load read while signed out never marks my changes as refused', async () => {
+    api.down = true;
+    sharedActions(ME, LUCAS, 'l').tick('Lait');
+    await flush();
+    api.down = false;
+    api.putDown = true;
+    api.session = undefined;
+    api.people = [];
+    await loadShared(ME);
+    expect(useSharedLists.getState().queue.map((w) => w.state)).toEqual(['waiting']);
+  });
 
   it('ticks 3 and adds 1 offline at once; back online, the owner gets all 4 exactly once, even after a lost answer', async () => {
     api.recs[LUCAS].push(rec('listItem', entry('Œufs')), rec('listItem', entry('Riz')));
