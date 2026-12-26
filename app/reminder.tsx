@@ -25,6 +25,8 @@ import { Segments } from '@/components/GoalsBits';
 import { useReminders } from '@/lib/remindersStore';
 import { useCare } from '@/lib/careStore';
 import { apptKinds } from '@/lib/specialists';
+import { ForRow, NamePill } from '@/components/People';
+import type { Tag } from '@/lib/people';
 import { useStore } from '@/lib/store';
 import { badDay, normTime, typeOf } from '@/lib/itemTypes';
 import { listDate } from '@/lib/dates';
@@ -104,6 +106,7 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
     ...apptCycle(r),
     personal: !!r?.personal,
     icon: r?.icon,
+    for: r?.for?.id ?? '',
   }));
   const [icon, setIcon] = useState(start.icon);
   const [title, setTitle] = useState(start.title);
@@ -117,11 +120,12 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
   const [every, setEvery] = useState(start.every);
   const [unit, setUnit] = useState(start.unit);
   const [personal, setPersonal] = useState(start.personal);
+  const [forTag, setFor] = useState<Tag | undefined>(r?.for);
   const [armed, press] = useConfirm();
   const [visit, setVisit] = useState('');
   const conditions = useCare((s) => s.care?.conditions);
   const kinds = useMemo(() => apptKinds(tappt.kinds, conditions, isFr), [conditions]);
-  const dirty = useDirty(start, { title, who, day, time, duration, place, notes, link, every, unit, personal, icon }) || !!visit;
+  const dirty = useDirty(start, { title, who, day, time, duration, place, notes, link, every, unit, personal, icon, for: forTag?.id ?? '' }) || !!visit;
   const { leave, dialog } = useLeaveGuard(dirty);
 
   const timed = isDay(day) && parseTime(time) !== null;
@@ -149,6 +153,7 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
       link: link.trim() || undefined,
       durationMin: amountOf(duration, RULES.lead) || undefined,
       personal: personal || undefined,
+      for: forTag,
       // What isn't changed stays as it was saved.
       ...(changedCycle ? { everyWeeks: months ? undefined : n || undefined, everyMonths: months || undefined, everyDays: months ? daysFor(months) : undefined } : {}),
       // A monthly one keeps the day of the month chosen here.
@@ -180,6 +185,7 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
       </Row>
       <Eyebrow>{tplan.apptFor}</Eyebrow>
       <Segments options={[{ key: 'health', label: tplan.forHealth }, { key: 'other', label: tplan.forOther }]} value={personal ? 'other' : 'health'} onChange={(k) => setPersonal(k === 'other')} />
+      <ForRow value={forTag} onChange={setFor} />
       <IconField value={icon} auto={reminderIcon({ kind: 'appointment' })} onChange={setIcon} />
       <Field label={tappt.practitioner} value={who} onChangeText={setWho} placeholder={tappt.practitionerPh} />
 
@@ -255,6 +261,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
     alert: r?.alert ?? [],
     after: alertAfter(r ?? {}),
     icon: r?.icon,
+    for: r?.for?.id ?? '',
   }));
   const [icon, setIcon] = useState(start.icon);
   const items = useStore((s) => s.items);
@@ -274,9 +281,11 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
   const [insist, setInsist] = useState(start.insist);
   const [alert, setAlert] = useState(start.alert);
   const [after, setAfter] = useState(start.after);
-  const dirty = useDirty({ ...start, times: [] as string[] }, { title, repeat, time, times, every, unit, weekdays, next, done, stock, uses, insist, alert, after, icon });
+  const [forTag, setFor] = useState<Tag | undefined>(r?.for);
+  const dirty = useDirty({ ...start, times: [] as string[] }, { title, repeat, time, times, every, unit, weekdays, next, done, stock, uses, insist, alert, after, icon, for: forTag?.id ?? '' });
   const { leave, dialog } = useLeaveGuard(dirty);
   const linked = items.find((i) => i.id === stock);
+  const forOfItem = kind === 'change' ? items.find((i) => i.id === r?.itemId)?.for : linked?.for;
   const usesN = amountOf(uses, RULES.dose);
   const pick = (id: string) => {
     setStock(id);
@@ -359,6 +368,8 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
       patch.itemId = linked ? linked.id : undefined;
       patch.uses = linked ? (usesN ?? 1) : undefined;
     }
+    // Taken from a stock item, it is for whomever the item is for.
+    patch.for = linked || kind === 'change' ? undefined : forTag;
     if (r) update(r.id, patch);
     else for (const each of repeat && allTimes.length ? allTimes : [patch.time]) add({ kind, enabled: true, ...patch, time: each } as Omit<Reminder, 'id'>);
     close();
@@ -369,6 +380,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
       <PageHeader title={r ? t.editReminder : t.addReminder} guarded onClose={() => leave(close)} right={r && <DiscussionButton kind="reminder" id={r.id} title={r.title} />} />
 
       <Field label={t.reminderTitle} value={title} onChangeText={setTitle} autoFocus={!r} onSubmitEditing={save} />
+      {linked || kind === 'change' ? (forOfItem ? <NamePill tag={forOfItem} /> : null) : <ForRow value={forTag} onChange={setFor} />}
       <IconField value={icon} auto={reminderIcon({ kind, itemId: r?.itemId })} onChange={setIcon} />
       {canOnce && (
         <Segments options={[{ key: 'once', label: tin.once }, { key: 'repeat', label: tin.repeat }]} value={repeat ? 'repeat' : 'once'} onChange={(k) => setRepeat(k === 'repeat')} />

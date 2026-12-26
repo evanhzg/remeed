@@ -1,4 +1,5 @@
 import { AmountField } from '@/components/AmountField';
+import { NamePill } from '@/components/People';
 import { amountOf, RULES } from '@/lib/input';
 import { type Href, router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -110,6 +111,7 @@ function Signed({ owner, id, me }: { owner: string; id: string; me: string }) {
         <View style={{ flex: 1, minWidth: 200, gap: space.sm }}>
           <Eyebrow>{thh.at(name)}</Eyebrow>
           <Title>{tName(item.name)}</Title>
+          {item.for ? <NamePill tag={item.for} /> : null}
           <Pill text={info.pill} level={info.level} />
         </View>
       </Row>

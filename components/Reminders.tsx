@@ -1,4 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { NamePill } from '@/components/People';
+import { reminderTag } from '@/lib/people';
 import { type Href, router } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Platform, Pressable, Switch, View } from 'react-native';
@@ -209,6 +211,7 @@ export function ReminderRow({ r, compact, offer = true, line }: { r: Resolved; c
   const undo = canUndo(r);
   const where = hasAt(r) ? [r.practitioner, r.place].filter(Boolean).join(' · ') : '';
   const narrow = useNarrow(NARROW_BREAKPOINT);
+  const tag = useStore((s) => reminderTag(r, s.items));
   return (
     <View testID="reminder-row" style={{ paddingVertical: 6, paddingLeft: space.md, paddingRight: space.sm, gap: space.xs, borderTopWidth: line ? 1 : 0, borderTopColor: c.line }}>
       <Row style={{ gap: space.xs, flexWrap: narrow ? 'wrap' : 'nowrap', justifyContent: 'flex-end' }}>
@@ -230,6 +233,7 @@ export function ReminderRow({ r, compact, offer = true, line }: { r: Resolved; c
             ) : null}
             <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
               <Pill text={reminderLabel(r)} level={stateLevel(r)} icon={isLate(r) ? 'alert-circle' : undefined} />
+              {tag ? <NamePill tag={tag} /> : null}
               {/* "08:15" says it all for something of every day at that time. */}
               {!compact && !(isRoutine(r) && cycleDays(r) <= 1 && now) && reminderRepeat(r) ? <Mono style={{ color: c.muted, fontSize: 13, flexShrink: 1 }}>{reminderRepeat(r)}</Mono> : null}
             </Row>

@@ -10,6 +10,7 @@ import { DesignLink } from '@/components/DesignLink';
 import { NavPicker, TopicsPicker } from '@/components/NavPicker';
 import { NAV_META } from '@/components/navMeta';
 import { ColorSwatches } from '@/components/PersonColors';
+import { PeopleSettings } from '@/components/People';
 import { PushCard } from '@/components/PushCard';
 import { QuietHours } from '@/components/QuietHours';
 import { SensorCard } from '@/components/SensorCard';
@@ -57,6 +58,7 @@ export const SECTION: Record<Section, () => ReactNode> = {
     </>
   ),
   care: () => <CareSettings />,
+  people: () => <PeopleSettings />,
   sensor: () => <SensorCard />,
   look: () => <Look />,
   shortcuts: () => <Shortcuts />,

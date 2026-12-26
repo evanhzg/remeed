@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { NamePill } from '@/components/People';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
@@ -144,6 +145,7 @@ function ListCard({ list, tile, owner }: { list: List; tile: boolean; owner?: Sh
       <Body style={{ fontSize: 17, fontFamily: font.textMedium }}>
         {list.name}
       </Body>
+      {list.for ? <NamePill tag={list.for} /> : null}
       {owner ? <Mono testID="list-owner" style={{ color: c.ink2, fontSize: 13 }}>{tlx.whose(owner.name || tcircle.someone)}</Mono> : null}
       <Mono style={{ color: c.ink2, fontSize: 13 }}>{facts}</Mono>
     </View>

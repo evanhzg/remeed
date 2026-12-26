@@ -273,6 +273,30 @@ test('an editor adds an item, by hand and by scanning', async ({ page }) => {
   expect(await page.evaluate(() => localStorage.getItem('remeed-v1'))).not.toContain('Savon');
 });
 
+test('a member sees whom the host\'s items are for, and may pick a name already used there (R068)', async ({ page }) => {
+  await device(page);
+  const noah = { id: 'pnoah', name: 'Noah', color: '#d0704a' };
+  const s = await server(page, [...ofAna(), row(HOST, 'item', item('ins', 'Insuline Noah', { for: noah }))]);
+  await page.goto(`stock?chez=${HOST}`);
+  await expect(page.getByTestId('item-card').filter({ hasText: 'Insuline Noah' }).getByLabel('Pour Noah', { exact: true })).toBeVisible();
+  // On the item's page too.
+  await page.getByTestId('item-card').filter({ hasText: 'Insuline Noah' }).getByRole('link').first().tap();
+  await expect(page).not.toHaveURL(/stock/);
+  await expect(page.getByTestId('item-card').filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByLabel('Pour Noah', { exact: true }).filter({ visible: true })).toHaveCount(1);
+  await page.goto(`stock?chez=${HOST}`);
+  await button(page, 'Ajouter').tap();
+  await button(page, /Tout le reste/).tap();
+  await field(page, 'Nom').fill('Lancettes');
+  const row_ = page.getByTestId('for-row');
+  // The names on that stock, never the host's list of people, and nobody to add there.
+  await expect(row_.getByRole('button')).toHaveText([/Sans nom$/, /Noah$/]);
+  await button(page, 'Pour Noah').tap();
+  await button(page, 'Enregistrer').tap();
+  await expect.poll(() => s.state.rows.find((r) => r.data?.name === 'Lancettes')?.data?.for).toEqual(noah);
+  expect(s.state.rows.find((r) => r.data?.name === 'Lancettes')).toMatchObject({ user_id: HOST, store: 'item' });
+});
+
 test('a viewer only looks', async ({ page }) => {
   await device(page);
   await server(page, ofAna(), { role: 'viewer' });

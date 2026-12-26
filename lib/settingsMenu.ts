@@ -3,7 +3,7 @@
 
 import { guestMay } from './nav';
 
-export const SECTIONS = ['account', 'care', 'sensor', 'look', 'today', 'nav', 'push', 'widget', 'shortcuts', 'install', 'circle', 'data'] as const;
+export const SECTIONS = ['account', 'care', 'people', 'sensor', 'look', 'today', 'nav', 'push', 'widget', 'shortcuts', 'install', 'circle', 'data'] as const;
 export type Section = (typeof SECTIONS)[number];
 export const isSection = (s: string | undefined): s is Section => (SECTIONS as readonly string[]).includes(s ?? '');
 
@@ -13,7 +13,7 @@ export type RowKey = Section | keyof typeof ELSEWHERE;
 
 /** The account, then meeds and "remeed design" (components/RewardTiles.tsx), come before the groups. */
 export const MENU: { key: 'health' | 'display' | 'phone' | 'people'; rows: RowKey[] }[] = [
-  { key: 'health', rows: ['care', 'diabetes', 'sensor', 'meals', 'emergency'] },
+  { key: 'health', rows: ['care', 'people', 'diabetes', 'sensor', 'meals', 'emergency'] },
   { key: 'display', rows: ['look', 'today', 'nav'] },
   { key: 'phone', rows: ['push', 'widget', 'shortcuts', 'install'] },
   { key: 'people', rows: ['circle', 'sources', 'data'] },

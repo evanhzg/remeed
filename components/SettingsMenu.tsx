@@ -30,10 +30,13 @@ import { useOnline, useSync } from '@/lib/sync';
 import { accountName } from '@/lib/tutorText';
 import { useTodayLayout } from '@/lib/todayStore';
 import { usePump } from '@/lib/usePump';
+import { tfor } from '@/lib/forText';
+import { livePeople } from '@/lib/people';
+import { usePeople } from '@/lib/peopleStore';
 
 const web = Platform.OS === 'web';
 const ICONS: Record<RowKey, IconName> = {
-  account: 'person-circle-outline', care: 'heart-outline', diabetes: 'water-outline', sensor: 'pulse-outline', meals: 'restaurant-outline', emergency: 'medkit-outline', sources: 'git-network-outline', look: 'contrast-outline', today: 'sunny-outline', nav: 'apps-outline', push: 'notifications-outline',
+  account: 'person-circle-outline', care: 'heart-outline', people: 'people-circle-outline', diabetes: 'water-outline', sensor: 'pulse-outline', meals: 'restaurant-outline', emergency: 'medkit-outline', sources: 'git-network-outline', look: 'contrast-outline', today: 'sunny-outline', nav: 'apps-outline', push: 'notifications-outline',
   widget: 'phone-portrait-outline', shortcuts: 'flash-outline', install: 'download-outline', circle: 'people-outline', data: 'archive-outline',
 };
 
@@ -49,6 +52,7 @@ function useValues(): Partial<Record<RowKey, Value>> {
   const online = useOnline() === 'on';
   const hidden = useTodayLayout().hidden.length;
   const follows = useCare((s) => s.care?.measures.length ?? 0);
+  const others = usePeople((s) => livePeople(s.people).length);
   const card = useEmergency((s) => !isBlank(s.card));
   // The freshest of the account sync and the sensor.
   const updated = Math.max(Date.parse(useSync((s) => s.lastSync) ?? '') || 0, Date.parse(sensor?.lastFetch ?? '') || 0) || null;
@@ -60,6 +64,7 @@ function useValues(): Partial<Record<RowKey, Value>> {
   return {
     // How many, not which: this list is easily seen over a shoulder.
     care: { text: follows ? tca.measuresN(follows) : tca.rowNone },
+    people: { text: others ? tfor.rowCount(others) : tfor.rowNone },
     diabetes: { text: `${unit} · ${pump ? tmenu.pump : tmenu.pens}` },
     sensor: sensor?.status === 'connected' ? { text: tsen.names[sensor.provider ?? 'carelink'] } : sensor ? { text: tmenu.toFix, warn: true } : { text: tmenu.notConnected },
     emergency: { text: card ? tem.on : tem.off },
