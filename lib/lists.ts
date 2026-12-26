@@ -21,10 +21,19 @@ export type List = {
   /** Workouts: the blocks (warm-up, strength…), and the week days it is planned for (0 = Sunday). */
   chapters?: Chapter[];
   days?: number[];
+  /** Task and custom lists: starts over every day or week (lib/chores.ts). */
+  repeat?: Repeat;
+  /** Chores take turns between these people. */
+  rota?: Rota;
   createdAt: number;
   updatedAt: number;
   order?: number;
 };
+
+/** A list that starts over: every day, or every week on `day` (0 = Sunday). */
+export type Repeat = { every: 'day' } | { every: 'week'; day: number };
+/** People taking turns, in order, from the period `from` on (lib/chores.ts). A person is an account id, or "~" and a typed first name. */
+export type Rota = { people: string[]; from: number };
 
 export const SWAP_KINDS = ['brand', 'qty', 'type'] as const;
 export type SwapKind = (typeof SWAP_KINDS)[number];
@@ -54,6 +63,9 @@ export type ListItem = {
   swap?: Swap;
   /** User id of who added it (set once lists are shared). */
   addedBy?: string;
+  /** Who does it: an account id, or a first name typed for someone without the app. */
+  assignee?: string;
+  assigneeName?: string;
   /** Link to a stock item. */
   itemId?: string;
   /** The list category and sub-category it is in (names; none = not sorted). */
