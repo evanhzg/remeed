@@ -185,17 +185,36 @@ export async function writeRecord(owner: string, store: string, id: string, data
   );
 }
 
+/** The account signed in on this device, if any. */
+export const sessionUser = async (): Promise<string | undefined> => (await supabase.auth.getSession()).data.session?.user.id;
+
+/** Calls `cb` at sign-in and when the session is renewed (outside supabase-js's own lock). */
+export function onSignedIn(cb: () => void) {
+  supabase.auth.onAuthStateChange((e) => void ((e === 'SIGNED_IN' || e === 'INITIAL_SESSION' || e === 'TOKEN_REFRESHED') && setTimeout(cb, 0)));
+}
+
+/** The answer when the row to change is no longer there: its owner removed it. */
+export const GONE = 'gone';
+
 /**
  * Writes one record of `owner`'s as `me`, and says how it went instead of throwing: the answer of a
  * change waiting on the phone (lib/sharedQueue.ts). Written by its id, so sending it again lands on
- * the same row. Another account signed in meanwhile: not sent, tried again later.
+ * the same row. A new row is inserted; a row that was there is only updated while it is still
+ * there, so a change never brings back what its owner removed (answer GONE). Another account
+ * signed in meanwhile: not sent, tried again later.
  */
-export async function putRecord(me: string, owner: string, store: string, id: string, data: Record<string, unknown>): Promise<Answer> {
+export async function putRecord(me: string, owner: string, store: string, id: string, data: Record<string, unknown>, mode: 'new' | 'update'): Promise<Answer> {
   try {
-    if ((await supabase.auth.getSession()).data.session?.user.id !== me) return { status: 0, message: 'other_account' };
+    if ((await sessionUser()) !== me) return { status: 0, message: 'other_account' };
+    const updated_at = new Date().toISOString();
+    if (mode === 'update') {
+      const r = await supabase.from('records').update({ data, updated_at }).eq('user_id', owner).eq('store', store).eq('id', id).eq('deleted', false).select('id').abortSignal(patience(false));
+      if (!r.error && r.status && r.status < 300) return { status: r.status, code: r.data?.length ? SENT : GONE };
+      return { status: r.status, code: r.error?.code, message: r.error?.message };
+    }
     const r = await supabase
       .from('records')
-      .upsert({ user_id: owner, store, id, data, deleted: false, updated_at: new Date().toISOString() }, { onConflict: 'user_id,store,id' })
+      .upsert({ user_id: owner, store, id, data, deleted: false, updated_at }, { onConflict: 'user_id,store,id' })
       .abortSignal(patience(false));
     if (!r.error && r.status && r.status < 300) return { status: r.status, code: SENT };
     return { status: r.status, code: r.error?.code, message: r.error?.message };

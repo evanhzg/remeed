@@ -120,7 +120,7 @@ function SharedWithMe({ tile }: { tile: boolean }) {
   const queue = useSharedLists((s) => queueFor(s, me));
   const cards = owners.flatMap((o) => sortLists(openable(o)).map((l) => <ListCard key={`${o.id}/${l.id}`} list={l} tile={tile} owner={o} />));
   // Changes refused for a list that is no longer here: said here, since its screen is gone.
-  const gone = queue.filter((w) => !owners.some((o) => o.id === w.owner && o.lists.some((l) => l.id === w.entry.listId)));
+  const gone = queue.filter((w) => w.state === 'refused' && !owners.some((o) => o.id === w.owner && o.lists.some((l) => l.id === w.entry.listId)));
   if (!cards.length && !gone.length) return null;
   return (
     <View testID="shared-lists" style={{ gap: space.sm, marginTop: space.md }}>

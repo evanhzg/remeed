@@ -9,7 +9,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { SHARED_LISTS_KEY } from './backup-format';
 import type { Role } from './circle';
-import { circlesIBelong, ownerRecords, putRecord, type RecordChange } from './circleApi';
+import { circlesIBelong, GONE, onSignedIn, ownerRecords, putRecord, type RecordChange, sessionUser } from './circleApi';
 import { applyTyped, type List, type ListItem, makeEntry, PUT_BACK, remember, type Swap, takenPatch, ticked } from './lists';
 import { cleanQueue, enqueue, nextUp, refuseFor, settle, unsent, verdict, type Waiting, wake, wakeAt, withWaiting } from './sharedQueue';
 
@@ -116,8 +116,11 @@ export async function loadShared(me: string): Promise<void> {
     );
     // A newer load, or another account since: this answer is dropped.
     if (mine !== run || useSharedLists.getState().account !== me) return;
-    // An owner who stopped sharing: what waited for them can't go. The rest shows on top of what the server said.
-    const queue = refuseFor(useSharedLists.getState().queue, new Set(owners.map((o) => o.id)), me);
+    // An owner who stopped sharing: what waited for them can't go, once it is sure the load ran as me
+    // (an answer read signed out would look like nobody sharing). The rest shows on top of what the server said.
+    const asMe = (await sessionUser().catch(() => undefined)) === me;
+    if (mine !== run || useSharedLists.getState().account !== me) return;
+    const queue = asMe ? refuseFor(useSharedLists.getState().queue, new Set(owners.map((o) => o.id)), me) : useSharedLists.getState().queue;
     useSharedLists.setState({ owners: owners.map((o) => ({ ...o, entries: withWaiting(o.entries, queue, me, o.id) })), at: Date.now(), status: 'ok', queue });
     void flushShared(me, 'now');
   } catch {
@@ -125,7 +128,17 @@ export async function loadShared(me: string): Promise<void> {
   }
 }
 
-/** Signing out: their lists, and what waited to go to them, leave this phone. */
+/**
+ * Signed out without choosing it (session revoked or expired): their lists leave this phone, but my
+ * waiting changes stay, kept under my account; they go if I sign in again, and never under another.
+ */
+export function forgetSharedCopy() {
+  run++;
+  clearTimeout(timer);
+  useSharedLists.setState({ ...empty(null), status: 'loading' });
+}
+
+/** Signing out (after the warning): their lists, and what waited to go to them, leave this phone. */
 export function forgetShared() {
   run++;
   clearTimeout(timer);
@@ -146,7 +159,8 @@ export function listChange(c: RecordChange): boolean {
 export function writeShared(me: string, owner: string, entry: ListItem): void {
   run++;
   const put = (s: State) => s.owners.map((o) => (o.id !== owner ? o : { ...o, entries: o.entries.some((e) => e.id === entry.id) ? o.entries.map((e) => (e.id === entry.id ? entry : e)) : [...o.entries, entry] }));
-  useSharedLists.setState((s) => ({ owners: put(s), queue: enqueue(s.queue, me, owner, entry, Date.now()) }));
+  const isNew = (s: State) => !s.owners.find((o) => o.id === owner)?.entries.some((e) => e.id === entry.id);
+  useSharedLists.setState((s) => ({ owners: put(s), queue: enqueue(s.queue, me, owner, entry, Date.now(), isNew(s)) }));
   void flushShared(me);
 }
 
@@ -170,16 +184,19 @@ export async function flushShared(me: string, now?: 'now'): Promise<void> {
   }
   sending = true;
   clearTimeout(timer);
-  let refused = false;
-  // Several tabs of the app at once: one sends.
+  let reload = false;
+  // Several tabs of the app at once: one sends, from what is saved (another tab may have changed it).
   const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
   const send = async () => {
+    if (locks) fromOtherTab(await AsyncStorage.getItem(SHARED_LISTS_KEY));
     for (;;) {
       const w = nextUp(useSharedLists.getState().queue, me, Date.now());
       if (!w) return;
-      const v = verdict(await putRecord(me, w.owner, 'listItem', w.entry.id, w.entry as unknown as Record<string, unknown>));
+      const answer = await putRecord(me, w.owner, 'listItem', w.entry.id, w.entry as unknown as Record<string, unknown>, w.isNew ? 'new' : 'update');
+      const v = verdict(answer);
       useSharedLists.setState((s) => ({ queue: settle(s.queue, w, v, Date.now()) }));
-      if (v.is === 'refused') refused = true;
+      // Refused, or removed by its owner meanwhile: the list shows what the server has.
+      if (v.is === 'refused' || answer.code === GONE) reload = true;
       // Nobody answered: the next one wouldn't fare better.
       if (v.is === 'again') return;
     }
@@ -196,8 +213,7 @@ export async function flushShared(me: string, now?: 'now'): Promise<void> {
     again = false;
     return flushShared(me);
   }
-  // Refused: the list shows what the server has.
-  if (refused) void loadShared(me);
+  if (reload) void loadShared(me);
   const at = wakeAt(useSharedLists.getState().queue, me);
   if (at !== null) timer = setTimeout(() => void flushShared(me), Math.max(at - Date.now(), 0));
 }
@@ -260,4 +276,32 @@ export function sharedActions(me: string, owner: string, listId: string, capital
       return { added };
     },
   };
+}
+
+/** Another tab of the app changed or sent something: what is saved is the truth, or this one would send or write over it. */
+export function fromOtherTab(saved: string | null) {
+  let queue: unknown;
+  try {
+    queue = saved && JSON.parse(saved).state?.queue;
+  } catch {
+    return;
+  }
+  if (queue === undefined) return;
+  useSharedLists.setState({ queue: cleanQueue(queue) });
+}
+
+type Env = { win: Pick<EventTarget, 'addEventListener'>; doc: Pick<EventTarget, 'addEventListener'> & { visibilityState?: string } };
+
+/** Sends what waits at app start, when the network or the app is back and at sign-in, whatever screen is open. */
+export function startSharedLists(env: Env = { win: window, doc: document }) {
+  const now = async () => {
+    const me = await sessionUser().catch(() => undefined);
+    if (me) void flushShared(me, 'now');
+  };
+  env.win.addEventListener('online', () => void now());
+  env.win.addEventListener('storage', (e) => (e as StorageEvent).key === SHARED_LISTS_KEY && fromOtherTab((e as StorageEvent).newValue));
+  env.doc.addEventListener('visibilitychange', () => env.doc.visibilityState !== 'hidden' && void now());
+  onSignedIn(() => void now());
+  useSharedLists.persist.onFinishHydration(() => void now());
+  if (useSharedLists.persist.hasHydrated()) void now();
 }
