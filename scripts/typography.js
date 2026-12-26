@@ -4,6 +4,9 @@
 //   node scripts/typography.js          fixes the sources
 //   lib/typography.test.ts              fails while something is left to fix
 //
+// It cannot tell French from English: a template shared by both languages takes its mark from lib/i18n.ts
+// (`ask(label)`, `${label}${colon} ${value}`), never a typed " ?" or " :" (lib/punctuation.test.ts checks).
+//
 // Only string literals are read, with the TypeScript parser: code and comments are never touched.
 const fs = require('node:fs');
 const path = require('node:path');

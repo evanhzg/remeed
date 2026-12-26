@@ -1,5 +1,6 @@
 // Minimal FR/EN strings. Keep labels short: icons carry most of the meaning.
 
+import { askIn, colonIn } from './punctuation';
 import { unitWord } from './units';
 
 const en = {
@@ -611,6 +612,10 @@ export const turnUpright = isFr ? 'Redressez votre téléphone' : 'Turn your pho
 /** French writes 5,6 rather than 5.6. */
 export const num = (v: string | number) => (isFr ? String(v).replace('.', ',') : String(v));
 export const tName = (n: string) => (isFr ? templateNamesFr[n] ?? n : n);
+/** A question from a label: "Delete?", "Supprimer ?". */
+export const ask = (text: string) => askIn(text, isFr);
+/** The colon after a label, ":" or " :" (non-breaking): `${label}${colon} ${value}`. */
+export const colon = colonIn(isFr);
 
 /* ---------- Réglages ---------- */
 

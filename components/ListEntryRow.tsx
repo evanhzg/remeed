@@ -21,7 +21,7 @@ import { qtyInc } from '@/lib/steps';
 import { useStore } from '@/lib/store';
 import { tun } from '@/lib/undoText';
 import { deleteEntry, undoable } from '@/lib/undo';
-import { isFr, num, t, th, tk, tl, tst, tName, unitFor } from '@/lib/i18n';
+import { colon, isFr, num, t, th, tk, tl, tst, tName, unitFor } from '@/lib/i18n';
 
 type Props = { entry: ListItem; siblings?: ListItem[]; /** Its number, in a list with an order of its own. */ n?: string; /** The product's icon before its name. */ icons?: boolean; /** The last of its card: no line under it. */ last?: boolean };
 
@@ -48,7 +48,7 @@ export function ListEntryRow({ entry, siblings, n, icons, last }: Props) {
   const taken = entry.done || home;
   const swap = swapOf(entry);
   const sub = home ? c.ink2 : c.muted;
-  const name = home ? `${entry.text}, ${th.label}` : swap ? `${entry.text}, ${tk.kinds[swap.kind]} : ${swap.text}` : entry.text;
+  const name = home ? `${entry.text}, ${th.label}` : swap ? `${entry.text}, ${tk.kinds[swap.kind]}${colon} ${swap.text}` : entry.text;
 
   const take = (picked?: Swap) => {
     setAsking(false);

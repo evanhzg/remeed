@@ -8,7 +8,7 @@ import { DateField } from '@/components/DateField';
 import { AmountField } from '@/components/AmountField';
 import { Body, Button, Field, FieldLabel, goBack, Muted, PageHeader, Row, SaveBar, Screen, Stepper, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
-import { tName, tval } from '@/lib/i18n';
+import { ask, tName, tval } from '@/lib/i18n';
 import { badDay, dayOf, typeOf } from '@/lib/itemTypes';
 import { listKindFor } from '@/lib/lists';
 import { type Photo, photoUri, pickImage, shrinkPhoto } from '@/lib/photo';
@@ -52,7 +52,7 @@ function Form({ rx, forItem }: { rx?: Rx; forItem?: string }) {
   }));
   const [f, setF] = useState(start);
   const c = usePalette();
-  const [confirm, press] = useConfirm(`${trx.remove} ?`);
+  const [confirm, press] = useConfirm(ask(trx.remove));
   // The photo as saved here (undefined while it is read), and as it will be: null removes it.
   const [savedPhoto, setSavedPhoto] = useState<Photo | null | undefined>(rx ? undefined : null);
   const [photo, setPhoto] = useState<Photo | null | undefined>(rx ? undefined : null);
@@ -175,7 +175,7 @@ function Form({ rx, forItem }: { rx?: Rx; forItem?: string }) {
           <Button
             variant="danger"
             icon="trash-outline"
-            label={confirm ? `${trx.remove} ?` : trx.remove}
+            label={confirm ? ask(trx.remove) : trx.remove}
             onPress={() =>
               press(() => {
                 useRx.getState().remove(rx.id);

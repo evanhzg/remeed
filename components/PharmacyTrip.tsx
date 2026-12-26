@@ -5,7 +5,7 @@ import { space } from '@/constants/theme';
 import { addDays, type Reminder } from '@/lib/reminders';
 import { TRIP_PRESET, tripItems } from '@/lib/consume';
 import { useDiabetes } from '@/lib/diabetesStore';
-import { tcs, tName } from '@/lib/i18n';
+import { colon, tcs, tName } from '@/lib/i18n';
 import { pendingFor } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
 import { useReminders } from '@/lib/remindersStore';
@@ -66,7 +66,7 @@ export function PharmacyTrip() {
           </Row>
         ))}
         {ending.map((rx) => (
-          <Muted key={rx.id}>{`${rx.name} : ${trx.endsSoon(validUntil(rx))}`}</Muted>
+          <Muted key={rx.id}>{`${rx.name}${colon} ${trx.endsSoon(validUntil(rx))}`}</Muted>
         ))}
         {lines.map((l) => (
           <Row key={l.item.id} style={{ justifyContent: 'space-between' }}>

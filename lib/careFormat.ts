@@ -1,7 +1,7 @@
 // Values, averages and the summary for the doctor, in words. Pure: dates come in, text comes out.
 import { band, type Care, type Check, defOf, keysOf, lastDays, maxScore, resultsOf, score, summary, type Track } from './care';
 import { measureName, tca } from './careText';
-import { dateLocale, isFr, num, tName, unitFor } from './i18n';
+import { colon, dateLocale, num, tName, unitFor } from './i18n';
 import type { Item } from './predict';
 
 const round = (n: number, d = 1) => String(Number(n.toFixed(d)));
@@ -66,7 +66,7 @@ export function report({ care, tracks, days, now, treatments, glucose, notes }: 
     tca.average,
     care.measures.flatMap((id) => {
       const a = averageOf(id, checks, days, now, care.custom);
-      return a ? [`${measureName(id, care.custom)}${isFr ? ' :' : ':'} ${a.text} (${a.range}, ${tca.noted(a.days)})${a.change ? ` ; ${a.change}` : ''}`] : [];
+      return a ? [`${measureName(id, care.custom)}${colon} ${a.text} (${a.range}, ${tca.noted(a.days)})${a.change ? ` ; ${a.change}` : ''}`] : [];
     }),
   );
   block(
@@ -74,11 +74,11 @@ export function report({ care, tracks, days, now, treatments, glucose, notes }: 
     (['phq9', 'gad7'] as const).flatMap((kind) =>
       resultsOf(tracks, kind)
         .filter((r) => Date.parse(r.at) >= from)
-        .map((r) => `${longDay(r.at)}${isFr ? ' :' : ':'} ${tca.testName[kind]} ${score(r.answers)} / ${maxScore(kind)}, ${tca.bands[kind][band(kind, score(r.answers))].toLowerCase()}`),
+        .map((r) => `${longDay(r.at)}${colon} ${tca.testName[kind]} ${score(r.answers)} / ${maxScore(kind)}, ${tca.bands[kind][band(kind, score(r.answers))].toLowerCase()}`),
     ),
   );
   block(tca.treatments, treatments);
-  if (notes) block(tca.history, checks.filter((x) => x.note && Date.parse(x.at) >= from).map((x) => `${longDay(x.at)}${isFr ? ' :' : ':'} ${x.note}`));
+  if (notes) block(tca.history, checks.filter((x) => x.note && Date.parse(x.at) >= from).map((x) => `${longDay(x.at)}${colon} ${x.note}`));
   out.push(tca.reportFoot);
   return out.join('\n');
 }
@@ -87,5 +87,5 @@ export function report({ care, tracks, days, now, treatments, glucose, notes }: 
 export function treatmentLine(i: Item): string {
   const d = i.details;
   const dose = d?.dose ? `${num(d.dose)} ${unitFor(d.dose, d.doseUnit ?? '')}`.trim() : '';
-  return [tName(i.name), [dose, d?.times?.join(', ')].filter(Boolean).join(' · ')].filter(Boolean).join(' : ');
+  return [tName(i.name), [dose, d?.times?.join(', ')].filter(Boolean).join(' · ')].filter(Boolean).join(`${colon} `);
 }
