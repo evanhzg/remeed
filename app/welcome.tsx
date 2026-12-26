@@ -14,6 +14,7 @@ import { CodeEntry } from '@/components/Tutors';
 import { ThemePicker } from '@/components/ThemePicker';
 import { Body, Button, Display, Field, H2, Icon, IconButton, Muted, RangeBadge, Row, Title, usePalette } from '@/components/ui';
 import { Chip } from '@/components/diabetes';
+import { PersonSheet } from '@/components/People';
 import { tfor } from '@/lib/forText';
 import { usePeople } from '@/lib/peopleStore';
 import { radius, space } from '@/constants/theme';
@@ -39,9 +40,9 @@ import { useStore } from '@/lib/store';
 import { useSync } from '@/lib/sync';
 import { accountName } from '@/lib/tutorText';
 
-const ALL = ['hello', 'whom', 'health', 'glucose', 'feel', 'stock', 'reminders', 'circle', 'look', 'account', 'topics', 'bar', 'done'] as const;
+const ALL = ['hello', 'health', 'glucose', 'feel', 'stock', 'reminders', 'circle', 'look', 'account', 'topics', 'bar', 'done'] as const;
 type Step = (typeof ALL)[number];
-const SCENE: Record<Step, SceneId> = { hello: 'tablet', whom: 'tablet', look: 'tablet', health: 'tablet', glucose: 'drop', feel: 'tablet', stock: 'blister', reminders: 'bell', circle: 'circle', account: 'tablet', topics: 'tablet', bar: 'tablet', done: 'party' };
+const SCENE: Record<Step, SceneId> = { hello: 'tablet', look: 'tablet', health: 'tablet', glucose: 'drop', feel: 'tablet', stock: 'blister', reminders: 'bell', circle: 'circle', account: 'tablet', topics: 'tablet', bar: 'tablet', done: 'party' };
 
 const BLISTER = 8;
 const LOW = 2;
@@ -84,7 +85,7 @@ export default function Welcome() {
   // "Passer" with a name typed and not kept yet asks first.
   const [asking, setAsking] = useState(false);
   const skip = () => (typedName && typedName !== mainName ? setAsking(true) : leave());
-  const forName = whom === 'other' ? mainName : '';
+  const [adding, setAdding] = useState(false);
   const diabetes = conditions.includes('diabetes');
   // The bar is chosen once per account: never without one (it is Plan and Stock), and not again on a new device.
   // `?part=end`: someone signed in for the first time after a tour without an account, only that part.
@@ -174,7 +175,7 @@ export default function Welcome() {
       }
       return leave();
     }
-    if (step === 'whom') {
+    if (step === 'health') {
       const { renameMain } = usePeople.getState();
       if (typedName) renameMain(typedName);
       // "Moi" chosen again after a name was kept: the main person is "Moi" once more.
@@ -185,7 +186,7 @@ export default function Welcome() {
     setAt(at + 1);
   };
 
-  const story = step !== 'topics' && step !== 'bar' && step !== 'health' && step !== 'account' && step !== 'whom';
+  const story = step !== 'topics' && step !== 'bar' && step !== 'health' && step !== 'account';
   const range = classify(glucose, settings);
   const play: Partial<Record<Step, ReactNode>> = {
     hello: (
@@ -204,7 +205,7 @@ export default function Welcome() {
       </View>
     ),
     look: <ThemePicker />,
-    whom: (
+    health: (
       <View style={{ gap: space.md }}>
         <View role="radiogroup" aria-label={tfor.whomTitle} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {(['me', 'other', 'both'] as const).map((k) => (
@@ -212,11 +213,18 @@ export default function Welcome() {
           ))}
         </View>
         {whom === 'other' ? <Field label={tfor.whomName} value={whomName} onChangeText={setWhomName} maxLength={40} autoComplete="off" onSubmitEditing={next} /> : null}
-        {whom === 'both' ? <Muted>{tfor.whomBothHint}</Muted> : null}
-      </View>
-    ),
-    health: (
-      <View style={{ gap: space.md }}>
+        {whom === 'both' ? (
+          <View style={{ gap: space.xs, alignItems: 'flex-start' }}>
+            <Button compact variant="soft" icon="person-add-outline" label={tfor.addA11y} onPress={() => setAdding(true)} />
+            <Muted style={{ fontSize: 13 }}>{tfor.whomBothHint}</Muted>
+          </View>
+        ) : null}
+        {adding ? <PersonSheet onClose={() => setAdding(false)} onSaved={() => setAdding(false)} /> : null}
+        {/* What they live with: about the person just named. */}
+        <View style={{ gap: space.xs, marginTop: space.sm }}>
+          <H2>{typedName ? tfor.livesWith(typedName) : tca.pick}</H2>
+          <Muted>{typedName ? tfor.livesWithHint : tca.pickHint}</Muted>
+        </View>
         <ConditionPicker value={conditions} onChange={(v) => { setConditions(v); setChose(true); }} />
         <Muted style={{ fontSize: 13 }}>{tca.private}</Muted>
       </View>
@@ -264,8 +272,7 @@ export default function Welcome() {
   const text: Record<Step, [title: string, body: string]> = {
     ...ttr.story,
     look: [tmenu.lookTitle, tmenu.lookBody],
-    whom: [tfor.whomTitle, tfor.whomBody],
-    health: forName ? [tfor.livesWith(forName), tfor.livesWithHint] : [tca.pick, tca.pickHint],
+    health: [tfor.whomTitle, tfor.whomBody],
     feel: [tca.feelTitle, tca.feelBody],
     account: [ttr.accountTitle, ttr.accountBody],
     topics: [tsu.prioritiesTitle, tsu.prioritiesHint],

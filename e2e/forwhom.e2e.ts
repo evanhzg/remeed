@@ -96,13 +96,28 @@ test.describe('who remeed is for, on the welcome screen', () => {
   test('"Someone I look after" with Noah: the next question is about Noah, and Noah is the main person', async ({ page }) => {
     await page.goto('welcome');
     await button(page, 'C’est parti').tap();
-    await expect(page.getByRole('heading', { name: 'Pour qui est remeed\u00a0?' }).or(page.getByText('Pour qui est remeed\u00a0?')).first()).toBeVisible();
+    await expect(page.getByText('Pour qui est remeed\u00a0?').first()).toBeVisible();
+    await expect(page.getByText('Avec quoi vivez-vous\u00a0?')).toBeVisible();
     await page.getByRole('button', { name: 'Quelqu’un dont je m’occupe' }).tap();
     await field(page, 'Son prénom').fill('Noah');
-    await button(page, 'Suivant').tap();
     await expect(page.getByText('Avec quoi vit Noah\u00a0?')).toBeVisible();
+    await button(page, 'Diabète').tap();
+    await button(page, 'Suivant').tap();
     await page.goto('settings/people');
     await expect(field(page, 'Son prénom (vide\u00a0: «\u00a0Moi\u00a0»)')).toHaveValue('Noah');
+  });
+
+  test('"Me and others" adds a person from the welcome screen', async ({ page }) => {
+    await page.goto('welcome');
+    await button(page, 'C’est parti').tap();
+    await page.getByRole('button', { name: 'Moi et d’autres' }).tap();
+    await button(page, 'Ajouter une personne ou un animal').tap();
+    const sheet = page.getByTestId('person-sheet');
+    await field(page, 'Prénom').fill('Mamie');
+    await sheet.getByRole('button', { name: 'Ajouter', exact: true }).tap();
+    await expect(sheet).toHaveCount(0);
+    await page.goto('settings/people');
+    await expect(button(page, 'Mamie, Personne')).toBeVisible();
   });
 
   test('a name typed, then Skip, asks to keep it; Keep saves it', async ({ page }) => {
