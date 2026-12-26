@@ -8,7 +8,7 @@ import { DateField } from '@/components/DateField';
 import { Body, Button, Card, Eyebrow, Field, FieldLabel, goBack, H2, IconButton, Muted, PageHeader, Row, SaveBar, Screen, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { saveFile } from '@/lib/backup';
-import { type Person, telOf } from '@/lib/care';
+import { knownConditions, type Person, telOf } from '@/lib/care';
 import { treatmentLine } from '@/lib/careFormat';
 import { useCare } from '@/lib/careStore';
 import { tca } from '@/lib/careText';
@@ -142,7 +142,7 @@ function Edit({ card, onDone }: { card: Emergency; onDone: () => void }) {
   };
   const person = (i: number, p: Partial<Person>) => set({ people: f.people.map((x, j) => (j === i ? { ...x, ...p } : x)) });
   // Offered, never put on the card for them: some are nobody else's business.
-  const known = (care?.conditions ?? []).map((id) => (id === 'other' && care?.other) || tca.conditions[id]).filter((x) => !f.conditions.includes(x));
+  const known = knownConditions(care?.conditions).map((id) => (id === 'other' && care?.other) || tca.conditions[id]).filter((x) => !f.conditions.includes(x));
   return (
     <>
       <Screen>

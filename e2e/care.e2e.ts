@@ -87,6 +87,22 @@ test('one tap on a face notes the mood; details, editing and deleting', async ({
   await expect(card).toContainText('Comment allez-vous aujourd’hui ?');
 });
 
+test.describe('an English phone', () => {
+  test.use({ locale: 'en-US' });
+  test('asks "Delete?" before deleting a check-in, without the French space', async ({ page }) => {
+    await seed(page, MIND);
+    await page.goto('./');
+    const card = page.getByTestId('care-today');
+    await card.getByRole('button', { name: 'Good', exact: true }).tap();
+    await card.getByRole('button', { name: 'Details' }).tap();
+    await button(page, 'Delete').tap();
+    await page.waitForTimeout(CONFIRM_MS);
+    await expect(button(page, 'Delete?')).toBeVisible();
+    await button(page, 'Delete?').tap();
+    await expect(card).toContainText('How are you today?');
+  });
+});
+
 test('diabetes and something else: Suivi switches between the two', async ({ page }) => {
   await seed(page, { ...MIND!, conditions: ['diabetes', 'depression'] }, [check(0, { mood: 4, sleep: 7.5 }), check(1, { mood: 2, sleep: 5 }), check(3, { mood: 3 })]);
   await page.goto('./follow');

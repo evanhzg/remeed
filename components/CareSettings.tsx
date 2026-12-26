@@ -7,7 +7,7 @@ import { Chip } from '@/components/diabetes';
 import { NoRing } from '@/components/PushPrompt';
 import { Body, Button, Card, Eyebrow, Field, Icon, IconButton, Muted, pressedState, Row, usePalette } from '@/components/ui';
 import { size, space } from '@/constants/theme';
-import { forMind, MEASURE_IDS } from '@/lib/care';
+import { forMind, knownConditions, MEASURE_IDS } from '@/lib/care';
 import { useCare, useCareReady, useHasDiabetes } from '@/lib/careStore';
 import { measureName, tca } from '@/lib/careText';
 import { tfl } from '@/lib/flowText';
@@ -31,7 +31,7 @@ function Choices() {
   const [kind, setKind] = useState<'level' | 'number'>('level');
   const [unit, setUnit] = useState('');
   // Before any choice, what the app already knows is ticked.
-  const conditions = care?.conditions ?? (diabetes ? ['diabetes' as const] : []);
+  const conditions = care ? knownConditions(care.conditions) : diabetes ? ['diabetes' as const] : [];
   const measures = care?.measures ?? [];
   const custom = care?.custom ?? [];
   const { shown, more, open } = useChosenFirst([...MEASURE_IDS, ...custom.map((m) => m.id)] as string[], measures, !measures.length);

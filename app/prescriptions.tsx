@@ -7,7 +7,7 @@ import { NoRing } from '@/components/PushPrompt';
 import { Body, Button, Card, Display, Empty, Eyebrow, goBack, H2, IconButton, Muted, PageHeader, Row, Screen } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { useDiabetes } from '@/lib/diabetesStore';
-import { tName, tpk } from '@/lib/i18n';
+import { colon, tName, tpk } from '@/lib/i18n';
 import { amountOf, anyInvalid, type Rule, RULES } from '@/lib/input';
 import { dayOf } from '@/lib/itemTypes';
 import { pendingFor } from '@/lib/lists';
@@ -197,8 +197,8 @@ function AddBoxes({ rx, onDone }: { rx: Rx; onDone: () => void }) {
               <Body>{name}</Body>
               <Muted>{`${n} ${boxWord(item.box!.label, n, tpk.words)} (${n * item.box!.size})`}</Muted>
             </View>
-            <IconButton icon="remove" label={`${name} : ${tpk.fewer}`} disabled={n === 0} onPress={() => set(item.id, n - 1)} />
-            <IconButton icon="add" label={`${name} : ${tpk.more}`} onPress={() => set(item.id, n + 1)} />
+            <IconButton icon="remove" label={`${name}${colon} ${tpk.fewer}`} disabled={n === 0} onPress={() => set(item.id, n - 1)} />
+            <IconButton icon="add" label={`${name}${colon} ${tpk.more}`} onPress={() => set(item.id, n + 1)} />
           </Row>
         );
       })}

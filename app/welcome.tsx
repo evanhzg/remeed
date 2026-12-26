@@ -16,7 +16,7 @@ import { Body, Button, Display, Icon, IconButton, Muted, RangeBadge, Row, Title,
 import { space } from '@/constants/theme';
 import { useSignedIn } from '@/lib/account';
 import { dismissBoot } from '@/lib/boot';
-import type { ConditionId } from '@/lib/care';
+import { type ConditionId, knownConditions } from '@/lib/care';
 import { useCare, useHasDiabetes } from '@/lib/careStore';
 import { circlesIBelong, useMe } from '@/lib/circleApi';
 import { useHelping, useNothingOfMine } from '@/lib/circleHome';
@@ -70,7 +70,7 @@ export default function Welcome() {
   };
   // What they live with decides which of the two health screens follow.
   const knew = useHasDiabetes();
-  const [conditions, setConditions] = useState<ConditionId[]>(() => useCare.getState().care?.conditions ?? (knew ? ['diabetes'] : []));
+  const [conditions, setConditions] = useState<ConditionId[]>(() => { const care = useCare.getState().care; return care ? knownConditions(care.conditions) : knew ? ['diabetes'] : []; });
   const [chose, setChose] = useState(false);
   const [mood, setMood] = useState<number | undefined>(undefined);
   const diabetes = conditions.includes('diabetes');

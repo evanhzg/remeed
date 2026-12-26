@@ -1,7 +1,7 @@
 import { AmountField } from '@/components/AmountField';
 import { amountOf, anyInvalid, RULES } from '@/lib/input';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { DiscussionButton } from '@/components/CircleDiscussion';
 import { Chip } from '@/components/diabetes';
 import { DateField } from '@/components/DateField';
@@ -16,13 +16,15 @@ import { useSignedIn } from '@/lib/account';
 import { dayKey } from '@/lib/diabetes';
 import { tdose } from '@/lib/doseText';
 import { intakeUses } from '@/lib/consume';
-import { num as fmtNum, t, tappt, tcs, tName, tpush, tval, showTime } from '@/lib/i18n';
+import { isFr, num as fmtNum, t, tappt, tcs, tName, tpush, tval, showTime } from '@/lib/i18n';
 import { ALERT_AFTER, alertAfter, canAlert } from '@/lib/insist';
 import { addDays, addMonthsTo, CHECK_IN, cycleDays, DEFAULT_DURATION_MIN, DOCTOLIB_BOOK_URL, DOCTOLIB_URL, gridDay, hasAt, isOnce, isRoutine, MONTH_DAYS, parseTime, type Reminder, startOfDay, weekdaysOf } from '@/lib/reminders';
 import { tin } from '@/lib/insistText';
 import { tvi } from '@/lib/visitText';
 import { Segments } from '@/components/GoalsBits';
 import { useReminders } from '@/lib/remindersStore';
+import { useCare } from '@/lib/careStore';
+import { apptKinds } from '@/lib/specialists';
 import { useStore } from '@/lib/store';
 import { badDay, normTime, typeOf } from '@/lib/itemTypes';
 import { listDate } from '@/lib/dates';
@@ -117,6 +119,8 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
   const [personal, setPersonal] = useState(start.personal);
   const [armed, press] = useConfirm();
   const [visit, setVisit] = useState('');
+  const conditions = useCare((s) => s.care?.conditions);
+  const kinds = useMemo(() => apptKinds(tappt.kinds, conditions, isFr), [conditions]);
   const dirty = useDirty(start, { title, who, day, time, duration, place, notes, link, every, unit, personal, icon }) || !!visit;
   const { leave, dialog } = useLeaveGuard(dirty);
 
@@ -170,7 +174,7 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
       {r && !personal ? <Button variant="soft" icon="help-circle-outline" label={tvi.title} onPress={() => router.push(`/visit?id=${r.id}` as Href)} /> : null}
       <Field label={tappt.kindLabel} value={title} onChangeText={setTitle} autoFocus={!r} />
       <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-        {tappt.kinds.map((k) => (
+        {kinds.map((k) => (
           <Chip key={k} label={k} on={title.trim() === k} onPress={() => setTitle(k)} />
         ))}
       </Row>
