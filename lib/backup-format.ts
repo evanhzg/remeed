@@ -8,6 +8,9 @@ export const CIRCLE_DEVICE_KEY = 'remeed-circle-device';
 /** lib/outboxStore.ts: messages about to leave, not for the backup file either. */
 export const OUTBOX_KEY = 'remeed-outbox';
 
+/** lib/sharedLists.ts: the last copy of lists others share with me. Theirs, never in my backup file. */
+export const SHARED_LISTS_KEY = 'remeed-shared-lists';
+
 export type Backup = { app: 'remeed'; version: 1; exportedAt: string; keys: Record<string, string> };
 
 export function makeBackup(entries: readonly (readonly [string, string | null])[], now: Date): Backup {

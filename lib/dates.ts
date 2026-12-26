@@ -12,6 +12,8 @@ export function listDate(at: number, now: number = Date.now(), long = false): st
   });
 }
 
+/** Today or not. */
+export const sameDay = (at: number, now: number = Date.now()) => new Date(at).toDateString() === new Date(now).toDateString();
+
 /** When something was done on a list: its time today ("18:02"), else its date as lists write it. */
-export const doneWhen = (at: number, now: number = Date.now()): string =>
-  new Date(at).toDateString() === new Date(now).toDateString() ? new Date(at).toLocaleTimeString(dateLocale, HM) : listDate(at, now);
+export const doneWhen = (at: number, now: number = Date.now()): string => (sameDay(at, now) ? new Date(at).toLocaleTimeString(dateLocale, HM) : listDate(at, now));
