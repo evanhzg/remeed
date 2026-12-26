@@ -2,6 +2,7 @@
 // from the synced records. Pure and unit-tested; served by supabase/functions/widget.
 // Times are shifted to the phone's wall clock like lib/pushPlan.ts does.
 import type { CarelinkStatus } from './carelinkParse';
+import { named, reminderTag } from './tagName';
 import { cgmTrend, type Reading } from './cgm';
 import { classify, dayKey, DEFAULT_SETTINGS, type Entry, formatGlucose, type Range, type Settings, trend, SEVERE_LOW } from './diabetes';
 import { dayIn, dueSteps, type Goal, type Step } from './goals';
@@ -160,7 +161,7 @@ export function buildFeed(input: FeedInput): Feed {
       let when = late ? tx.late : r.state === 'soon' ? (r.days === 1 ? tx.tomorrow : tx.days(r.days ?? 0)) : '';
       if (!late && timed && r.dueAt) when = `${when ? `${when} ` : ''}${clock(r.dueAt)}`;
       const who = r.practitioner ? ` · ${r.practitioner}` : '';
-      return { title: `${r.title}${who}`, plain: r.kind === 'appointment' ? tx.appointment : tx.reminder, when: when || clock(r.dueAt!), late };
+      return { title: named(`${r.title}${who}`, reminderTag(r, items)), plain: r.kind === 'appointment' ? tx.appointment : tx.reminder, when: when || clock(r.dueAt!), late };
     });
 
   // Stock: what needs buying or changing soon, most urgent first.
@@ -170,7 +171,8 @@ export function buildFeed(input: FeedInput): Feed {
     .sort((a, b) => (a.s.level === b.s.level ? (a.s.dueAt ?? Infinity) - (b.s.dueAt ?? Infinity) : a.s.level === 'now' ? -1 : 1))
     .slice(0, 3)
     .map(({ i, s }) => ({
-      name: i.name,
+      // Whom it is for after its name, as in the pushes (discreet mode still hides both).
+      name: named(i.name, i.for),
       now: s.level === 'now',
       text:
         s.reason === 'change' && typeOf(i) !== 'medication'

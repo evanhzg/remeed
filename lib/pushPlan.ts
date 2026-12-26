@@ -5,6 +5,7 @@
 // local hours, sees the phone's local time.
 
 import { unitWord } from './units';
+import { named, reminderTag } from './tagName';
 import { DEFAULT_SETTINGS, type Entry, formatGlucose, type Settings } from './diabetes';
 import type { Item, StockMove } from './predict';
 import { dayKey } from './diabetes';
@@ -154,11 +155,13 @@ const wallClock = (tz: string) => {
   return { shift, shiftIso, reminder };
 };
 
-type AlertInput = Pick<PushInput, 'now' | 'tz' | 'reminders' | 'entries' | 'carelink'>;
+type AlertInput = Pick<PushInput, 'now' | 'tz' | 'reminders' | 'entries' | 'carelink'> & { items?: PushInput['items'] };
 export type Alert = { to: string[]; scope: PushCategory; reminder: Reminder; key: string; time: string };
-const alertOf = (raw: Reminder, r: Reminder, o: Occurrence): Alert => {
+const alertOf = (raw: Reminder, r: Reminder, o: Occurrence, items: PushInput['items'] = []): Alert => {
   const d = new Date(o.at);
-  return { to: [...new Set(r.alert)], scope: scopeOf(r), reminder: raw, key: `undone:${r.id}:${o.day}`, time: `${pad2(d.getHours())}:${pad2(d.getMinutes())}` };
+  // Whom it is for travels with it: a relative is told "Doliprane · Mamie".
+  const tag = reminderTag(raw, items);
+  return { to: [...new Set(r.alert)], scope: scopeOf(r), reminder: tag ? { ...raw, for: tag } : raw, key: `undone:${r.id}:${o.day}`, time: `${pad2(d.getHours())}:${pad2(d.getMinutes())}` };
 };
 
 /**
@@ -174,7 +177,7 @@ export function planAlerts(input: AlertInput): Alert[] {
   for (const raw of input.reminders) {
     const r = reminder(raw);
     const o = waiting(r, now, entries);
-    if (o && alerting(r, o, now)) out.push(alertOf(raw, r, o));
+    if (o && alerting(r, o, now)) out.push(alertOf(raw, r, o, input.items));
   }
   return out;
 }
@@ -189,7 +192,7 @@ export function planSettled(input: AlertInput): Alert[] {
     if (!raw.insist || !raw.alert?.length || !canAlert(raw)) continue;
     const r = reminder(raw);
     const o = answered(r, now, entries);
-    if (o) out.push(alertOf(raw, r, o));
+    if (o) out.push(alertOf(raw, r, o, input.items));
   }
   return out;
 }
@@ -197,14 +200,14 @@ export function planSettled(input: AlertInput): Alert[] {
 /** The alert as a relative reads it. */
 export function alertPush(a: Alert, owner: { id: string; name: string }, lang: 'fr' | 'en', pump: boolean): Push {
   const tx = TEXT[lang] ?? TEXT.fr;
-  const title = a.reminder.kind === 'basal' ? tx.basal(pump) : a.reminder.title;
+  const title = named(a.reminder.kind === 'basal' ? tx.basal(pump) : a.reminder.title, a.reminder.for);
   return { key: `circle:${owner.id}:${a.key}`, title: tx.late(owner.name), body: tx.lateBody(title, a.time), url: `${BASE}circle/${owner.id}` };
 }
 
 /** "It's done", for a relative who got `alertPush`. */
 export function settledPush(a: Alert, owner: { id: string; name: string }, lang: 'fr' | 'en', pump: boolean): Push {
   const tx = TEXT[lang] ?? TEXT.fr;
-  const title = a.reminder.kind === 'basal' ? tx.basal(pump) : a.reminder.title;
+  const title = named(a.reminder.kind === 'basal' ? tx.basal(pump) : a.reminder.title, a.reminder.for);
   return { key: `circle:${owner.id}:settled:${a.key.slice('undone:'.length)}`, title: tx.settled(owner.name), body: tx.settledBody(title, a.time), url: `${BASE}circle/${owner.id}` };
 }
 
@@ -242,7 +245,8 @@ export function planPushes(input: PushInput): Push[] {
       if (!ring) continue;
       const { key, again } = ring;
       const time = r.time ?? `${String(new Date(o.at).getHours()).padStart(2, '0')}:${String(new Date(o.at).getMinutes()).padStart(2, '0')}`;
-      const title = r.kind === 'basal' ? tx.basal(usesPump(input)) : r.title;
+      // Everyone's reminders ring here: whom one is for is said after its title.
+      const title = named(r.kind === 'basal' ? tx.basal(usesPump(input)) : r.title, reminderTag(r, items));
       // The question "done, or later?" comes with the reminders that insist.
       const due = `${BASE}?due=${encodeURIComponent(r.id)}&day=${o.day}`;
       const ask = (url: string) => (r.insist || again ? due : url);
@@ -268,14 +272,14 @@ export function planPushes(input: PushInput): Push[] {
       else if (r.preset === CHECK_IN) out.push({ key, title, body: time, url: `${BASE}check` });
       else out.push(withAct({ key, title, body: time, url: ask(BASE), category: 'reminders' }));
     } else if (r.kind === 'change') {
-      const title = tx.change(r.title);
+      const title = named(tx.change(r.title), reminderTag(r, items));
       if (r.state === 'overdue' && now - r.dueAt <= 12 * HOUR && !calm) out.push({ key: `${r.id}:${r.dueAt}`, title, body: tx.changeNow, url: `${BASE}stock`, category: 'reminders' });
       else if (r.state === 'soon' && hour >= 20) out.push({ key: `${r.id}:eve:${r.dueAt}`, title, body: tx.changeTomorrow, url: `${BASE}stock`, category: 'reminders' });
     } else if (hasAt(r)) {
       // A timed appointment: the evening before (from 18:00), then 2 h ahead. Once each.
       const d = new Date(r.dueAt);
       const clock = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-      const who = r.practitioner ? `${r.title} — ${r.practitioner}` : r.title;
+      const who = named(r.practitioner ? `${r.title} — ${r.practitioner}` : r.title, r.for);
       const body = r.place || tx.apptBody;
       const url = `${BASE}plan`;
       const left = Date.parse(rawAt.get(r.id) ?? '') - input.now; // real time left, DST-proof
@@ -286,7 +290,7 @@ export function planPushes(input: PushInput): Push[] {
       }
     } else if (r.state === 'today' && hour >= 9 && !calm) {
       // Dated reminders (follow-ups, custom dates): once, in the morning of the day.
-      out.push({ key: `${r.id}:${r.nextDue}`, title: r.title, body: tx.dated, url: `${BASE}plan`, category: 'reminders' });
+      out.push({ key: `${r.id}:${r.nextDue}`, title: named(r.title, reminderTag(r, items)), body: tx.dated, url: `${BASE}plan`, category: 'reminders' });
     }
   }
 
@@ -295,6 +299,8 @@ export function planPushes(input: PushInput): Push[] {
     for (const raw of input.items) {
       const item = { ...raw, createdAt: raw.createdAt === undefined ? raw.createdAt : shift(raw.createdAt), countedAt: raw.countedAt === undefined ? undefined : shift(raw.countedAt), details: raw.details?.openedAt ? { ...raw.details, openedAt: shift(raw.details.openedAt) } : raw.details };
       const name = tx.name(item.name);
+      // Whom it is for, after the title only.
+      const titled = (t: string) => named(t, item.for);
       const url = `${BASE}item/${item.id}`;
 
       const low = lowStock(item, entries, moves, now);
@@ -304,18 +310,18 @@ export function planPushes(input: PushInput): Push[] {
         const since = Math.max(0, raw.countedAt ?? 0, ...again.filter((m) => m.itemId === item.id).map((m) => m.at));
         const n = low.daysLeft === null ? 0 : Math.floor(low.daysLeft);
         const left = low.qty <= 0 ? tx.stockOut(name) : n >= 1 ? tx.stockDays(name, n) : tx.stockQty(name, low.qty, item.unit);
-        out.push({ key: `${item.id}:low:${since}`, title: tx.stock(name), body: `${left} ${tx.stockAction}`, url: listKindFor(typeOf(item), item.name) === 'pharmacy' ? `${BASE}lists/pharmacy` : url, category: 'stock' });
+        out.push({ key: `${item.id}:low:${since}`, title: titled(tx.stock(name)), body: `${left} ${tx.stockAction}`, url: listKindFor(typeOf(item), item.name) === 'pharmacy' ? `${BASE}lists/pharmacy` : url, category: 'stock' });
       }
 
       // An already-ended prescription is not announced: the window is what matters.
       const rx = rxDue(item, now);
       if (rx?.level === 'soon') {
         const [y, m, d] = rx.rxEnd.split('-');
-        out.push({ key: `${item.id}:rx:${rx.rxEnd}`, title: tx.rx(name), body: tx.rxBody(y, m, d), url, category: 'stock' });
+        out.push({ key: `${item.id}:rx:${rx.rxEnd}`, title: titled(tx.rx(name)), body: tx.rxBody(y, m, d), url, category: 'stock' });
       }
 
       const open = openDue(item, now);
-      if (open?.daysLeft === 0) out.push({ key: `${item.id}:open:${raw.details!.openedAt}`, title: tx.open(name), body: tx.openBody(open.openDays), url, category: 'stock' });
+      if (open?.daysLeft === 0) out.push({ key: `${item.id}:open:${raw.details!.openedAt}`, title: titled(tx.open(name)), body: tx.openBody(open.openDays), url, category: 'stock' });
     }
   }
 

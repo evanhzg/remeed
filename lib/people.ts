@@ -130,11 +130,7 @@ export function retag<T extends Tagged>(things: T[], people: People | null): T[]
 /** How many of these things are for that person. */
 export const countFor = (id: string, ...lists: Tagged[][]): number => lists.reduce((n, l) => n + l.filter((x) => x.for?.id === id).length, 0);
 
-/** Whom a reminder is for: its own tag, else that of the stock item it takes from. */
-export function reminderTag(r: Tagged & { itemId?: string }, items: readonly (Tagged & { id: string })[]): Tag | undefined {
-  if (r.for) return r.for;
-  return r.itemId ? items.find((i) => i.id === r.itemId)?.for : undefined;
-}
+export { named, reminderTag } from './tagName';
 
 /** The tags already used on a stock (someone else's, shared with me): what I may pick there. */
 export function tagsIn(things: readonly Tagged[]): Tag[] {
@@ -173,4 +169,34 @@ export const removePerson = (p: People, id: string, now: number): People => ({
 export const renameMain = (p: People | null, name: string, now: number): People => {
   const base = p ?? EMPTY_PEOPLE;
   return { ...base, main: { name: nameOf(name), at: Math.max(now, base.main.at + 1) } };
+};
+
+/* ---------- Showing one person's things (Stock, Plan, Lists) ---------- */
+
+/** 'all', 'main' (the main person: things with no tag), or a person's id. */
+export type ShowFor = string;
+/** Above this many people, the switch is one picker instead of a row of chips. */
+export const SWITCH_CHIPS = 5;
+
+/** The choice still stands: 'all' once that person is gone, or when there is nobody to choose. */
+export const validShow = (show: ShowFor | null | undefined, p: People | null | undefined): ShowFor => {
+  const live = livePeople(p);
+  if (!show || !live.length) return 'all';
+  return show === 'all' || show === 'main' || live.some((x) => x.id === show) ? show : 'all';
+};
+
+/** Is a thing with this tag shown under that choice? Never used on Today, notifications or the widget. */
+export const isShown = (show: ShowFor, tag: Pick<Tag, 'id'> | undefined): boolean => (show === 'all' ? true : show === 'main' ? !tag : tag?.id === show);
+
+/**
+ * Is a list shown under that choice? The Pharmacie and Courses lists with no name hold everyone's
+ * to-buy entries, that person's too: they stay (D-43, never hide what someone needs).
+ */
+export const isListShown = (show: ShowFor, list: { kind: string; for?: Pick<Tag, 'id'> }): boolean =>
+  isShown(show, list.for) || (!list.for && (list.kind === 'groceries' || list.kind === 'pharmacy'));
+
+/** What a new thing is for while one person is shown: that person, or nobody named. */
+export const tagForShown = (show: ShowFor, p: People | null | undefined): Tag | undefined => {
+  const person = livePeople(p).find((x) => x.id === show);
+  return person ? tagOf(person) : undefined;
 };

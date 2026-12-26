@@ -1,11 +1,14 @@
 import { router } from 'expo-router';
-import { NamePill } from '@/components/People';
+import { ForRow, NamePill, PersonSwitch, useShowName } from '@/components/People';
+import { tfor } from '@/lib/forText';
+import { isListShown } from '@/lib/people';
+import { newTag, useShowFor } from '@/lib/showForStore';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
 import { Sheet } from '@/components/GoalsBits';
 import { Disc, Fill, Grid, GridToggle } from '@/components/Tinted';
-import { Body, Button, Empty, Eyebrow, Field, FieldLabel, Icon, Mono, Row, SaveBar, usePalette, type IconName } from '@/components/ui';
+import { Body, Button, Empty, Eyebrow, Field, FieldLabel, Icon, Mono, Muted, Row, SaveBar, usePalette, type IconName } from '@/components/ui';
 import { font, size, space } from '@/constants/theme';
 import { euros } from '@/lib/costsText';
 import { TEMPLATES } from '@/lib/exercises';
@@ -27,7 +30,11 @@ export const LIST_ICONS: Record<ListKind, IconName> = { groceries: 'cart-outline
 /** Plan → Listes: a card per list, in the colour of its kind, as lines or as a grid. Renaming and deleting are inside each list. */
 export function ListsPanel() {
   const ready = useListsReady();
-  const lists = useLists((s) => s.lists);
+  const all = useLists((s) => s.lists);
+  // One person's lists only, when chosen on the switch (as on Stock and Plan).
+  const show = useShowFor();
+  const showName = useShowName(show);
+  const lists = all.filter((l) => isListShown(show, l));
   const [adding, setAdding] = useState(false);
   const grid = usePlanView((s) => !!s.grid.lists);
   if (!ready) return null;
@@ -35,7 +42,10 @@ export function ListsPanel() {
   const cards = sortLists(lists).map((l) => <ListCard key={l.id} list={l} tile={grid} />);
   return (
     <View style={{ gap: space.md }}>
-      {lists.length === 0 ? (
+      {all.length > 0 ? <PersonSwitch /> : null}
+      {all.length > 0 && lists.length === 0 ? (
+        <Muted>{tfor.nothingFor(showName)}</Muted>
+      ) : lists.length === 0 ? (
         <Empty icon="list-outline" scene="circle" title={tl.noLists} />
       ) : (
         <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm }}>
@@ -59,6 +69,8 @@ function NewList({ close }: { close: () => void }) {
   const [kind, setKind] = useState<ListKind>('groceries');
   // Workouts: a ready-made routine to start from, '' = blank.
   const [template, setTemplate] = useState('full');
+  // For whom: the person shown on the switch, unless chosen here.
+  const [forTag, setFor] = useState(newTag);
   const model = kind === 'workout' ? TEMPLATES.find((x) => x.id === template) : undefined;
   // A routine started from a model is named after it unless told otherwise.
   const title = name.trim() || (model ? (isFr ? model.fr : model.en) : '');
@@ -66,6 +78,7 @@ function NewList({ close }: { close: () => void }) {
   const create = () => {
     if (!title) return;
     const id = kind === 'workout' ? useLists.getState().addRoutine(title, template || undefined) : useLists.getState().addList(title, kind);
+    if (forTag) useLists.getState().setListFor(id, forTag);
     close();
     router.push(`/lists/${id}`);
   };
@@ -90,6 +103,7 @@ function NewList({ close }: { close: () => void }) {
       <Row>
         <Field label={tl.listName} value={name} onChangeText={setName} onSubmitEditing={create} autoFocus placeholder={model ? title : undefined} />
       </Row>
+      <ForRow value={forTag} onChange={setFor} />
       <SaveBar inline icon="checkmark" label={tl.create} onSave={create} disabled={!title} />
     </View>
   );

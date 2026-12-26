@@ -37,6 +37,27 @@ const en = {
   removeYes: (name: string) => `Remove ${name}`,
   keep: 'Keep',
   removed: (name: string) => `${name} removed`,
+  // The switch on Stock, Plan and Lists
+  showLabel: 'Show things for',
+  everyone: 'Everyone',
+  only: (name: string) => `${name} only`,
+  showAll: 'Show all',
+  pickFor: (name: string) => `For: ${name}`,
+  nothingFor: (name: string) => `Nothing for ${name} here yet.`,
+  // Welcome: who remeed is for (decision 1 A: one main person per phone)
+  whomTitle: 'Who is remeed for?',
+  whomBody: 'Its health log is for one person. The people and pets you look after can be named on their things.',
+  whomMe: 'Me',
+  whomOther: 'Someone I look after',
+  whomBoth: 'Me and others',
+  whomName: 'Their first name',
+  whomBothHint: 'Add them in Settings › People and pets, or from the "For" row when adding something.',
+  livesWith: (name: string) => `What does ${name} live with?`,
+  livesWithHint: 'remeed shows what is useful for it, and nothing else. Several are fine. You can change this whenever you want.',
+  keepAsk: (name: string) => `Keep ${name}?`,
+  keepBody: (name: string) => `remeed will be for ${name}. You can change it in Settings › People and pets.`,
+  keepYes: 'Keep',
+  keepNo: 'Don’t keep',
 };
 
 const fr: typeof en = {
@@ -70,6 +91,25 @@ const fr: typeof en = {
   removeYes: (name) => `Retirer ${name}`,
   keep: 'Garder',
   removed: (name) => `${name} : retiré·e`,
+  showLabel: 'Afficher les choses pour',
+  everyone: 'Tout le monde',
+  only: (name) => `${name} seulement`,
+  showAll: 'Tout afficher',
+  pickFor: (name) => `Pour : ${name}`,
+  nothingFor: (name) => `Rien pour ${name} ici pour l’instant.`,
+  whomTitle: 'Pour qui est remeed ?',
+  whomBody: 'Son journal de santé est celui d’une personne. Les proches et animaux dont vous vous occupez peuvent être nommés sur leurs choses.',
+  whomMe: 'Moi',
+  whomOther: 'Quelqu’un dont je m’occupe',
+  whomBoth: 'Moi et d’autres',
+  whomName: 'Son prénom',
+  whomBothHint: 'Ajoutez-les dans Réglages › Personnes et animaux, ou depuis la ligne « Pour » en ajoutant quelque chose.',
+  livesWith: (name) => `Avec quoi vit ${name} ?`,
+  livesWithHint: 'remeed montre ce qui est utile, et rien d’autre. Plusieurs choix possibles, à changer quand vous voulez.',
+  keepAsk: (name) => `Garder ${name} ?`,
+  keepBody: (name) => `remeed sera pour ${name}. Vous pourrez le changer dans Réglages › Personnes et animaux.`,
+  keepYes: 'Garder',
+  keepNo: 'Ne pas garder',
 };
 
 export const tfor = isFr ? fr : en;

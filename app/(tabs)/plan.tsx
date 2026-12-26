@@ -1,4 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { PersonSwitch, useShowName } from '@/components/People';
+import { tfor } from '@/lib/forText';
+import { isShown, reminderTag } from '@/lib/people';
+import { useShowFor } from '@/lib/showForStore';
 import { useMemo, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { RecheckCard } from '@/components/GlucosePanel';
@@ -68,7 +72,7 @@ function useLateSteps(): number {
 }
 
 function RemindersPanel() {
-  const list = useResolvedReminders();
+  const everyone = useResolvedReminders();
   const guest = !useSignedIn();
   const reminders = useReminders((s) => s.reminders);
   const dismissed = useReminders((s) => s.dismissed);
@@ -78,12 +82,16 @@ function RemindersPanel() {
   const entries = useDiabetes((s) => s.entries);
   const care = useCare((s) => s.care);
   const diabetes = useHasDiabetes();
+  // One person's reminders only, when chosen on the switch (as on Stock and Lists). Today never is.
+  const show = useShowFor();
+  const showName = useShowName(show);
+  const list = useMemo(() => everyone.filter((r) => isShown(show, reminderTag(r, items))), [everyone, show, items]);
 
   const asks = useFirstOffer(list);
   const [dating, setDating] = useState<Preset | null>(null);
   const off = useMemo(
-    () => reminders.filter((r) => !r.enabled).map((r) => resolve(r, { items, entries, pump })),
-    [reminders, items, entries, pump],
+    () => reminders.filter((r) => !r.enabled && isShown(show, reminderTag(r, items))).map((r) => resolve(r, { items, entries, pump })),
+    [reminders, items, entries, pump, show],
   );
 
   const suggestions = useMemo<Suggestion[]>(() => {
@@ -99,7 +107,7 @@ function RemindersPanel() {
       add: () => (p.kind === 'appointment' ? setDating(p) : void addPreset(p)),
     }));
     const fromStock = items
-      .filter((i) => i.changeEveryDays && !dismissed.includes(`change:${i.id}`) && !reminders.some((r) => r.kind === 'change' && r.itemId === i.id))
+      .filter((i) => isShown(show, i.for) && i.changeEveryDays && !dismissed.includes(`change:${i.id}`) && !reminders.some((r) => r.kind === 'change' && r.itemId === i.id))
       .map((i) => ({
         key: `change:${i.id}`,
         title: t.changeOf(tName(i.name)),
@@ -109,8 +117,9 @@ function RemindersPanel() {
         hide: () => dismiss(`change:${i.id}`),
         add: () => add({ kind: 'change', title: i.name, itemId: i.id, enabled: true, preset: `change:${i.id}` }),
       }));
-    return [...fromStock, ...fromPresets];
-  }, [reminders, dismissed, items, pump, care, diabetes]);
+    // The presets come from the main person's conditions: not offered while someone else is shown.
+    return [...fromStock, ...(show === 'all' || show === 'main' ? fromPresets : [])];
+  }, [reminders, dismissed, items, pump, care, diabetes, show]);
 
   const groups: { key: string; label: string; list: Resolved[] }[] = [
     { key: 'late', label: t.overdue, list: list.filter((r) => r.state === 'overdue') },
@@ -126,6 +135,8 @@ function RemindersPanel() {
 
   return (
     <View style={{ gap: space.lg }}>
+      <PersonSwitch />
+      {reminders.length > 0 && !list.length && !off.length ? <Muted>{tfor.nothingFor(showName)}</Muted> : null}
       {list.length > 0 && <NoRing list={list} many />}
 
       {reminders.length === 0 && suggestions.length === 0 && (
@@ -150,7 +161,7 @@ function RemindersPanel() {
             <Button variant="soft" icon="add" label={t.addReminder} onPress={() => openEditor()} />
             <Button variant="soft" icon="medkit-outline" label={tappt.add} onPress={() => openEditor(undefined, 'appointment')} />
           </Row>
-          <Button compact variant="ghost" icon="calendar-outline" label={t.exportIcs} onPress={() => runExport(list)} disabled={list.length === 0} style={{ alignSelf: 'flex-start' }} />
+          <Button compact variant="ghost" icon="calendar-outline" label={t.exportIcs} onPress={() => runExport(everyone)} disabled={everyone.length === 0} style={{ alignSelf: 'flex-start' }} />
           {guest ? null : <Muted style={{ fontSize: 13 }}>{t.calendarHint}</Muted>}
           {Platform.OS === 'web' && isIos() && <Muted style={{ fontSize: 13 }}>{t.icsIosHint}</Muted>}
         </View>

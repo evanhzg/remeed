@@ -23,6 +23,8 @@ test('first start: the loader gives way to the tour, and its buttons work', asyn
   await expect(page.getByTestId('stage')).toBeVisible();
 
   await button(page, "C’est parti").tap();
+  // Who remeed is for, above what they live with: "Moi" unless said otherwise.
+  await expect(button(page, 'Moi')).toHaveAttribute('aria-pressed', 'true');
   // What they live with decides what comes next: the glucose screen for diabetes.
   await expect(page.getByText('Avec quoi vivez-vous ?')).toBeVisible();
   await button(page, 'Diabète').tap();

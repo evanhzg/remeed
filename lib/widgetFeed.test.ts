@@ -40,6 +40,11 @@ describe('basal and what is next', () => {
     expect(buildFeed(input({ reminders: [basal], entries: [dose] })).basal).toEqual({ done: true });
   });
 
+  it('names whom an appointment is for after the practitioner', () => {
+    const appt: Reminder = { id: 'a', kind: 'appointment', title: 'Vétérinaire', at: iso('2026-12-17T14:30:00'), enabled: true, for: { id: 'pf', name: 'Filou', color: '#d0704a' } };
+    expect(buildFeed(input({ reminders: [appt] })).next[0].title).toBe('Vétérinaire · Filou');
+  });
+
   it('lists an appointment tomorrow with its time and practitioner, not the basal routine', () => {
     const appt: Reminder = { id: 'a', kind: 'appointment', title: 'Psychiatre', practitioner: 'Dr X', at: iso('2026-12-17T14:30:00'), enabled: true };
     expect(buildFeed(input({ reminders: [basal, appt] })).next).toEqual([{ title: 'Psychiatre · Dr X', when: 'Demain 14:30', late: false }]);
@@ -136,6 +141,12 @@ describe('what the person chose to show', () => {
     const f = buildFeed(input({ ...all, prefs: { show: ['next', 'stock'], look: 'auto', discreet: true } }));
     expect(f.next[0].title).toBe('Rendez-vous');
     expect(JSON.stringify(f)).not.toMatch(/Psychiatre|Aiguilles/);
+  });
+  it('a stock line names whom the item is for; discreet hides both', () => {
+    const mamie = { ...pen, for: { id: 'pm', name: 'Mamie', color: '#4f7cdb' } };
+    expect(buildFeed(input({ ...all, items: [mamie] })).stock[0].name).toBe(`${pen.name} · Mamie`);
+    const hidden = buildFeed(input({ ...all, items: [mamie], prefs: { show: ['stock'], look: 'auto', discreet: true } }));
+    expect(JSON.stringify(hidden.stock)).not.toMatch(/Mamie/);
   });
   it('ignores a damaged choice', () => {
     expect(buildFeed(input({ ...all, prefs: { show: 'x' } })).show).toContain('glucose');

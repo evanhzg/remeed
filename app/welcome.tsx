@@ -12,8 +12,12 @@ import { Stage3D } from '@/components/Stage3D';
 import { SignInForm } from '@/components/SyncCard';
 import { CodeEntry } from '@/components/Tutors';
 import { ThemePicker } from '@/components/ThemePicker';
-import { Body, Button, Display, Icon, IconButton, Muted, RangeBadge, Row, Title, usePalette } from '@/components/ui';
-import { space } from '@/constants/theme';
+import { Body, Button, Display, Field, H2, Icon, IconButton, Muted, RangeBadge, Row, Title, usePalette } from '@/components/ui';
+import { Chip } from '@/components/diabetes';
+import { PersonSheet } from '@/components/People';
+import { tfor } from '@/lib/forText';
+import { usePeople } from '@/lib/peopleStore';
+import { radius, space } from '@/constants/theme';
 import { useSignedIn } from '@/lib/account';
 import { dismissBoot } from '@/lib/boot';
 import { type ConditionId, knownConditions } from '@/lib/care';
@@ -73,6 +77,22 @@ export default function Welcome() {
   const [conditions, setConditions] = useState<ConditionId[]>(() => { const care = useCare.getState().care; return care ? knownConditions(care.conditions) : knew ? ['diabetes'] : []; });
   const [chose, setChose] = useState(false);
   const [mood, setMood] = useState<number | undefined>(undefined);
+  // Who remeed is for (decision 1 A): this phone's main person. Their name is kept on "Suivant".
+  const mainName = usePeople((s) => s.people?.main.name ?? '');
+  const [whom, setWhom] = useState<'me' | 'other' | 'both'>(() => (usePeople.getState().people?.main.name ? 'other' : 'me'));
+  const [whomName, setWhomName] = useState(() => usePeople.getState().people?.main.name ?? '');
+  // Untouched here, the choice follows a name that arrives meanwhile (synced from the account).
+  const [whomTouched, setWhomTouched] = useState(false);
+  useEffect(() => {
+    if (whomTouched || !mainName) return;
+    setWhom('other');
+    setWhomName(mainName);
+  }, [mainName, whomTouched]);
+  const typedName = whom === 'other' ? whomName.trim() : '';
+  // "Passer" with a name typed and not kept yet asks first.
+  const [asking, setAsking] = useState(false);
+  const skip = () => (typedName && typedName !== mainName ? setAsking(true) : leave());
+  const [adding, setAdding] = useState(false);
   const diabetes = conditions.includes('diabetes');
   // The bar is chosen once per account: never without one (it is Plan and Stock), and not again on a new device.
   // `?part=end`: someone signed in for the first time after a tour without an account, only that part.
@@ -162,6 +182,12 @@ export default function Welcome() {
       }
       return leave();
     }
+    if (step === 'health') {
+      const { renameMain } = usePeople.getState();
+      if (typedName) renameMain(typedName);
+      // "Moi" chosen here, off a name: the main person is "Moi" once more. Never without a choice made here.
+      else if (mainName && whomTouched) renameMain('');
+    }
     // New picks propose a bar; an untouched list leaves the current bar alone.
     if (step === 'topics' && touched) setTabs(suggestTabs(topics));
     setAt(at + 1);
@@ -188,6 +214,24 @@ export default function Welcome() {
     look: <ThemePicker />,
     health: (
       <View style={{ gap: space.md }}>
+        <View role="group" aria-label={tfor.whomTitle} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+          {(['me', 'other', 'both'] as const).map((k) => (
+            <Chip key={k} label={k === 'me' ? tfor.whomMe : k === 'other' ? tfor.whomOther : tfor.whomBoth} on={whom === k} onPress={() => { setWhom(k); setWhomTouched(true); }} />
+          ))}
+        </View>
+        {whom === 'other' ? <Field label={tfor.whomName} value={whomName} onChangeText={(v) => { setWhomName(v); setWhomTouched(true); }} maxLength={40} autoComplete="off" /> : null}
+        {whom === 'both' ? (
+          <View style={{ gap: space.xs, alignItems: 'flex-start' }}>
+            <Button compact variant="soft" icon="person-add-outline" label={tfor.addA11y} onPress={() => setAdding(true)} />
+            <Muted style={{ fontSize: 13 }}>{tfor.whomBothHint}</Muted>
+          </View>
+        ) : null}
+        {adding ? <PersonSheet onClose={() => setAdding(false)} onSaved={() => setAdding(false)} /> : null}
+        {/* What they live with: about the person just named. */}
+        <View style={{ gap: space.xs, marginTop: space.sm }}>
+          <H2>{typedName ? tfor.livesWith(typedName) : tca.pick}</H2>
+          <Muted>{typedName ? tfor.livesWithHint : tca.pickHint}</Muted>
+        </View>
         <ConditionPicker value={conditions} onChange={(v) => { setConditions(v); setChose(true); }} />
         <Muted style={{ fontSize: 13 }}>{tca.private}</Muted>
       </View>
@@ -235,7 +279,7 @@ export default function Welcome() {
   const text: Record<Step, [title: string, body: string]> = {
     ...ttr.story,
     look: [tmenu.lookTitle, tmenu.lookBody],
-    health: [tca.pick, tca.pickHint],
+    health: [tfor.whomTitle, tfor.whomBody],
     feel: [tca.feelTitle, tca.feelBody],
     account: [ttr.accountTitle, ttr.accountBody],
     topics: [tsu.prioritiesTitle, tsu.prioritiesHint],
@@ -261,7 +305,24 @@ export default function Welcome() {
         ) : null}
         {step === 'topics' && existing ? <Muted>{tsu.existing}</Muted> : null}
       </View>
-      {play[step]}
+      {asking ? (
+        <View testID="keep-name" role="alertdialog" aria-label={tfor.keepAsk(typedName)} style={{ gap: space.md, padding: space.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface }}>
+          <H2>{tfor.keepAsk(typedName)}</H2>
+          <Body>{tfor.keepBody(typedName)}</Body>
+          <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+            <Button
+              label={tfor.keepYes}
+              onPress={() => {
+                usePeople.getState().renameMain(typedName);
+                leave();
+              }}
+            />
+            <Button variant="soft" label={tfor.keepNo} onPress={leave} />
+          </Row>
+        </View>
+      ) : (
+        play[step]
+      )}
     </FadeUp>
   );
   const web = Platform.OS === 'web';
@@ -284,7 +345,7 @@ export default function Welcome() {
               <View key={s} style={{ flex: i === at ? 2 : 1, height: 5, borderRadius: 3, backgroundColor: i <= at ? c.accent : c.lineDefault }} />
             ))}
           </View>
-          {step === 'done' ? null : <Button compact variant="ghost" label={ttr.skip} onPress={leave} />}
+          {step === 'done' ? null : <Button compact variant="ghost" label={ttr.skip} onPress={skip} />}
         </Row>
 
         {/* One canvas for the whole tour, from edge to edge and up behind the header. It shrinks when there is something to choose. */}
@@ -300,7 +361,8 @@ export default function Welcome() {
 
         {story ? <View>{words}</View> : <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: space.lg }}>{words}</ScrollView>}
 
-        <Row style={{ paddingTop: space.lg, gap: space.sm }}>
+        {/* While "Garder Noah ?" is asked, only its two answers go on. */}
+        <Row style={[{ paddingTop: space.lg, gap: space.sm }, asking && { display: 'none' }]}>
           {at > 0 ? <IconButton icon="chevron-back" label={tsu.back} onPress={() => setAt(at - 1)} /> : null}
           <Button
             style={{ flex: 1 }}

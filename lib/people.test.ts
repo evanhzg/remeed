@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { storeScope } from './circle';
-import { addPerson, changePerson, cleanPeople, cleanTag, countFor, livePeople, MAX_PEOPLE, mergePeople, nextColor, type People, reminderTag, removePerson, renameMain, retag, tagOf, tagsIn } from './people';
+import { addPerson, changePerson, isListShown, isShown, tagForShown, validShow, cleanPeople, cleanTag, countFor, livePeople, MAX_PEOPLE, mergePeople, nextColor, type People, reminderTag, removePerson, renameMain, retag, tagOf, tagsIn } from './people';
 import { PERSON_PALETTE } from './personColors';
 import { mergeItem } from './syncCore';
 
@@ -123,5 +123,40 @@ describe('tags on things', () => {
 
   it('is never readable by the circle', () => {
     expect(storeScope('settings', 'people')).toBeNull();
+  });
+});
+
+describe('the switch: whose things are shown', () => {
+  const NOAH = { id: 'pnoah', name: 'Noah', color: PERSON_PALETTE[0] };
+  const people: People = { main: { name: '', at: 0 }, list: [{ ...NOAH, kind: 'person', at: 1 }, { id: 'pgone', name: 'Léo', color: PERSON_PALETTE[1], kind: 'person', at: 2, removed: true }] };
+
+  it('a choice stands while that person is there; otherwise everyone', () => {
+    expect(validShow('pnoah', people)).toBe('pnoah');
+    expect(validShow('main', people)).toBe('main');
+    expect(validShow('pgone', people)).toBe('all');
+    expect(validShow('pnoah', null)).toBe('all');
+    expect(validShow(undefined, people)).toBe('all');
+  });
+
+  it('"main" is what has no name; a person, what has theirs', () => {
+    expect(isShown('all', NOAH)).toBe(true);
+    expect(isShown('main', undefined)).toBe(true);
+    expect(isShown('main', NOAH)).toBe(false);
+    expect(isShown('pnoah', NOAH)).toBe(true);
+    expect(isShown('pnoah', undefined)).toBe(false);
+  });
+
+  it('a new thing is for the person shown, else nobody named', () => {
+    expect(tagForShown('pnoah', people)).toEqual(NOAH);
+    expect(tagForShown('main', people)).toBeUndefined();
+    expect(tagForShown('all', people)).toBeUndefined();
+  });
+
+  it('the Pharmacie and Courses lists with no name stay under any choice; a person\'s own lists filter', () => {
+    expect(isListShown('pnoah', { kind: 'pharmacy' })).toBe(true);
+    expect(isListShown('pnoah', { kind: 'groceries' })).toBe(true);
+    expect(isListShown('pnoah', { kind: 'todo' })).toBe(false);
+    expect(isListShown('main', { kind: 'groceries', for: NOAH })).toBe(false);
+    expect(isListShown('pnoah', { kind: 'groceries', for: { id: 'other' } })).toBe(false);
   });
 });

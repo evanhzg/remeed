@@ -1,4 +1,6 @@
 import { AmountField } from '@/components/AmountField';
+import { usePeople } from '@/lib/peopleStore';
+import { newTag } from '@/lib/showForStore';
 import { amountOf, anyInvalid, RULES } from '@/lib/input';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -24,9 +26,9 @@ import { tvi } from '@/lib/visitText';
 import { Segments } from '@/components/GoalsBits';
 import { useReminders } from '@/lib/remindersStore';
 import { useCare } from '@/lib/careStore';
-import { apptKinds } from '@/lib/specialists';
+import { apptKinds, petKinds } from '@/lib/specialists';
 import { ForRow, NamePill } from '@/components/People';
-import type { Tag } from '@/lib/people';
+import { livePeople, type Tag } from '@/lib/people';
 import { useStore } from '@/lib/store';
 import { badDay, normTime, typeOf } from '@/lib/itemTypes';
 import { listDate } from '@/lib/dates';
@@ -106,7 +108,7 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
     ...apptCycle(r),
     personal: !!r?.personal,
     icon: r?.icon,
-    for: r?.for?.id ?? '',
+    for: (r ? r.for : newTag())?.id ?? '',
   }));
   const [icon, setIcon] = useState(start.icon);
   const [title, setTitle] = useState(start.title);
@@ -120,11 +122,16 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
   const [every, setEvery] = useState(start.every);
   const [unit, setUnit] = useState(start.unit);
   const [personal, setPersonal] = useState(start.personal);
-  const [forTag, setFor] = useState<Tag | undefined>(r?.for);
+  // A new one is for the person shown on the switch, if any.
+  const [forTag, setFor] = useState<Tag | undefined>(() => (r ? r.for : newTag()));
   const [armed, press] = useConfirm();
   const [visit, setVisit] = useState('');
   const conditions = useCare((s) => s.care?.conditions);
-  const kinds = useMemo(() => apptKinds(tappt.kinds, conditions, isFr), [conditions]);
+  // For a pet: the vet's visits, and no Doctolib. For someone looked after: their own conditions' specialists.
+  const people = usePeople((s) => s.people);
+  const person = livePeople(people).find((p) => p.id === forTag?.id);
+  const pet = person?.kind === 'pet';
+  const kinds = useMemo(() => (pet ? petKinds(isFr) : apptKinds(tappt.kinds, person ? person.conditions : conditions, isFr)), [pet, person, conditions]);
   const dirty = useDirty(start, { title, who, day, time, duration, place, notes, link, every, unit, personal, icon, for: forTag?.id ?? '' }) || !!visit;
   const { leave, dialog } = useLeaveGuard(dirty);
 
@@ -213,8 +220,8 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
       <Field label={tappt.link} value={link} onChangeText={setLink} autoCapitalize="none" keyboardType="url" placeholder="https://" />
 
       <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-        {!isDay(day) && <Button icon="calendar-outline" label={tappt.bookDoctolib} onPress={() => openUrl(DOCTOLIB_BOOK_URL)} />}
-        <Button variant={isDay(day) ? 'soft' : 'outline'} icon="open-outline" label={tappt.openDoctolib} onPress={() => openUrl(DOCTOLIB_URL)} />
+        {!isDay(day) && !pet && <Button icon="calendar-outline" label={tappt.bookDoctolib} onPress={() => openUrl(DOCTOLIB_BOOK_URL)} />}
+        {pet ? null : <Button variant={isDay(day) ? 'soft' : 'outline'} icon="open-outline" label={tappt.openDoctolib} onPress={() => openUrl(DOCTOLIB_URL)} />}
         {link.trim().startsWith('http') && <Button variant="ghost" icon="link-outline" label={tappt.link} onPress={() => openUrl(link.trim())} />}
       </Row>
       <Muted style={{ fontSize: 13 }}>{t.notAdvice}</Muted>
@@ -261,7 +268,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
     alert: r?.alert ?? [],
     after: alertAfter(r ?? {}),
     icon: r?.icon,
-    for: r?.for?.id ?? '',
+    for: (r ? r.for : newTag())?.id ?? '',
   }));
   const [icon, setIcon] = useState(start.icon);
   const items = useStore((s) => s.items);
@@ -281,7 +288,8 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
   const [insist, setInsist] = useState(start.insist);
   const [alert, setAlert] = useState(start.alert);
   const [after, setAfter] = useState(start.after);
-  const [forTag, setFor] = useState<Tag | undefined>(r?.for);
+  // A new one is for the person shown on the switch, if any.
+  const [forTag, setFor] = useState<Tag | undefined>(() => (r ? r.for : newTag()));
   const dirty = useDirty({ ...start, times: [] as string[] }, { title, repeat, time, times, every, unit, weekdays, next, done, stock, uses, insist, alert, after, icon, for: forTag?.id ?? '' });
   const { leave, dialog } = useLeaveGuard(dirty);
   const linked = items.find((i) => i.id === stock);
