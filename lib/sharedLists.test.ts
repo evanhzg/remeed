@@ -39,7 +39,7 @@ vi.mock('./circleApi', () => ({
     return { status: 201, code: '23505' };
   },
 }));
-const { dropUnsent, flushShared, forgetShared, listChange, loadShared, openable, ownersFor, unsentShared, quickGroceries, sharedActions, sharedHistory, useSharedLists } = await import('./sharedLists');
+const { dropUnsent, flushShared, forgetShared, listChange, loadShared, openable, ownersFor, queueFor, unsentShared, quickGroceries, sharedActions, sharedHistory, useSharedLists } = await import('./sharedLists');
 const { useLists } = await import('./listsStore');
 
 const ME = 'u-manon';
@@ -177,6 +177,18 @@ describe('a load on its way', () => {
     release();
     await loading;
     expect(theirs().find((e) => e.id === 'Lait')?.done).toBe(true);
+  });
+});
+
+describe('reading the queue', () => {
+  it('gives the same array until the queue changes (a screen reading it never loops)', async () => {
+    await loadShared(ME);
+    api.down = true;
+    sharedActions(ME, LUCAS, 'l').tick('Lait');
+    await flush();
+    const s = useSharedLists.getState();
+    expect(queueFor(s, ME)).toHaveLength(1);
+    expect(queueFor(s, ME)).toBe(queueFor(useSharedLists.getState(), ME));
   });
 });
 

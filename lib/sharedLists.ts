@@ -50,11 +50,15 @@ export const useSharedLists = create<State>()(
 );
 
 const NO_QUEUE: Waiting[] = [];
-/** What waits or was refused for this account: the same empty array each time. */
+let last: { queue: Waiting[]; me: string | undefined; mine: Waiting[] } = { queue: NO_QUEUE, me: undefined, mine: NO_QUEUE };
+/** What waits or was refused for this account: the same array until the queue changes, so a screen reading it doesn't loop. */
 export const queueFor = (s: Pick<State, 'queue'>, me: string | undefined): Waiting[] => {
   if (!me || !s.queue.length) return NO_QUEUE;
-  const mine = unsent(s.queue, me);
-  return mine.length ? mine : NO_QUEUE;
+  if (last.queue !== s.queue || last.me !== me) {
+    const mine = unsent(s.queue, me);
+    last = { queue: s.queue, me, mine: mine.length ? mine : NO_QUEUE };
+  }
+  return last.mine;
 };
 /** Changes not on the server yet: a reason to warn before signing out. */
 export const unsentShared = (me: string): number => unsent(useSharedLists.getState().queue, me).length;

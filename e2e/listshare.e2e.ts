@@ -100,7 +100,7 @@ type Row = { user_id: string; store: string; id: string; data: Data; deleted: bo
 
 /** Signed in as Manon; Lucas (ME above) shares his lists with her, as `share` says (null: not any more). */
 async function member(page: Page, share: { role?: 'editor' | 'viewer' } | null = {}, own: Data[] = []) {
-  const state = { share, down: false, rows: mine().map((d, i): Row => ({ user_id: ME, store: i === 0 ? 'list' : 'listItem', id: d.id, data: d, deleted: false, updated_at: LONG_AGO, synced_at: LONG_AGO })) };
+  const state = { share, down: false, lose: 0, posts: [] as string[], rows: mine().map((d, i): Row => ({ user_id: ME, store: i === 0 ? 'list' : 'listItem', id: d.id, data: d, deleted: false, updated_at: LONG_AGO, synced_at: LONG_AGO })) };
   await page.addInitScript(
     ([key, s, o]) => {
       if (localStorage.getItem('test-ready')) return;
@@ -132,6 +132,12 @@ async function member(page: Page, share: { role?: 'editor' | 'viewer' } | null =
         const old = state.rows.find((x) => x.user_id === ME && x.store === r.store && x.id === r.id);
         if (old) old.data = r.data;
         else state.rows.push({ ...r, deleted: false, updated_at: LONG_AGO, synced_at: LONG_AGO });
+        state.posts.push(r.id);
+      }
+      // Written, but the answer never comes back.
+      if (state.lose > 0) {
+        state.lose--;
+        return route.abort();
       }
       return json([], 201);
     }
@@ -197,22 +203,66 @@ test('a viewer gets the same screen, read only', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^Modifier/ })).toHaveCount(0);
 });
 
-test('the network drops after the list opened: what was ticked or typed comes back, and she is told', async ({ page }) => {
+test('offline, she ticks 3 and adds 1 at once; back online Lucas gets all 4 exactly once, even after a lost answer (V17)', async ({ page }) => {
   const s = await member(page);
+  s.rows.push({ user_id: ME, store: 'listItem', id: 'rice', data: entry('rice', 'Riz'), deleted: false, updated_at: LONG_AGO, synced_at: LONG_AGO });
   await page.goto(`lists/l?owner=${ME}`);
-  const field = page.getByRole('textbox', { name: 'Ajouter un article' });
-  await expect(field).toBeVisible();
+  await expect(page.getByTestId('list-entry')).toHaveCount(4);
   s.down = true;
+  await page.reload();
+  await expect(page.getByTestId('shared-offline')).toHaveText(/^Hors ligne · vu à \d{2}:\d{2} · vos changements partiront au retour du réseau$/);
+  for (const name of ['Lait', 'Pain', 'Riz']) await page.getByRole('checkbox', { name, exact: true }).tap();
+  const field = page.getByRole('textbox', { name: 'Ajouter un article' });
   await field.fill('beurre');
   await field.press('Enter');
-  await expect(page.getByText('Pas envoyé\u00a0: pas de connexion')).toBeVisible();
-  await expect(page.getByTestId('list-entry').filter({ hasText: 'beurre' })).toHaveCount(0);
-  // Offline, the copy is read only; back online, the field is back with what she typed.
-  await expect(page.getByTestId('shared-offline')).toBeVisible();
+  // Shown at once, waiting on the phone; nothing reached Lucas.
+  await expect(page.getByTestId('list-entry').filter({ hasText: 'beurre' })).toHaveCount(1);
+  await expect(page.getByRole('checkbox', { name: /^Riz, pris/ })).toBeVisible();
+  await expect(page.getByTestId('shared-waiting')).toHaveText('4 changements en attente d’envoi');
+  expect(s.posts).toEqual([]);
+
   s.down = false;
+  s.lose = 1;
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
-  await expect(field).toHaveValue('beurre');
-  expect(theirRow(s, 'beurre')).toBeUndefined();
+  await expect(page.getByTestId('shared-waiting')).toHaveCount(0, { timeout: 20_000 });
+  for (const text of ['Lait', 'Pain', 'Riz']) expect(theirRow(s, text)).toMatchObject({ done: true, doneBy: MANON });
+  expect(s.rows.filter((r) => /^beurre$/i.test(String(r.data.text)))).toHaveLength(1);
+  expect(new Set(s.posts).size).toBe(4);
+});
+
+test('Lucas stops sharing while she is offline: her changes come back "Not sent", with Delete (V18)', async ({ page }) => {
+  const s = await member(page);
+  await page.goto(`lists/l?owner=${ME}`);
+  await expect(page.getByTestId('list-entry')).toHaveCount(3);
+  s.down = true;
+  await page.getByRole('checkbox', { name: 'Pain', exact: true }).tap();
+  await expect(page.getByRole('checkbox', { name: /^Pain, pris/ })).toBeVisible();
+  s.share = null;
+  s.down = false;
+  await page.goto('plan?tab=lists');
+  const notSent = page.getByTestId('not-sent');
+  await expect(notSent).toContainText('Pas envoyé\u00a0: vous n’avez plus accès à cette liste.');
+  await expect(notSent).toContainText('Pain');
+  await expect(page.getByTestId('list-card')).toHaveCount(0);
+  await button(page, 'Supprimer le changement pas envoyé').tap();
+  await expect(page.getByTestId('shared-lists')).toHaveCount(0);
+  expect(theirRow(s, 'Pain')).toMatchObject({ done: false });
+});
+
+test('signing out with changes still waiting warns first, then erases them with the copy (V19)', async ({ page }) => {
+  const s = await member(page);
+  await page.goto(`lists/l?owner=${ME}`);
+  await expect(page.getByTestId('list-entry')).toHaveCount(3);
+  s.down = true;
+  await page.getByRole('checkbox', { name: 'Pain', exact: true }).tap();
+  await page.goto('settings/account');
+  await button(page, 'Se déconnecter').tap();
+  await expect(page.getByTestId('unsent-shared')).toHaveText('1 modification d’une liste partagée avec vous n’est pas envoyée\u00a0: se déconnecter la fait perdre.');
+  await button(page, 'Se déconnecter sans effacer').tap();
+  await expect(page.getByRole('textbox', { name: 'E-mail' })).toBeVisible();
+  const kept = await page.evaluate(() => localStorage.getItem('remeed-shared-lists') ?? '');
+  expect(kept).not.toContain('Pain');
+  expect(kept).not.toContain(MANON);
 });
 
 test('signed out, a link to a list shared with her asks to sign in first', async ({ page }) => {
@@ -223,15 +273,16 @@ test('signed out, a link to a list shared with her asks to sign in first', async
   await expect(page.getByText('Connectez-vous d’abord\u00a0: le partage passe par votre compte.')).toBeVisible();
 });
 
-test('with no network the last copy opens, read only; once Lucas stops sharing it is gone', async ({ page }) => {
+test('with no network the last copy opens; once Lucas stops sharing it is gone', async ({ page }) => {
   const s = await member(page);
   await page.goto(`lists/l?owner=${ME}`);
   await expect(page.getByTestId('list-entry')).toHaveCount(3);
   s.down = true;
   await page.reload();
   await expect(page.getByTestId('list-entry')).toHaveCount(3);
-  await expect(page.getByTestId('shared-offline')).toHaveText(/^Hors ligne · vu à \d{2}:\d{2} · les changements demandent une connexion$/);
-  await expect(page.getByRole('textbox', { name: 'Ajouter un article' })).toHaveCount(0);
+  await expect(page.getByTestId('shared-offline')).toHaveText(/^Hors ligne · vu à \d{2}:\d{2} · vos changements partiront au retour du réseau$/);
+  // An editor still adds and ticks offline: it waits on the phone.
+  await expect(page.getByRole('textbox', { name: 'Ajouter un article' })).toBeVisible();
 
   s.down = false;
   s.share = null;
