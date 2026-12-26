@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { getActor } from './actor';
+import { assigneeOf, isStale, periodIndex, rebase } from './chores';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { fromTemplate, TEMPLATES } from './exercises';
 import { type Chapter, cleanChapter, removeChapter, renameChapter, saveChapter } from './goals';
@@ -11,7 +12,7 @@ import { copyName, placesOf, type Section } from './outline';
 import { boxWord } from './packs';
 import { useStore } from './store';
 import {
-  addCat, addSub, applyTyped, type Cat, freeName, makeEntry, moveCat,
+  addCat, addSub, applyTyped, type Cat, freeName, makeEntry, moveCat, type Repeat,
   type List, type ListItem, type ListKind, listKindFor, moveOrder, needsPharmacy, PHARMACY_SEED_ID, nextOrder, pendingFor, PUT_BACK, redundantSeeds, remember, SEED_PREFIX, sortLists, type Swap, takenPatch, ticked, keepPrices } from './lists';
 import { useWriting } from './writingPrefs';
 import { blockList, type Exercise, exercisesOf, newWeights, type Session } from './workout';
@@ -77,6 +78,12 @@ type State = {
   removeEntry: (id: string) => void;
   /** The same entry again, still to do: right after it ('here'), or at the end of each of these blocks. */
   duplicateEntry: (id: string, to?: 'here' | string[]) => void;
+  /** Who does it: an account id, "~" and a typed first name, or nobody. */
+  assign: (id: string, person: string | undefined) => void;
+  /** Starts over every day or week, or never; turns keep counting from today. */
+  setRepeat: (listId: string, repeat: Repeat | undefined) => void;
+  /** Chores take turns between these people, in this order, from this period on; none: no turns. */
+  setRota: (listId: string, people: string[] | undefined) => void;
   /** The entries put in this order, in these blocks. */
   arrange: (listId: string, sections: Section[]) => void;
   /** A workout routine, empty or from a template (lib/exercises.ts). */
@@ -228,7 +235,9 @@ export const useLists = create<State>()(
         tick: (id, swap) => patch(id, takenPatch(Date.now(), swap, getActor())),
         putBack: (id) => patch(id, PUT_BACK),
         putAllBack: (listId) => {
-          const was = ticked(get().entries, listId);
+          // On a list that starts over, what is already to do again is left alone.
+          const l = get().lists.find((x) => x.id === listId);
+          const was = ticked(get().entries, listId).filter((e) => !l || !isStale(l, e, Date.now()));
           const ids = new Set(was.map((e) => e.id));
           const now = Date.now();
           // Bought again, it goes back into the stock again: its restock is forgotten.
@@ -260,6 +269,28 @@ export const useLists = create<State>()(
           if (order !== undefined) patch(id, { order });
         },
         removeEntry: (id) => set({ entries: get().entries.filter((e) => e.id !== id) }),
+        assign: (id, person) => patch(id, assigneeOf(person)),
+        setRepeat: (listId, repeat) => {
+          const l = get().lists.find((x) => x.id === listId);
+          if (!l) return;
+          const now = Date.now();
+          // Who does each chore today stays so; turns, which need a repeat, count again from today.
+          if (JSON.stringify(l.repeat ?? null) === JSON.stringify(repeat ?? null)) return;
+          const { changed } = rebase(l, get().entries, undefined, now, getActor());
+          const byId = new Map(changed.map((e) => [e.id, { ...e, updatedAt: now }]));
+          if (byId.size) set({ entries: get().entries.map((e) => byId.get(e.id) ?? e) });
+          const rota = l.rota && repeat ? { people: l.rota.people, from: periodIndex(repeat, now) } : undefined;
+          patchList(listId, () => ({ repeat, rota }));
+        },
+        setRota: (listId, people) => {
+          const l = get().lists.find((x) => x.id === listId);
+          if (!l) return;
+          const now = Date.now();
+          const { rota, changed } = rebase(l, get().entries, people, now, getActor());
+          const byId = new Map(changed.map((e) => [e.id, { ...e, updatedAt: now }]));
+          if (byId.size) set({ entries: get().entries.map((e) => byId.get(e.id) ?? e) });
+          patchList(listId, () => ({ rota }));
+        },
         duplicateEntry: (id, to = 'here') => {
           const e = get().entries.find((x) => x.id === id);
           if (!e) return;
@@ -360,7 +391,9 @@ export const useLists = create<State>()(
         },
         clearDone: (listId) => {
           const { entries, prices, cleared } = get();
-          const gone = entries.filter((e) => e.listId === listId && e.done && !e.session);
+          const l = get().lists.find((x) => x.id === listId);
+          // On a list that starts over, what is already to do again stays.
+          const gone = entries.filter((e) => e.listId === listId && e.done && !e.session && !(l && isStale(l, e, Date.now())));
           if (!gone.length) return;
           set({
             entries: entries.filter((e) => !gone.includes(e)),

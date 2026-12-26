@@ -279,6 +279,19 @@ test('signing out with changes still waiting warns first, then erases them with 
   expect(kept).not.toContain(MANON);
 });
 
+test('on Lucas’s page under My circle, a list that starts over shows what was ticked before today as to do, and a tap ticks it', async ({ page }) => {
+  const s = await member(page);
+  s.rows[0].data = { ...s.rows[0].data, repeat: { every: 'day' } };
+  const bread = s.rows.find((r) => r.id === 'bread')!;
+  bread.data = { ...bread.data, done: true, doneAt: NOW - 2 * 86_400_000, doneBy: ME };
+  await page.goto(`circle/${ME}`);
+  const pain = page.getByTestId('owner-entry').filter({ hasText: 'Pain' }).getByRole('button', { name: 'Pain', exact: true });
+  // Shown as to do, one tap records that she did it (it was a put-back before).
+  await pain.tap();
+  await expect.poll(() => theirRow(s, 'Pain')?.doneBy).toBe(MANON);
+  expect(theirRow(s, 'Pain')).toMatchObject({ done: true });
+});
+
 test('signed out, a link to a list shared with her asks to sign in first', async ({ page }) => {
   await member(page);
   // The same phone, signed out (in another tab, or long ago).

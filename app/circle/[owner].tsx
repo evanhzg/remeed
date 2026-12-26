@@ -22,6 +22,7 @@ import { basalWords, colon, dateLocale, num, t, tcircle, th, tk, tName, tpk, ts,
 import { usesPump } from '@/lib/pump';
 import { tseen } from '@/lib/seenText';
 import { euros } from '@/lib/costsText';
+import { current } from '@/lib/chores';
 import { linePrice, type List, type ListItem, nextOrder, pastPrice, PUT_BACK, qtyLabel, sortLists, splitEntries, swapOf, takenPatch, isShopList, readEntry } from '@/lib/lists';
 import { numberOf } from '@/lib/outline';
 import { boxWord } from '@/lib/packs';
@@ -339,7 +340,8 @@ function Lists({ name, owner, me, share, lists, entries, write }: { name: string
       {sortLists(lists).map((l) => {
         // A workout is read here, done by its owner.
         if (l.kind === 'workout') return <SharedRoutine key={l.id} owner={owner} list={l} entries={entries} />;
-        const { open, home, done } = splitEntries(entries, l.id);
+        // A list that starts over: what was ticked before this period is to do again, as on the list screen.
+        const { open, home, done } = splitEntries(current(l, entries, Date.now()), l.id);
         const typed = text[l.id] ?? '';
         return (
           <View key={l.id} style={{ gap: space.xs }}>

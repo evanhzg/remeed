@@ -21,6 +21,10 @@ import { tic } from '@/lib/iconsText';
 import type { ListPerson } from '@/lib/listPeople';
 import { linePrice, type ListItem, qtyLabel, restockBoxes, restockQty, subFor, type Swap, swapOf } from '@/lib/lists';
 import { useListSource } from '@/components/ListSource';
+import { choresOn, pickedPerson, useListOwner, usePersonOf, WhoPicker } from '@/components/ListChores';
+import { resolveWho } from '@/lib/attribution';
+import { typedName } from '@/lib/chores';
+import { storedFor, whoNow } from '@/lib/chores';
 import { useLists } from '@/lib/listsStore';
 import { qtyInc } from '@/lib/steps';
 import { useStore } from '@/lib/store';
@@ -56,7 +60,8 @@ export function ListEntryRow({ entry, siblings, n, icons, last }: Props) {
   const swap = swapOf(entry);
   const sub = home ? c.ink2 : c.muted;
   const who = useWho(entry, todo);
-  const name = [home ? `${entry.text}, ${th.label}` : swap ? `${entry.text}, ${tk.kinds[swap.kind]}${colon} ${swap.text}` : entry.text, who.text].filter(Boolean).join(', ');
+  const doer = useDoer(entry);
+  const name = [home ? `${entry.text}, ${th.label}` : swap ? `${entry.text}, ${tk.kinds[swap.kind]}${colon} ${swap.text}` : entry.text, doer.text, who.text].filter(Boolean).join(', ');
 
   const take = (picked?: Swap) => {
     setAsking(false);
@@ -79,6 +84,7 @@ export function ListEntryRow({ entry, siblings, n, icons, last }: Props) {
       ) : null}
       {entry.price !== undefined && entry.qty !== undefined && !entry.unit ? <Mono style={{ color: sub, fontSize: 13 }}>{tlx.each(euros(entry.price))}</Mono> : null}
       {entry.note ? <Mono style={{ color: sub, fontSize: 13 }}>{entry.note}</Mono> : null}
+      {doer.text ? <PersonLine person={doer.person} text={doer.text} testID="does-it" /> : null}
       {who.text ? <PersonLine person={who.person} text={who.text} testID={entry.done ? 'taken-by' : 'added-by'} /> : null}
     </View>
   );
@@ -181,6 +187,7 @@ export function ListEntryTile({ entry, siblings, icons }: Props) {
   const icon = entry.icon ?? (icons ? defaultIcon(entry.text) : undefined);
   const more = [qty, entry.brand, entry.variant, entry.note].filter(Boolean).join(' · ');
   const who = useWho(entry, todo);
+  const doer = useDoer(entry);
   const take = (picked?: Swap) => {
     setAsking(false);
     haptic();
@@ -205,6 +212,7 @@ export function ListEntryTile({ entry, siblings, icons }: Props) {
         </View>
         <Body numberOfLines={3} style={{ fontSize: 14, lineHeight: 18 }}>{entry.text}</Body>
         {more ? <Mono numberOfLines={2} style={{ color: c.muted, fontSize: 13 }}>{more}</Mono> : null}
+        {doer.text ? <PersonLine person={doer.person} text={doer.text} testID="does-it" /> : null}
         {who.text ? <PersonLine person={who.person} text={who.text} testID="added-by" /> : null}
         {price !== undefined ? <Mono testID="entry-price" style={{ color: c.muted, fontSize: 13 }}>{euros(price)}</Mono> : null}
       </Pressable>
@@ -228,6 +236,18 @@ export function ListEntryTile({ entry, siblings, icons }: Props) {
  * On a list someone else sees: who added it, while it is to get ("added by Manon", never oneself),
  * and who took it and when, once ticked ("taken by Lucas · 18:02"; one's own: "taken · 18:02").
  */
+/** Who does a chore still to do, this period: "Zoé does it". */
+function useDoer(entry: ListItem): { person?: ListPerson; text: string } {
+  const src = useListSource();
+  const nameOf = usePersonOf();
+  const owner = useListOwner();
+  if (entry.done || !choresOn(src.list)) return { text: '' };
+  const key = whoNow(src.list, entry, Date.now(), owner);
+  if (!key) return { text: '' };
+  const p = nameOf(key);
+  return { person: p.person, text: tlx.doesIt(p.name, p.self) };
+}
+
 function useWho(entry: ListItem, todo: boolean): { person?: ListPerson; text: string } {
   const people = useListPeopleContext();
   if (!people.active) return { text: '' };
@@ -289,8 +309,18 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
   const [cat, setCat] = useState(entry.cat && cats.some((x) => x.name === entry.cat) ? entry.cat : '');
   const subs = cats.find((x) => x.name === cat)?.subs ?? [];
   const [sub, setSub] = useState(entry.sub && subs.includes(entry.sub) ? entry.sub : '');
-  const [start] = useState({ text, qty, unit, note, cat, sub, brand, variant, icon, price });
-  const dirty = useDirty(start, { text, qty, unit, note, cat, sub, brand, variant, icon, price });
+  // Who does it (chores): who does it now, or a first name being typed.
+  const chores = own && choresOn(src.list);
+  const owner = useListOwner();
+  const [doer, setDoer] = useState(() => {
+    const k = whoNow(src.list, entry, Date.now(), owner);
+    return k && !k.startsWith('~') ? resolveWho(k, owner) : k;
+  });
+  const [typing, setTyping] = useState<string | null>(null);
+  // An open "Someone else…" field with nothing typed changes nothing.
+  const name = (typing !== null && typedName(typing)) || null;
+  const [start] = useState({ text, qty, unit, note, cat, sub, brand, variant, icon, price, doer, name });
+  const dirty = useDirty(start, { text, qty, unit, note, cat, sub, brand, variant, icon, price, doer, name });
   const pickCat = (name: string) => {
     setCat(name);
     setSub(subFor(text, cats.find((x) => x.name === name)) ?? '');
@@ -312,6 +342,8 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
       cat: cat || undefined,
       sub: (cat && sub) || undefined,
     });
+    const picked = pickedPerson(doer, typing);
+    if (chores && picked !== start.doer) useLists.getState().assign(entry.id, storedFor(src.list, picked, Date.now(), owner));
     close();
   };
   const move = (dir: -1 | 1) => useLists.getState().move(entry.id, dir, siblings!);
@@ -347,6 +379,7 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
           <Field label={tl.note} value={note} onChangeText={setNote} onSubmitEditing={save} />
         </Row>
       )}
+      {chores && <WhoPicker value={doer} onChange={setDoer} typing={typing} setTyping={setTyping} entries={src.entries.filter((e) => e.listId === src.list.id)} />}
       {own && <IconField value={icon} auto={defaultIcon(text)} onChange={setIcon} />}
       {cats.length > 0 && (
         <View style={{ gap: space.xs }} testID="entry-cat">
