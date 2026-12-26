@@ -1,4 +1,5 @@
 import { AmountField } from '@/components/AmountField';
+import { newTag } from '@/lib/showForStore';
 import { amountOf, RULES } from '@/lib/input';
 import { type Href, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -138,7 +139,9 @@ function Result({ code, expiresAt, target, onAgain, onClose }: Scan & { target: 
     if (shared) {
       return online(shared.stock.add(makeItem(TEMPLATES.find((x) => x.key === key)!, text, count, extra)), thh.addedTo(text, shared.name));
     }
-    const id = useStore.getState().add(TEMPLATES.find((x) => x.key === key)!, text, count, extra);
+    // For the person shown on Stock, as from the add form.
+    const forTag = newTag();
+    const id = useStore.getState().add(TEMPLATES.find((x) => x.key === key)!, text, count, forTag ? { ...extra, for: forTag } : extra);
     toast(tscan.restocked(text), () => useStore.getState().remove(id));
     onAgain();
   };

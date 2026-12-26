@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { button, expect, field, test } from './fixtures';
 
@@ -29,6 +30,7 @@ async function seed(page: Page, { people = [person(NOAH), person(MAMIE)] as obje
       lists: [
         { id: 'l1', name: 'Courses de Noah', kind: 'todo', createdAt: 1, updatedAt: 1, ...(people ? { for: NOAH } : {}) },
         { id: 'l2', name: 'Courses de la maison', kind: 'todo', createdAt: 1, updatedAt: 2 },
+        { id: 'l3', name: 'Supermarché', kind: 'groceries', createdAt: 1, updatedAt: 3 },
       ],
       people,
     },
@@ -61,6 +63,8 @@ test.describe('the switch', () => {
     await page.goto('plan?tab=lists');
     await expect(page.getByText('Courses de Noah').first()).toBeVisible();
     await expect(page.getByText('Courses de la maison')).toHaveCount(0);
+    // The shopping lists with no name hold everyone's to-buy entries: they stay.
+    await expect(page.getByText('Supermarché').first()).toBeVisible();
 
     // A new item, with Noah shown, is for Noah.
     await page.goto('add');
@@ -77,6 +81,20 @@ test.describe('the switch', () => {
     await expect(card(page, 'Doliprane')).toBeVisible();
     await expect(card(page, 'Bandelettes')).toBeVisible();
     await expect(page.getByTestId('show-banner')).toHaveCount(0);
+  });
+
+  test('a box scanned while Noah is shown is Noah\'s', async ({ page }) => {
+    await seed(page);
+    await page.route('https://world.openfoodfacts.org/**', (route) => route.fulfill({ json: { status: 1, product: { product_name_fr: 'Pâte à tartiner', brands: 'Nutella' } } }));
+    await page.goto('stock');
+    await sw(page).getByRole('button', { name: 'Noah', exact: true }).tap();
+    await button(page, 'Scanner').tap();
+    await field(page, 'Code').fill('3017620422003');
+    await button(page, 'Utiliser ce code').tap();
+    await button(page, 'Ajouter au stock').tap();
+    await expect(page.getByText('Pâte à tartiner Nutella : ajouté au stock')).toBeVisible();
+    const last = await page.evaluate(() => JSON.parse(localStorage.getItem('remeed-v1')!).state.items.at(-1));
+    expect(last.for).toEqual({ id: 'pnoah', name: 'Noah', color: '#4f7cdb' });
   });
 
   test('without anyone added, no switch and nothing hidden', async ({ page }) => {
@@ -125,11 +143,36 @@ test.describe('who remeed is for, on the welcome screen', () => {
     await button(page, 'C’est parti').tap();
     await page.getByRole('button', { name: 'Quelqu’un dont je m’occupe' }).tap();
     await field(page, 'Son prénom').fill('Noah');
+    // Enter keeps the step: the conditions are still to choose.
+    await field(page, 'Son prénom').press('Enter');
+    await expect(page.getByText('Avec quoi vit Noah\u00a0?')).toBeVisible();
     await button(page, 'Passer').tap();
     const ask = page.getByTestId('keep-name');
     await expect(ask).toContainText('Garder Noah\u00a0?');
+    // Only its two answers go on.
+    await expect(button(page, 'Suivant')).toBeHidden();
+    await expect(button(page, 'Retour')).toBeHidden();
     await ask.getByRole('button', { name: 'Garder', exact: true }).tap();
     await expect(page).not.toHaveURL(/welcome/);
+    await page.goto('settings/people');
+    await expect(field(page, 'Son prénom (vide\u00a0: «\u00a0Moi\u00a0»)')).toHaveValue('Noah');
+  });
+});
+
+test.describe('who remeed is for, when the name comes from elsewhere', () => {
+  test.use({ guest: true });
+
+  test('a name given meanwhile is taken up, and "Suivant" keeps it', async ({ page }) => {
+    await page.goto('welcome');
+    await button(page, 'C’est parti').tap();
+    await expect(button(page, 'Moi')).toHaveAttribute('aria-pressed', 'true');
+    // The account's name arrives while the step is open (another tab here; sync on a new phone).
+    const other = await page.context().newPage();
+    await other.goto('settings/people');
+    await field(other, 'Son prénom (vide\u00a0: «\u00a0Moi\u00a0»)').fill('Noah');
+    await other.close();
+    await expect(field(page, 'Son prénom')).toHaveValue('Noah', { timeout: 10_000 });
+    await button(page, 'Suivant').tap();
     await page.goto('settings/people');
     await expect(field(page, 'Son prénom (vide\u00a0: «\u00a0Moi\u00a0»)')).toHaveValue('Noah');
   });
@@ -151,6 +194,21 @@ test.describe('a pet', () => {
 });
 
 test.describe('signed in', () => {
+  test('while Noah is shown, Plan offers no suggestion from the main person\'s conditions, and the calendar holds everyone', async ({ page }) => {
+    await seed(page);
+    await page.addInitScript(() => localStorage.getItem('remeed-show-for') || localStorage.setItem('remeed-show-for', JSON.stringify({ state: { show: 'pnoah' }, version: 0 })));
+    await page.goto('plan');
+    await expect(page.getByTestId('show-banner').filter({ visible: true })).toContainText('Noah seulement');
+    await expect(page.getByTestId('suggestion-card').filter({ hasText: 'Insuline lente' })).toHaveCount(0);
+    const file = page.waitForEvent('download');
+    await button(page, 'Tout exporter (.ics)').tap();
+    const ics = readFileSync((await (await file).path())!, 'utf8');
+    expect(ics).toContain('Doliprane de Mamie');
+    expect(ics).toContain('Goûter de Noah');
+    await page.getByTestId('show-banner').filter({ visible: true }).getByRole('button', { name: 'Tout afficher' }).tap();
+    await expect(page.getByTestId('suggestion-card').filter({ hasText: 'Insuline lente' })).toBeVisible();
+  });
+
   test('Today is never filtered, and names whom a reminder is for', async ({ page }) => {
     await seed(page);
     await page.addInitScript(() => localStorage.getItem('remeed-show-for') || localStorage.setItem('remeed-show-for', JSON.stringify({ state: { show: 'pnoah' }, version: 0 })));

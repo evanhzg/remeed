@@ -171,7 +171,8 @@ export function buildFeed(input: FeedInput): Feed {
     .sort((a, b) => (a.s.level === b.s.level ? (a.s.dueAt ?? Infinity) - (b.s.dueAt ?? Infinity) : a.s.level === 'now' ? -1 : 1))
     .slice(0, 3)
     .map(({ i, s }) => ({
-      name: i.name,
+      // Whom it is for after its name, as in the pushes (discreet mode still hides both).
+      name: named(i.name, i.for),
       now: s.level === 'now',
       text:
         s.reason === 'change' && typeOf(i) !== 'medication'

@@ -188,6 +188,13 @@ export const validShow = (show: ShowFor | null | undefined, p: People | null | u
 /** Is a thing with this tag shown under that choice? Never used on Today, notifications or the widget. */
 export const isShown = (show: ShowFor, tag: Pick<Tag, 'id'> | undefined): boolean => (show === 'all' ? true : show === 'main' ? !tag : tag?.id === show);
 
+/**
+ * Is a list shown under that choice? The Pharmacie and Courses lists with no name hold everyone's
+ * to-buy entries, that person's too: they stay (D-43, never hide what someone needs).
+ */
+export const isListShown = (show: ShowFor, list: { kind: string; for?: Pick<Tag, 'id'> }): boolean =>
+  isShown(show, list.for) || (!list.for && (list.kind === 'groceries' || list.kind === 'pharmacy'));
+
 /** What a new thing is for while one person is shown: that person, or nobody named. */
 export const tagForShown = (show: ShowFor, p: People | null | undefined): Tag | undefined => {
   const person = livePeople(p).find((x) => x.id === show);

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { ForRow, NamePill, PersonSwitch, useShowName } from '@/components/People';
 import { tfor } from '@/lib/forText';
-import { isShown } from '@/lib/people';
+import { isListShown } from '@/lib/people';
 import { newTag, useShowFor } from '@/lib/showForStore';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -34,7 +34,7 @@ export function ListsPanel() {
   // One person's lists only, when chosen on the switch (as on Stock and Plan).
   const show = useShowFor();
   const showName = useShowName(show);
-  const lists = all.filter((l) => isShown(show, l.for));
+  const lists = all.filter((l) => isListShown(show, l));
   const [adding, setAdding] = useState(false);
   const grid = usePlanView((s) => !!s.grid.lists);
   if (!ready) return null;

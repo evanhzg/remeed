@@ -142,6 +142,12 @@ describe('what the person chose to show', () => {
     expect(f.next[0].title).toBe('Rendez-vous');
     expect(JSON.stringify(f)).not.toMatch(/Psychiatre|Aiguilles/);
   });
+  it('a stock line names whom the item is for; discreet hides both', () => {
+    const mamie = { ...pen, for: { id: 'pm', name: 'Mamie', color: '#4f7cdb' } };
+    expect(buildFeed(input({ ...all, items: [mamie] })).stock[0].name).toBe(`${pen.name} · Mamie`);
+    const hidden = buildFeed(input({ ...all, items: [mamie], prefs: { show: ['stock'], look: 'auto', discreet: true } }));
+    expect(JSON.stringify(hidden.stock)).not.toMatch(/Mamie/);
+  });
   it('ignores a damaged choice', () => {
     expect(buildFeed(input({ ...all, prefs: { show: 'x' } })).show).toContain('glucose');
     expect(buildFeed(input({ ...all, prefs: { show: ['stock', 'nope', 'stock'], look: 3 } }))).toMatchObject({ show: ['stock'], look: 'auto' });

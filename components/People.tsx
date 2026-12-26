@@ -108,7 +108,7 @@ export function PersonSwitch() {
       {live.length > SWITCH_CHIPS ? (
         <Button compact variant="soft" icon="chevron-down" label={tfor.pickFor(name)} accessibilityLabel={`${tfor.showLabel}: ${name}`} onPress={() => setPicking(true)} style={{ alignSelf: 'flex-start' }} />
       ) : (
-        <View role="radiogroup" aria-label={tfor.showLabel} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        <View role="group" aria-label={tfor.showLabel} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {options.map((o) => (
             <Chip key={o.key} label={o.label} dot={o.dot} on={show === o.key} onPress={() => set(o.key)} />
           ))}
@@ -122,7 +122,7 @@ export function PersonSwitch() {
       ) : null}
       {picking ? (
         <Sheet open title={tfor.showLabel} onClose={() => setPicking(false)} testID="show-sheet">
-          <View role="radiogroup" aria-label={tfor.showLabel} style={{ gap: space.xs }}>
+          <View role="group" aria-label={tfor.showLabel} style={{ gap: space.xs }}>
             {options.map((o) => (
               <Chip
                 key={o.key}

@@ -81,6 +81,13 @@ export default function Welcome() {
   const mainName = usePeople((s) => s.people?.main.name ?? '');
   const [whom, setWhom] = useState<'me' | 'other' | 'both'>(() => (usePeople.getState().people?.main.name ? 'other' : 'me'));
   const [whomName, setWhomName] = useState(() => usePeople.getState().people?.main.name ?? '');
+  // Untouched here, the choice follows a name that arrives meanwhile (synced from the account).
+  const [whomTouched, setWhomTouched] = useState(false);
+  useEffect(() => {
+    if (whomTouched || !mainName) return;
+    setWhom('other');
+    setWhomName(mainName);
+  }, [mainName, whomTouched]);
   const typedName = whom === 'other' ? whomName.trim() : '';
   // "Passer" with a name typed and not kept yet asks first.
   const [asking, setAsking] = useState(false);
@@ -178,8 +185,8 @@ export default function Welcome() {
     if (step === 'health') {
       const { renameMain } = usePeople.getState();
       if (typedName) renameMain(typedName);
-      // "Moi" chosen again after a name was kept: the main person is "Moi" once more.
-      else if (mainName) renameMain('');
+      // "Moi" chosen here, off a name: the main person is "Moi" once more. Never without a choice made here.
+      else if (mainName && whomTouched) renameMain('');
     }
     // New picks propose a bar; an untouched list leaves the current bar alone.
     if (step === 'topics' && touched) setTabs(suggestTabs(topics));
@@ -207,12 +214,12 @@ export default function Welcome() {
     look: <ThemePicker />,
     health: (
       <View style={{ gap: space.md }}>
-        <View role="radiogroup" aria-label={tfor.whomTitle} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        <View role="group" aria-label={tfor.whomTitle} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {(['me', 'other', 'both'] as const).map((k) => (
-            <Chip key={k} label={k === 'me' ? tfor.whomMe : k === 'other' ? tfor.whomOther : tfor.whomBoth} on={whom === k} onPress={() => setWhom(k)} />
+            <Chip key={k} label={k === 'me' ? tfor.whomMe : k === 'other' ? tfor.whomOther : tfor.whomBoth} on={whom === k} onPress={() => { setWhom(k); setWhomTouched(true); }} />
           ))}
         </View>
-        {whom === 'other' ? <Field label={tfor.whomName} value={whomName} onChangeText={setWhomName} maxLength={40} autoComplete="off" onSubmitEditing={next} /> : null}
+        {whom === 'other' ? <Field label={tfor.whomName} value={whomName} onChangeText={(v) => { setWhomName(v); setWhomTouched(true); }} maxLength={40} autoComplete="off" /> : null}
         {whom === 'both' ? (
           <View style={{ gap: space.xs, alignItems: 'flex-start' }}>
             <Button compact variant="soft" icon="person-add-outline" label={tfor.addA11y} onPress={() => setAdding(true)} />
@@ -354,7 +361,8 @@ export default function Welcome() {
 
         {story ? <View>{words}</View> : <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: space.lg }}>{words}</ScrollView>}
 
-        <Row style={{ paddingTop: space.lg, gap: space.sm }}>
+        {/* While "Garder Noah ?" is asked, only its two answers go on. */}
+        <Row style={[{ paddingTop: space.lg, gap: space.sm }, asking && { display: 'none' }]}>
           {at > 0 ? <IconButton icon="chevron-back" label={tsu.back} onPress={() => setAt(at - 1)} /> : null}
           <Button
             style={{ flex: 1 }}
