@@ -63,6 +63,8 @@ export type Reminder = {
   notes?: string;
   /** Where to find or book it (e.g. a Doctolib page). */
   link?: string;
+  /** Whom it is for (lib/people.ts); none: its stock item's, else the main person. */
+  for?: { id: string; name: string; color: string };
 };
 
 /** `late`: ticked well after the moment it counts for, so `at` says nothing of when it was really done. */

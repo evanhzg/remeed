@@ -1,4 +1,5 @@
 import { type Href, useLocalSearchParams } from 'expo-router';
+import { ForRow, NamePill } from '@/components/People';
 import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { DiscussionButton } from '@/components/CircleDiscussion';
@@ -123,6 +124,7 @@ export default function ListScreen() {
           </Row>
         }
       />
+      {list.for ? <NamePill tag={list.for} /> : null}
       {total > 0 && <PageSummary facts={facts.filter(Boolean).join(' · ')} />}
       {/* One sheet for both: a second one opening as the first closes would lose the focus to it. */}
       <Sheet open={!!sheet} title={sheet === 'cats' ? tl.cats : list.name} onClose={() => setSheet(undefined)} testID={sheet === 'cats' ? 'cats-sheet' : 'list-sheet'}>
@@ -281,6 +283,7 @@ function ListOptions({ list, close, onCats, order, ordering, clear }: { list: Li
           <Field label={tl.listName} value={name} onChangeText={setName} onSubmitEditing={rename} />
         </Row>
         <IconField value={list.icon} auto={LIST_ICONS[list.kind]} onChange={(icon) => useLists.getState().setListIcon(list.id, icon)} />
+        <ForRow value={list.for} onChange={(tag) => useLists.getState().setListFor(list.id, tag)} />
         <SaveBar inline icon="checkmark" label={tl.rename} onSave={rename} disabled={!ok} />
       </View>
       <View style={{ gap: space.sm, alignItems: 'flex-start' }}>

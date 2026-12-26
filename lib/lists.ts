@@ -24,6 +24,8 @@ export type List = {
   createdAt: number;
   updatedAt: number;
   order?: number;
+  /** Whom it is for (lib/people.ts): the person's id, with a copy of their name and colour. None: the main person. */
+  for?: { id: string; name: string; color: string };
 };
 
 export const SWAP_KINDS = ['brand', 'qty', 'type'] as const;

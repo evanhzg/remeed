@@ -44,6 +44,8 @@ import { makeItem, TEMPLATES, useStore } from '@/lib/store';
 import { sharedItemPath } from '@/lib/household';
 import { addShared } from '@/lib/householdApi';
 import { useHousehold } from '@/lib/householdStore';
+import { ForRow, SharedForRow } from '@/components/People';
+import type { Tag } from '@/lib/people';
 import { thh } from '@/lib/householdText';
 
 const ICON: Record<ItemType, IconName> = {
@@ -87,6 +89,9 @@ export default function Add() {
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const [type, setType] = useState<ItemType | null>(null);
+  const me = useHousehold((s) => s.me);
+  // Whom it is for (R068): the main person unless chosen.
+  const [forTag, setFor] = useState<Tag | undefined>(undefined);
   const [f, setF] = useState<Record<string, string>>({});
   const [times, setTimes] = useState<string[]>([]);
   // Giving intake times means being reminded at them, unless said otherwise.
@@ -139,7 +144,7 @@ export default function Add() {
     const name = nameOf() || tName(tpl.name) || t.custom;
     const qty = amountOf(f.qty) ?? 0;
     const now = Date.now();
-    const extra: Partial<Item> = { type, name, ...(scan.code ? { codes: [scan.code] } : {}) };
+    const extra: Partial<Item> = { type, name, ...(scan.code ? { codes: [scan.code] } : {}), ...(forTag ? { for: forTag } : {}) };
     // The scanned day keeps its moment; a typed one lasts until its end.
     const expiresAt = scannedDay && f.expiry === scannedDay ? Number(scan.expires) : expiryAt(f.expiry);
     if (expiresAt !== undefined) extra.expiresAt = expiresAt;
@@ -219,7 +224,7 @@ export default function Add() {
   const submit = () => void save(added.length > 0);
 
   // Leaving asks only once something was chosen or typed beyond the defaults.
-  const dirty = useDirty(type ? { f: defaults(type), times: [] } : {}, type ? { f, times } : {});
+  const dirty = useDirty(type ? { f: defaults(type), times: [], for: '' } : {}, type ? { f, times, for: forTag?.id ?? '' } : {});
   const { leave, dialog } = useLeaveGuard(dirty);
   // A new item: Save is on as soon as the required fields are valid.
   const filled =
@@ -462,6 +467,7 @@ export default function Add() {
           <Row style={{ alignItems: 'flex-start' }}>
             <ExpiryField onSubmitEditing={submit} label={tscan.field} value={f.expiry ?? ''} onChange={set('expiry')} />
           </Row>
+          {owner ? me ? <SharedForRow owner={owner} me={me} value={forTag} onChange={setFor} /> : null : <ForRow value={forTag} onChange={setFor} />}
 
           <Muted>{isFr ? 'Le reste se règle ensuite sur la fiche.' : 'You can fine-tune the rest on the item screen.'}</Muted>
         </View>

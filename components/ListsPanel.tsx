@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { NamePill } from '@/components/People';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Chip } from '@/components/diabetes';
@@ -124,6 +125,7 @@ function ListCard({ list, tile }: { list: List; tile: boolean }) {
       <Body style={{ fontSize: 17, fontFamily: font.textMedium }}>
         {list.name}
       </Body>
+      {list.for ? <NamePill tag={list.for} /> : null}
       <Mono style={{ color: c.ink2, fontSize: 13 }}>{facts}</Mono>
     </View>
   );
