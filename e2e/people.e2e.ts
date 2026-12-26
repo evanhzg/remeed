@@ -205,12 +205,19 @@ test('signing in merges the account\'s people with this phone\'s: all are listed
     .toEqual(['Léo', 'Mamy', 'Papi']);
 });
 
-test('the main person\'s name, opened cold, shows what is saved and is not overwritten', async ({ page }) => {
+test('the main person\'s name shows what is saved, and follows a name given in another tab while not typed in', async ({ page }) => {
+  const label = 'Son prénom (vide\u00a0: «\u00a0Moi\u00a0»)';
   await page.addInitScript(() => {
     if (localStorage.getItem('main-seeded')) return;
     localStorage.setItem('main-seeded', '1');
     localStorage.setItem('remeed-people', JSON.stringify({ state: { people: { main: { name: 'Noah', at: 1 }, list: [] } }, version: 0 }));
   });
   await page.goto('settings/people');
-  await expect(field(page, 'Son prénom (vide\u00a0: «\u00a0Moi\u00a0»)')).toHaveValue('Noah');
+  await expect(field(page, label)).toHaveValue('Noah');
+  // The same name changed elsewhere (another tab here; another phone through sync).
+  const other = await page.context().newPage();
+  await other.goto('settings/people');
+  await field(other, label).fill('Noé');
+  await expect(field(page, label)).toHaveValue('Noé', { timeout: 10_000 });
+  await other.close();
 });
