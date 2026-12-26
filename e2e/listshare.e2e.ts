@@ -141,6 +141,20 @@ async function member(page: Page, share: { role?: 'editor' | 'viewer' } | null =
       }
       return json([], 201);
     }
+    // An update of an entry still there (`deleted=eq.false`): the rows it changed come back.
+    if (path === 'records' && req.method() === 'PATCH') {
+      if (q.get('user_id') !== `eq.${ME}`) return json([]);
+      if (!state.share || state.share.role === 'viewer') return json({ code: '42501', message: 'denied' }, 403);
+      const row = state.rows.find((x) => `eq.${x.store}` === q.get('store') && `eq.${x.id}` === q.get('id') && !x.deleted);
+      if (!row) return json([]);
+      row.data = (req.postDataJSON() as { data: Data }).data;
+      state.posts.push(row.id);
+      if (state.lose > 0) {
+        state.lose--;
+        return route.abort();
+      }
+      return json([{ id: row.id }]);
+    }
     if (path === 'records') {
       const user = q.get('user_id')?.replace(/^eq\./, '');
       return json(user === ME && state.share ? state.rows.filter((r) => q.get('store')?.includes(r.store)) : []);
