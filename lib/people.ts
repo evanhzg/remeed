@@ -4,7 +4,6 @@
 // setting settings/people (the circle never reads it); the tag copies the name and colour, so the
 // circle sees them on what it already sees. Pure and unit-tested; storage in peopleStore.ts.
 
-import { cleanEmergency, type Emergency, isBlank } from './emergency';
 import { isColor, PERSON_PALETTE } from './personColors';
 
 export type PersonKind = 'person' | 'pet';
@@ -15,8 +14,6 @@ export type Person = {
   kind: PersonKind;
   /** The conditions their report names (never the main person's log). */
   conditions?: string[];
-  /** Their own emergency card (the main person's is settings/emergency). A pet's has no blood group. */
-  card?: Emergency;
   /** When it was last changed (ms): the later side wins when two devices merge. */
   at: number;
   /** Removed: kept as a mark so that the removal holds when another device merges. */
@@ -44,14 +41,6 @@ export function cleanTag(v: unknown): Tag | undefined {
   return name ? { id: t.id, name, color: isColor(t.color) ? t.color : PERSON_PALETTE[0] } : undefined;
 }
 
-/** A person's card as saved: none when blank; a pet's without a blood group. */
-function cardOf(v: unknown, pet: boolean): { card?: Emergency } {
-  const card = cleanEmergency(v);
-  if (!card || isBlank(card)) return {};
-  if (pet) delete card.blood;
-  return { card };
-}
-
 function cleanPerson(v: unknown): Person | null {
   const p = v as Partial<Person> | null | undefined;
   if (!p || typeof p !== 'object' || !isId(p.id)) return null;
@@ -64,7 +53,6 @@ function cleanPerson(v: unknown): Person | null {
     color: isColor(p.color) ? p.color : PERSON_PALETTE[0],
     kind: p.kind === 'pet' ? 'pet' : 'person',
     ...(conditions.length ? { conditions } : {}),
-    ...cardOf(p.card, p.kind === 'pet'),
     at: atOf(p.at),
     ...(p.removed === true ? { removed: true as const } : {}),
   };
@@ -100,8 +88,7 @@ export function mergePeople(a: People | null, b: People | null): People | null {
   const byId = new Map<string, Person>();
   for (const p of [...a.list, ...b.list]) {
     const had = byId.get(p.id);
-    // A tie: a removal wins, then the side that has a card (an older app may have dropped it).
-    if (!had || p.at > had.at || (p.at === had.at && ((p.removed && !had.removed) || (!had.removed && p.card && !had.card)))) byId.set(p.id, p);
+    if (!had || p.at > had.at || (p.at === had.at && p.removed && !had.removed)) byId.set(p.id, p);
   }
   // In the order first seen on either side. Nobody is dropped, even past MAX_PEOPLE (two phones adding
   // offline): only adding stops at the limit, so each of them can still be changed or removed.
@@ -161,7 +148,7 @@ export function addPerson(p: People | null, v: { name: string; kind: PersonKind;
   return { ...base, list: [...base.list, person] };
 }
 
-export function changePerson(p: People, id: string, patch: Partial<Pick<Person, 'name' | 'color' | 'kind' | 'conditions' | 'card'>>, now: number): People {
+export function changePerson(p: People, id: string, patch: Partial<Pick<Person, 'name' | 'color' | 'kind' | 'conditions'>>, now: number): People {
   const name = patch.name === undefined ? undefined : nameOf(patch.name);
   return {
     ...p,

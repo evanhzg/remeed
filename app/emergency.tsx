@@ -3,6 +3,8 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { PersonChoice } from '@/components/People';
 import { tfor } from '@/lib/forText';
 import { livePeople, type Person as PersonOf } from '@/lib/people';
+import { cardFor } from '@/lib/peopleCards';
+import { usePeopleCards } from '@/lib/peopleCardsStore';
 import { usePeople } from '@/lib/peopleStore';
 import { Platform, View } from 'react-native';
 import { callNumber } from '@/components/CrisisLines';
@@ -35,16 +37,20 @@ export default function EmergencyScreen() {
   useEffect(() => useEmergency.persist.onFinishHydration(() => setReady(true)), []);
   const mainCard = useEmergency((s) => s.card);
   const people = usePeople((s) => s.people);
-  // Whose card: the main person's (settings/emergency), or a person's own (on their record).
+  const cards = usePeopleCards((s) => s.cards);
+  // Whose card: the main person's (settings/emergency), or a person's own (settings/people-cards).
   const [who, setWho] = useState('main');
   const owner = livePeople(people).find((p) => p.id === who);
-  const card = owner ? (owner.card ?? null) : mainCard;
+  const pet = owner?.kind === 'pet';
+  const kept = owner ? cards[owner.id]?.card : undefined;
+  // A pet has no blood group, even one noted before it was a pet.
+  const card = owner ? (kept ? cardFor(kept, pet) : null) : mainCard;
   const [editing, setEditing] = useState(false);
   if (!ready) return null;
-  const save = (next: Emergency) => (owner ? usePeople.getState().change(owner.id, { card: next }) : useEmergency.getState().save(next));
+  const save = (next: Emergency) => (owner ? usePeopleCards.getState().save(owner.id, next, pet) : useEmergency.getState().save(next));
   // A new card of someone looked after starts with their name and their tagged treatments.
   const fresh = owner ? { ...EMPTY_EMERGENCY, name: owner.name, meds: [] as string[] } : EMPTY_EMERGENCY;
-  if (editing) return <Edit card={card ?? fresh} owner={owner} onSave={save} onDone={() => setEditing(false)} />;
+  if (editing) return <Edit card={card ?? fresh} isNew={!card || isBlank(card)} owner={owner} onSave={save} onDone={() => setEditing(false)} />;
   const choice = <PersonChoice value={owner ? who : 'main'} onChange={setWho} label={tfor.whoseCard} />;
   if (!card || isBlank(card))
     return (
@@ -133,10 +139,10 @@ function Show({ card, choice, onEdit }: { card: Emergency; choice: ReactNode; on
   );
 }
 
-function Edit({ card, owner, onSave, onDone }: { card: Emergency; owner?: PersonOf; onSave: (card: Emergency) => void; onDone: () => void }) {
+function Edit({ card, isNew, owner, onSave, onDone }: { card: Emergency; isNew: boolean; owner?: PersonOf; onSave: (card: Emergency) => void; onDone: () => void }) {
   const all = useStore((s) => s.items).filter(isTreatment);
   // Someone looked after: their tagged treatments. The main person: what has no name (and any already on it).
-  const items = all.filter((i) => (owner ? i.for?.id === owner.id : !i.for || card.meds.includes(i.id)));
+  const items = all.filter((i) => card.meds.includes(i.id) || (owner ? i.for?.id === owner.id : !i.for));
   const mainCare = useCare((s) => s.care);
   const care = owner ? { conditions: owner.kind === 'pet' ? [] : (owner.conditions ?? []), other: undefined } : mainCare;
   const pet = owner?.kind === 'pet';
@@ -217,7 +223,8 @@ function Edit({ card, owner, onSave, onDone }: { card: Emergency; owner?: Person
           ))}
           {f.people.length < MAX.people ? <Button compact variant="soft" icon="add" label={tca.addPerson} onPress={() => set({ people: [...f.people, { name: '', phone: '' }] })} style={{ alignSelf: 'flex-start' }} /> : null}
         </Card>
-        <SaveBar icon="checkmark" onSave={save} disabled={!dirty} />
+        {/* A new card, happy with what it starts with, can be saved as it is. */}
+        <SaveBar icon="checkmark" onSave={save} disabled={!dirty && !(isNew && !isBlank(cleanEmergency(f)))} />
       </Screen>
       {dialog}
     </>

@@ -61,6 +61,13 @@ function MyStock({ sides }: { sides: ReactNode }) {
   const showName = useShowName(show);
   const mainSet = usePeople((p) => !!p.people?.main.name);
   const [shared, setShared] = useState(false);
+  // "Copié" is about what was shown then: gone with another choice, or after a while.
+  useEffect(() => setShared(false), [show]);
+  useEffect(() => {
+    if (!shared) return;
+    const id = setTimeout(() => setShared(false), 6000);
+    return () => clearTimeout(id);
+  }, [shared]);
   const items = useMemo(() => everyone.filter((i) => isShown(show, i.for)), [everyone, show]);
   const entries = useDiabetes((s) => s.entries);
   const moves = useStore((s) => s.moves);

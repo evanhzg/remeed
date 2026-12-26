@@ -199,6 +199,13 @@ describe('insulin usage from the log', () => {
     const it = resolveItem(base({ type: 'insulin', unit: 'pens', qty: 3, details: d }), entries, [], NOW);
     expect(status(it, NOW).daysLeft).toBeCloseTo(30, 3);
   });
+  it('someone else\'s insulin is not counted from the main person\'s log', () => {
+    const entries = Array.from({ length: 14 }, (_, i) => dose(i, 30));
+    const d: Details = { kind: 'rapid', unitsPerContainer: 300 };
+    const mamie = resolveItem(base({ type: 'insulin', unit: 'pens', qty: 3, usagePerDay: 0.05, details: d, for: { id: 'pm', name: 'Mamie', color: '#4f7cdb' } }), entries, [], NOW);
+    expect(mamie.usagePerDay).toBe(0.05);
+    expect(status(mamie, NOW).daysLeft).toBeCloseTo(60, 3);
+  });
   it('falls back to the typed usage with no log', () => {
     const it = resolveItem(base({ type: 'insulin', usagePerDay: 0.2, details: { unitsPerContainer: 300 } }), [], [], NOW);
     expect(it.usagePerDay).toBe(0.2);

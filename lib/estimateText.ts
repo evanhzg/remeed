@@ -34,6 +34,14 @@ const fr: typeof en = {
 
 export const tes = isFr ? fr : en;
 
+/** How long it lasts, as Stock says it: "≈ 6 jours", "sans doute épuisé" for a guess, "épuisé" once counted empty (D-3). */
+export function lasts(item: Item, daysLeft: number): string {
+  if (daysLeft < 1 && item.qty > 0) return t.lessThanDay;
+  // Counted as empty is no guess.
+  if ((item.estimate?.stored ?? item.qty) <= 0) return t.daysLeft(0);
+  return tes.days(Math.floor(daysLeft));
+}
+
 /** For an item as `resolveItem` sees it: the estimate, when it is at least one unit off what was counted. */
 export function estimateLine(item: Item, now: number): string | null {
   const e = item.estimate;

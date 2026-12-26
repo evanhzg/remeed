@@ -15,18 +15,11 @@ import { nextSite, openExpiry, resolveItem, rxState, sitesFor, typeOf } from '@/
 import { longDay } from '@/lib/careFormat';
 import { tscan } from '@/lib/scanText';
 import { daysUntil, fill, type Item, type Level, type StockMove, status } from '@/lib/predict';
-import { estimateLine, orderText, tes } from '@/lib/estimateText';
+import { estimateLine, lasts, orderText, tes } from '@/lib/estimateText';
 import { useStore } from '@/lib/store';
 import { changeItem, recountStock, stepStock } from '@/lib/undo';
 
 /** How long it lasts at its use per day: an estimate. Never "out" while some is left. */
-function lasts(item: Item, daysLeft: number): string {
-  if (daysLeft < 1 && item.qty > 0) return t.lessThanDay;
-  // Counted as empty is no guess.
-  if ((item.estimate?.stored ?? item.qty) <= 0) return t.daysLeft(0);
-  return tes.days(Math.floor(daysLeft));
-}
-
 export function statusLabel(item: Item, now = Date.now()): string {
   const s = status(item, now);
   if (s.reason === 'change' && s.nextChangeAt) return t.changeIn(daysUntil(s.nextChangeAt, now));
