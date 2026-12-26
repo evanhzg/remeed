@@ -1,5 +1,5 @@
 // Values, averages and the summary for the doctor, in words. Pure: dates come in, text comes out.
-import { band, type Care, type Check, defOf, keysOf, lastDays, maxScore, resultsOf, score, summary, type Track } from './care';
+import { band, type Care, type Check, defOf, keysOf, knownConditions, lastDays, maxScore, resultsOf, score, summary, type Track } from './care';
 import { measureName, tca } from './careText';
 import { colon, dateLocale, num, tName, unitFor } from './i18n';
 import type { Item } from './predict';
@@ -60,7 +60,7 @@ export function report({ care, tracks, days, now, treatments, glucose, notes }: 
   const block = (title: string, lines: string[]) => {
     if (lines.length) out.push(title, ...lines.map((l) => `• ${l}`), '');
   };
-  if (care.conditions.length) out.push(care.conditions.map((id) => (id === 'other' && care.other) || tca.conditions[id]).join(', '), '');
+  if (knownConditions(care.conditions).length) out.push(knownConditions(care.conditions).map((id) => (id === 'other' && care.other) || tca.conditions[id]).join(', '), '');
   if (glucose?.length) block(tca.glucose, glucose);
   block(
     tca.average,

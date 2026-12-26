@@ -95,7 +95,7 @@ type MeasureText = { name: string; ask: string; low?: string; high?: string };
 const en = {
   conditions: {
     diabetes: 'Diabetes', depression: 'Depression', anxiety: 'Anxiety', bipolar: 'Bipolar disorder', hypertension: 'High blood pressure', heart: 'Heart condition', asthma: 'Asthma',
-    migraine: 'Migraine', pain: 'Chronic pain', epilepsy: 'Epilepsy', digestive: 'Digestive condition', sleep: 'Sleep problems', thyroid: 'Thyroid', kidney: 'Kidney disease', autoimmune: 'Autoimmune disease', other: 'Something else',
+    migraine: 'Migraine', pain: 'Chronic pain', epilepsy: 'Epilepsy', digestive: 'Digestive condition', sleep: 'Sleep problems', thyroid: 'Thyroid', kidney: 'Kidney disease', autoimmune: 'Autoimmune disease', allergy: 'Allergy', adhd: 'ADHD', parkinson: "Parkinson's", alzheimer: "Alzheimer's", other: 'Something else',
   } as Record<ConditionId, string>,
   measures: {
     mood: { name: 'Mood', ask: 'How do you feel?' },
@@ -235,7 +235,7 @@ const en = {
 const fr: typeof en = {
   conditions: {
     diabetes: 'Diabète', depression: 'Dépression', anxiety: 'Anxiété', bipolar: 'Trouble bipolaire', hypertension: 'Hypertension', heart: 'Maladie du cœur', asthma: 'Asthme',
-    migraine: 'Migraine', pain: 'Douleur chronique', epilepsy: 'Épilepsie', digestive: 'Maladie digestive', sleep: 'Troubles du sommeil', thyroid: 'Thyroïde', kidney: 'Maladie rénale', autoimmune: 'Maladie auto-immune', other: 'Autre chose',
+    migraine: 'Migraine', pain: 'Douleur chronique', epilepsy: 'Épilepsie', digestive: 'Maladie digestive', sleep: 'Troubles du sommeil', thyroid: 'Thyroïde', kidney: 'Maladie rénale', autoimmune: 'Maladie auto-immune', allergy: 'Allergie', adhd: 'TDAH', parkinson: 'Parkinson', alzheimer: 'Alzheimer', other: 'Autre chose',
   },
   measures: {
     mood: { name: 'Humeur', ask: 'Comment vous sentez-vous ?' },
