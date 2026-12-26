@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { AGREED, CONSENT_STATE } from './agreed';
 import { button, expect, field, test } from './fixtures';
 
 // PR14b (R068): the people looked after, and whom stock, reminders and lists are for.
@@ -13,6 +14,7 @@ async function seed(page: Page, { tagged = false } = {}) {
       localStorage.setItem('people-seeded', '1');
       localStorage.setItem('remeed-v1', JSON.stringify({ state: { items, moves: [] }, version: 2 }));
       localStorage.setItem('remeed-reminders', JSON.stringify({ state: { reminders, dismissed: [] }, version: 1 }));
+      if (people) localStorage.setItem('remeed-lists', JSON.stringify({ state: { lists: [{ id: 'l1', name: 'Courses de Mamie', kind: 'groceries', createdAt: 1, updatedAt: 1, for: people.list[0] && { id: people.list[0].id, name: people.list[0].name, color: people.list[0].color } }], entries: [] }, version: 0 }));
       if (people) localStorage.setItem('remeed-people', JSON.stringify({ state: { people }, version: 0 }));
     },
     {
@@ -79,7 +81,7 @@ test('renaming someone renames their things; removing them asks with a count and
   await page.goto('settings/people');
   await button(page, 'Mamy, Personne').tap();
   await button(page, 'Retirer').tap();
-  await expect(page.getByTestId('person-sheet').getByRole('alert')).toContainText('Retirer Mamy\u00a0? 1 article et 1 rappel restent, sans le nom.');
+  await expect(page.getByTestId('person-sheet').getByRole('alert')).toContainText('Retirer Mamy\u00a0? 1 article, 1 rappel et 1 liste restent, sans le nom.');
   await button(page, 'Retirer Mamy').tap();
   await expect(button(page, 'Mamy, Personne')).toHaveCount(0);
   await page.goto('stock');
@@ -146,4 +148,69 @@ test('a long name stays whole in the For row on a 360 px phone zoomed to 200 %',
   const box = await chip.boundingBox();
   expect(box!.x + box!.width).toBeLessThanOrEqual(181);
   expect(await chip.evaluate((el) => [...el.querySelectorAll('div')].some((d) => d.scrollWidth > d.clientWidth + 1))).toBe(false);
+});
+
+/* ---------- Sync: the account's people meet this phone's ---------- */
+
+const ME = '00000000-0000-4000-8000-00000000000a';
+const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const exp = Math.floor(Date.now() / 1000) + 3600;
+const session = {
+  access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: ME, role: 'authenticated', exp })}.x`,
+  token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r',
+  user: { id: ME, aud: 'authenticated', role: 'authenticated', email: 'a@test.invalid', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
+};
+
+test('signing in merges the account\'s people with this phone\'s: all are listed, a rename reaches the pill, and all go back online', async ({ page }) => {
+  const T = '2026-12-20T00:00:00.000Z';
+  // Online: Mamie renamed Mamy on another phone, and Papi added there.
+  const online = { main: { name: '', at: 0 }, list: [{ id: 'pmamie', name: 'Mamy', color: '#4f7cdb', kind: 'person', at: 5000 }, { id: 'ppapi', name: 'Papi', color: '#4e9a64', kind: 'person', at: 5000 }] };
+  const pushed: { store: string; id: string; data: unknown }[] = [];
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+  await page.addInitScript((s) => localStorage.setItem('sb-fjhieonjifrtlmqpxpay-auth-token', s), JSON.stringify(session));
+  await page.routeWebSocket(/supabase\.co/, () => undefined);
+  await page.route(/supabase\.co/, async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const json = (body: unknown, status = 200) => route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
+    if (url.pathname === CONSENT_STATE) return json(AGREED);
+    if (url.pathname === '/auth/v1/user') return json(session.user);
+    if (url.pathname === '/rest/v1/records' && req.method() === 'GET') {
+      // One page, then nothing after its cursor.
+      return json(url.searchParams.get('synced_at') ? [] : [{ store: 'settings', id: 'people', data: online, deleted: false, updated_at: T, synced_at: T }]);
+    }
+    if (url.pathname === '/rest/v1/records' && req.method() === 'POST') pushed.push(...(req.postDataJSON() as typeof pushed));
+    if (url.pathname === '/rest/v1/rpc/stock_push') return json([]);
+    return json([], req.method() === 'GET' ? 200 : 201);
+  });
+  // This phone: Mamie and Léo, from before the rename, and Mamie's Doliprane.
+  await page.addInitScript((mamie) => {
+    if (localStorage.getItem('sync-seeded')) return;
+    localStorage.setItem('sync-seeded', '1');
+    localStorage.setItem('remeed-people', JSON.stringify({ state: { people: { main: { name: '', at: 0 }, list: [{ ...mamie, kind: 'person', at: 1000 }, { id: 'pleo', name: 'Léo', color: '#d0704a', kind: 'person', at: 1000 }] } }, version: 0 }));
+    localStorage.setItem('remeed-v1', JSON.stringify({ state: { items: [{ id: 'd', name: 'Doliprane', icon: 'cube', unit: 'cp', qty: 12, minQty: 1, leadDays: 7, createdAt: 1, type: 'other', for: mamie }], moves: [] }, version: 2 }));
+  }, MAMIE);
+
+  await page.goto('settings/people');
+  for (const name of ['Mamy', 'Léo', 'Papi']) await expect(button(page, `${name}, Personne`)).toBeVisible({ timeout: 20_000 });
+  await expect(button(page, 'Mamie, Personne')).toHaveCount(0);
+  await page.goto('stock');
+  await expect(pill(card(page, 'Doliprane'), 'Mamy')).toBeVisible();
+  await expect
+    .poll(() => {
+      const row = pushed.filter((r) => r.store === 'settings' && r.id === 'people').at(-1);
+      return ((row?.data as { list?: { name: string }[] } | undefined)?.list ?? []).map((p) => p.name).sort();
+    }, { timeout: 20_000 })
+    .toEqual(['Léo', 'Mamy', 'Papi']);
+});
+
+test('the main person\'s name, opened cold, shows what is saved and is not overwritten', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('main-seeded')) return;
+    localStorage.setItem('main-seeded', '1');
+    localStorage.setItem('remeed-people', JSON.stringify({ state: { people: { main: { name: 'Noah', at: 1 }, list: [] } }, version: 0 }));
+  });
+  await page.goto('settings/people');
+  await expect(field(page, 'Son prénom (vide\u00a0: «\u00a0Moi\u00a0»)')).toHaveValue('Noah');
 });

@@ -56,6 +56,18 @@ describe('people', () => {
     expect(mergePeople(null, account)).toBe(account);
   });
 
+  it('nobody is dropped when two phones added past 12 between them; only adding stops', () => {
+    let a: People | null = null;
+    let b: People | null = null;
+    for (let i = 0; i < 7; i++) {
+      a = addPerson(a, { name: `A${i}`, kind: 'person' }, `a${i}`, T0);
+      b = addPerson(b, { name: `B${i}`, kind: 'person' }, `b${i}`, T0);
+    }
+    const both = mergePeople(a, b)!;
+    expect(livePeople(both)).toHaveLength(14);
+    expect(addPerson(both, { name: 'Une de plus', kind: 'person' }, 'z', T0)).toBeNull();
+  });
+
   it('the later change of one person wins', () => {
     const base = with1('Mamie', 'a', T0);
     const renamed = changePerson(base, 'a', { name: 'Mamy' }, T0 + 10);

@@ -90,10 +90,9 @@ export function mergePeople(a: People | null, b: People | null): People | null {
     const had = byId.get(p.id);
     if (!had || p.at > had.at || (p.at === had.at && p.removed && !had.removed)) byId.set(p.id, p);
   }
-  // In the order first seen on either side; the live ones are capped at MAX_PEOPLE.
-  let live = 0;
-  const list = [...byId.values()].filter((p) => p.removed || ++live <= MAX_PEOPLE);
-  return { main: b.main.at > a.main.at ? b.main : a.main, list };
+  // In the order first seen on either side. Nobody is dropped, even past MAX_PEOPLE (two phones adding
+  // offline): only adding stops at the limit, so each of them can still be changed or removed.
+  return { main: b.main.at > a.main.at ? b.main : a.main, list: [...byId.values()] };
 }
 
 /** The first colour not taken yet, else the palette goes round again. */

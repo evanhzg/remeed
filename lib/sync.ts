@@ -21,7 +21,7 @@ import { useVisits } from './visitsStore';
 import { cleanEmergency } from './emergency';
 import { useEmergency } from './emergencyStore';
 import { cleanPeople } from './people';
-import { mergePeopleIn, usePeople } from './peopleStore';
+import { mergePeopleIn, retagAll, usePeople } from './peopleStore';
 import { cleanCosts } from './costs';
 import { useCosts } from './costsStore';
 import { cleanOpened } from './pieces';
@@ -342,6 +342,8 @@ function takeIn(rows: Row[], known: Known, base: Base, held: readonly string[] =
   if (people) mergePeopleIn(cleanPeople(people.data));
   const plan = planPull(withoutHeld(readLocal(), held, known), known, rows, base);
   applyChanges(plan.changes);
+  // A thing just pulled may carry an older copy of a name (an older app's edit): it follows the people.
+  retagAll(usePeople.getState().people);
   return { known: plan.known, base: plan.base };
 }
 
@@ -612,7 +614,8 @@ export function startSync(): () => void {
     }
   });
   // Stores load asynchronously: sync once they are all ready.
-  const hyd = [useStore, useDiabetes, useReminders, useMeals, useCgm, useLists, useGoals, useCare, useWidgetStore, useTodayStore, useAlertsStore, useLearnStore, useRx, useVisits, useEmergency, useModes, useCosts, usePouches, useDays, useNavPrefs, useWriting, useMeeds].map((s) => s.persist.onFinishHydration(() => !tabs?.reading() && hydrated() && void syncNow()));
+  // Every saved store: the first sync starts once the last of them is read.
+  const hyd = SAVED.map((s) => s.persist.onFinishHydration(() => !tabs?.reading() && hydrated() && void syncNow()));
   AsyncStorage.getItem(META_KEY).then((m) => {
     const lastSync = m ? (JSON.parse(m) as Meta).lastSync : undefined;
     if (lastSync && !useSync.getState().lastSync) useSync.setState({ lastSync });

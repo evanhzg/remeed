@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { ConditionPicker } from '@/components/ConditionPicker';
 import { Chip } from '@/components/diabetes';
@@ -14,6 +14,8 @@ import { usePeople } from '@/lib/peopleStore';
 import { useReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
 import { useToast } from '@/lib/toast';
+import { tnav } from '@/lib/i18n';
+import { tplan } from '@/lib/planText';
 import { useLists } from '@/lib/listsStore';
 import { tun } from '@/lib/undoText';
 
@@ -78,6 +80,13 @@ export function SharedForRow({ owner, me, value, onChange }: { owner: string; me
   return <ForRow value={value} onChange={onChange} choices={choices} />;
 }
 
+/** "Retirer Mamie ? 1 article, 2 rappels et 1 liste restent, sans le nom." with the shared counts. */
+function removeAsk(person: Person, items: { for?: Tag }[], reminders: { for?: Tag }[], lists: { for?: Tag }[]): string {
+  const n = [countFor(person.id, items), countFor(person.id, reminders), countFor(person.id, lists)];
+  const what = [n[0] ? tnav.items(n[0]) : '', n[1] ? tplan.reminders(n[1]) : '', n[2] ? tplan.lists(n[2]) : ''].filter(Boolean);
+  return tfor.removeAsk(person.name, what, n[0] + n[1] + n[2]);
+}
+
 /** Adds a person or pet, or changes one (`person`): name, kind, colour, the conditions on their report, removal. */
 export function PersonSheet({ person, onClose, onSaved }: { person?: Person; onClose: () => void; onSaved?: (p: Person) => void }) {
   const c = usePalette();
@@ -89,6 +98,7 @@ export function PersonSheet({ person, onClose, onSaved }: { person?: Person; onC
   const [asking, setAsking] = useState(false);
   const items = useStore((s) => s.items);
   const reminders = useReminders((s) => s.reminders);
+  const lists = useLists((s) => s.lists);
   const full = !person && livePeople(people).length >= MAX_PEOPLE;
   const ok = !!name.trim() && !full;
 
@@ -96,7 +106,8 @@ export function PersonSheet({ person, onClose, onSaved }: { person?: Person; onC
     if (!ok) return;
     const { add, change } = usePeople.getState();
     if (person) {
-      change(person.id, { name, kind, color, conditions });
+      // A pet has no conditions on its report.
+      change(person.id, { name, kind, color, conditions: kind === 'person' ? conditions : undefined });
       onSaved?.(livePeople(usePeople.getState().people).find((p) => p.id === person.id)!);
     } else {
       const id = add({ name, kind, color });
@@ -137,7 +148,7 @@ export function PersonSheet({ person, onClose, onSaved }: { person?: Person; onC
       {person ? (
         asking ? (
           <View role="alert" style={{ gap: space.sm, padding: space.md, borderRadius: radius.md, borderWidth: 1, borderColor: c.danger }}>
-            <Body>{tfor.removeAsk(person.name, countFor(person.id, items), countFor(person.id, reminders))}</Body>
+            <Body>{removeAsk(person, items, reminders, lists)}</Body>
             <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
               <Button variant="danger" label={tfor.removeYes(person.name)} onPress={remove} />
               <Button variant="ghost" label={tfor.keep} onPress={() => setAsking(false)} />
@@ -151,11 +162,36 @@ export function PersonSheet({ person, onClose, onSaved }: { person?: Person; onC
   );
 }
 
+/**
+ * The main person's name. Shown once the saved one is read (typing before would be overwritten), and
+ * following the store (a name synced from another phone) whenever the field isn't being typed in.
+ * Saved as it is typed, so leaving the page never loses it.
+ */
+function MainName() {
+  const [ready, setReady] = useState(usePeople.persist.hasHydrated());
+  useEffect(() => usePeople.persist.onFinishHydration(() => setReady(true)), []);
+  const saved = usePeople((s) => s.people?.main.name ?? '');
+  const [typed, setTyped] = useState<string | null>(null);
+  if (!ready) return null;
+  return (
+    <Field
+      label={tfor.mainName}
+      value={typed ?? saved}
+      maxLength={40}
+      onFocus={() => setTyped(saved)}
+      onBlur={() => setTyped(null)}
+      onChangeText={(v) => {
+        setTyped(v);
+        usePeople.getState().renameMain(v);
+      }}
+    />
+  );
+}
+
 /** Réglages › People: the main person's name, and the people and pets looked after. */
 export function PeopleSettings() {
   const c = usePalette();
   const people = usePeople((s) => s.people);
-  const [main, setMain] = useState(people?.main.name ?? '');
   const [editing, setEditing] = useState<Person | null>(null);
   const [adding, setAdding] = useState(false);
   const list = livePeople(people);
@@ -165,15 +201,7 @@ export function PeopleSettings() {
       <Card style={{ gap: space.md }}>
         <Eyebrow>{tfor.main}</Eyebrow>
         <Muted style={{ fontSize: 13 }}>{tfor.mainHint}</Muted>
-        <Field
-          label={tfor.mainName}
-          value={main}
-          maxLength={40}
-          onChangeText={(v) => {
-            setMain(v);
-            usePeople.getState().renameMain(v);
-          }}
-        />
+        <MainName />
       </Card>
       <Card style={{ gap: space.md }}>
         <Eyebrow>{tfor.others}</Eyebrow>

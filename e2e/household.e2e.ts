@@ -279,6 +279,12 @@ test('a member sees whom the host\'s items are for, and may pick a name already 
   const s = await server(page, [...ofAna(), row(HOST, 'item', item('ins', 'Insuline Noah', { for: noah }))]);
   await page.goto(`stock?chez=${HOST}`);
   await expect(page.getByTestId('item-card').filter({ hasText: 'Insuline Noah' }).getByLabel('Pour Noah', { exact: true })).toBeVisible();
+  // On the item's page too.
+  await page.getByTestId('item-card').filter({ hasText: 'Insuline Noah' }).getByRole('link').first().tap();
+  await expect(page).not.toHaveURL(/stock/);
+  await expect(page.getByTestId('item-card').filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByLabel('Pour Noah', { exact: true }).filter({ visible: true })).toHaveCount(1);
+  await page.goto(`stock?chez=${HOST}`);
   await button(page, 'Ajouter').tap();
   await button(page, /Tout le reste/).tap();
   await field(page, 'Nom').fill('Lancettes');

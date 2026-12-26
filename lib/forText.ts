@@ -1,6 +1,9 @@
 // Words of "For whom" (R068): the people looked after, the For row and the name pill.
 import { isFr } from './i18n';
 
+/** "a", "a and b", "a, b and c". */
+const andList = (parts: string[], and: string) => (parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} ${and} ${parts[parts.length - 1]}`);
+
 const en = {
   me: 'Me',
   forLabel: 'For',
@@ -29,10 +32,8 @@ const en = {
   conditions: 'On their report',
   conditionsHint: "Only the names of their conditions, on their report. The health log stays the main person's.",
   remove: 'Remove',
-  removeAsk: (name: string, items: number, reminders: number) =>
-    items + reminders === 0
-      ? `Remove ${name}? Nothing has their name yet.`
-      : `Remove ${name}? ${[items ? (items === 1 ? '1 item' : `${items} items`) : '', reminders ? (reminders === 1 ? '1 reminder' : `${reminders} reminders`) : ''].filter(Boolean).join(' and ')} keep${items + reminders === 1 ? 's' : ''} going, without the name.`,
+  /** `what`: "1 item", "2 reminders"… (the shared counts), `n` how many things in all. */
+  removeAsk: (name: string, what: string[], n: number) => (n === 0 ? `Remove ${name}? Nothing has their name yet.` : `Remove ${name}? ${andList(what, 'and')} keep${n === 1 ? 's' : ''} going, without the name.`),
   removeYes: (name: string) => `Remove ${name}`,
   keep: 'Keep',
   removed: (name: string) => `${name} removed`,
@@ -65,10 +66,7 @@ const fr: typeof en = {
   conditions: 'Sur son rapport',
   conditionsHint: 'Seulement le nom de ses maladies, sur son rapport. Le suivi de santé reste celui de la personne principale.',
   remove: 'Retirer',
-  removeAsk: (name, items, reminders) =>
-    items + reminders === 0
-      ? `Retirer ${name} ? Rien ne porte encore son nom.`
-      : `Retirer ${name} ? ${[items ? (items === 1 ? '1 article' : `${items} articles`) : '', reminders ? (reminders === 1 ? '1 rappel' : `${reminders} rappels`) : ''].filter(Boolean).join(' et ')} ${items + reminders === 1 ? 'reste' : 'restent'}, sans le nom.`,
+  removeAsk: (name, what, n) => (n === 0 ? `Retirer ${name} ? Rien ne porte encore son nom.` : `Retirer ${name} ? ${andList(what, 'et')} ${n === 1 ? 'reste' : 'restent'}, sans le nom.`),
   removeYes: (name) => `Retirer ${name}`,
   keep: 'Garder',
   removed: (name) => `${name} : retiré·e`,
