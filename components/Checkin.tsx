@@ -13,7 +13,7 @@ import { answerOk, askOk, type Linked, useCheckins, useCheckinWatch, useNow } fr
 import { listed, tok } from '@/lib/checkinText';
 import { useMe } from '@/lib/circleApi';
 import { useOnline } from '@/lib/sync';
-import { tpush } from '@/lib/i18n';
+import { colon, tpush } from '@/lib/i18n';
 
 const PAGE = '/allwell' as Href;
 export const nameOf = (people: Linked[], id: string) => people.find((p) => p.id === id)?.name || tok.someone;
@@ -103,7 +103,7 @@ export function Question({ q }: { q: Checkin }) {
           <Button icon="checkmark" label={tok.yes} disabled={busy} onPress={answer('ok')} />
           <Button variant="danger" icon="hand-left-outline" label={tok.help} disabled={busy} onPress={answer('help')} />
           <Field label={tok.note} value={note} onChangeText={setNote} maxLength={NOTE_MAX} />
-          {others.length ? <Muted style={{ fontSize: 13 }}>{`${tok.help} : ${tok.helpersTold(listed(others)).charAt(0).toLowerCase()}${tok.helpersTold(listed(others)).slice(1)}`}</Muted> : null}
+          {others.length ? <Muted style={{ fontSize: 13 }}>{`${tok.help}${colon} ${tok.helpersTold(listed(others)).charAt(0).toLowerCase()}${tok.helpersTold(listed(others)).slice(1)}`}</Muted> : null}
         </>
       )}
       <EmergencyCalls />

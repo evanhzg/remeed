@@ -18,6 +18,10 @@ export const CONDITIONS = {
   thyroid: { icon: 'thermometer-outline', measures: ['energy', 'weight', 'pulse'] },
   kidney: { icon: 'funnel-outline', measures: ['bp', 'weight'] },
   autoimmune: { icon: 'shield-outline', measures: ['pain', 'energy'] },
+  allergy: { icon: 'flower-outline', measures: ['breath'] },
+  adhd: { icon: 'shuffle-outline', measures: ['mood', 'energy', 'sleep'] },
+  parkinson: { icon: 'hand-left-outline', measures: ['pain', 'sleep', 'mood'] },
+  alzheimer: { icon: 'extension-puzzle-outline', measures: ['mood', 'sleep'] },
   other: { icon: 'ellipsis-horizontal', measures: ['energy'] },
 } as const satisfies Record<string, { icon: string; measures: readonly string[] }>;
 export type ConditionId = keyof typeof CONDITIONS;
@@ -54,7 +58,11 @@ export type Custom = { id: string; name: string; kind: 'level' | 'number'; unit?
 export type Person = { name: string; phone?: string };
 /** "Mon plan de soutien": what to do when things get hard, written while they are not. */
 export type Plan = { signs?: string; helps?: string; reasons?: string; people?: Person[] };
-export type Care = { conditions: ConditionId[]; /** In the order shown. */ measures: string[]; custom: Custom[]; /** The name of 'other', in their own words. */ other?: string; plan?: Plan };
+/**
+ * `conditions` may hold ids this version doesn't know (added by a newer one): they are kept, so that
+ * saving here never takes them off the account, and read only through `knownConditions`.
+ */
+export type Care = { conditions: string[]; /** In the order shown. */ measures: string[]; custom: Custom[]; /** The name of 'other', in their own words. */ other?: string; plan?: Plan };
 
 export type Check = { id: string; kind: 'check'; at: string; values: Record<string, number>; note?: string };
 export type TestKind = 'phq9' | 'gad7';
@@ -62,11 +70,15 @@ export type TestResult = { id: string; kind: TestKind; at: string; answers: numb
 export type Track = Check | TestResult;
 export const isCheck = (t: Track): t is Check => t.kind === 'check';
 
-const isCondition = (v: unknown): v is ConditionId => typeof v === 'string' && Object.hasOwn(CONDITIONS, v);
+export const isCondition = (v: unknown): v is ConditionId => typeof v === 'string' && Object.hasOwn(CONDITIONS, v);
+/** An id a newer version may have saved: kept as it is, never shown. */
+const UNKNOWN = /^[a-z]{2,20}$/;
+/** The conditions this version knows, in the order chosen. */
+export const knownConditions = (list: readonly string[] | null | undefined): ConditionId[] => (list ?? []).filter(isCondition);
 
 /** The conditions where the questionnaires and the support plan are offered. */
 const MIND: readonly ConditionId[] = ['depression', 'anxiety', 'bipolar'];
-export const forMind = (care: Care | null) => !!care?.conditions.some((id) => MIND.includes(id));
+export const forMind = (care: Care | null) => knownConditions(care?.conditions).some((id) => MIND.includes(id));
 export const testsFor = (care: Care | null): TestKind[] =>
   !care ? [] : [...(care.conditions.some((id) => id === 'depression' || id === 'bipolar') ? (['phq9'] as const) : []), ...(care.conditions.includes('anxiety') ? (['gad7'] as const) : [])];
 
@@ -77,7 +89,7 @@ export function cleanCare(raw: unknown): Care | null {
   const custom = (Array.isArray(r.custom) ? r.custom : []).filter((c) => c && typeof c.id === 'string' && typeof c.name === 'string' && (c.kind === 'level' || c.kind === 'number'));
   const known = (id: unknown) => typeof id === 'string' && (Object.hasOwn(MEASURES, id) || custom.some((c) => c.id === id));
   return {
-    conditions: [...new Set((Array.isArray(r.conditions) ? r.conditions : []).filter(isCondition))],
+    conditions: [...new Set((Array.isArray(r.conditions) ? r.conditions : []).filter((id): id is string => isCondition(id) || (typeof id === 'string' && UNKNOWN.test(id) && !(id in Object.prototype))))],
     measures: [...new Set((Array.isArray(r.measures) ? r.measures : []).filter(known))],
     custom,
     ...(typeof r.other === 'string' && r.other ? { other: r.other } : {}),
@@ -87,10 +99,14 @@ export function cleanCare(raw: unknown): Care | null {
 
 export const EMPTY_CARE: Care = { conditions: [], measures: [], custom: [] };
 
-/** The person's conditions changed: what they suggest is added, what only a removed one suggested goes. Own choices stay. */
-export function withConditions(care: Care | null, conditions: ConditionId[]): Care {
+/**
+ * The person's conditions changed: what they suggest is added, what only a removed one suggested goes. Own choices stay,
+ * and so do the ids this version doesn't know (it can't show them, so it can't have taken them off).
+ */
+export function withConditions(care: Care | null, chosen: readonly string[]): Care {
   const base = care ?? EMPTY_CARE;
-  const suggests = (list: readonly ConditionId[]) => new Set<string>(list.flatMap((id) => CONDITIONS[id].measures));
+  const conditions = [...new Set([...knownConditions(chosen), ...base.conditions.filter((id) => !isCondition(id))])];
+  const suggests = (list: readonly string[]) => new Set<string>(knownConditions(list).flatMap((id) => CONDITIONS[id].measures));
   const before = suggests(base.conditions);
   const after = suggests(conditions);
   const kept = base.measures.filter((m) => !before.has(m) || after.has(m));

@@ -18,7 +18,7 @@ import { myShareIn, names, ownerRecords, type Rec, useMe, watchOwner, writeRecor
 import { withReadings, type Reading } from '@/lib/cgm';
 import { DEFAULT_SETTINGS, dayKey, type Entry, formatGlucose, latest, type Settings } from '@/lib/diabetes';
 import type { Goal, Step } from '@/lib/goals';
-import { basalWords, dateLocale, num, t, tcircle, th, tk, tName, tpk, ts, two, HM, unitFor } from '@/lib/i18n';
+import { basalWords, colon, dateLocale, num, t, tcircle, th, tk, tName, tpk, ts, two, HM, unitFor } from '@/lib/i18n';
 import { usesPump } from '@/lib/pump';
 import { tseen } from '@/lib/seenText';
 import { euros } from '@/lib/costsText';
@@ -363,7 +363,7 @@ function Lists({ name, owner, me, share, lists, entries, write }: { name: string
                     icon={e.done ? 'checkbox' : atHome ? 'home' : 'square-outline'}
                     // A replaced entry shows its two lines beside the box instead.
                     label={swap ? undefined : text}
-                    accessibilityLabel={atHome ? `${text}, ${th.label}` : swap ? `${text}, ${tk.kinds[swap.kind]} : ${swap.text}` : text}
+                    accessibilityLabel={atHome ? `${text}, ${th.label}` : swap ? `${text}, ${tk.kinds[swap.kind]}${colon} ${swap.text}` : text}
                     disabled={!editor}
                     accessibilityState={{ checked: e.done }}
                     onPress={() => {

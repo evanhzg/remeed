@@ -10,6 +10,7 @@ import { dayLabel, idsIn } from '@/lib/careFormat';
 import { dayOf } from '@/lib/care';
 import { useCare, useCareReady, useChecks } from '@/lib/careStore';
 import { tca } from '@/lib/careText';
+import { ask } from '@/lib/i18n';
 import { useConfirm } from '@/lib/useConfirm';
 
 const close = () => goBack('/' as Href);
@@ -30,7 +31,7 @@ function Form({ entry, checks }: { entry?: Check; checks: Check[] }) {
   const [values, setValues] = useState<Record<string, number>>(entry?.values ?? {});
   const [note, setNote] = useState(entry?.note ?? '');
   const [yesterday, setYesterday] = useState(false);
-  const [confirm, press] = useConfirm(`${tca.deleteCheck} ?`);
+  const [confirm, press] = useConfirm(ask(tca.deleteCheck));
   const form = { values, note, yesterday };
   const [start] = useState(form);
   const dirty = useDirty(start, form);
@@ -90,7 +91,7 @@ function Form({ entry, checks }: { entry?: Check; checks: Check[] }) {
           <Button
             variant="danger"
             icon="trash-outline"
-            label={confirm ? `${tca.deleteCheck} ?` : tca.deleteCheck}
+            label={confirm ? ask(tca.deleteCheck) : tca.deleteCheck}
             onPress={() =>
               press(() => {
                 remove(entry.id);

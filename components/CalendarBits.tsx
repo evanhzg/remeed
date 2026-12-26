@@ -13,7 +13,7 @@ import { type CalEvent, monthOf, forCell, standsOut } from '@/lib/calendar';
 import { CALENDAR_VIEWS, type CalendarView } from '@/lib/calendarStore';
 import { tcal, titleOf } from '@/lib/calendarText';
 import { useGoals } from '@/lib/goalsStore';
-import { dateLocale, HM, tName } from '@/lib/i18n';
+import { colon, dateLocale, HM, tName } from '@/lib/i18n';
 import { startOfDay } from '@/lib/reminders';
 import { useReminders } from '@/lib/remindersStore';
 import { listDate } from '@/lib/dates';
@@ -250,7 +250,7 @@ export function DayList({ day, events, today, compact, narrow, plain }: { day: s
           <Eyebrow>{day === today && !plain ? `${tcal.today} · ${full}` : name}</Eyebrow>
         )}
         {mv?.drag && !mv.drag.live && mv.drag.e.day !== day && (
-          <Button compact variant="soft" icon="arrow-down" label={tcal.putHere} accessibilityLabel={`${tcal.putHere} : ${name}`} onPress={() => mv.drop(day)} style={{ marginLeft: 'auto' }} />
+          <Button compact variant="soft" icon="arrow-down" label={tcal.putHere} accessibilityLabel={`${tcal.putHere}${colon} ${name}`} onPress={() => mv.drop(day)} style={{ marginLeft: 'auto' }} />
         )}
       </Row>
       {lines.length ? card(lines) : compact || folded.length ? null : <Muted>{tcal.nothing}</Muted>}
@@ -341,7 +341,7 @@ export function Daily({ events }: { events: CalEvent[] }) {
   return (
     <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
       <Icon aria-hidden name="repeat" size={16} color={c.muted} />
-      <Muted style={{ fontSize: 13, flexShrink: 1 }}>{`${tcal.daily} : ${[...seen.values()].map((e) => `${titleOf(e)} ${e.at !== undefined ? clock(e.at) : ''}`.trim()).join(' · ')}`}</Muted>
+      <Muted style={{ fontSize: 13, flexShrink: 1 }}>{`${tcal.daily}${colon} ${[...seen.values()].map((e) => `${titleOf(e)} ${e.at !== undefined ? clock(e.at) : ''}`.trim()).join(' · ')}`}</Muted>
     </Row>
   );
 }

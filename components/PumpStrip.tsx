@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { Icon, type IconName, Mono, Muted, Ring, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { useCgm } from '@/lib/cgmStore';
-import { num, tcl } from '@/lib/i18n';
+import { colon, num, tcl } from '@/lib/i18n';
 import type { Level } from '@/lib/predict';
 
 export type PumpFact = {
@@ -64,7 +64,7 @@ export function PumpStrip() {
           <Pressable
             key={f.key}
             accessibilityRole="button"
-            accessibilityLabel={`${f.label} : ${f.key === 'suspended' ? '' : f.value}`.replace(/\s: $/, '')}
+            accessibilityLabel={[f.label, f.key === 'suspended' ? '' : f.value].filter(Boolean).join(`${colon} `)}
             aria-expanded={f.key === open}
             onPress={() => setOpen(f.key === open ? null : f.key)}
             style={({ pressed }) => ({ flex: 1, minHeight: size.tap, alignItems: 'center', gap: 4, paddingVertical: space.xs, borderRadius: radius.md, backgroundColor: pressed || f.key === open ? c.bgMuted : 'transparent' })}>
@@ -79,7 +79,7 @@ export function PumpStrip() {
           </Pressable>
         ))}
       </View>
-      {told ? <Muted style={{ fontSize: 13, textAlign: 'center' }}>{told.key === 'suspended' ? told.label : `${told.label} : ${told.value}`}</Muted> : null}
+      {told ? <Muted style={{ fontSize: 13, textAlign: 'center' }}>{told.key === 'suspended' ? told.label : `${told.label}${colon} ${told.value}`}</Muted> : null}
     </View>
   );
 }
