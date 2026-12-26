@@ -43,11 +43,14 @@ const en = {
   whose: (name: string): string => `${name}'s`,
   ownersList: (name: string): string => `${name}'s list`,
   viewOnly: (name: string): string => `${name} lets you see this list`,
-  offline: (when: string, _day: boolean): string => `Offline · as of ${when} · changes need a connection`,
-  notShared: 'This list is no longer shared with you.',
-  notSentOffline: 'Not sent: no connection',
+  /** `edits`: an editor, whose changes wait on the phone. */
+  offline: (when: string, _day: boolean, edits: boolean): string => `Offline · as of ${when}${edits ? ' · your changes go once you’re back online' : ''}`,
+  waiting: (n: number): string => (n === 1 ? '1 change waiting to be sent' : `${n} changes waiting to be sent`),
   notSentAccess: 'Not sent: you no longer have access to this list.',
-  ok: 'OK',
+  notSentOther: 'Not sent: the change was refused.',
+  deleteUnsent: 'Delete',
+  deleteUnsentLabel: (n: number): string => (n === 1 ? 'Delete the change not sent' : `Delete the ${n} changes not sent`),
+  notShared: 'This list is no longer shared with you.',
   openInMine: 'Open in my lists',
 };
 
@@ -92,11 +95,13 @@ const fr: typeof en = {
   whose: (name) => deName(name),
   ownersList: (name) => `Liste ${deName(name)}`,
   viewOnly: (name) => `${name} vous laisse voir cette liste`,
-  offline: (when, day) => `Hors ligne · vu ${day ? 'le' : 'à'} ${when} · les changements demandent une connexion`,
-  notShared: 'Cette liste n’est plus partagée avec vous.',
-  notSentOffline: 'Pas envoyé\u00a0: pas de connexion',
+  offline: (when, day, edits) => `Hors ligne · vu ${day ? 'le' : 'à'} ${when}${edits ? ' · vos changements partiront au retour du réseau' : ''}`,
+  waiting: (n) => (n === 1 ? '1 changement en attente d’envoi' : `${n} changements en attente d’envoi`),
   notSentAccess: 'Pas envoyé\u00a0: vous n’avez plus accès à cette liste.',
-  ok: 'OK',
+  notSentOther: 'Pas envoyé\u00a0: le changement a été refusé.',
+  deleteUnsent: 'Supprimer',
+  deleteUnsentLabel: (n) => (n === 1 ? 'Supprimer le changement pas envoyé' : `Supprimer les ${n} changements pas envoyés`),
+  notShared: 'Cette liste n’est plus partagée avec vous.',
   openInMine: 'Ouvrir dans mes listes',
 };
 

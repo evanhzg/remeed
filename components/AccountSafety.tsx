@@ -5,6 +5,7 @@ import { radius, space } from '@/constants/theme';
 import { tsafe, tsync } from '@/lib/i18n';
 import { recallConsent, useAnswer } from '@/lib/consentStore';
 import { storedUser } from '@/lib/session';
+import { flushShared, unsentShared } from '@/lib/sharedLists';
 import { changePassword, clearPersonalData, PhotosNotErased, signOut, signOutEverywhere, unsentChanges } from '@/lib/sync';
 
 /** The stores still hold the data in memory: read everything again from storage. */
@@ -33,6 +34,8 @@ export function SignOut({ away }: { away?: boolean }) {
   const { busy, note, run } = useBusy();
   const [asking, setAsking] = useState(false);
   const [unsent, setUnsent] = useState(0);
+  // Changes to lists others share with me: lost whichever way I sign out.
+  const [shared, setShared] = useState(0);
   // Nothing online: this device is the only place where the data is. Out of reach, only a
   // remembered "yes" says otherwise.
   const answer = useAnswer();
@@ -43,6 +46,10 @@ export function SignOut({ away }: { away?: boolean }) {
     const user = await storedUser();
     if (user) await recallConsent(user.id);
     setUnsent(await unsentChanges());
+    if (user) {
+      await Promise.race([flushShared(user.id, 'now'), new Promise((r) => setTimeout(r, 3000))]);
+      setShared(unsentShared(user.id));
+    } else setShared(0);
     setAsking(true);
   });
   const erase = run(async () => {
@@ -72,8 +79,9 @@ export function SignOut({ away }: { away?: boolean }) {
       <Body>{tsafe.signOutTitle}</Body>
       <Muted style={onlyHere ? { color: c.warn } : undefined}>{onlyHere ? tsafe.signOutLocal : tsafe.signOutBody}</Muted>
       {unsent && !onlyHere ? <Muted style={{ color: c.warn }}>{tsafe.unsent(unsent)}</Muted> : null}
-      <Button variant={unsent || onlyHere ? 'danger' : 'primary'} icon="log-out-outline" label={tsafe.outErase} disabled={busy} onPress={erase} />
-      <Button variant="soft" label={tsafe.outKeep} disabled={busy} onPress={run(signOut)} />
+      {shared ? <Muted testID="unsent-shared" style={{ color: c.warn }}>{tsafe.unsentShared(shared)}</Muted> : null}
+      <Button variant={unsent || onlyHere || shared ? 'danger' : 'primary'} icon="log-out-outline" label={tsafe.outErase} disabled={busy} onPress={erase} />
+      <Button variant={shared ? 'danger' : 'soft'} label={tsafe.outKeep} disabled={busy} onPress={run(signOut)} />
       <Button variant="ghost" label={tsafe.cancel} disabled={busy} onPress={() => setAsking(false)} />
       {note ? <Muted style={{ color: c.danger }}>{note}</Muted> : null}
     </View>

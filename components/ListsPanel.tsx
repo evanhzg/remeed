@@ -11,8 +11,8 @@ import { euros } from '@/lib/costsText';
 import { TEMPLATES } from '@/lib/exercises';
 import { isFr, tcircle, tcs, tl, two } from '@/lib/i18n';
 import { useMe } from '@/lib/circleApi';
-import { openable, ownersFor, type SharedOwner, useSharedLists } from '@/lib/sharedLists';
-import { useSharedListsLive } from '@/components/SharedLists';
+import { openable, ownersFor, queueFor, type SharedOwner, useSharedLists } from '@/lib/sharedLists';
+import { NotSent, useSharedListsLive } from '@/components/SharedLists';
 import { type List, type ListItem, type ListKind, listTotals, sortLists, splitEntries } from '@/lib/lists';
 import { useLists, useListsReady } from '@/lib/listsStore';
 import { tlx } from '@/lib/listsText';
@@ -118,11 +118,15 @@ function SharedWithMe({ tile }: { tile: boolean }) {
   const me = useMe()?.id;
   useSharedListsLive(me);
   const owners = useSharedLists((s) => ownersFor(s, me));
+  const queue = useSharedLists((s) => queueFor(s, me));
   const cards = owners.flatMap((o) => sortLists(openable(o)).map((l) => <ListCard key={`${o.id}/${l.id}`} list={l} tile={tile} owner={o} />));
-  if (!cards.length) return null;
+  // Changes refused for a list that is no longer here: said here, since its screen is gone.
+  const gone = queue.filter((w) => w.state === 'refused' && !owners.some((o) => o.id === w.owner && o.lists.some((l) => l.id === w.entry.listId)));
+  if (!cards.length && !gone.length) return null;
   return (
     <View testID="shared-lists" style={{ gap: space.sm, marginTop: space.md }}>
       <Eyebrow>{tlx.sharedWithMe}</Eyebrow>
+      <NotSent items={gone} />
       {tile ? <Grid>{cards}</Grid> : <View style={{ gap: space.sm }}>{cards}</View>}
     </View>
   );

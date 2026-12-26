@@ -59,7 +59,7 @@ import { SUPABASE_URL, supabase } from './supabase';
 import { followDisk, oneTab } from './tabs';
 import { forgetTutors } from './tutorStore';
 import { applyToList, type Base, type Change, type ItemPush, missingHere, type Known, keyOf, type LocalMap, planItems, planPull, planPush, type Row, settleItems, type Store } from './syncCore';
-import { forgetShared } from './sharedLists';
+import { forgetShared, forgetSharedCopy } from './sharedLists';
 
 // Two-way sync of the local stores with public.records. Runs after a change,
 // when the app comes back to the front, and every few minutes; offline it
@@ -388,8 +388,9 @@ async function run() {
       return;
     }
     await leaveAccount();
-    // Signed out (here or in another tab): lists others share leave this phone.
-    forgetShared();
+    // Signed out (in another tab, or the session ended): lists others share leave this phone. My
+    // waiting changes to them stay under my account: only the sign-out button, which warns, erases them.
+    forgetSharedCopy();
     useGuestQuestion.setState({ ask: null });
     useSync.setState({ status: 'off', email: undefined });
     return;

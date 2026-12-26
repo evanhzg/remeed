@@ -11,7 +11,7 @@ import { ScanSheet } from '@/components/ScanSheet';
 import { ListEntryRow, ListEntryTile } from '@/components/ListEntryRow';
 import { ListPeopleContext, useListPeople } from '@/components/ListPeople';
 import { type ListSource, ListSourceProvider, useOwnListSource, useSharedListSource } from '@/components/ListSource';
-import { useSharedListsLive, useSharedListsReady } from '@/components/SharedLists';
+import { NotSent, useSharedListsLive, useSharedListsReady } from '@/components/SharedLists';
 import { Checkbox } from '@/components/Tutors';
 import { Reorder } from '@/components/Reorder';
 import { RoutineScreen } from '@/components/Routine';
@@ -105,9 +105,7 @@ function ListBody({ src, add }: { src: ListSource; add?: string }) {
 
   const todo = list.kind === 'todo';
   const submit = (text: string) => {
-    const { added, merged, undo, sent } = src.addTyped(text, scope ? { cat: scope } : undefined);
-    // Not sent: what was typed comes back, unless something new was typed meanwhile.
-    void sent?.then((ok) => ok || setTyped((now) => (now.trim() ? now : text)));
+    const { added, merged, undo } = src.addTyped(text, scope ? { cat: scope } : undefined);
     // Several rows from one line, or a row that grew: said, and taken back in one tap.
     const last = merged[merged.length - 1];
     if (undo && added + merged.length > 1) undoable(tlx.addedMany(added + merged.length), undo);
@@ -373,6 +371,7 @@ function ListOptions({ src, list, close, onCats, order, ordering, clear, todo }:
 /** Under the title of someone else's list: whose it is, or that it is read only, and how fresh the copy is offline. */
 function SharedLines({ shared }: { shared: NonNullable<ListSource['shared']> }) {
   const name = shared.name || tcircle.someone;
+  const waiting = shared.queue.filter((w) => w.state === 'waiting').length;
   return (
     <View style={{ gap: 2 }}>
       <Muted testID="shared-owner" style={{ fontSize: 13 }}>
@@ -380,9 +379,15 @@ function SharedLines({ shared }: { shared: NonNullable<ListSource['shared']> }) 
       </Muted>
       {shared.status === 'offline' && shared.at ? (
         <Muted testID="shared-offline" style={{ fontSize: 13 }}>
-          {tlx.offline(doneWhen(shared.at), !sameDay(shared.at))}
+          {tlx.offline(doneWhen(shared.at), !sameDay(shared.at), shared.role === 'editor')}
         </Muted>
       ) : null}
+      {waiting && (shared.status === 'offline' || shared.queue.some((w) => w.tries > 0)) ? (
+        <Muted testID="shared-waiting" style={{ fontSize: 13 }}>
+          {tlx.waiting(waiting)}
+        </Muted>
+      ) : null}
+      <NotSent items={shared.queue} />
     </View>
   );
 }

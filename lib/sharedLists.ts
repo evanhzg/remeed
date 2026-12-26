@@ -2,16 +2,16 @@
 // database decides what comes back), and the last copy kept on this device so it opens in a shop
 // with no network. That copy is theirs: a separate store, never synced, never in my backup
 // file, erased at sign-out and when another account signs in. My own stores never hold it.
+// What I change on them waits here too until the network answers (lib/sharedQueue.ts).
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { SHARED_LISTS_KEY } from './backup-format';
 import type { Role } from './circle';
-import { circlesIBelong, ownerRecords, type RecordChange, writeRecord } from './circleApi';
-import { tlx } from './listsText';
-import { useToast } from './toast';
+import { circlesIBelong, GONE, onSignedIn, ownerRecords, putRecord, type RecordChange, sessionUser } from './circleApi';
 import { applyTyped, type List, type ListItem, makeEntry, PUT_BACK, remember, type Swap, takenPatch, ticked } from './lists';
+import { cleanQueue, enqueue, nextUp, refuseFor, settle, unsent, verdict, type Waiting, wake, wakeAt, withWaiting } from './sharedQueue';
 
 export type SharedOwner = { id: string; name: string; role: Role; lists: List[]; entries: ListItem[] };
 
@@ -24,18 +24,44 @@ type State = {
   /** When the copy was last read from the server. */
   at: number | null;
   status: SharedStatus;
+  /** My changes the owners' records don't have yet, and those refused. */
+  queue: Waiting[];
 };
 
 const empty = (account: string | null): Pick<State, 'account' | 'owners' | 'at'> => ({ account, owners: [], at: null });
 
 export const useSharedLists = create<State>()(
-  persist(() => ({ ...empty(null), status: 'loading' as SharedStatus }), {
+  persist(() => ({ ...empty(null), status: 'loading' as SharedStatus, queue: [] as Waiting[] }), {
     name: SHARED_LISTS_KEY,
     version: 1,
     storage: createJSONStorage(() => AsyncStorage),
-    partialize: ({ account, owners, at }) => ({ account, owners, at }),
+    partialize: ({ account, owners, at, queue }) => ({ account, owners, at, queue }),
+    // A change made before the storage was read stays, after it.
+    merge: (saved, cur) => {
+      const old = (saved ?? {}) as Partial<State>;
+      const queue = cleanQueue(old.queue);
+      return { ...cur, ...old, status: cur.status, queue: [...queue.filter((w) => !cur.queue.some((c) => c.key === w.key)), ...cur.queue] };
+    },
+    onRehydrateStorage: () => () => {
+      const me = useSharedLists.getState().account;
+      if (me) void flushShared(me);
+    },
   }),
 );
+
+const NO_QUEUE: Waiting[] = [];
+let last: { queue: Waiting[]; me: string | undefined; mine: Waiting[] } = { queue: NO_QUEUE, me: undefined, mine: NO_QUEUE };
+/** What waits or was refused for this account: the same array until the queue changes, so a screen reading it doesn't loop. */
+export const queueFor = (s: Pick<State, 'queue'>, me: string | undefined): Waiting[] => {
+  if (!me || !s.queue.length) return NO_QUEUE;
+  if (last.queue !== s.queue || last.me !== me) {
+    const mine = unsent(s.queue, me);
+    last = { queue: s.queue, me, mine: mine.length ? mine : NO_QUEUE };
+  }
+  return last.mine;
+};
+/** Changes not on the server yet: a reason to warn before signing out. */
+export const unsentShared = (me: string): number => unsent(useSharedLists.getState().queue, me).length;
 
 const NONE: SharedOwner[] = [];
 
@@ -90,16 +116,33 @@ export async function loadShared(me: string): Promise<void> {
     );
     // A newer load, or another account since: this answer is dropped.
     if (mine !== run || useSharedLists.getState().account !== me) return;
-    useSharedLists.setState({ owners, at: Date.now(), status: 'ok' });
+    // An owner who stopped sharing: what waited for them can't go, once it is sure the load ran as me
+    // (an answer read signed out would look like nobody sharing). The rest shows on top of what the server said.
+    const asMe = (await sessionUser().catch(() => undefined)) === me;
+    if (mine !== run || useSharedLists.getState().account !== me) return;
+    const queue = asMe ? refuseFor(useSharedLists.getState().queue, new Set(owners.map((o) => o.id)), me) : useSharedLists.getState().queue;
+    useSharedLists.setState({ owners: owners.map((o) => ({ ...o, entries: withWaiting(o.entries, queue, me, o.id) })), at: Date.now(), status: 'ok', queue });
+    void flushShared(me, 'now');
   } catch {
     if (mine === run && useSharedLists.getState().account === me) useSharedLists.setState({ status: 'offline' });
   }
 }
 
-/** Signing out: their lists leave this phone. */
+/**
+ * Signed out without choosing it (session revoked or expired): their lists leave this phone, but my
+ * waiting changes stay, kept under my account; they go if I sign in again, and never under another.
+ */
+export function forgetSharedCopy() {
+  run++;
+  clearTimeout(timer);
+  useSharedLists.setState({ ...empty(null), status: 'loading' });
+}
+
+/** Signing out (after the warning): their lists, and what waited to go to them, leave this phone. */
 export function forgetShared() {
   run++;
-  useSharedLists.setState({ ...empty(null), status: 'loading' });
+  clearTimeout(timer);
+  useSharedLists.setState({ ...empty(null), status: 'loading', queue: [] });
 }
 
 /** A Realtime change worth reading the lists again for: a list or an entry, or one that doesn't say. */
@@ -109,33 +152,70 @@ export function listChange(c: RecordChange): boolean {
 }
 
 /**
- * An editor writes one entry of `owner`'s list: shown at once, then sent (the server stamps the
- * time). Refused or unreachable, the entry goes back to what it was, on screen and in the copy,
- * I am told it was not sent, and the server's copy is read again. A load already on its way, read
- * before this change, is dropped.
+ * An editor changes one entry of `owner`'s list: shown at once, kept on the phone, and sent as soon
+ * as the network answers (the server stamps the time). Offline, it waits; sent twice, it lands once.
+ * A load already on its way, read before this change, is dropped.
  */
-export async function writeShared(me: string, owner: string, entry: ListItem, before: ListItem | undefined): Promise<boolean> {
+export function writeShared(me: string, owner: string, entry: ListItem): void {
   run++;
-  const swap = (s: State, from: ListItem | undefined, to: ListItem | undefined) =>
-    s.owners.map((o) => {
-      if (o.id !== owner) return o;
-      const rest = o.entries.filter((e) => e.id !== entry.id);
-      const was = o.entries.find((e) => e.id === entry.id);
-      // Put back only what this write put there: a later change stays.
-      if (from && was !== from) return o;
-      return { ...o, entries: to ? (was ? o.entries.map((e) => (e.id === entry.id ? to : e)) : [...o.entries, to]) : rest };
-    });
-  useSharedLists.setState((s) => ({ owners: swap(s, undefined, entry) }));
-  try {
-    await writeRecord(owner, 'listItem', entry.id, entry as unknown as Record<string, unknown>);
-    return true;
-  } catch (e) {
-    useSharedLists.setState((s) => ({ owners: swap(s, entry, before) }));
-    const refused = (e as { code?: string } | null)?.code === '42501';
-    useToast.getState().show({ text: refused ? tlx.notSentAccess : tlx.notSentOffline, action: tlx.ok, onUndo: () => undefined, group: 'not-sent' });
-    await loadShared(me);
-    return false;
+  const put = (s: State) => s.owners.map((o) => (o.id !== owner ? o : { ...o, entries: o.entries.some((e) => e.id === entry.id) ? o.entries.map((e) => (e.id === entry.id ? entry : e)) : [...o.entries, entry] }));
+  const isNew = (s: State) => !s.owners.find((o) => o.id === owner)?.entries.some((e) => e.id === entry.id);
+  useSharedLists.setState((s) => ({ owners: put(s), queue: enqueue(s.queue, me, owner, entry, Date.now(), isNew(s)) }));
+  void flushShared(me);
+}
+
+/** "Delete" on changes that were not sent: they leave, and the list shows the server's copy again. */
+export function dropUnsent(me: string, keys: readonly string[]) {
+  useSharedLists.setState((s) => ({ queue: s.queue.filter((w) => !(w.me === me && keys.includes(w.key))) }));
+  void loadShared(me);
+}
+
+let sending = false;
+let again = false;
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+/** Sends what may go now, oldest first, one at a time; then sets the next look. */
+export async function flushShared(me: string, now?: 'now'): Promise<void> {
+  if (!useSharedLists.persist.hasHydrated()) return;
+  if (now) useSharedLists.setState((s) => ({ queue: wake(s.queue) }));
+  if (sending) {
+    again = true;
+    return;
   }
+  sending = true;
+  clearTimeout(timer);
+  let reload = false;
+  // Several tabs of the app at once: one sends, from what is saved (another tab may have changed it).
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  const send = async () => {
+    if (locks) fromOtherTab(await AsyncStorage.getItem(SHARED_LISTS_KEY));
+    for (;;) {
+      const w = nextUp(useSharedLists.getState().queue, me, Date.now());
+      if (!w) return;
+      const answer = await putRecord(me, w.owner, 'listItem', w.entry.id, w.entry as unknown as Record<string, unknown>, w.isNew ? 'new' : 'update');
+      const v = verdict(answer);
+      useSharedLists.setState((s) => ({ queue: settle(s.queue, w, v, Date.now()) }));
+      // Refused, or removed by its owner meanwhile: the list shows what the server has.
+      if (v.is === 'refused' || answer.code === GONE) reload = true;
+      // Nobody answered: the next one wouldn't fare better.
+      if (v.is === 'again') return;
+    }
+  };
+  try {
+    if (locks) await locks.request(`remeed-shared-lists:${me}`, send);
+    else await send();
+  } catch (e) {
+    console.warn('shared lists', e);
+  } finally {
+    sending = false;
+  }
+  if (again) {
+    again = false;
+    return flushShared(me);
+  }
+  if (reload) void loadShared(me);
+  const at = wakeAt(useSharedLists.getState().queue, me);
+  if (at !== null) timer = setTimeout(() => void flushShared(me), Math.max(at - Date.now(), 0));
 }
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -149,13 +229,11 @@ type Fields = Partial<Pick<ListItem, 'text' | 'qty' | 'unit'>>;
 export function sharedActions(me: string, owner: string, listId: string, capitalize = false) {
   const entries = () => useSharedLists.getState().owners.find((o) => o.id === owner)?.entries ?? [];
   const list = () => useSharedLists.getState().owners.find((o) => o.id === owner)?.lists.find((l) => l.id === listId);
-  const send = (e: ListItem) => writeShared(me, owner, e, entries().find((x) => x.id === e.id));
-  const write = (e: ListItem) => void send(e);
+  const write = (e: ListItem) => void writeShared(me, owner, e);
   const change = (id: string, patch: (e: ListItem) => Partial<ListItem>) => {
     const e = entries().find((x) => x.id === id);
     if (e) write({ ...e, ...patch(e), updatedAt: Date.now() });
   };
-  const all = (ps: Promise<boolean>[]) => Promise.all(ps).then((oks) => oks.every(Boolean));
   const make = (input: string, es: ListItem[], now: number, cat?: string) => {
     const l = list();
     return l ? makeEntry({ id: uid(), listId, kind: l.kind, input, now, entries: es, cats: l.cats, capitalize, extra: { ...(cat ? { cat } : {}), addedBy: me } }) : undefined;
@@ -171,9 +249,9 @@ export function sharedActions(me: string, owner: string, listId: string, capital
     addTyped: (input: string, extra?: { cat?: string }) => {
       const now = Date.now();
       const r = applyTyped(entries(), listId, list()?.kind, input, extra?.cat, (part, es) => make(part, es, now, extra?.cat));
-      const sent = all([...r.added, ...r.merged.map((m) => ({ ...m.after, updatedAt: now }))].map(send));
+      for (const e of [...r.added, ...r.merged.map((m) => ({ ...m.after, updatedAt: now }))]) write(e);
       const undo = r.added.length ? undefined : () => r.merged.forEach((m) => write({ ...m.before, updatedAt: Date.now() }));
-      return { added: r.added.length, merged: r.merged.map((m) => m.after), undo, sent };
+      return { added: r.added.length, merged: r.merged.map((m) => m.after), undo };
     },
     putAllBack: () => {
       const was = ticked(entries(), listId);
@@ -198,4 +276,32 @@ export function sharedActions(me: string, owner: string, listId: string, capital
       return { added };
     },
   };
+}
+
+/** Another tab of the app changed or sent something: what is saved is the truth, or this one would send or write over it. */
+export function fromOtherTab(saved: string | null) {
+  let queue: unknown;
+  try {
+    queue = saved && JSON.parse(saved).state?.queue;
+  } catch {
+    return;
+  }
+  if (queue === undefined) return;
+  useSharedLists.setState({ queue: cleanQueue(queue) });
+}
+
+type Env = { win: Pick<EventTarget, 'addEventListener'>; doc: Pick<EventTarget, 'addEventListener'> & { visibilityState?: string } };
+
+/** Sends what waits at app start, when the network or the app is back and at sign-in, whatever screen is open. */
+export function startSharedLists(env: Env = { win: window, doc: document }) {
+  const now = async () => {
+    const me = await sessionUser().catch(() => undefined);
+    if (me) void flushShared(me, 'now');
+  };
+  env.win.addEventListener('online', () => void now());
+  env.win.addEventListener('storage', (e) => (e as StorageEvent).key === SHARED_LISTS_KEY && fromOtherTab((e as StorageEvent).newValue));
+  env.doc.addEventListener('visibilitychange', () => env.doc.visibilityState !== 'hidden' && void now());
+  onSignedIn(() => void now());
+  useSharedLists.persist.onFinishHydration(() => void now());
+  if (useSharedLists.persist.hasHydrated()) void now();
 }

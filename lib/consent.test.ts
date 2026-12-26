@@ -86,6 +86,7 @@ describe('nothing goes around it', () => {
       'circleApi.ts messages.update', // words of a stored message; the database checks
       'circleApi.ts profiles.insert', // the account: name and colour
       'circleApi.ts profiles.update',
+      'circleApi.ts records.update', // a list entry in a space shared with me, only while it is still there; the database checks
       'circleApi.ts records.upsert', // into the space of someone who agreed; the database checks
       'circleApi.ts send_photo()', // in one's own space: requireConsent
       'circleApi.ts shares.update', // narrower or wider, on a share that exists
