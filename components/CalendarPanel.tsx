@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { CalendarHeader, Daily, date, DayCell, DayList, MonthGrid, Moving, upper } from '@/components/CalendarBits';
 import { Fold } from '@/components/Flow';
 import { MoveCtx, useCalendarDrag } from '@/components/useCalendarDrag';
-import { Body, Muted, useIsDesktop } from '@/components/ui';
+import { Body, Muted, useContentWidth, useIsDesktop, useIsWide } from '@/components/ui';
 import { font, space } from '@/constants/theme';
 import { addMonths, ahead, type AheadGroup, calendar, type CalEvent, monthGrid, monthOf, standsOut, weekOf } from '@/lib/calendar';
 import { useCalendarPrefs } from '@/lib/calendarStore';
@@ -17,6 +17,8 @@ import { useDiabetes } from '@/lib/diabetesStore';
 import { seeing } from '@/lib/itemTypes';
 import { usePump } from '@/lib/usePump';
 
+/** The width from which a day of the month has room for words. */
+const TITLES_FROM = 600;
 const AHEAD_DAYS = 90;
 /** How many coming days show before "see the others". */
 const FIRST_DAYS = 6;
@@ -24,6 +26,9 @@ const FIRST_DAYS = 6;
 /** Plan → Calendrier: what falls on which day, by month, week or as a list. */
 export function CalendarPanel() {
   const desk = useIsDesktop();
+  // A tablet or a computer writes the titles in the month; a large window also keeps the day beside it.
+  const wide = useIsWide();
+  const titles = useContentWidth() >= TITLES_FROM;
   const reminders = useReminders((s) => s.reminders);
   const items = useStore((s) => s.items);
   const moves = useStore((s) => s.moves);
@@ -66,10 +71,14 @@ export function CalendarPanel() {
         <CalendarHeader view={view} title={title} year={view === 'week' ? (y0 === y1 ? y1 : `${y0} – ${y1}`) : undefined} away={away} onView={setView} onMove={move} onToday={() => pick(today)} />
 
         {view === 'month' && (
-          <>
-            <MonthGrid grid={grid} month={month} day={day} today={today} on={on} onPick={pick} onSwipe={move} />
-            <DayList day={day} events={on(day)} today={today} />
-          </>
+          <View style={wide ? { flexDirection: 'row', alignItems: 'flex-start', gap: space.lg } : { gap: space.md }}>
+            <View style={wide ? { flex: 2, minWidth: 0 } : undefined}>
+              <MonthGrid grid={grid} month={month} day={day} today={today} on={on} onPick={pick} onSwipe={move} titles={titles} />
+            </View>
+            <View style={wide ? { flex: 1, minWidth: 0 } : undefined}>
+              <DayList day={day} events={on(day)} today={today} />
+            </View>
+          </View>
         )}
 
         {view === 'week' &&

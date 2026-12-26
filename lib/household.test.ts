@@ -52,4 +52,8 @@ describe('who did what', () => {
     expect(line).toMatch(/^Ana, \+1 étui, (hier|yesterday)$/);
     expect(moveLine('Ana', { delta: -2, at }, item(), NOW)).toMatch(/^Ana, −2, /);
   });
+  it('says the year of a line from another year', () => {
+    expect(moveLine('Ana', { delta: -1, at: new Date(2024, 2, 12).getTime() }, item(), NOW)).toContain('2024');
+    expect(moveLine('Ana', { delta: -1, at: new Date(2026, 2, 12).getTime() }, item(), NOW)).not.toContain('2026');
+  });
 });

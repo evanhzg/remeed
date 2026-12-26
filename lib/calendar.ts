@@ -161,6 +161,12 @@ export function calendar(input: CalInput, from: string, to: string): Map<string,
 /** What is shown on its own line: all but what comes back every day, unless that is late. */
 export const standsOut = (e: CalEvent) => !e.daily || !!e.late;
 
+/** The order of a month's cell, which has room for few: what happens at a time first, stock and changes after. */
+export const forCell = (events: CalEvent[]) => {
+  const rank = (e: CalEvent) => (e.kind === 'runout' || e.kind === 'change' ? 2 : e.at !== undefined ? 0 : 1);
+  return events.filter(standsOut).sort((a, b) => rank(a) - rank(b));
+};
+
 export type AheadGroup = 'today' | 'tomorrow' | 'week' | 'later';
 
 /** The coming days that have something, in order, each with the group it is listed under. A week ends on Sunday. */

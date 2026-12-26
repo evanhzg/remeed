@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { tfl } from '@/lib/flowText';
 import { BoxRestock } from '@/components/BoxRestock';
 import { Prop3D } from '@/components/Prop3D';
-import { Fold } from '@/components/Flow';
+import { Paged } from '@/components/Flow';
 import { PageTabs } from '@/components/PageTabs';
 import { DiscussionButton } from '@/components/CircleDiscussion';
 import { defaultIcon } from '@/lib/icons';
@@ -77,7 +77,7 @@ function MyItem({ id }: { id: string }) {
   const item = useStore((s) => s.items.find((i) => i.id === id));
   const allMoves = useStore((s) => s.moves);
   const allItems = useStore((s) => s.items);
-  const moves = useMemo(() => allMoves.filter((m) => m.itemId === id).slice(0, 12), [allMoves, id]);
+  const moves = useMemo(() => allMoves.filter((m) => m.itemId === id), [allMoves, id]);
   const who = useNames(moves.map((m) => m.by));
   const entries = useDiabetes((st) => st.entries);
   const reminders = useReminders((st) => st.reminders);
@@ -276,7 +276,7 @@ function MyItem({ id }: { id: string }) {
     setTaps((n) => n + 1);
   };
   const fmt = (ts: number) =>
-    new Date(ts).toLocaleString(isFr ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    new Date(ts).toLocaleString(isFr ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', ...(new Date(ts).getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }) });
 
   return (
     <Screen>
@@ -399,13 +399,15 @@ function MyItem({ id }: { id: string }) {
             <View style={{ gap: space.sm }}>
               <Eyebrow>{t.history}</Eyebrow>
               <Card style={{ gap: space.sm }}>
-                <Fold items={moves} first={3}>{(m) => m.by ? <MoveBy key={m.id} move={m} item={item} name={who[m.by]} /> : (
+                <Paged items={moves} first={3} page={20}>{(m) => m.by ? <MoveBy key={m.id} move={m} item={item} name={who[m.by]} /> : (
                   <MoveRow key={m.id} move={m} label={fmt(m.at)}>
                     <Mono style={{ color: c.muted, fontSize: 13 }}>{fmt(m.at)}</Mono>
                     <Mono style={{ color: c.muted, fontSize: 13, flex: 1, paddingHorizontal: space.sm }} numberOfLines={1}>
                       {(() => {
                         const src = moveSource(m, reminders, listName);
-                        return !src ? '' : src.kind === 'reminder' ? tcs.sourceReminder(src.time ?? '') : src.kind === 'pack' ? tcs.sourcePack : tcs.sourceList(src.name ?? '');
+                        const from = !src ? '' : src.kind === 'reminder' ? tcs.sourceReminder(src.time ?? '') : src.kind === 'pack' ? tcs.sourcePack : tcs.sourceList(src.name ?? '');
+                        // What happened, then where it came from.
+                        return [tun.why[m.reason], from].filter(Boolean).join(' · ');
                       })()}
                     </Mono>
                     <Mono style={{ color: m.delta < 0 ? c.ink : c.success }}>
@@ -414,7 +416,7 @@ function MyItem({ id }: { id: string }) {
                       {m.boxes ? ` · ${m.boxes} ${boxWord(item.box?.label, m.boxes, tpk.words)}` : ''}
                     </Mono>
                   </MoveRow>
-                )}</Fold>
+                )}</Paged>
               </Card>
             </View>
           )}

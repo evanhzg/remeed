@@ -7,6 +7,8 @@ import { Icon, Mono, Muted, pressedState, Row, usePalette, type IconName } from 
 import { font, radius, space, type Palette } from '@/constants/theme';
 import { classify, type Entry, formatGlucose, type Range, type Settings, type Trend } from '@/lib/diabetes';
 import { dateLocale, num, t, tpump } from '@/lib/i18n';
+import { clearTicks } from '@/lib/chartTicks';
+import { useTextScale } from '@/lib/textScale';
 import { useBasalWords } from '@/lib/usePump';
 
 export const TREND_ARROW: Record<Trend, string> = { upFast: '↑↑', up: '↗', flat: '→', down: '↘', downFast: '↓↓' };
@@ -97,6 +99,7 @@ export function GlucoseChart({ entries, settings, now, bare }: { entries: Entry[
   const PAD = bare ? 0 : 30;
   const c = usePalette();
   const [w, setW] = useState(0);
+  const textScale = useTextScale();
   const end = now.getTime();
   const start = end - 24 * HOUR;
   const points = entries
@@ -108,6 +111,15 @@ export function GlucoseChart({ entries, settings, now, bare }: { entries: Entry[
   const plot = bare ? H - 6 : H - 18;
   const x = (ms: number) => PAD + ((ms - start) / (24 * HOUR)) * (w - PAD - 6);
   const y = (v: number) => 6 + (1 - (v - bottom) / (top - bottom)) * (plot - 6);
+  // Fewer times are written when they would touch: a mono letter of this size is 6 px wide, more with large text.
+  const ticks = bare
+    ? []
+    : clearTicks(
+        [20, 14, 8, 0].map((h) => {
+          const label = h ? clock(new Date(end - h * HOUR).toISOString()) : t.nowChip;
+          return { h, label, x: x(end - h * HOUR), width: label.length * 6 * textScale, anchor: h ? ('middle' as const) : ('end' as const) };
+        }),
+      );
 
   return (
     <Row style={{ alignSelf: 'stretch' }}>
@@ -120,9 +132,9 @@ export function GlucoseChart({ entries, settings, now, bare }: { entries: Entry[
                 {num(formatGlucose(v, settings.unit))}
               </SvgText>
             ))}
-            {!bare && [20, 14, 8, 0].map((h) => (
-              <SvgText key={h} x={x(end - h * HOUR)} y={H - 3} fontSize={10} fontFamily={font.mono} fill={c.muted} textAnchor={h ? 'middle' : 'end'}>
-                {h ? clock(new Date(end - h * HOUR).toISOString()) : t.nowChip}
+            {ticks.map((k) => (
+              <SvgText key={k.h} testID="chart-time" x={k.x} y={H - 3} fontSize={10} fontFamily={font.mono} fill={c.muted} textAnchor={k.anchor}>
+                {k.label}
               </SvgText>
             ))}
             {bare ? null : <Line x1={PAD} x2={w} y1={plot} y2={plot} stroke={c.line} />}

@@ -1,7 +1,7 @@
 import { type Href, router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { ItemIcon } from '@/components/ItemIcon';
-import { Body, Button, Card, Empty, Icon, Muted, Pill, Row, useIsDesktop, usePalette } from '@/components/ui';
+import { Body, Button, Card, CardGrid, Empty, Icon, Muted, Pill, Row, useIsDesktop, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { tName } from '@/lib/i18n';
 import { atHome, type LineView, linesOf, MAX_POUCHES, type Pouch, POUCH_ICON } from '@/lib/pouches';
@@ -30,7 +30,6 @@ export function useToPutBack(): number {
 
 /** The Stock page's second tab: each pouch, complete or not. */
 export function PouchesTab() {
-  const desk = useIsDesktop();
   const all = useShownPouches();
   if (!all) return null;
   const { pouches, items } = all;
@@ -38,13 +37,11 @@ export function PouchesTab() {
   if (!pouches.length) return <Empty icon="briefcase-outline" title={tpo.empty} hint={tpo.emptyHint} action={<Button icon="add" label={tpo.first} onPress={create} />} />;
   return (
     <>
-      <View style={{ gap: space.sm, ...(desk ? { flexDirection: 'row', flexWrap: 'wrap' } : {}) }}>
+      <CardGrid>
         {pouches.map((p) => (
-          <View key={p.id} style={desk ? { width: '49.5%' } : undefined}>
-            <PouchCard pouch={p} rows={linesOf(pouches, items, p.id)} />
-          </View>
+          <PouchCard key={p.id} pouch={p} rows={linesOf(pouches, items, p.id)} />
         ))}
-      </View>
+      </CardGrid>
       {pouches.length < MAX_POUCHES ? <Button compact variant="soft" icon="add" label={tpo.add} onPress={create} style={{ alignSelf: 'flex-start' }} /> : null}
     </>
   );
