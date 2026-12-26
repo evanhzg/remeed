@@ -5,7 +5,7 @@ import { ChipBar } from '@/components/Flow';
 import { Body, Button, Eyebrow, Field, Icon, Muted, Row, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { shelfPresets } from '@/lib/groceries';
-import { isFr, tl } from '@/lib/i18n';
+import { colon, isFr, tl } from '@/lib/i18n';
 import { type Cat, type List, normalize } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
 import { catAccent, tintOf } from '@/lib/tint';
@@ -114,8 +114,8 @@ function CatEditor({ list, cat, first, last, open, onToggle, onRenamed }: { list
           <Body style={{ flexShrink: 1, fontFamily: font.textMedium }}>{cat.name}</Body>
           <Text style={{ fontFamily: font.mono, fontSize: 13, color: c.muted }}>{tl.subCount(subs.length)}</Text>
         </Pressable>
-        <Button compact variant="ghost" icon="arrow-up" accessibilityLabel={`${tl.up} : ${cat.name}`} disabled={first} onPress={() => s.moveCat(list.id, cat.name, -1)} />
-        <Button compact variant="ghost" icon="arrow-down" accessibilityLabel={`${tl.down} : ${cat.name}`} disabled={last} onPress={() => s.moveCat(list.id, cat.name, 1)} />
+        <Button compact variant="ghost" icon="arrow-up" accessibilityLabel={`${tl.up}${colon} ${cat.name}`} disabled={first} onPress={() => s.moveCat(list.id, cat.name, -1)} />
+        <Button compact variant="ghost" icon="arrow-down" accessibilityLabel={`${tl.down}${colon} ${cat.name}`} disabled={last} onPress={() => s.moveCat(list.id, cat.name, 1)} />
       </Row>
       {open && (
         <View style={{ gap: space.md, paddingLeft: space.lg }}>

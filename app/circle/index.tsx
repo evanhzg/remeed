@@ -17,7 +17,7 @@ import { type CirclePerson, type Link, remaining, unreadCount } from '@/lib/circ
 import { presetOf } from '@/lib/circlePresets';
 import { cancelInvite, type Invitation, nameInvite } from '@/lib/circleRelationsApi';
 import { tco } from '@/lib/consentText';
-import { tcircle } from '@/lib/i18n';
+import { colon, tcircle } from '@/lib/i18n';
 import { tpe } from '@/lib/peopleText';
 import { tseen } from '@/lib/seenText';
 import { shareOrCopy } from '@/lib/shareLink';
@@ -152,7 +152,7 @@ function PersonCard({ me, person: p, color }: { me: string; person: CirclePerson
 function Line({ title, text }: { title: string; text: string }) {
   return (
     <Body style={{ fontSize: 14, lineHeight: 20 }}>
-      <Body style={{ fontSize: 14, fontFamily: font.textSemi }}>{title} : </Body>
+      <Body style={{ fontSize: 14, fontFamily: font.textSemi }}>{`${title}${colon} `}</Body>
       {text}
     </Body>
   );

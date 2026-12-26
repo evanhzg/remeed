@@ -14,7 +14,7 @@ import { useGlucoseEntries } from '@/lib/cgmStore';
 import { classify, formatGlucose, latest } from '@/lib/diabetes';
 import { isLow } from '@/lib/medSafety';
 import { useDiabetes } from '@/lib/diabetesStore';
-import { num, two } from '@/lib/i18n';
+import { colon, num, two } from '@/lib/i18n';
 import { useLists, useListsReady } from '@/lib/listsStore';
 import { kgInc } from '@/lib/steps';
 import { formatClock } from '@/lib/timers';
@@ -286,7 +286,7 @@ function Clock({ value, text, label, sub, warm }: { value: number; text: string;
           transform={`rotate(-90 ${px / 2} ${px / 2})`}
         />
       </Svg>
-      <Mono accessibilityRole="timer" accessibilityLabel={`${label} : ${text}`} style={{ fontFamily: font.monoMedium, fontSize: 44, lineHeight: 52 }}>
+      <Mono accessibilityRole="timer" accessibilityLabel={`${label}${colon} ${text}`} style={{ fontFamily: font.monoMedium, fontSize: 44, lineHeight: 52 }}>
         {text}
       </Mono>
       {sub ? <Mono style={{ color: c.muted, fontSize: 13 }}>{sub}</Mono> : null}

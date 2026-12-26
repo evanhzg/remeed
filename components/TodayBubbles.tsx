@@ -13,7 +13,7 @@ import { useDays } from '@/lib/daysStore';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { BUBBLE } from '@/lib/drop';
 import { openDrop, useDrop } from '@/lib/dropStore';
-import { t } from '@/lib/i18n';
+import { colon, t } from '@/lib/i18n';
 import { dayOf } from '@/lib/itemTypes';
 import { currentTrip, dayNumber, nextCheck, packing, tripDays } from '@/lib/modes';
 import { useModes } from '@/lib/modesStore';
@@ -64,7 +64,7 @@ function useCheckin(): Bubble | null {
   const late = mine.some((q) => q.stand === 'late');
   const ok = mine.every((q) => q.stand === 'ok');
   const names = mine.map((q) => q.name).join(', ');
-  return { id: 'checkin', icon: ok ? 'heart' : 'heart-outline', color: late ? 'clay' : ok ? 'sage' : 'ochre', label: ok ? tto.fine(names) : tto.asked(names), full: `${tok.title} ${mine.map((q) => `${q.name} : ${q.line}`).join('. ')}`, href: '/allwell', route: 'allwell' };
+  return { id: 'checkin', icon: ok ? 'heart' : 'heart-outline', color: late ? 'clay' : ok ? 'sage' : 'ochre', label: ok ? tto.fine(names) : tto.asked(names), full: `${tok.title} ${mine.map((q) => `${q.name}${colon} ${q.line}`).join('. ')}`, href: '/allwell', route: 'allwell' };
 }
 
 /** What was done today, to close the day. */
