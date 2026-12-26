@@ -112,10 +112,16 @@ export function deleteEntry(id: string) {
 
 export function clearTicked(listId: string) {
   const before = useLists.getState().entries;
+  const was = useLists.getState().cleared?.[listId];
   useLists.getState().clearDone(listId);
   const left = new Set(useLists.getState().entries.map((e) => e.id));
   const gone = before.filter((e) => !left.has(e.id));
-  if (gone.length) undoable(tun.cleared(gone.length), () => useLists.setState({ entries: putBack(useLists.getState().entries, gone) }));
+  // Back on the list, they are no longer what was cleared last.
+  const cleared = () => {
+    const { [listId]: _now, ...rest } = useLists.getState().cleared ?? {};
+    return was ? { ...rest, [listId]: was } : rest;
+  };
+  if (gone.length) undoable(tun.cleared(gone.length), () => useLists.setState({ entries: putBack(useLists.getState().entries, gone), cleared: cleared() }));
 }
 
 /** "Put all back to get": every ticked entry of the list, with one undo. */
@@ -126,8 +132,8 @@ export function putAllBack(listId: string) {
 }
 
 /** The usual items picked in "See all", each its own row, with one undo. */
-export function addUsual(listId: string, texts: string[]) {
-  const { added, undo } = useLists.getState().addMany(listId, texts);
+export function addUsual(listId: string, texts: string[], cat?: string) {
+  const { added, undo } = useLists.getState().addMany(listId, texts, cat);
   if (added) undoable(tlx.addedMany(added), undo);
 }
 

@@ -146,7 +146,7 @@ export default function ListScreen() {
         {sheet === 'cats' ? (
           <CatsPanel list={list} />
         ) : sheet === 'usual' ? (
-          <UsualPicker key={list.id} items={usual} close={() => setSheet(undefined)} onAdd={(texts) => addUsual(list.id, texts)} />
+          <UsualPicker key={list.id} items={usual} close={() => setSheet(undefined)} onAdd={(texts) => addUsual(list.id, texts, scope)} />
         ) : sheet ? (
           <ListOptions
             list={list}
@@ -202,7 +202,7 @@ export default function ListScreen() {
             </Pressable>
           ))}
           {usual.length > USUAL_CHIPS && (
-            <Button compact variant="soft" icon="list-outline" testID="see-all" label={tlx.seeAll(usual.length)} accessibilityLabel={tlx.seeAllLabel(usual.length)} aria-expanded={sheet === 'usual'} onPress={() => setSheet('usual')} />
+            <Button compact variant="soft" icon="list-outline" testID="see-all" label={tlx.seeAll(usual.length)} accessibilityLabel={tlx.seeAllLabel(usual.length, todo)} aria-expanded={sheet === 'usual'} onPress={() => setSheet('usual')} />
           )}
         </ChipBar>
       )}

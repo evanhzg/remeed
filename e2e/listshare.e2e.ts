@@ -68,6 +68,11 @@ test('on a list shared with Manon, the owner sees who added and who took what, a
   // My own entry says no name.
   await expect(row('Pain').getByTestId('added-by')).toHaveCount(0);
   await expect(row('Œufs').getByTestId('taken-by')).toHaveText(/^pris par Manon · \d{2}:\d{2}$/);
+  // At home, nobody has to fetch it: no "added by".
+  await button(page, 'À la maison : Lait').tap();
+  await expect(row('Lait').getByTestId('added-by')).toHaveCount(0);
+  await page.getByRole('checkbox', { name: 'Lait, à la maison' }).tap();
+  await expect(row('Lait').getByTestId('added-by')).toHaveText('ajouté par Manon');
 
   // What I take says when, without my name; put back, the line goes.
   await page.getByRole('checkbox', { name: 'Pain', exact: true }).tap();

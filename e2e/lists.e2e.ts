@@ -270,7 +270,7 @@ test("last week's shop again: put all back in one tap, or pick the usual items f
   // Cleared, they come back from "See all", already ticked, in one tap with one undo.
   await button(page, 'Vider les cochés').tap();
   await expect(entries(page)).toHaveCount(1);
-  await button(page, 'Voir les 10 articles habituels').tap();
+  await button(page, 'Tout voir (10), 10 articles habituels').tap();
   const sheet = page.getByTestId('usual-sheet');
   await expect(sheet.getByRole('checkbox')).toHaveCount(10);
   await expect(sheet.getByRole('checkbox', { name: 'Lait' })).toBeChecked();
@@ -280,7 +280,7 @@ test("last week's shop again: put all back in one tap, or pick the usual items f
     await expect(sheet).toHaveCount(0, { timeout: 1000 });
   }).toPass();
   await expect(entries(page)).toHaveCount(1);
-  await button(page, 'Voir les 10 articles habituels').tap();
+  await button(page, 'Tout voir (10), 10 articles habituels').tap();
   await sheet.getByRole('checkbox', { name: 'Miel' }).tap();
   await expect(sheet.getByRole('checkbox', { name: 'Miel' })).not.toBeChecked();
   await sheet.getByRole('button', { name: 'Ajouter 9' }).tap();

@@ -9,20 +9,22 @@ import type { ListItem } from '@/lib/lists';
 import { listPeople, type ListPeople, type ListPerson, NO_PEOPLE } from '@/lib/listPeople';
 import { useMyColor } from '@/lib/myColor';
 
-/** Who sees my lists, as last read: shown at once on the next list, and offline. In memory only. */
-let seen: { me: string; members: string[] } | undefined;
+/** Who sees my lists, as read once this session (again when My circle reads the circle anew). In memory only. */
+let seen: { me: string; members: string[]; of: string | null } | undefined;
 
-/** The people of my circle who see my lists: what was last known first, then what the server says. */
+/** The people of my circle who see my lists: read once a session, not at every list. */
 function useListMembers(me: string | undefined): string[] {
   const snapshot = useCircleDevice((s) => (me && s.account === me ? s.last : null));
+  const of = snapshot?.at ?? null;
   const [members, setMembers] = useState<string[] | undefined>(() => (seen && seen.me === me ? seen.members : undefined));
   useEffect(() => {
     if (!me) return;
+    if (seen && seen.me === me && seen.of === of) return setMembers(seen.members);
     let alive = true;
     myCircle(me).then(
       (people) => {
         const ids = people.filter((p) => p.scopes.includes('lists')).map((p) => p.member_id);
-        seen = { me, members: ids };
+        seen = { me, members: ids, of };
         if (alive) setMembers(ids);
       },
       // Offline: what was last known stays.
@@ -31,7 +33,7 @@ function useListMembers(me: string | undefined): string[] {
     return () => {
       alive = false;
     };
-  }, [me]);
+  }, [me, of]);
   return useMemo(() => members ?? (snapshot?.mine ?? []).filter((l) => l.scopes.includes('lists')).map((l) => l.member_id), [members, snapshot]);
 }
 
@@ -46,7 +48,9 @@ export function useListPeople(entries: Pick<ListItem, 'addedBy' | 'doneBy'>[], o
   const snapshot = useCircleDevice((s) => (me && s.account === me ? s.last : null));
   const myColor = useMyColor((s) => s.color);
   const actors = entries.flatMap((e) => [e.addedBy, e.doneBy]).filter((x): x is string => !!x && x !== 'me');
-  const key = [...new Set([owner ?? '', ...members, ...actors])].filter(Boolean).sort().join(',');
+  // Names are read only for a list someone else sees.
+  const seenByOthers = !mineToo || members.length > 0;
+  const key = seenByOthers ? [...new Set([owner ?? '', ...members, ...actors])].filter(Boolean).sort().join(',') : '';
   const [known, setKnown] = useState<Record<string, Profile | null>>({});
   useEffect(() => {
     if (!me || !key) return;

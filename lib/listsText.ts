@@ -1,6 +1,5 @@
 // Words of the Lists tab and of a list: what is left, and what it costs.
-import { listDate } from './dates';
-import { dateLocale, HM, isFr } from './i18n';
+import { isFr } from './i18n';
 
 const en = {
   toGet: (n: number): string => `${n} to get`,
@@ -29,7 +28,7 @@ const en = {
   putBackMany: (n: number): string => (n === 1 ? '1 item back to get' : `${n} items back to get`),
   toDoMany: (n: number): string => (n === 1 ? '1 task back to do' : `${n} tasks back to do`),
   seeAll: (n: number): string => `See all (${n})`,
-  seeAllLabel: (n: number): string => `See all ${n} usual items`,
+  seeAllLabel: (n: number, task: boolean): string => `See all (${n}), ${n} usual ${task ? 'tasks' : 'items'}`,
   usual: 'Usual items',
   usualTasks: 'Usual tasks',
   usualHint: 'Ticked: what was cleared last time.',
@@ -66,7 +65,7 @@ const fr: typeof en = {
   putBackMany: (n) => (n === 1 ? '1 article remis à prendre' : `${n} articles remis à prendre`),
   toDoMany: (n) => (n === 1 ? '1 tâche remise à faire' : `${n} tâches remises à faire`),
   seeAll: (n) => `Tout voir (${n})`,
-  seeAllLabel: (n) => `Voir les ${n} articles habituels`,
+  seeAllLabel: (n, task) => `Tout voir (${n}), ${n} ${task ? 'tâches habituelles' : 'articles habituels'}`,
   usual: 'Articles habituels',
   usualTasks: 'Tâches habituelles',
   usualHint: 'Cochés : ce qui a été vidé la dernière fois.',
@@ -81,7 +80,3 @@ const fr: typeof en = {
 export const nameList = (names: string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} ${tlx.and} ${names[names.length - 1]}`);
 
 export const tlx = isFr ? fr : en;
-
-/** When an entry was taken: its time today, else its date. */
-export const takenWhen = (at: number, now = Date.now()): string =>
-  new Date(at).toDateString() === new Date(now).toDateString() ? new Date(at).toLocaleTimeString(dateLocale, HM) : listDate(at, now);

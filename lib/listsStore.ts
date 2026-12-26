@@ -66,7 +66,7 @@ type State = {
   /** Every ticked entry of a list back to get (at home stays at home); returns how many and how to take it back. */
   putAllBack: (listId: string) => { count: number; undo: () => void };
   /** Several past entries again, each its own row; returns how many and how to take them back. */
-  addMany: (listId: string, texts: string[]) => { added: number; undo: () => void };
+  addMany: (listId: string, texts: string[], cat?: string) => { added: number; undo: () => void };
   clearSwap: (id: string) => void;
   /** Marks an entry as already owned at home, or back to buy. */
   toggleHome: (id: string) => void;
@@ -250,21 +250,22 @@ export const useLists = create<State>()(
           const was = ticked(get().entries, listId);
           const ids = new Set(was.map((e) => e.id));
           const now = Date.now();
-          set({ entries: get().entries.map((e) => (ids.has(e.id) ? { ...e, ...PUT_BACK, home: e.home, updatedAt: now } : e)) });
+          // Bought again, it goes back into the stock again: its restock is forgotten.
+          set({ entries: get().entries.map((e) => (ids.has(e.id) ? { ...e, ...PUT_BACK, home: e.home, restockedAt: undefined, updatedAt: now } : e)) });
           // Only those still as "Put all back" left them go back to ticked.
           const undo = () => {
             const at = Date.now();
             set({
               entries: get().entries.map((e) => {
                 const w = ids.has(e.id) && !e.done ? was.find((x) => x.id === e.id) : undefined;
-                return w ? { ...e, done: true, doneAt: w.doneAt, doneBy: w.doneBy, swap: w.swap, updatedAt: at } : e;
+                return w ? { ...e, done: true, doneAt: w.doneAt, doneBy: w.doneBy, swap: w.swap, restockedAt: w.restockedAt, updatedAt: at } : e;
               }),
             });
           };
           return { count: was.length, undo };
         },
-        addMany: (listId, texts) => {
-          const added = texts.map((text) => get().add(listId, text)).filter((x): x is string => !!x);
+        addMany: (listId, texts, cat) => {
+          const added = texts.map((text) => get().add(listId, text, cat ? { cat } : undefined)).filter((x): x is string => !!x);
           return { added: added.length, undo: () => set({ entries: get().entries.filter((e) => !added.includes(e.id)) }) };
         },
         clearSwap: (id) => patch(id, { swap: undefined }),
