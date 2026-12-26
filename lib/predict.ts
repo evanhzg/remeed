@@ -45,6 +45,8 @@ export type Item = {
   codes?: string[];
   /** Kept to its owner: hidden from their circle, with its moves and its discussion (public.item_visible). */
   private?: boolean;
+  /** Whom it is for (lib/people.ts): the person's id, with a copy of their name and colour. None: the main person. */
+  for?: { id: string; name: string; color: string };
 };
 
 export type Box = { size: number; label?: string };

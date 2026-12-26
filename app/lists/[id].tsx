@@ -1,4 +1,5 @@
 import { type Href, useLocalSearchParams } from 'expo-router';
+import { ForRow, NamePill } from '@/components/People';
 import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { DiscussionButton } from '@/components/CircleDiscussion';
@@ -160,6 +161,7 @@ function ListBody({ src, add }: { src: ListSource; add?: string }) {
           </Row>
         }
       />
+      {list.for ? <NamePill tag={list.for} /> : null}
       {people.members.length > 0 && (
         <Muted testID="shared-with" style={{ fontSize: 13 }}>
           {tlx.sharedWith(nameList(people.members.map((p) => p.name)))}
@@ -341,6 +343,7 @@ function ListOptions({ src, list, close, onCats, order, ordering, clear, todo }:
           <Field label={tl.listName} value={name} onChangeText={setName} onSubmitEditing={rename} />
         </Row>
         <IconField value={list.icon} auto={LIST_ICONS[list.kind]} onChange={(icon) => useLists.getState().setListIcon(list.id, icon)} />
+        <ForRow value={list.for} onChange={(tag) => useLists.getState().setListFor(list.id, tag)} />
         <SaveBar inline icon="checkmark" label={tl.rename} onSave={rename} disabled={!ok} />
       </View>
       <View style={{ gap: space.sm, alignItems: 'flex-start' }}>

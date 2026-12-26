@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics';
+import { NamePill } from '@/components/People';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
@@ -70,6 +71,7 @@ export function ListEntryRow({ entry, siblings, n, icons, last }: Props) {
       ) : (
         <Body style={entry.done ? { color: c.muted } : undefined}>{entry.text}</Body>
       )}
+      {stock?.for ? <NamePill tag={stock.for} /> : null}
       {entry.brand || entry.variant ? (
         <Body testID="entry-kind" style={{ color: sub, fontSize: 13 }}>
           {[entry.brand, entry.variant].filter(Boolean).join(' · ')}

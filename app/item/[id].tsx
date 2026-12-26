@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { ForRow, NamePill } from '@/components/People';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { tfl } from '@/lib/flowText';
@@ -311,6 +312,7 @@ function MyItem({ id }: { id: string }) {
         )}
         <View style={{ flex: 1, minWidth: 140, gap: space.sm }}>
           <Title>{tName(item.name)}</Title>
+          {item.for ? <NamePill tag={item.for} /> : null}
           <Pill text={info.pill} level={info.level} />
         </View>
       </Row>
@@ -482,6 +484,9 @@ function MyItem({ id }: { id: string }) {
                 </Row>
               </View>
             ) : null}
+          </Card>
+          <Card>
+            <ForRow value={item.for} onChange={(tag) => update(item.id, { for: tag })} />
           </Card>
           {me ? <KeepToMyself on={!!item.private} onChange={(on) => update(item.id, { private: on })} /> : null}
         </>

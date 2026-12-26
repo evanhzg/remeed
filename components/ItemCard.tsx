@@ -1,4 +1,5 @@
 import { type Href, router } from 'expo-router';
+import { NamePill } from '@/components/People';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { BoxRestock } from '@/components/BoxRestock';
@@ -125,6 +126,7 @@ export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCa
                 </Body>
                 {item.private ? <PrivateMark /> : null}
               </Row>
+              {item.for ? <NamePill tag={item.for} /> : null}
               <Muted style={{ fontSize: 13, lineHeight: 18 }}>{[info.pill, info.expiry, info.estimate, info.sub ?? (item.brand || item.variant)].filter(Boolean).join(' · ')}</Muted>
             </View>
           </Pressable>
@@ -150,6 +152,7 @@ export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCa
             </Body>
             {item.private ? <PrivateMark /> : null}
           </Row>
+          {item.for ? <NamePill tag={item.for} /> : null}
           {item.brand || item.variant ? (
             <Muted style={{ fontSize: 13 }}>
               {[item.brand, item.variant].filter(Boolean).join(' · ')}

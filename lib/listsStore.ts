@@ -40,6 +40,8 @@ type State = {
   renameList: (id: string, name: string) => void;
   /** Its own drawn icon; none = its kind's. */
   setListIcon: (id: string, icon: string | undefined) => void;
+  /** Whom the list is for (lib/people.ts); undefined: the main person. */
+  setListFor: (id: string, tag: List['for']) => void;
   removeList: (id: string) => void;
   /** The first groceries list, created if there is none. */
   groceriesId: () => string;
@@ -149,6 +151,7 @@ export const useLists = create<State>()(
           set({ lists: get().lists.map((l) => (l.id === id ? { ...l, name: name.trim(), updatedAt: Date.now() } : l)) });
         },
         setListIcon: (id, icon) => set({ lists: get().lists.map((l) => (l.id === id ? { ...l, icon, updatedAt: Date.now() } : l)) }),
+        setListFor: (id, tag) => set({ lists: get().lists.map((l) => (l.id === id ? { ...l, for: tag, updatedAt: Date.now() } : l)) }),
         removeList: (id) => {
           const { [id]: _gone, ...cleared } = get().cleared ?? {};
           set({ lists: get().lists.filter((l) => l.id !== id), entries: get().entries.filter((e) => e.listId !== id), cleared });
