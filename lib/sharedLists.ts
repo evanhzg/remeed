@@ -35,9 +35,11 @@ export const useSharedLists = create<State>()(
   }),
 );
 
-/** What this account may read of the copy: nothing of another account's. */
+const NONE: SharedOwner[] = [];
+
+/** What this account may read of the copy: nothing of another account's. The same empty array each time, so a screen reading it doesn't loop. */
 export function ownersFor(s: Pick<State, 'account' | 'owners'>, me: string | undefined): SharedOwner[] {
-  return me && s.account === me ? s.owners : [];
+  return me && s.account === me ? s.owners : NONE;
 }
 
 /** The lists that open in my Lists tab: a workout is read on its owner's page, done by its owner. */

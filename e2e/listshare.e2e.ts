@@ -210,7 +210,7 @@ test('with no network the last copy opens, read only; once Lucas stops sharing i
   await page.reload();
   await expect(page.getByText('Cette liste n’est plus partagée avec vous.')).toBeVisible();
   await page.goto('plan?tab=lists');
-  await expect(page.getByTestId('list-card').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Nouvelle liste' })).toBeVisible();
   await expect(page.getByTestId('shared-lists')).toHaveCount(0);
 });
 

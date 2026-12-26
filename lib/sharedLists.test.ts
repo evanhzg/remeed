@@ -23,7 +23,7 @@ vi.mock('./circleApi', () => ({
     api.written.push({ owner, id, data });
   },
 }));
-const { forgetShared, loadShared, openable, quickGroceries, sharedActions, sharedHistory, useSharedLists } = await import('./sharedLists');
+const { forgetShared, loadShared, openable, ownersFor, quickGroceries, sharedActions, sharedHistory, useSharedLists } = await import('./sharedLists');
 const { useLists } = await import('./listsStore');
 
 const ME = 'u-manon';
@@ -74,6 +74,10 @@ describe('lists shared with me', () => {
     await loadShared(ME);
     forgetShared();
     expect(useSharedLists.getState()).toMatchObject({ account: null, owners: [], at: null });
+  });
+
+  it('gives the same empty answer each time before anything is loaded (a screen reading it never loops)', () => {
+    expect(ownersFor(useSharedLists.getState(), ME)).toBe(ownersFor(useSharedLists.getState(), ME));
   });
 
   it('suggests what the list has had, latest first', () => {
