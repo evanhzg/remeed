@@ -78,7 +78,7 @@ export const thh = isFr ? fr : en;
 /** "Ana, +1 boîte, hier" */
 export function moveLine(who: string, m: Pick<Move, 'delta' | 'boxes' | 'at'>, item: Pick<Item, 'box'>, now = Date.now()): string {
   const day = whenOf(m.at, now);
-  const when = day === 'before' ? new Date(m.at).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' }) : thh.when[day];
+  const when = day === 'before' ? new Date(m.at).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', ...(new Date(m.at).getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }) }) : thh.when[day];
   const what = m.boxes ? `+${m.boxes} ${boxWord(item.box?.label, m.boxes, tpk.words)}` : `${m.delta > 0 ? '+' : '−'}${num(Math.abs(m.delta))}`;
   return `${who}, ${what}, ${when}`;
 }

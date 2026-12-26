@@ -144,7 +144,7 @@ test.describe('Enter opens a row, like any link', () => {
 test('a first launch whose fonts never come still opens, in the system font', async ({ page }) => {
   test.slow();
   const held: (() => Promise<void>)[] = [];
-  await page.route(/\.ttf($|\?)/, (route) => void held.push(() => route.continue()));
+  await page.route(/\.woff2($|\?)/, (route) => void held.push(() => route.continue()));
   await page.goto('plan');
   await expect(tab(page, 'Stock')).toBeVisible({ timeout: 30_000 });
   // Past the 12 s after which the font loader gives up and used to take the app down with it.
@@ -159,11 +159,11 @@ test('a first launch whose fonts never come still opens, in the system font', as
 
 test('an icon font that failed is asked for again when the network comes back', async ({ page }) => {
   // The browser logs each refused file: that is the point here, so no guard on the console for them.
-  await page.route(/\.ttf($|\?)/, (route) => route.fulfill({ status: 200, contentType: 'font/ttf', body: 'not a font' }));
+  await page.route(/\.woff2($|\?)/, (route) => route.fulfill({ status: 200, contentType: 'font/woff2', body: 'not a font' }));
   await page.goto('plan');
   const status = () => page.evaluate(() => document.fonts.load('16px ionicons').then((faces) => (faces.length ? 'loaded' : 'none'), () => 'error'));
   await expect.poll(status, { timeout: 30_000 }).toBe('error');
-  await page.unroute(/\.ttf($|\?)/);
+  await page.unroute(/\.woff2($|\?)/);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect.poll(status, { timeout: 30_000 }).toBe('loaded');
 });

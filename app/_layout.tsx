@@ -1,7 +1,3 @@
-import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
-import { JetBrainsMono_400Regular, JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
-import { Outfit_700Bold, Outfit_800ExtraBold } from '@expo-google-fonts/outfit';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { loadAsync, unloadAsync, useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -17,6 +13,7 @@ import { PersonSync } from '@/components/PersonColors';
 import { TurnUpright } from '@/components/TurnUpright';
 import { useColorScheme } from '@/components/useColorScheme';
 import { usePalette } from '@/components/ui';
+import { APP_FONTS, FONT_WAIT_MS } from '@/lib/appFonts';
 import { startDayTally } from '@/lib/daysStore';
 import { enterOpensLinks } from '@/lib/enterLinks';
 import { retryFailedFont } from '@/lib/iconRetry';
@@ -29,14 +26,11 @@ export { ErrorBoundary } from 'expo-router';
 
 SplashScreen.preventAutoHideAsync();
 
-/** The longest the first screen waits for the fonts before showing in the phone's own. */
-const FONT_WAIT_MS = 3000;
-
 if (Platform.OS === 'web' && typeof document !== 'undefined') {
   enterOpensLinks(document);
   retryFailedFont(window, () => document.fonts.load('16px ionicons'), async () => {
     await unloadAsync('ionicons');
-    await loadAsync(Ionicons.font);
+    await loadAsync({ ionicons: APP_FONTS.ionicons });
   });
 }
 
@@ -52,17 +46,8 @@ if (typeof window !== 'undefined') {
 }
 
 export default function RootLayout() {
-  const [loaded, error] = useFonts({
-    // With the rest, so an icon drawn before its file is there fills in when it arrives.
-    ...Ionicons.font,
-    Outfit_700Bold,
-    Outfit_800ExtraBold,
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    JetBrainsMono_400Regular,
-    JetBrainsMono_500Medium,
-  });
+  // Ionicons with the rest, so an icon drawn before its file is there fills in when it arrives.
+  const [loaded, error] = useFonts(APP_FONTS);
 
   // A slow or failed font download never stops the app: it opens in the system
   // font, and the browser swaps ours in when they land.

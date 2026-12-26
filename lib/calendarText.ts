@@ -19,6 +19,8 @@ const en = {
   done: 'Done',
   proposed: 'Proposed date',
   runsOut: (name: string) => `${name} runs out`,
+  /** In a month cell, which is narrow. */
+  runsOutShort: (name: string) => `Out: ${name}`,
   target: 'Goal date',
   chapter: 'Chapter',
   nothing: 'Nothing on this day.',
@@ -52,6 +54,7 @@ const fr: typeof en = {
   done: 'Fait',
   proposed: 'Date proposée',
   runsOut: (name) => `Fin du stock : ${name}`,
+  runsOutShort: (name) => `Fin : ${name}`,
   target: "Date de l’objectif",
   chapter: 'Chapitre',
   nothing: 'Rien ce jour-là.',

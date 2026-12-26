@@ -5,7 +5,7 @@ import { useNoteSeen } from '@/components/CircleSeen';
 import { cardInfo, ItemCard } from '@/components/ItemCard';
 import { ScanSheet } from '@/components/ScanSheet';
 import { SortChips, StockList, StockSearch, ViewToggle } from '@/components/StockList';
-import { Body, Button, Card, Empty, Eyebrow, IconButton, Mono, Muted, Row, Screen, TopBar, useIsDesktop, usePalette } from '@/components/ui';
+import { Body, Button, Card, CardGrid, Empty, Eyebrow, IconButton, Mono, Muted, Row, Screen, TopBar, useIsDesktop, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import { type Host, sharedItemPath } from '@/lib/household';
 import { type SharedStock as Stock, useSharedStock } from '@/lib/householdApi';
@@ -123,7 +123,7 @@ export function SharedStock({ host, me, sides }: { host: Host; me: string; sides
 
   return (
     <View style={{ flex: 1 }} testID="shared-stock">
-      <Screen>
+      <Screen spread>
         <TopBar title={t.stock} eyebrow={ready && total > 0 ? (list ? tsv.summary(total, low) : tnav.items(total)) : undefined} actions={ready && editor ? <IconButton icon="barcode-outline" label={tscan.scan} onPress={() => setScan(true)} /> : undefined} />
         {sides}
         <StockTrouble stock={stock} />
@@ -154,10 +154,10 @@ export function SharedStock({ host, me, sides }: { host: Host; me: string; sides
                   <Mono style={{ color: c.muted, fontSize: 13 }}>{g.items.length}</Mono>
                 </Row>
               ) : null}
-              <View style={{ gap: space.sm, ...(desk ? { flexDirection: 'row', flexWrap: 'wrap' } : {}) }}>
+              <CardGrid>
                 {g.items.map((i) => (
-                  <View key={i.id} style={desk ? { width: '49.5%' } : undefined}>
                     <ItemCard
+                      key={i.id}
                       item={i}
                       shared={{
                         href: sharedItemPath(host.id, i.id),
@@ -167,9 +167,8 @@ export function SharedStock({ host, me, sides }: { host: Host; me: string; sides
                         send: g.key === 'due' && editor && stock.listFor(i) ? <SendToHost stock={stock} item={i} /> : undefined,
                       }}
                     />
-                  </View>
                 ))}
-              </View>
+              </CardGrid>
             </View>
           ))
         )}

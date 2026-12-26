@@ -1,5 +1,6 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { type ReactNode, useEffect } from 'react';
+import { View } from 'react-native';
 import { CareToday, HardSpell } from '@/components/CareToday';
 import { CheckinToday } from '@/components/Checkin';
 import { CircleToday } from '@/components/CircleToday';
@@ -13,7 +14,8 @@ import { TodayReminders } from '@/components/TodayReminders';
 import { TodayStock } from '@/components/TodayStock';
 import { TodayBubbles } from '@/components/TodayBubbles';
 import { Lines, Tiles } from '@/components/TodayTiles';
-import { Button, Screen, TopBar } from '@/components/ui';
+import { Button, Screen, TopBar, useIsWide } from '@/components/ui';
+import { space } from '@/constants/theme';
 import { useRangeTint } from '@/components/useRangeTint';
 import { WorkoutToday } from '@/components/WorkoutToday';
 import { useHasDiabetes } from '@/lib/careStore';
@@ -51,10 +53,17 @@ export default function Today() {
   const long = new Date().toLocaleDateString(dateLocale, { weekday: 'long', day: 'numeric', month: 'long' });
   // "Mercredi 16 décembre": only the first letter is a capital in French.
   const date = long.charAt(0).toUpperCase() + long.slice(1);
+  const wide = useIsWide();
+  const groups = groupsOf(layout, diabetes);
+  const blocks = groups.map((r) => {
+    if ('tiles' in r) return <Tiles key={r.tiles.join()} blocks={r.tiles} />;
+    if ('lines' in r) return <Lines key={r.lines.join()} blocks={r.lines} full={full} />;
+    return full(r.block);
+  });
 
   return (
     <>
-      <Screen tint={tint} aside={<TodayBubbles />}>
+      <Screen tint={tint} aside={<TodayBubbles />} spread>
         <TopBar eyebrow={date} title={t.today} />
         {diabetes ? <RecheckCard /> : null}
         {layout.hidden.includes('care') || sizeOf(layout, 'care') !== 'card' ? <HardSpell /> : null}
@@ -62,11 +71,16 @@ export default function Today() {
         <CheckinToday />
         <CircleToday />
         <EveningWrap folded />
-        {groupsOf(layout, diabetes).map((r) => {
-          if ('tiles' in r) return <Tiles key={r.tiles.join()} blocks={r.tiles} />;
-          if ('lines' in r) return <Lines key={r.lines.join()} blocks={r.lines} full={full} />;
-          return full(r.block);
-        })}
+        {wide && blocks.length > 1 && 'block' in groups[0] && groups[0].block === 'glucose' ? (
+          // A large window: the glucose card, when it comes first, beside the rest of the day. Another
+          // first block can have nothing to show, which would leave its half empty.
+          <View testID="today-columns" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.lg }}>
+            <View style={{ flex: 1, minWidth: 0, gap: space.lg }}>{blocks[0]}</View>
+            <View style={{ flex: 1, minWidth: 0, gap: space.lg }}>{blocks.slice(1)}</View>
+          </View>
+        ) : (
+          blocks
+        )}
         <Button compact variant="ghost" icon="options-outline" label={ttoday.edit} onPress={() => router.push('/settings/today' as Href)} style={{ alignSelf: 'center' }} />
       </Screen>
       <StretchedBubble />

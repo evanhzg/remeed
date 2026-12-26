@@ -57,7 +57,7 @@ export async function addShared(owner: string, item: Item) {
 }
 
 /** The latest moves of one item, newest first. `at` is epoch ms, always 13 digits: text order is time order. */
-export const sharedMoves = (owner: string, itemId: string) => rows<Move>(recs(owner, 'move').eq('data->>itemId', itemId).order('data->>at', { ascending: false }).limit(12));
+export const sharedMoves = (owner: string, itemId: string, limit: number) => rows<Move>(recs(owner, 'move').eq('data->>itemId', itemId).order('data->>at', { ascending: false }).limit(limit));
 
 /** Who shares their stock with me, asked again each time the screen shows; offline, those last known. */
 export function useHosts(me: string | undefined) {

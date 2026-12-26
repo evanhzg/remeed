@@ -156,21 +156,18 @@ const files = fs
   .map((f) => String(f).split(path.sep).join('/'))
   .filter((f) => fs.statSync(path.join(dist, f)).isFile());
 
-// The font packages ship every weight; precache only the ones the theme uses.
-const theme = fs.readFileSync(path.join(__dirname, '..', 'constants', 'theme.ts'), 'utf8');
-const fonts = new Set([...theme.matchAll(/'(\w+_\d{3}\w+)'/g)].map((m) => m[1]).concat('Ionicons'));
-
 const precache = files
   .filter((f) => f !== 'sw.js' && f !== 'metadata.json')
   // For search engines, share previews and Android: never needed offline.
   .filter((f) => !['og.png', 'robots.txt', 'sitemap.xml'].includes(f) && !f.startsWith('.well-known') && !/^google[0-9a-f]+\.html$/.test(f))
   // The welcome tour's 3D code: big, and needed once. It loads (and is then cached) when the tour opens.
   .filter((f) => !path.basename(f).startsWith('scene3d-'))
-  // The barcode reader (1 MB): loaded, then cached, the first time something is scanned.
+  // The barcode reader (1 MB): fetched, then cached, from Stock on a good connection or at the first scan.
   .filter((f) => f !== 'zxing_reader.wasm')
   // The list of French medicines: one small part is loaded, then cached, when a box is scanned.
   .filter((f) => !f.startsWith('medicines/'))
-  .filter((f) => !f.endsWith('.ttf') || fonts.has(path.basename(f).split('.')[0]))
+  // @expo/vector-icons names its whole Ionicons file, which the web never loads (lib/appFonts.web.ts).
+  .filter((f) => !f.endsWith('.ttf'))
   .sort();
 
 const hash = createHash('sha256');
@@ -184,9 +181,11 @@ const urls = precache.map((f) => `${base}/` + encodeURI(f).replace(/%5B/g, '[').
 const out = source
   .replace("const VERSION = 'dev';", `const VERSION = '${version}';`)
   .replace("const BASE = '/';", `const BASE = '${base}/';`)
+  // For the reader an older cache holds (keepReader in sw.js).
+  .replace("const READER = '';", `const READER = '${createHash('sha256').update(fs.readFileSync(path.join(dist, 'zxing_reader.wasm'))).digest('hex')}';`)
   .replace('const PRECACHE = [];', `const PRECACHE = ${JSON.stringify(urls)};`)
   // The same server the app talks to (checked above): "Fait" from a notification goes there.
   .replace("const API = '';", `const API = 'https://${api}';`);
-if (out === source || !out.includes(`const API = 'https://${api}';`) || !out.includes(`const BASE = '${base}/';`)) throw new Error('stamp-sw: placeholders not found in sw.js');
+if (out === source || !out.includes(`const API = 'https://${api}';`) || !out.includes(`const BASE = '${base}/';`) || out.includes("const READER = '';")) throw new Error('stamp-sw: placeholders not found in sw.js');
 fs.writeFileSync(swPath, out);
 console.log(`sw.js ${version}: ${urls.length} files precached`);

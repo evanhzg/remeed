@@ -1,6 +1,8 @@
 // remeed service worker. scripts/stamp-sw.js fills VERSION, PRECACHE and API in dist/.
 const VERSION = 'dev';
 const PRECACHE = [];
+// The SHA-256 of this version's barcode reader.
+const READER = '';
 // The account's server (Supabase), where "Fait" and "Plus tard" are sent from a notification.
 const API = '';
 
@@ -28,12 +30,33 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches
-      .keys()
+    keepReader()
+      .then(() => caches.keys())
       .then((keys) => Promise.all(keys.filter(outdated).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
+
+/**
+ * The barcode reader isn't precached (1 MB): the one an older version fetched is carried over
+ * before its cache goes, if it is byte for byte this version's. Never a reason not to activate.
+ */
+async function keepReader() {
+  try {
+    const url = BASE + 'zxing_reader.wasm';
+    for (const name of await caches.keys()) {
+      if (!outdated(name)) continue;
+      const hit = await (await caches.open(name)).match(url, { ignoreVary: true });
+      if (!hit) continue;
+      const sum = await crypto.subtle.digest('SHA-256', await hit.clone().arrayBuffer());
+      if (Array.from(new Uint8Array(sum), (b) => b.toString(16).padStart(2, '0')).join('') !== READER) continue;
+      await (await caches.open(CACHE)).put(url, hit);
+      return;
+    }
+  } catch {
+    // Fetched again from Stock, or at the next scan.
+  }
+}
 
 async function put(key, response) {
   if (response.ok) await (await caches.open(CACHE)).put(key, response.clone());
@@ -61,7 +84,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (url.pathname.startsWith(BASE + '_expo/') || url.pathname.startsWith(BASE + 'assets/')) {
+  // The bundles, the fonts and the barcode reader (lib/barcodeReader.ts) never change within a version.
+  if (url.pathname.startsWith(BASE + '_expo/') || url.pathname.startsWith(BASE + 'assets/') || url.pathname === BASE + 'zxing_reader.wasm') {
     event.respondWith(fromCache(request).then((hit) => hit ?? fetch(request).then((res) => put(request, res))));
     return;
   }
