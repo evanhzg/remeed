@@ -6,7 +6,7 @@ import { Button, Eyebrow, Field, Muted, Row } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { getActor } from '@/lib/actor';
 import { NAME_MAX, peopleOn, personOf, typedName } from '@/lib/chores';
-import { tcircle, two } from '@/lib/i18n';
+import { isFr, tcircle, two } from '@/lib/i18n';
 import type { List, ListItem, Repeat } from '@/lib/lists';
 import type { ListPerson } from '@/lib/listPeople';
 import { useLists } from '@/lib/listsStore';
@@ -67,7 +67,8 @@ export function WhoPicker({ value, onChange, typing, setTyping, entries }: { val
 /** What the picker chose: a typed first name wins while its field is open. */
 export const pickedPerson = (value: string | undefined, typing: string | null): string | undefined => (typing !== null ? (typedName(typing) ? `~${typedName(typing)}` : value) : value);
 
-const dayName = (d: number) => two.dayNames[d].toLowerCase();
+/** A week day inside a sentence: lower case in French ("chaque lundi"), as it is in English ("each Monday"). */
+const dayName = (d: number) => (isFr ? two.dayNames[d].toLowerCase() : two.dayNames[d]);
 
 /** In the list's options: start over (never, every day, every week on a day), and take turns. */
 export function RepeatOptions({ list, entries }: { list: List; entries: ListItem[] }) {
