@@ -185,6 +185,25 @@ export async function writeRecord(owner: string, store: string, id: string, data
   );
 }
 
+/**
+ * Writes one record of `owner`'s as `me`, and says how it went instead of throwing: the answer of a
+ * change waiting on the phone (lib/sharedQueue.ts). Written by its id, so sending it again lands on
+ * the same row. Another account signed in meanwhile: not sent, tried again later.
+ */
+export async function putRecord(me: string, owner: string, store: string, id: string, data: Record<string, unknown>): Promise<Answer> {
+  try {
+    if ((await supabase.auth.getSession()).data.session?.user.id !== me) return { status: 0, message: 'other_account' };
+    const r = await supabase
+      .from('records')
+      .upsert({ user_id: owner, store, id, data, deleted: false, updated_at: new Date().toISOString() }, { onConflict: 'user_id,store,id' })
+      .abortSignal(patience(false));
+    if (!r.error && r.status && r.status < 300) return { status: r.status, code: SENT };
+    return { status: r.status, code: r.error?.code, message: r.error?.message };
+  } catch (e) {
+    return { status: 0, message: String(e) };
+  }
+}
+
 /** Calls `onChange` when the owner's records change (Realtime, RLS applies). Returns the stop function. */
 export function watchOwner(owner: string, onChange: () => void, channel = `records:${owner}`): () => void {
   const ch = supabase

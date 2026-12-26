@@ -2,7 +2,8 @@ import { createContext, useContext, useMemo } from 'react';
 import type { Role } from '@/lib/circle';
 import type { List, ListItem, Swap } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
-import { findShared, ownersFor, sharedActions, sharedHistory, type SharedStatus, useSharedLists } from '@/lib/sharedLists';
+import { findShared, ownersFor, queueFor, sharedActions, sharedHistory, type SharedStatus, useSharedLists } from '@/lib/sharedLists';
+import type { Waiting } from '@/lib/sharedQueue';
 import { useWriting } from '@/lib/writingPrefs';
 
 type Fields = Partial<Pick<ListItem, 'text' | 'qty' | 'unit' | 'note' | 'ex' | 'chapter' | 'cat' | 'sub' | 'icon' | 'brand' | 'variant' | 'price'>>;
@@ -20,7 +21,7 @@ export type ListSource = {
   /** What the last "Clear ticked" took away (my own lists only). */
   cleared?: string[];
   /** Someone else's list: whose, what they let me do, and how fresh the copy is. */
-  shared?: { owner: string; name: string; role: Role; status: SharedStatus; at: number | null };
+  shared?: { owner: string; name: string; role: Role; status: SharedStatus; at: number | null; /** My changes to this list not on the server yet, or refused. */ queue: Waiting[] };
   /** Tick, put back, at home, "taken instead", edit an entry's text and amount, add. */
   canWrite: boolean;
   /** Only on my own lists: rename, icon, categories, order, delete, duplicate, restock, scan. */
@@ -79,21 +80,23 @@ export function useSharedListSource(me: string | undefined, owner: string, id: s
   const owners = useSharedLists((s) => ownersFor(s, me));
   const status = useSharedLists((s) => s.status);
   const at = useSharedLists((s) => s.at);
+  const all = useSharedLists((s) => queueFor(s, me));
   const capitalize = useWriting((s) => s.capitalize);
   const found = findShared(owners, owner, id);
   const list = found?.list;
   const o = found?.owner;
   return useMemo(() => {
     if (!me || !list || !o) return undefined;
+    const queue = all.filter((w) => w.owner === owner && w.entry.listId === list.id);
     return {
       list,
       entries: o.entries,
       history: sharedHistory(o.entries, list.id),
-      shared: { owner, name: o.name, role: o.role, status, at },
-      // Online, an editor writes; a viewer, or the copy of a phone offline, only reads.
-      canWrite: o.role === 'editor' && status === 'ok',
+      shared: { owner, name: o.name, role: o.role, status, at, queue },
+      // An editor writes, online or not (offline, it waits on the phone); a viewer only reads.
+      canWrite: o.role === 'editor',
       canManage: false,
       ...sharedActions(me, owner, list.id, capitalize),
     };
-  }, [me, owner, list, o, status, at, capitalize]);
+  }, [me, owner, list, o, status, at, all, capitalize]);
 }
