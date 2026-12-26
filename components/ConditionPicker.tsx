@@ -25,6 +25,8 @@ export function ConditionPicker({ value, onChange, chosenFirst }: { value: Condi
               flexDirection: 'row',
               alignItems: 'center',
               gap: space.xs,
+              // A long name wraps inside its chip on a narrow or zoomed screen, never cut.
+              maxWidth: '100%',
               minHeight: size.tap,
               paddingHorizontal: space.md,
               borderRadius: radius.pill,
@@ -33,7 +35,7 @@ export function ConditionPicker({ value, onChange, chosenFirst }: { value: Condi
               backgroundColor: on ? c.accentSoft : pressed ? c.bgMuted : c.surface,
             })}>
             <Icon name={(on ? 'checkmark' : CONDITIONS[id].icon) as IconName} size={18} color={on ? c.accentText : c.ink2} />
-            <Body numberOfLines={1} style={{ fontSize: 15, fontFamily: on ? font.textMedium : font.text, color: on ? c.accentText : c.ink }}>{tca.conditions[id]}</Body>
+            <Body style={{ flexShrink: 1, fontSize: 15, fontFamily: on ? font.textMedium : font.text, color: on ? c.accentText : c.ink }}>{tca.conditions[id]}</Body>
           </Pressable>
         );
       })}

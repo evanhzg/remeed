@@ -18,6 +18,10 @@ export const CONDITIONS = {
   thyroid: { icon: 'thermometer-outline', measures: ['energy', 'weight', 'pulse'] },
   kidney: { icon: 'funnel-outline', measures: ['bp', 'weight'] },
   autoimmune: { icon: 'shield-outline', measures: ['pain', 'energy'] },
+  allergy: { icon: 'flower-outline', measures: ['breath'] },
+  adhd: { icon: 'shuffle-outline', measures: ['mood', 'energy', 'sleep'] },
+  parkinson: { icon: 'hand-left-outline', measures: ['pain', 'sleep', 'mood'] },
+  alzheimer: { icon: 'extension-puzzle-outline', measures: ['mood', 'sleep'] },
   other: { icon: 'ellipsis-horizontal', measures: ['energy'] },
 } as const satisfies Record<string, { icon: string; measures: readonly string[] }>;
 export type ConditionId = keyof typeof CONDITIONS;

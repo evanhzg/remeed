@@ -23,6 +23,12 @@ describe('conditions', () => {
     const c = { ...withConditions(null, ['depression']), measures: ['mood'] };
     expect(withConditions(c, ['depression', 'diabetes']).measures).toEqual(['mood']);
   });
+  it('the newer conditions suggest measures that exist already, and no questionnaire', () => {
+    expect(withConditions(null, ['allergy']).measures).toEqual(['breath']);
+    expect(withConditions(null, ['parkinson', 'alzheimer']).measures).toEqual(['pain', 'sleep', 'mood']);
+    expect(testsFor(withConditions(null, ['adhd', 'parkinson', 'alzheimer', 'allergy']))).toEqual([]);
+    expect(cleanCare({ conditions: ['adhd', 'alzheimer'], measures: [], custom: [] })?.conditions).toEqual(['adhd', 'alzheimer']);
+  });
   it('offers the questionnaires only where they belong', () => {
     expect(testsFor(withConditions(null, ['diabetes', 'migraine']))).toEqual([]);
     expect(testsFor(withConditions(null, ['depression', 'anxiety']))).toEqual(['phq9', 'gad7']);

@@ -61,6 +61,16 @@ describe('what is suggested and shared', () => {
     expect(keys(['diabetes'], { diabetes: true, checks: false })).toContain('hba1c');
     expect(keys(['diabetes'], { diabetes: true, checks: false })).not.toContain('psychiatrist');
   });
+  it('offers the specialists of the newer conditions, each visit once', () => {
+    const none = { diabetes: false, checks: false };
+    expect(keys(['parkinson'], none)).toEqual(['gp', 'neurologist', 'dentist']);
+    expect(keys(['parkinson', 'alzheimer', 'migraine'], none).filter((k) => k === 'neurologist')).toHaveLength(1);
+    expect(keys(['allergy'], none)).toContain('allergist');
+    expect(keys(['adhd'], none)).toEqual(['gp', 'child-psychiatrist', 'dentist']);
+    // None of them is diabetes: no glucose or insulin suggestion comes with them.
+    expect(keys(['allergy', 'adhd', 'parkinson', 'alzheimer'], none).filter((k) => ['basal', 'check-morning', 'check-bedtime', 'endo', 'hba1c', 'eyes', 'feet'].includes(k))).toEqual([]);
+    expect(keys([], none)).not.toContain('neurologist');
+  });
   it('rings the check-in for its owner only, with nothing said of what is followed', () => {
     const { title, only: _only, ...p } = PRESETS.find((x) => x.preset === CHECK_IN)!;
     const r = { ...p, id: 'r', title: title.fr, enabled: true };
