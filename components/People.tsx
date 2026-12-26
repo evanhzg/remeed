@@ -81,6 +81,25 @@ export function SharedForRow({ owner, me, value, onChange }: { owner: string; me
   return <ForRow value={value} onChange={onChange} choices={choices} />;
 }
 
+/**
+ * Whose report or card this is: the main person, then each person and pet. Nothing until someone
+ * has been added. `value`: 'main' or a person's id.
+ */
+export function PersonChoice({ value, onChange, label }: { value: string; onChange: (k: string) => void; label: string }) {
+  const people = usePeople((s) => s.people);
+  const main = useMainName();
+  const live = livePeople(people);
+  if (!live.length) return null;
+  return (
+    <View testID="person-choice" role="group" aria-label={label} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+      <Chip label={main} on={value === 'main'} onPress={() => onChange('main')} />
+      {live.map((p) => (
+        <Chip key={p.id} label={p.name} dot={p.color} on={value === p.id} onPress={() => onChange(p.id)} />
+      ))}
+    </View>
+  );
+}
+
 /** The name a choice of the switch goes by. */
 export function useShowName(show: ShowFor): string {
   const people = usePeople((s) => s.people);

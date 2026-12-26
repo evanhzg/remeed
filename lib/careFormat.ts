@@ -49,14 +49,14 @@ export const longDay = (at: string | number) => new Date(at).toLocaleDateString(
 /** "mar. 12 janv." */
 export const dayLabel = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale, { weekday: 'short', day: 'numeric', month: 'short' });
 
-export type ReportInput = { care: Care; tracks: Track[]; days: number; now: number; treatments: string[]; /** Lines about glucose, when there are. */ glucose?: string[]; notes?: boolean };
+export type ReportInput = { care: Care; tracks: Track[]; days: number; now: number; treatments: string[]; /** Lines about glucose, when there are. */ glucose?: string[]; notes?: boolean; /** "Pour Mamie": someone looked after, not the main person. */ who?: string };
 
 /** Plain text, for a message, a mail or a print: what was noted, nothing concluded. The support plan is never in it. */
-export function report({ care, tracks, days, now, treatments, glucose, notes }: ReportInput): string {
+export function report({ care, tracks, days, now, treatments, glucose, notes, who }: ReportInput): string {
   const checks = tracks.filter((t): t is Check => t.kind === 'check');
   const range = lastDays(days, now);
   const from = new Date(`${range[0]}T00:00:00`).getTime();
-  const out: string[] = [tca.report, tca.from(longDay(from), longDay(now)), ''];
+  const out: string[] = [tca.report, ...(who ? [who] : []), tca.from(longDay(from), longDay(now)), ''];
   const block = (title: string, lines: string[]) => {
     if (lines.length) out.push(title, ...lines.map((l) => `• ${l}`), '');
   };

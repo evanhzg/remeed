@@ -1,5 +1,11 @@
 import { type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
+import { PersonChoice } from '@/components/People';
+import { tfor } from '@/lib/forText';
+import { livePeople, type Person as PersonOf } from '@/lib/people';
+import { cardFor } from '@/lib/peopleCards';
+import { usePeopleCards } from '@/lib/peopleCardsStore';
+import { usePeople } from '@/lib/peopleStore';
 import { Platform, View } from 'react-native';
 import { callNumber } from '@/components/CrisisLines';
 import { Chip } from '@/components/diabetes';
@@ -29,25 +35,39 @@ const isTreatment = (i: Item) => ['medication', 'insulin'].includes(typeOf(i));
 export default function EmergencyScreen() {
   const [ready, setReady] = useState(useEmergency.persist.hasHydrated());
   useEffect(() => useEmergency.persist.onFinishHydration(() => setReady(true)), []);
-  const card = useEmergency((s) => s.card);
+  const mainCard = useEmergency((s) => s.card);
+  const people = usePeople((s) => s.people);
+  const cards = usePeopleCards((s) => s.cards);
+  // Whose card: the main person's (settings/emergency), or a person's own (settings/people-cards).
+  const [who, setWho] = useState('main');
+  const owner = livePeople(people).find((p) => p.id === who);
+  const pet = owner?.kind === 'pet';
+  const kept = owner ? cards[owner.id]?.card : undefined;
+  // A pet has no blood group, even one noted before it was a pet.
+  const card = owner ? (kept ? cardFor(kept, pet) : null) : mainCard;
   const [editing, setEditing] = useState(false);
   if (!ready) return null;
-  if (editing) return <Edit card={card ?? EMPTY_EMERGENCY} onDone={() => setEditing(false)} />;
+  const save = (next: Emergency) => (owner ? usePeopleCards.getState().save(owner.id, next, pet) : useEmergency.getState().save(next));
+  // A new card of someone looked after starts with their name and their tagged treatments.
+  const fresh = owner ? { ...EMPTY_EMERGENCY, name: owner.name, meds: [] as string[] } : EMPTY_EMERGENCY;
+  if (editing) return <Edit card={card ?? fresh} isNew={!card || isBlank(card)} owner={owner} onSave={save} onDone={() => setEditing(false)} />;
+  const choice = <PersonChoice value={owner ? who : 'main'} onChange={setWho} label={tfor.whoseCard} />;
   if (!card || isBlank(card))
     return (
       <Screen>
         <PageHeader title={tem.title} onClose={close} />
+        {choice}
         <Card style={{ gap: space.md }}>
           <Body>{tem.intro}</Body>
-          <Button icon="create-outline" label={tem.start} onPress={() => setEditing(true)} style={{ alignSelf: 'flex-start' }} />
+          <Button icon="create-outline" label={owner ? tfor.fillCard(owner.name) : tem.start} onPress={() => setEditing(true)} style={{ alignSelf: 'flex-start' }} />
         </Card>
         <Muted>{tem.medical}</Muted>
       </Screen>
     );
-  return <Show card={card} onEdit={() => setEditing(true)} />;
+  return <Show card={card} choice={choice} onEdit={() => setEditing(true)} />;
 }
 
-function Show({ card, onEdit }: { card: Emergency; onEdit: () => void }) {
+function Show({ card, choice, onEdit }: { card: Emergency; choice: ReactNode; onEdit: () => void }) {
   const c = usePalette();
   const items = useStore((s) => s.items);
   const [failed, setFailed] = useState(false);
@@ -73,6 +93,7 @@ function Show({ card, onEdit }: { card: Emergency; onEdit: () => void }) {
   return (
     <Screen>
       <PageHeader title={tem.title} onClose={close} right={<Button compact variant="soft" icon="create-outline" label={tem.edit} onPress={onEdit} />} />
+      {choice}
       <Card testID="emergency-card" style={{ gap: space.md, borderColor: c.danger, borderWidth: 2 }}>
         <View>
           <Body style={{ color: c.danger, letterSpacing: 1 }}>{tem.heading}</Body>
@@ -118,9 +139,13 @@ function Show({ card, onEdit }: { card: Emergency; onEdit: () => void }) {
   );
 }
 
-function Edit({ card, onDone }: { card: Emergency; onDone: () => void }) {
-  const items = useStore((s) => s.items).filter(isTreatment);
-  const care = useCare((s) => s.care);
+function Edit({ card, isNew, owner, onSave, onDone }: { card: Emergency; isNew: boolean; owner?: PersonOf; onSave: (card: Emergency) => void; onDone: () => void }) {
+  const all = useStore((s) => s.items).filter(isTreatment);
+  // Someone looked after: their tagged treatments. The main person: what has no name (and any already on it).
+  const items = all.filter((i) => card.meds.includes(i.id) || (owner ? i.for?.id === owner.id : !i.for));
+  const mainCare = useCare((s) => s.care);
+  const care = owner ? { conditions: owner.kind === 'pet' ? [] : (owner.conditions ?? []), other: undefined } : mainCare;
+  const pet = owner?.kind === 'pet';
   const [start] = useState(() => ({
     name: card.name ?? '',
     birth: card.birth ?? '',
@@ -128,7 +153,7 @@ function Edit({ card, onDone }: { card: Emergency; onDone: () => void }) {
     conditions: card.conditions ?? '',
     allergies: card.allergies ?? '',
     notes: card.notes ?? '',
-    meds: card.meds,
+    meds: owner && !card.meds.length && isBlank({ ...card, name: undefined }) ? items.map((i) => i.id) : card.meds,
     people: card.people.length ? card.people : ([{ name: '', phone: '' }] as Person[]),
   }));
   const [f, setF] = useState(start);
@@ -136,8 +161,8 @@ function Edit({ card, onDone }: { card: Emergency; onDone: () => void }) {
   const dirty = useDirty(start, f);
   const { leave, dialog } = useLeaveGuard(dirty);
   const save = () => {
-    const next = cleanEmergency(f);
-    if (next) useEmergency.getState().save(next);
+    const next = cleanEmergency(pet ? { ...f, blood: '' } : f);
+    if (next) onSave(next);
     onDone();
   };
   const person = (i: number, p: Partial<Person>) => set({ people: f.people.map((x, j) => (j === i ? { ...x, ...p } : x)) });
@@ -176,7 +201,7 @@ function Edit({ card, onDone }: { card: Emergency; onDone: () => void }) {
           </View>
         ) : null}
         <Field label={tem.notes} value={f.notes} onChangeText={(notes) => set({ notes })} placeholder={tem.notesPh} maxLength={MAX.notes} />
-        <View style={{ gap: space.sm }}>
+        {pet ? null : <View style={{ gap: space.sm }}>
           <FieldLabel>{tem.blood}</FieldLabel>
           <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
             {BLOOD.map((b) => (
@@ -184,13 +209,13 @@ function Edit({ card, onDone }: { card: Emergency; onDone: () => void }) {
             ))}
           </Row>
           <Muted style={{ fontSize: 13 }}>{tem.bloodHint}</Muted>
-        </View>
+        </View>}
         <Card style={{ gap: space.md }}>
           <Eyebrow>{tem.people}</Eyebrow>
           {f.people.map((p, i) => (
             <Row key={i} style={{ alignItems: 'flex-end', gap: space.sm }}>
               <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-                <Field label={tca.personName} value={p.name} onChangeText={(name) => person(i, { name })} maxLength={60} autoComplete="off" />
+                <Field label={tca.personName} value={p.name} onChangeText={(name) => person(i, { name })} maxLength={60} autoComplete="off" placeholder={pet && i === 0 ? tfor.vet : undefined} />
                 <Field label={tca.personPhone} value={p.phone} onChangeText={(phone) => person(i, { phone })} maxLength={30} keyboardType="phone-pad" inputMode="tel" autoComplete="off" />
               </View>
               <IconButton icon="trash-outline" tone="ghost" label={tca.removePerson(p.name || String(i + 1))} onPress={() => set({ people: f.people.filter((_, j) => j !== i) })} />
@@ -198,7 +223,8 @@ function Edit({ card, onDone }: { card: Emergency; onDone: () => void }) {
           ))}
           {f.people.length < MAX.people ? <Button compact variant="soft" icon="add" label={tca.addPerson} onPress={() => set({ people: [...f.people, { name: '', phone: '' }] })} style={{ alignSelf: 'flex-start' }} /> : null}
         </Card>
-        <SaveBar icon="checkmark" onSave={save} disabled={!dirty} />
+        {/* A new card, happy with what it starts with, can be saved as it is. */}
+        <SaveBar icon="checkmark" onSave={save} disabled={!dirty && !(isNew && !isBlank(cleanEmergency(f)))} />
       </Screen>
       {dialog}
     </>

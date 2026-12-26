@@ -442,7 +442,8 @@ export function resolveItem(item: Item, entries: Entry[], moves: StockMove[], no
   let usagePerDay = item.usagePerDay;
   let expiresAt = item.expiresAt;
   if (type === 'insulin') {
-    usagePerDay = insulinUsage(d, entries, now) ?? usagePerDay;
+    // The log is the main person's (D-43, 1 A): someone else's insulin isn't counted from it.
+    usagePerDay = insulinUsage(d, item.for ? [] : entries, now) ?? usagePerDay;
     const open = openExpiry(d);
     if (open !== null) expiresAt = expiresAt === undefined ? open : Math.min(expiresAt, open);
   } else if (type === 'medication') {
