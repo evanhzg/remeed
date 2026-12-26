@@ -11,7 +11,8 @@ const { useCare } = await import('./careStore');
 const { useToast } = await import('./toast');
 const { useVisits } = await import('./visitsStore');
 const { MAX_QUESTIONS } = await import('./visits');
-const { changeItem, removeQuestion, clearTicked, deleteEntry, deleteItem, deleteResult, deleteTrip, removeSub, stepStock } = await import('./undo');
+const { setActor } = await import('./actor');
+const { addUsual, putAllBack, changeItem, removeQuestion, clearTicked, deleteEntry, deleteItem, deleteResult, deleteTrip, removeSub, stepStock } = await import('./undo');
 
 const DAY = 86_400_000;
 const item = (id: string, qty: number, extra: Partial<Item> = {}): Item => ({ id, name: id, icon: 'cube', unit: 'u', qty, minQty: 1, leadDays: 7, createdAt: 1, type: 'supply', ...extra });
@@ -203,5 +204,93 @@ describe('deletes', () => {
     deleteResult(before[0].id);
     undo();
     expect(useCare.getState().tracks).toEqual(before);
+  });
+});
+
+describe('reusing a list', () => {
+  const list = (kind: 'groceries' | 'todo' = 'groceries') => useLists.setState({ lists: [{ id: 'l', name: 'L', kind, createdAt: 1, updatedAt: 1 }], entries: [], history: {}, cleared: {} });
+  const rows = () => useLists.getState().entries.map((e) => [e.text, e.done, !!e.home]).sort();
+  afterEach(() => setActor(null));
+
+  it('puts every ticked entry back with one undo, at home staying at home', () => {
+    list();
+    const add = useLists.getState().add;
+    const ids = ['milk', 'bread', 'eggs', 'jam'].map((t) => add('l', t)!);
+    useLists.getState().toggleHome(ids[3]);
+    for (const id of ids.slice(0, 3)) useLists.getState().tick(id);
+    putAllBack('l');
+    expect(rows()).toEqual([['Bread', false, false], ['Eggs', false, false], ['Jam', false, true], ['Milk', false, false]]);
+    expect(toast().text).toBe(isFr ? '3 articles remis à prendre' : '3 items back to get');
+    undo();
+    expect(rows()).toEqual([['Bread', true, false], ['Eggs', true, false], ['Jam', false, true], ['Milk', true, false]]);
+  });
+
+  it('says "to do" on a task list, and nothing when nothing is ticked', () => {
+    list('todo');
+    useLists.getState().tick(useLists.getState().add('l', 'Call')!);
+    putAllBack('l');
+    expect(toast().text).toBe(isFr ? '1 tâche remise à faire' : '1 task back to do');
+    useToast.getState().hide();
+    putAllBack('l');
+    expect(useToast.getState().toast).toBeNull();
+  });
+
+  it('remembers what "Clear ticked" took away, for "See all"', () => {
+    list();
+    const add = useLists.getState().add;
+    for (const t of ['milk', 'bread']) useLists.getState().tick(add('l', t)!);
+    add('l', 'jam');
+    clearTicked('l');
+    expect(useLists.getState().cleared?.l?.sort()).toEqual(['Bread', 'Milk']);
+    // Clearing nothing keeps what was cleared before.
+    clearTicked('l');
+    expect(useLists.getState().cleared?.l?.sort()).toEqual(['Bread', 'Milk']);
+  });
+
+  it('adds the picked usual items in one tap, with one undo', () => {
+    list();
+    addUsual('l', ['Milk', 'Bread', 'Eggs']);
+    expect(rows().map((r) => r[0])).toEqual(['Bread', 'Eggs', 'Milk']);
+    expect(toast().text).toBe(isFr ? '3 articles ajoutés' : '3 items added');
+    undo();
+    expect(rows()).toEqual([]);
+  });
+
+  it('forgets a restock when putting all back, and brings it back with the undo', () => {
+    list('pharmacy' as never);
+    const id = useLists.getState().add('l', 'Bandelettes')!;
+    useLists.getState().tick(id);
+    useLists.getState().restocked(id);
+    const at = useLists.getState().entries[0].restockedAt;
+    putAllBack('l');
+    expect(useLists.getState().entries[0].restockedAt).toBeUndefined();
+    undo();
+    expect(useLists.getState().entries[0]).toMatchObject({ done: true, restockedAt: at });
+  });
+
+  it('adds the usual items in the category on screen', () => {
+    useLists.setState({ lists: [{ id: 'l', name: 'L', kind: 'groceries', createdAt: 1, updatedAt: 1, cats: [{ name: 'Marché' }] }], entries: [], history: {}, cleared: {} });
+    addUsual('l', ['Pommes'], 'Marché');
+    expect(useLists.getState().entries[0].cat).toBe('Marché');
+  });
+
+  it('forgets what was cleared once "Clear ticked" is undone', () => {
+    list();
+    useLists.setState({ cleared: { l: ['Jam'] } });
+    useLists.getState().tick(useLists.getState().add('l', 'milk')!);
+    clearTicked('l');
+    expect(useLists.getState().cleared?.l).toEqual(['Milk']);
+    undo();
+    expect(useLists.getState().cleared?.l).toEqual(['Jam']);
+  });
+
+  it('notes who ticked an entry, and forgets it once put back', () => {
+    list();
+    setActor('u-lucas');
+    const id = useLists.getState().add('l', 'milk')!;
+    useLists.getState().tick(id);
+    expect(useLists.getState().entries[0].doneBy).toBe('u-lucas');
+    useLists.getState().putBack(id);
+    expect(useLists.getState().entries[0].doneBy).toBeUndefined();
   });
 });
