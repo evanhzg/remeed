@@ -1,4 +1,6 @@
 import { createContext, useContext, useMemo } from 'react';
+import { useNow } from '@/components/diabetes';
+import { current, periodStart } from '@/lib/chores';
 import type { Role } from '@/lib/circle';
 import type { List, ListItem, Swap } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
@@ -37,6 +39,7 @@ export type ListSource = {
   addMany: (texts: string[], cat?: string) => { added: number; undo?: () => void };
 };
 
+const NO_ENTRIES: ListItem[] = [];
 const Ctx = createContext<ListSource | null>(null);
 export const ListSourceProvider = Ctx.Provider;
 
@@ -47,10 +50,21 @@ export function useListSource(): ListSource {
   return src;
 }
 
+/**
+ * The entries as they stand now: on a list that starts over, what was ticked before this period is
+ * to do again. Worked out again when the period changes (checked each minute), never written.
+ */
+export function useCurrentEntries(list: List | undefined, entries: ListItem[]): ListItem[] {
+  const now = useNow(60_000).getTime();
+  const period = list?.repeat ? periodStart(list.repeat, now) : 0;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => current(list, entries, Date.now()), [list, entries, period]);
+}
+
 /** One of my own lists, from my own store. */
 export function useOwnListSource(id: string): ListSource | undefined {
   const list = useLists((s) => s.lists.find((l) => l.id === id));
-  const entries = useLists((s) => s.entries);
+  const entries = useCurrentEntries(list, useLists((s) => s.entries));
   const history = useLists((s) => s.history[id]);
   const cleared = useLists((s) => s.cleared?.[id]);
   return useMemo(() => {
@@ -85,12 +99,13 @@ export function useSharedListSource(me: string | undefined, owner: string, id: s
   const found = findShared(owners, owner, id);
   const list = found?.list;
   const o = found?.owner;
+  const entries = useCurrentEntries(list, o?.entries ?? NO_ENTRIES);
   return useMemo(() => {
     if (!me || !list || !o) return undefined;
     const queue = all.filter((w) => w.owner === owner && w.entry.listId === list.id);
     return {
       list,
-      entries: o.entries,
+      entries,
       history: sharedHistory(o.entries, list.id),
       shared: { owner, name: o.name, role: o.role, status, at, queue },
       // An editor writes, online or not (offline, it waits on the phone); a viewer only reads.
@@ -98,5 +113,5 @@ export function useSharedListSource(me: string | undefined, owner: string, id: s
       canManage: false,
       ...sharedActions(me, owner, list.id, capitalize),
     };
-  }, [me, owner, list, o, status, at, all, capitalize]);
+  }, [me, owner, list, o, entries, status, at, all, capitalize]);
 }

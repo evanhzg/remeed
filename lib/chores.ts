@@ -83,3 +83,14 @@ export function rebase(list: Pick<List, 'id' | 'repeat' | 'rota'>, entries: List
   const rota = people && people.length > 1 && list.repeat ? { people, from: periodIndex(list.repeat, now) } : undefined;
   return { rota, changed };
 }
+
+/** The person to store so that `picked` does it now: with turns, counted back to when they started. */
+export function storedFor(list: Pick<List, 'repeat' | 'rota'>, picked: string | undefined, now: number): string | undefined {
+  const r = list.rota;
+  if (!picked || !r || !list.repeat || r.people.length < 2) return picked;
+  const i = r.people.indexOf(picked);
+  if (i < 0) return picked;
+  const n = r.people.length;
+  const k = periodIndex(list.repeat, now) - r.from;
+  return r.people[(((i - k) % n) + n) % n];
+}

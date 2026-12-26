@@ -11,6 +11,7 @@ import { SHARED_LISTS_KEY } from './backup-format';
 import type { Role } from './circle';
 import { circlesIBelong, ownerRecords, putRecord, type RecordChange } from './circleApi';
 import { applyTyped, type List, type ListItem, makeEntry, PUT_BACK, remember, type Swap, takenPatch, ticked } from './lists';
+import { isStale } from './chores';
 import { cleanQueue, enqueue, nextUp, refuseFor, settle, unsent, verdict, type Waiting, wake, wakeAt, withWaiting } from './sharedQueue';
 
 export type SharedOwner = { id: string; name: string; role: Role; lists: List[]; entries: ListItem[] };
@@ -238,7 +239,8 @@ export function sharedActions(me: string, owner: string, listId: string, capital
       return { added: r.added.length, merged: r.merged.map((m) => m.after), undo };
     },
     putAllBack: () => {
-      const was = ticked(entries(), listId);
+      const l = list();
+      const was = ticked(entries(), listId).filter((e) => !l || !isStale(l, e, Date.now()));
       for (const e of was) write({ ...e, ...PUT_BACK, home: e.home, restockedAt: undefined, updatedAt: Date.now() });
       const undo = () => {
         for (const w of was) {

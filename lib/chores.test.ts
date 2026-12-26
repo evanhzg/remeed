@@ -2,7 +2,7 @@
 process.env.TZ = 'Europe/Paris';
 
 import { describe, expect, it } from 'vitest';
-import { assigneeOf, current, isStale, periodIndex, periodStart, peopleOn, personOf, rebase, typedName, whoNow } from './chores';
+import { assigneeOf, current, isStale, periodIndex, periodStart, peopleOn, personOf, rebase, storedFor, typedName, whoNow } from './chores';
 import type { List, ListItem } from './lists';
 
 const at = (y: number, m: number, d: number, h = 12, min = 0) => new Date(y, m - 1, d, h, min).getTime();
@@ -103,6 +103,12 @@ describe('turns', () => {
     expect(es.map((e) => whoNow(after, e, now))).toEqual(['u-manon', 'u-lucas']);
     // Next week, each moves on in the new order: Manon → Zoé, Lucas → Manon.
     expect(es.map((e) => whoNow(after, e, at(2027, 1, 11, 9)))).toEqual(['u-zoe', 'u-manon']);
+  });
+
+  it('picking who does a chore this week stores whoever makes it so, under the turns', () => {
+    for (const week of [at(2026, 12, 28), at(2027, 1, 4), at(2027, 1, 11), at(2027, 1, 18)])
+      for (const p of people) expect(whoNow(l, entry('x', assigneeOf(storedFor(l, p, week))), week)).toBe(p);
+    expect(storedFor(l, '~Mamie', at(2027, 1, 4))).toBe('~Mamie');
   });
 
   it('stopping turns keeps who does it this week', () => {

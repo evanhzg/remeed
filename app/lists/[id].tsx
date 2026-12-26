@@ -12,6 +12,7 @@ import { ListPeopleContext, useListPeople } from '@/components/ListPeople';
 import { type ListSource, ListSourceProvider, useOwnListSource, useSharedListSource } from '@/components/ListSource';
 import { NotSent, useSharedListsLive, useSharedListsReady } from '@/components/SharedLists';
 import { Checkbox } from '@/components/Tutors';
+import { choresOn, RepeatOptions } from '@/components/ListChores';
 import { Reorder } from '@/components/Reorder';
 import { RoutineScreen } from '@/components/Routine';
 import { Block, Grid, GridToggle } from '@/components/Tinted';
@@ -343,6 +344,7 @@ function ListOptions({ src, list, close, onCats, order, ordering, clear, todo }:
         <IconField value={list.icon} auto={LIST_ICONS[list.kind]} onChange={(icon) => useLists.getState().setListIcon(list.id, icon)} />
         <SaveBar inline icon="checkmark" label={tl.rename} onSave={rename} disabled={!ok} />
       </View>
+      {choresOn(list) && <RepeatOptions list={list} entries={src.entries.filter((e) => e.listId === list.id)} />}
       <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
         <Button compact variant="soft" icon="pricetags-outline" label={tl.cats} onPress={onCats} />
         {order && <Button compact variant="soft" icon={ordering ? 'checkmark' : 'swap-vertical'} label={ordering ? tst.reorderDone : tst.reorder} onPress={then(order)} />}

@@ -12,6 +12,7 @@ import { isFr, tcircle, tcs, tl, two } from '@/lib/i18n';
 import { useMe } from '@/lib/circleApi';
 import { openable, ownersFor, queueFor, type SharedOwner, useSharedLists } from '@/lib/sharedLists';
 import { NotSent, useSharedListsLive } from '@/components/SharedLists';
+import { useCurrentEntries } from '@/components/ListSource';
 import { type List, type ListItem, type ListKind, listTotals, sortLists, splitEntries } from '@/lib/lists';
 import { useLists, useListsReady } from '@/lib/listsStore';
 import { tlx } from '@/lib/listsText';
@@ -137,7 +138,7 @@ function ListCard({ list, tile, owner }: { list: List; tile: boolean; owner?: Sh
   const accent = KIND_ACCENT[list.kind];
   const t = tintOf(c, accent);
   const own = useLists((s) => s.entries);
-  const entries = owner?.entries ?? own;
+  const entries = useCurrentEntries(list, owner?.entries ?? own);
   const { open, home, done } = splitEntries(entries, list.id);
   const share = list.kind !== 'workout' && done.length ? done.length / (open.length + done.length) : 0;
   const over = share === 1 && !home.length;
