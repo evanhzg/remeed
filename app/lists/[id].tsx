@@ -74,8 +74,8 @@ function SharedList({ me, owner, id, add }: { me?: string; owner: string; id: st
   const ready = useSharedListsReady();
   const status = useSharedLists((s) => s.status);
   const src = useSharedListSource(me, owner, id);
-  if (!ready || (!src && status === 'loading')) return null;
   if (!me) return <Missing text={tcircle.signInFirst} />;
+  if (!ready || (!src && status === 'loading')) return null;
   if (!src) return <Missing text={tlx.notShared} />;
   return <ListBody src={src} add={add} />;
 }

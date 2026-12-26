@@ -204,8 +204,11 @@ export async function putRecord(me: string, owner: string, store: string, id: st
   }
 }
 
+/** What Realtime says changed in a records row: its new and old values (as far as they are sent). */
+export type RecordChange = { new?: Record<string, unknown>; old?: Record<string, unknown> };
+
 /** Calls `onChange` when the owner's records change (Realtime, RLS applies). Returns the stop function. */
-export function watchOwner(owner: string, onChange: () => void, channel = `records:${owner}`): () => void {
+export function watchOwner(owner: string, onChange: (change: RecordChange) => void, channel = `records:${owner}`): () => void {
   const ch = supabase
     .channel(channel)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'records', filter: `user_id=eq.${owner}` }, onChange)

@@ -118,8 +118,8 @@ export function ListEntryRow({ entry, siblings, n, icons, last }: Props) {
       ) : (
         <Row style={{ gap: space.xs }}>
           <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={tk.edit([entry.text, qty, entry.note, who.text].filter(Boolean).join(', '))}
+            accessibilityRole={ro ? 'text' : 'button'}
+            accessibilityLabel={ro ? [entry.text, qty, entry.note, who.text].filter(Boolean).join(', ') : tk.edit([entry.text, qty, entry.note, who.text].filter(Boolean).join(', '))}
             aria-expanded={ro ? undefined : editing}
             disabled={ro}
             onPress={() => setEditing(!editing)}

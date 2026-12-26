@@ -5,7 +5,7 @@ import { Body, Button, Muted, Row, usePalette } from '@/components/ui';
 import { radius, space } from '@/constants/theme';
 import { useMe, watchOwner } from '@/lib/circleApi';
 import { nameList, tlx } from '@/lib/listsText';
-import { dropUnsent, loadShared, ownersFor, useSharedLists } from '@/lib/sharedLists';
+import { dropUnsent, listChange, loadShared, ownersFor, useSharedLists } from '@/lib/sharedLists';
 import type { Waiting } from '@/lib/sharedQueue';
 
 /* One Realtime channel per owner, however many screens show their lists (Plan → Lists and a list behind it). */
@@ -20,7 +20,9 @@ function watch(me: string, owner: string): () => void {
       users: 1,
       stop: watchOwner(
         owner,
-        () => {
+        (c) => {
+          // Their readings, meals or medicines change often: only lists matter here.
+          if (!listChange(c)) return;
           clearTimeout(timer);
           timer = setTimeout(() => void loadShared(me), 800);
         },

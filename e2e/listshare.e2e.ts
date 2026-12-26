@@ -193,6 +193,34 @@ test('a viewer gets the same screen, read only', async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Ajouter un article' })).toHaveCount(0);
   await expect(page.getByRole('checkbox', { name: 'Pain', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Options de Courses' })).toHaveCount(0);
+  // Nothing to edit: a row is not read out as an edit button.
+  await expect(page.getByRole('button', { name: /^Modifier/ })).toHaveCount(0);
+});
+
+test('the network drops after the list opened: what was ticked or typed comes back, and she is told', async ({ page }) => {
+  const s = await member(page);
+  await page.goto(`lists/l?owner=${ME}`);
+  const field = page.getByRole('textbox', { name: 'Ajouter un article' });
+  await expect(field).toBeVisible();
+  s.down = true;
+  await field.fill('beurre');
+  await field.press('Enter');
+  await expect(page.getByText('Pas envoyé\u00a0: pas de connexion')).toBeVisible();
+  await expect(page.getByTestId('list-entry').filter({ hasText: 'beurre' })).toHaveCount(0);
+  // Offline, the copy is read only; back online, the field is back with what she typed.
+  await expect(page.getByTestId('shared-offline')).toBeVisible();
+  s.down = false;
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(field).toHaveValue('beurre');
+  expect(theirRow(s, 'beurre')).toBeUndefined();
+});
+
+test('signed out, a link to a list shared with her asks to sign in first', async ({ page }) => {
+  await member(page);
+  // The same phone, signed out (in another tab, or long ago).
+  await page.addInitScript((key) => localStorage.removeItem(key), SESSION_KEY);
+  await page.goto(`lists/l?owner=${ME}`);
+  await expect(page.getByText('Connectez-vous d’abord\u00a0: le partage passe par votre compte.')).toBeVisible();
 });
 
 test('with no network the last copy opens, read only; once Lucas stops sharing it is gone', async ({ page }) => {

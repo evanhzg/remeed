@@ -9,7 +9,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { SHARED_LISTS_KEY } from './backup-format';
 import type { Role } from './circle';
-import { circlesIBelong, ownerRecords, putRecord } from './circleApi';
+import { circlesIBelong, ownerRecords, putRecord, type RecordChange } from './circleApi';
 import { applyTyped, type List, type ListItem, makeEntry, PUT_BACK, remember, type Swap, takenPatch, ticked } from './lists';
 import { cleanQueue, enqueue, nextUp, refuseFor, settle, unsent, verdict, type Waiting, wake, wakeAt, withWaiting } from './sharedQueue';
 
@@ -128,11 +128,19 @@ export function forgetShared() {
   useSharedLists.setState({ ...empty(null), status: 'loading', queue: [] });
 }
 
+/** A Realtime change worth reading the lists again for: a list or an entry, or one that doesn't say. */
+export function listChange(c: RecordChange): boolean {
+  const store = c.new?.store ?? c.old?.store;
+  return typeof store !== 'string' || store === 'list' || store === 'listItem';
+}
+
 /**
  * An editor changes one entry of `owner`'s list: shown at once, kept on the phone, and sent as soon
  * as the network answers (the server stamps the time). Offline, it waits; sent twice, it lands once.
+ * A load already on its way, read before this change, is dropped.
  */
 export function writeShared(me: string, owner: string, entry: ListItem): void {
+  run++;
   const put = (s: State) => s.owners.map((o) => (o.id !== owner ? o : { ...o, entries: o.entries.some((e) => e.id === entry.id) ? o.entries.map((e) => (e.id === entry.id ? entry : e)) : [...o.entries, entry] }));
   useSharedLists.setState((s) => ({ owners: put(s), queue: enqueue(s.queue, me, owner, entry, Date.now()) }));
   void flushShared(me);

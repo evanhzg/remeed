@@ -11,6 +11,8 @@ const api = vi.hoisted(() => ({
   lose: 0,
   /** Reads answer, writes don't. */
   putDown: false,
+  /** Holds the next owner read until released. */
+  gate: null as Promise<void> | null,
   written: [] as { owner: string; id: string; data: Record<string, unknown> }[],
 }));
 vi.mock('./circleApi', () => ({
@@ -20,7 +22,9 @@ vi.mock('./circleApi', () => ({
   },
   ownerRecords: async (owner: string) => {
     if (api.down) throw new Error('offline');
-    return api.recs[owner] ?? [];
+    const answer = structuredClone(api.recs[owner] ?? []);
+    if (api.gate) await api.gate;
+    return answer;
   },
   // Like the database: written by its id, a row lands once however often it is sent.
   putRecord: async (_me: string, owner: string, store: string, id: string, data: Record<string, unknown>) => {
@@ -35,7 +39,7 @@ vi.mock('./circleApi', () => ({
     return { status: 201, code: '23505' };
   },
 }));
-const { dropUnsent, flushShared, forgetShared, loadShared, openable, ownersFor, unsentShared, quickGroceries, sharedActions, sharedHistory, useSharedLists } = await import('./sharedLists');
+const { dropUnsent, flushShared, forgetShared, listChange, loadShared, openable, ownersFor, unsentShared, quickGroceries, sharedActions, sharedHistory, useSharedLists } = await import('./sharedLists');
 const { useLists } = await import('./listsStore');
 
 const ME = 'u-manon';
@@ -57,6 +61,7 @@ beforeEach(() => {
   api.refuse = false;
   api.lose = 0;
   api.putDown = false;
+  api.gate = null;
   api.written = [];
 });
 
@@ -154,6 +159,34 @@ describe('an editor on a shared list', () => {
     expect(unsentShared(ME)).toBe(1);
     dropUnsent(ME, [q[0].key]);
     expect(unsentShared(ME)).toBe(0);
+  });
+});
+
+describe('a load on its way', () => {
+  beforeEach(() => loadShared(ME));
+
+  it('read before a tick, never takes the tick back, even once the tick has gone', async () => {
+    let release = () => undefined as void;
+    api.gate = new Promise<void>((r) => (release = r));
+    const loading = loadShared(ME);
+    await flush();
+    api.gate = null;
+    sharedActions(ME, LUCAS, 'l').tick('Lait');
+    await flush();
+    expect(unsentShared(ME)).toBe(0);
+    release();
+    await loading;
+    expect(theirs().find((e) => e.id === 'Lait')?.done).toBe(true);
+  });
+});
+
+describe('Realtime', () => {
+  it('reads the lists again only for a list or an entry, or a change that doesn’t say', () => {
+    expect(listChange({ new: { store: 'listItem' } })).toBe(true);
+    expect(listChange({ old: { store: 'list' } })).toBe(true);
+    expect(listChange({})).toBe(true);
+    expect(listChange({ new: { store: 'glucose' } })).toBe(false);
+    expect(listChange({ new: { store: 'meal' }, old: { store: 'meal' } })).toBe(false);
   });
 });
 
