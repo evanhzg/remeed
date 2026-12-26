@@ -39,7 +39,18 @@ const en = {
   takenBy: (name: string | undefined, when: string, task: boolean): string => `${task ? 'done' : 'taken'}${name ? ` by ${name}` : ''} · ${when}`,
   sharedWith: (names: string): string => `Shared with ${names}`,
   and: 'and',
+  // Lists others share with me.
+  sharedWithMe: 'Shared with me',
+  whose: (name: string): string => `${name}'s`,
+  ownersList: (name: string): string => `${name}'s list`,
+  viewOnly: (name: string): string => `${name} lets you see this list`,
+  offline: (when: string, _day: boolean): string => `Offline · as of ${when} · changes need a connection`,
+  notShared: 'This list is no longer shared with you.',
+  openInMine: 'Open in my lists',
 };
+
+/** "de Lucas", "d’Ana". */
+const deName = (name: string) => (/^[aeiouyhàâäéèêëîïôöùûüœæ]/i.test(name) ? `d’${name}` : `de ${name}`);
 
 const fr: typeof en = {
   toGet: (n) => `${n} à prendre`,
@@ -75,6 +86,13 @@ const fr: typeof en = {
   takenBy: (name, when, task) => `${task ? 'faite' : 'pris'}${name ? ` par ${name}` : ''} · ${when}`,
   sharedWith: (names) => `Partagée avec ${names}`,
   and: 'et',
+  sharedWithMe: 'Partagées avec moi',
+  whose: (name) => deName(name),
+  ownersList: (name) => `Liste ${deName(name)}`,
+  viewOnly: (name) => `${name} vous laisse voir cette liste`,
+  offline: (when, day) => `Hors ligne · vu ${day ? 'le' : 'à'} ${when} · les changements demandent une connexion`,
+  notShared: 'Cette liste n’est plus partagée avec vous.',
+  openInMine: 'Ouvrir dans mes listes',
 };
 
 /** "Manon", "Manon and Zoé", "Manon, Zoé and Lucas". */
@@ -82,6 +100,8 @@ export const nameList = (names: string[]): string => (names.length < 2 ? (names[
 
 export const tlx = isFr ? fr : en;
 
+/** Today or not. */
+export const sameDay = (at: number, now = Date.now()) => new Date(at).toDateString() === new Date(now).toDateString();
+
 /** When an entry was taken: its time today, else its date. */
-export const takenWhen = (at: number, now = Date.now()): string =>
-  new Date(at).toDateString() === new Date(now).toDateString() ? new Date(at).toLocaleTimeString(dateLocale, HM) : listDate(at, now);
+export const takenWhen = (at: number, now = Date.now()): string => (sameDay(at, now) ? new Date(at).toLocaleTimeString(dateLocale, HM) : listDate(at, now));

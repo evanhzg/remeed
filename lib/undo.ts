@@ -5,6 +5,7 @@ import { useVisits } from './visitsStore';
 import { MAX_QUESTIONS, type Visit } from './visits';
 import { useCare } from './careStore';
 import { tName } from './i18n';
+import type { ListKind } from './lists';
 import { useLists } from './listsStore';
 import { tlx } from './listsText';
 import { useModes } from './modesStore';
@@ -119,16 +120,15 @@ export function clearTicked(listId: string) {
 }
 
 /** "Put all back to get": every ticked entry of the list, with one undo. */
-export function putAllBack(listId: string) {
-  const todo = useLists.getState().lists.find((l) => l.id === listId)?.kind === 'todo';
-  const { count, undo } = useLists.getState().putAllBack(listId);
-  if (count) undoable(todo ? tlx.toDoMany(count) : tlx.putBackMany(count), undo);
+export function putAllBack(src: { list: { kind: ListKind }; putAllBack: () => { count: number; undo: () => void } }) {
+  const { count, undo } = src.putAllBack();
+  if (count) undoable(src.list.kind === 'todo' ? tlx.toDoMany(count) : tlx.putBackMany(count), undo);
 }
 
-/** The usual items picked in "See all", each its own row, with one undo. */
-export function addUsual(listId: string, texts: string[]) {
-  const { added, undo } = useLists.getState().addMany(listId, texts);
-  if (added) undoable(tlx.addedMany(added), undo);
+/** The usual items picked in "See all", each its own row, with one undo where it can be taken back. */
+export function addUsual(src: { addMany: (texts: string[]) => { added: number; undo?: () => void } }, texts: string[]) {
+  const { added, undo } = src.addMany(texts);
+  if (added && undo) undoable(tlx.addedMany(added), undo);
 }
 
 export function removeSub(listId: string, cat: string, name: string) {

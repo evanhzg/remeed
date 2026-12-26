@@ -345,6 +345,7 @@ function Lists({ name, owner, me, share, lists, entries, write }: { name: string
           <View key={l.id} style={{ gap: space.xs }}>
             <Row style={{ justifyContent: 'space-between' }}>
               <Body style={{ flex: 1, fontSize: 17 }}>{l.name}</Body>
+              <Button compact variant="ghost" icon="open-outline" accessibilityLabel={`${tlx.openInMine} · ${l.name}`} onPress={() => router.push(`/lists/${l.id}?owner=${owner}` as Href)} />
               <Discuss owner={owner} thread={threadKey('list', l.id)} title={l.name} />
             </Row>
             {[...open, ...home, ...done].map((e) => {

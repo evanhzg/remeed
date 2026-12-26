@@ -83,3 +83,137 @@ test('on a list shared with Manon, the owner sees who added and who took what, a
   await expect(page.getByTestId('added-by')).toHaveCount(0);
   await expect(page.getByTestId('taken-by')).toHaveCount(0);
 });
+
+/* ---------- A list shared with me (Manon), from Lucas ---------- */
+
+const memberSession = {
+  ...session,
+  access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: MANON, role: 'authenticated', exp })}.x`,
+  user: { ...session.user, id: MANON, email: 'b@test.invalid' },
+};
+type Row = { user_id: string; store: string; id: string; data: Data; deleted: boolean; updated_at: string; synced_at: string };
+
+/** Signed in as Manon; Lucas (ME above) shares his lists with her, as `share` says (null: not any more). */
+async function member(page: Page, share: { role?: 'editor' | 'viewer' } | null = {}, own: Data[] = []) {
+  const state = { share, down: false, rows: mine().map((d, i): Row => ({ user_id: ME, store: i === 0 ? 'list' : 'listItem', id: d.id, data: d, deleted: false, updated_at: LONG_AGO, synced_at: LONG_AGO })) };
+  await page.addInitScript(
+    ([key, s, o]) => {
+      if (localStorage.getItem('test-ready')) return;
+      localStorage.setItem('test-ready', '1');
+      localStorage.setItem(key, s);
+      localStorage.setItem('remeed-nav-prefs', JSON.stringify({ state: { tabs: ['today', 'stock', 'plan', 'follow'], topics: [], seen: 2, stockList: false, stockSort: 'urgency' }, version: 0 }));
+      const lists = JSON.parse(o) as Data[];
+      localStorage.setItem('remeed-lists', JSON.stringify({ state: { lists, entries: [], history: {}, prices: {}, seeded: true, pharmacySeeded: true }, version: 0 }));
+    },
+    [SESSION_KEY, JSON.stringify(memberSession), JSON.stringify(own)] as const,
+  );
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+  await page.routeWebSocket(/supabase\.co/, () => undefined);
+  await page.route(/supabase\.co/, async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
+    if (state.down) return route.abort();
+    const json = (body: unknown, status = 200) => route.fulfill({ status, headers: cors, contentType: 'application/json', body: JSON.stringify(body) });
+    const path = url.pathname.replace('/rest/v1/', '');
+    const q = url.searchParams;
+    if (url.pathname === CONSENT_STATE) return json(AGREED);
+    if (path === 'shares') return json(state.share && q.get('member_id') === `eq.${MANON}` ? [{ owner_id: ME, member_id: MANON, role: 'editor', scopes: ['lists'], notify: [], created_at: LONG_AGO, ...state.share }] : []);
+    if (path === 'profiles') return json([{ user_id: ME, name: 'Lucas', color: null }, { user_id: MANON, name: 'Manon', color: null }]);
+    if (path === 'records' && req.method() === 'POST') {
+      for (const r of [req.postDataJSON()].flat() as Row[]) {
+        if (r.user_id !== ME) continue;
+        if (!state.share || state.share.role === 'viewer') return json({ code: '42501', message: 'denied' }, 403);
+        const old = state.rows.find((x) => x.user_id === ME && x.store === r.store && x.id === r.id);
+        if (old) old.data = r.data;
+        else state.rows.push({ ...r, deleted: false, updated_at: LONG_AGO, synced_at: LONG_AGO });
+      }
+      return json([], 201);
+    }
+    if (path === 'records') {
+      const user = q.get('user_id')?.replace(/^eq\./, '');
+      return json(user === ME && state.share ? state.rows.filter((r) => q.get('store')?.includes(r.store)) : []);
+    }
+    return json([], req.method() === 'GET' ? 200 : 201);
+  });
+  return state;
+}
+const theirRow = (s: { rows: Row[] }, text: string) => s.rows.find((r) => r.data.text === text)?.data;
+
+test("Lucas's list is in Manon's own Lists tab, on the same screen as hers, and none of it enters her own lists", async ({ page }) => {
+  const s = await member(page);
+  await page.goto('plan?tab=lists');
+  const shared = page.getByTestId('shared-lists');
+  await expect(shared).toContainText('Partagées avec moi');
+  await expect(shared.getByTestId('list-owner')).toHaveText('de Lucas');
+  await shared.getByRole('link', { name: /Courses/ }).tap();
+
+  await expect(page.getByRole('heading', { name: 'Courses' })).toBeVisible();
+  await expect(page.getByTestId('shared-owner')).toHaveText('Liste de Lucas');
+  // Aisles, suggestions from what the list has had, the add field and the discussion.
+  await expect(page.getByTestId('to-buy').getByText('Frais')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Discussion' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Ajouter un article' }).fill('beurre');
+  await page.getByRole('textbox', { name: 'Ajouter un article' }).press('Enter');
+  await expect(page.getByTestId('list-entry').filter({ hasText: 'Beurre' })).toBeVisible();
+  await expect.poll(() => theirRow(s, 'Beurre')?.addedBy).toBe(MANON);
+  await page.getByRole('checkbox', { name: 'Pain', exact: true }).tap();
+  await expect.poll(() => theirRow(s, 'Pain')?.doneBy).toBe(MANON);
+  // What Lucas added shows no name: it is his list. Mine says when, without my name.
+  await expect(page.getByTestId('list-entry').filter({ hasText: 'Pain' }).getByTestId('taken-by')).toHaveText(/^pris · \d{2}:\d{2}$/);
+
+  // No rename, categories or deleting: only "put all back".
+  await button(page, 'Options de Courses').tap();
+  await expect(page.getByTestId('list-sheet').getByRole('button', { name: 'Tout remettre à prendre' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Nom de la liste' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Supprimer la liste' })).toHaveCount(0);
+  await page.getByTestId('list-sheet').getByRole('button', { name: 'Fermer' }).tap();
+  // An entry: its text and amount, never deleted.
+  await button(page, /^Modifier Lait/).tap();
+  await expect(page.getByTestId('entry-sheet').getByRole('textbox', { name: 'Article' })).toBeVisible();
+  await expect(page.getByTestId('entry-sheet').getByRole('button', { name: 'Supprimer' })).toHaveCount(0);
+  await expect(page.getByTestId('entry-sheet').getByRole('textbox', { name: 'Note' })).toHaveCount(0);
+
+  // Her own lists hold nothing of his.
+  const own = await page.evaluate(() => localStorage.getItem('remeed-lists') ?? '');
+  expect(own).not.toContain('Beurre');
+  expect(own).not.toContain('Pain');
+});
+
+test('a viewer gets the same screen, read only', async ({ page }) => {
+  await member(page, { role: 'viewer' });
+  await page.goto(`lists/l?owner=${ME}`);
+  await expect(page.getByTestId('shared-owner')).toHaveText('Lucas vous laisse voir cette liste');
+  await expect(page.getByTestId('list-entry')).toHaveCount(3);
+  await expect(page.getByRole('textbox', { name: 'Ajouter un article' })).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: 'Pain', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Options de Courses' })).toHaveCount(0);
+});
+
+test('with no network the last copy opens, read only; once Lucas stops sharing it is gone', async ({ page }) => {
+  const s = await member(page);
+  await page.goto(`lists/l?owner=${ME}`);
+  await expect(page.getByTestId('list-entry')).toHaveCount(3);
+  s.down = true;
+  await page.reload();
+  await expect(page.getByTestId('list-entry')).toHaveCount(3);
+  await expect(page.getByTestId('shared-offline')).toHaveText(/^Hors ligne · vu à \d{2}:\d{2} · les changements demandent une connexion$/);
+  await expect(page.getByRole('textbox', { name: 'Ajouter un article' })).toHaveCount(0);
+
+  s.down = false;
+  s.share = null;
+  await page.reload();
+  await expect(page.getByText('Cette liste n’est plus partagée avec vous.')).toBeVisible();
+  await page.goto('plan?tab=lists');
+  await expect(page.getByTestId('list-card').first()).toBeVisible();
+  await expect(page.getByTestId('shared-lists')).toHaveCount(0);
+});
+
+test('quick add opens her own groceries list, or the one shared with her when hers is unused', async ({ page }) => {
+  await member(page, {}, [{ id: 'seed-x', name: 'Courses', kind: 'groceries', createdAt: 1, updatedAt: 1, order: 1 }]);
+  await page.goto('plan?tab=lists');
+  await expect(page.getByTestId('shared-lists')).toBeVisible();
+  await page.goto('lists?add=1');
+  await expect(page.getByTestId('shared-owner')).toHaveText('Liste de Lucas');
+  await expect(page.getByRole('textbox', { name: 'Ajouter un article' })).toBeFocused();
+});

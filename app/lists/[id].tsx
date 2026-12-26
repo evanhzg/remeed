@@ -9,6 +9,8 @@ import { LIST_ICONS } from '@/components/ListsPanel';
 import { ScanSheet } from '@/components/ScanSheet';
 import { ListEntryRow, ListEntryTile } from '@/components/ListEntryRow';
 import { ListPeopleContext, useListPeople } from '@/components/ListPeople';
+import { type ListSource, ListSourceProvider, useOwnListSource, useSharedListSource } from '@/components/ListSource';
+import { useSharedListsLive, useSharedListsReady } from '@/components/SharedLists';
 import { Checkbox } from '@/components/Tutors';
 import { Reorder } from '@/components/Reorder';
 import { RoutineScreen } from '@/components/Routine';
@@ -19,10 +21,12 @@ import { IconField, ItemIcon } from '@/components/ItemIcon';
 import { euros } from '@/lib/costsText';
 import { productName, productOf, suggestProducts } from '@/lib/groceries';
 import { defaultIcon } from '@/lib/icons';
-import { isFr, t, tcs, tk, tl, tst, num, unitFor } from '@/lib/i18n';
+import { isFr, t, tcircle, tcs, tk, tl, tst, num, unitFor } from '@/lib/i18n';
 import { tscan } from '@/lib/scanText';
 import { aisleOf, catGroups, isShopList, type List, type ListItem, listTotals, normalize, qtyLabel, readEntry, sections, sortLists, suggest, USUAL_CHIPS, usualItems } from '@/lib/lists';
-import { nameList, tlx } from '@/lib/listsText';
+import { nameList, sameDay, takenWhen, tlx } from '@/lib/listsText';
+import { useMe } from '@/lib/circleApi';
+import { useSharedLists } from '@/lib/sharedLists';
 import { usePlanView } from '@/lib/planView';
 import { AISLE_ACCENT, AISLE_ICONS, catAccent, KIND_ACCENT, tintOf } from '@/lib/tint';
 import { useWriting } from '@/lib/writingPrefs';
@@ -34,17 +38,52 @@ import { addUsual, clearTicked, putAllBack, undoable } from '@/lib/undo';
 const foldKey = (listId: string, name: string) => `${listId}|${name}`;
 
 export default function ListScreen() {
-  const c = usePalette();
-  const { id: param, add } = useLocalSearchParams<{ id: string; add?: string }>();
+  const { id, add, owner } = useLocalSearchParams<{ id: string; add?: string; owner?: string }>();
+  const me = useMe();
+  // Someone else's list (Plan → Lists → Shared with me): the same screen, from their records.
+  if (owner && me === undefined) return null;
+  if (owner && owner !== me?.id) return <SharedList key={`${owner}/${id}`} me={me?.id} owner={owner} id={id} add={add} />;
+  return <OwnList param={id} add={add} />;
+}
+
+function Missing({ text }: { text: string }) {
+  return (
+    <Screen>
+      <PageHeader back onClose={() => goBack('/plan?tab=lists')} />
+      <Muted>{text}</Muted>
+    </Screen>
+  );
+}
+
+function OwnList({ param, add }: { param: string; add?: string }) {
   // 'pharmacy' (used by push links) means the person's Pharmacie list, whatever its id.
   const alias = useLists((s) => (param === 'pharmacy' ? sortLists(s.lists).find((l) => l.kind === 'pharmacy')?.id : undefined));
   const id = alias ?? param;
   useLiveSync();
   const ready = useListsReady();
-  const list = useLists((s) => s.lists.find((l) => l.id === id));
-  const all = useLists((s) => s.entries);
-  const history = useLists((s) => s.history[id]);
-  const cleared = useLists((s) => s.cleared?.[id]);
+  const src = useOwnListSource(id);
+  if (!ready) return null;
+  if (!src) return <Missing text={tl.missing} />;
+  if (src.list.kind === 'workout') return <RoutineScreen list={src.list} />;
+  return <ListBody key={id} src={src} add={add} />;
+}
+
+function SharedList({ me, owner, id, add }: { me?: string; owner: string; id: string; add?: string }) {
+  useSharedListsLive(me);
+  const ready = useSharedListsReady();
+  const status = useSharedLists((s) => s.status);
+  const src = useSharedListSource(me, owner, id);
+  if (!ready || (!src && status === 'loading')) return null;
+  if (!me) return <Missing text={tcircle.signInFirst} />;
+  if (!src) return <Missing text={tlx.notShared} />;
+  return <ListBody src={src} add={add} />;
+}
+
+function ListBody({ src, add }: { src: ListSource; add?: string }) {
+  const c = usePalette();
+  const { list, history, cleared, shared } = src;
+  const id = list.id;
+  const all = src.entries;
   const [typed, setTyped] = useState('');
   const capitalize = useWriting((s) => s.capitalize);
   const [ordering, setOrdering] = useState(false);
@@ -55,39 +94,27 @@ export default function ListScreen() {
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const { toBuy, taken } = useMemo(() => sections(all, id), [all, id]);
   const onList = [...toBuy, ...taken.filter((e) => !e.done)];
-  const chips = suggestions(history ?? [], onList.map((e) => e.text), typed, list?.kind);
+  const chips = src.canWrite ? suggestions(history, onList.map((e) => e.text), typed, list.kind) : [];
   // With the field empty, every past entry once the chips can't show them all.
-  const usual = typed.trim() ? [] : usualItems(history ?? [], onList, cleared);
+  const usual = typed.trim() || !src.canWrite ? [] : usualItems(history, onList, cleared);
   const mine = useMemo(() => [...toBuy, ...taken], [toBuy, taken]);
-  const people = useListPeople(mine);
-
+  const people = useListPeople(mine, shared?.owner);
   const back = () => goBack('/plan?tab=lists');
-  if (!ready) return null;
-  if (!list) {
-    return (
-      <Screen>
-        <PageHeader back onClose={back} />
-        <Muted>{tl.missing}</Muted>
-      </Screen>
-    );
-  }
-
-  if (list.kind === 'workout') return <RoutineScreen list={list} />;
 
   const todo = list.kind === 'todo';
   const submit = (text: string) => {
-    const { added, merged, undo } = useLists.getState().addTyped(list.id, text, scope ? { cat: scope } : undefined);
+    const { added, merged, undo } = src.addTyped(text, scope ? { cat: scope } : undefined);
     // Several rows from one line, or a row that grew: said, and taken back in one tap.
     const last = merged[merged.length - 1];
-    if (added + merged.length > 1) undoable(tlx.addedMany(added + merged.length), undo);
-    else if (last) undoable(tlx.mergedInto(last.text, qtyLabel(last, num, unitFor).replace('× ', '×\u00a0')), undo);
+    if (undo && added + merged.length > 1) undoable(tlx.addedMany(added + merged.length), undo);
+    else if (undo && last) undoable(tlx.mergedInto(last.text, qtyLabel(last, num, unitFor).replace('× ', '×\u00a0')), undo);
     setTyped('');
     input.current?.focus();
   };
   // Groceries are walked aisle by aisle; other lists keep one manual order.
   const numbered = list.kind === 'todo' || list.kind === 'custom';
   const cats = list.cats ?? [];
-  const canOrder = list.kind !== 'groceries' && toBuy.length > 1 && !cats.length;
+  const canOrder = src.canManage && list.kind !== 'groceries' && toBuy.length > 1 && !cats.length;
   const sorting = canOrder && ordering;
   const groups = catGroups(toBuy, cats, { aisles: list.kind === 'groceries', only: scope });
   const icons = list.kind !== 'todo';
@@ -118,6 +145,7 @@ export default function ListScreen() {
 
   return (
     <Screen>
+      <ListSourceProvider value={src}>
       <ListPeopleContext.Provider value={people}>
       <PageHeader
         back
@@ -126,8 +154,8 @@ export default function ListScreen() {
         onClose={back}
         right={
           <Row style={{ gap: 0 }}>
-            <DiscussionButton kind="list" id={list.id} title={list.name} />
-            <Button variant="ghost" icon="ellipsis-horizontal" accessibilityLabel={tl.options(list.name)} aria-expanded={!!sheet} onPress={() => setSheet('options')} />
+            <DiscussionButton kind="list" id={list.id} title={list.name} owner={shared?.owner} />
+            {src.canWrite && <Button variant="ghost" icon="ellipsis-horizontal" accessibilityLabel={tl.options(list.name)} aria-expanded={!!sheet} onPress={() => setSheet('options')} />}
           </Row>
         }
       />
@@ -136,6 +164,7 @@ export default function ListScreen() {
           {tlx.sharedWith(nameList(people.members.map((p) => p.name)))}
         </Muted>
       )}
+      {shared && <SharedLines shared={shared} />}
       {total > 0 && <PageSummary facts={facts.filter(Boolean).join(' · ')} />}
       {/* One sheet for both: a second one opening as the first closes would lose the focus to it. */}
       <Sheet
@@ -146,9 +175,10 @@ export default function ListScreen() {
         {sheet === 'cats' ? (
           <CatsPanel list={list} />
         ) : sheet === 'usual' ? (
-          <UsualPicker key={list.id} items={usual} close={() => setSheet(undefined)} onAdd={(texts) => addUsual(list.id, texts)} />
+          <UsualPicker key={list.id} items={usual} close={() => setSheet(undefined)} onAdd={(texts) => addUsual(src, texts)} />
         ) : sheet ? (
           <ListOptions
+            src={src}
             list={list}
             close={() => setSheet(undefined)}
             onCats={() => setSheet('cats')}
@@ -159,9 +189,10 @@ export default function ListScreen() {
           />
         ) : null}
       </Sheet>
-      <ScanSheet open={scan} onClose={() => setScan(false)} target={{ kind: 'list', listId: list.id }} />
+      {src.canManage && <ScanSheet open={scan} onClose={() => setScan(false)} target={{ kind: 'list', listId: list.id }} />}
       {cats.length > 0 && <CatBar cats={cats} scope={scope} onScope={setScope} />}
 
+      {src.canWrite && (
       <Row style={{ gap: space.sm }}>
         <TextInput
           ref={input}
@@ -179,9 +210,10 @@ export default function ListScreen() {
           placeholderTextColor={c.muted}
           style={{ flex: 1, minWidth: 0, minHeight: size.tap, borderWidth: 1, borderColor: c.lineDefault, borderRadius: radius.md, paddingHorizontal: space.md, fontFamily: font.text, fontSize: 17, color: c.ink, backgroundColor: c.bg }}
         />
-        {list.kind !== 'todo' && <Button variant="soft" icon="barcode-outline" accessibilityLabel={tscan.scanCode} onPress={() => setScan(true)} />}
+        {list.kind !== 'todo' && src.canManage && <Button variant="soft" icon="barcode-outline" accessibilityLabel={tscan.scanCode} onPress={() => setScan(true)} />}
         <Button icon="add" accessibilityLabel={t.add} disabled={!typed.trim()} onPress={() => submit(typed)} />
       </Row>
+      )}
 
       {chips.length > 0 && (
         <ChipBar label={typed.trim() ? tl.suggest : tk.usual}>
@@ -248,8 +280,9 @@ export default function ListScreen() {
           })}
       </View>
 
-      {taken.length > 0 && <Taken key={list.id} listId={list.id} entries={taken} todo={todo} />}
+      {taken.length > 0 && <Taken key={list.id} listId={list.id} entries={taken} todo={todo} clear={src.canManage} />}
       </ListPeopleContext.Provider>
+      </ListSourceProvider>
     </Screen>
   );
 }
@@ -258,7 +291,7 @@ export default function ListScreen() {
  * Already taken, under what is left. A long one arrives folded, and then stays as the person leaves it:
  * ticking never closes it under the finger.
  */
-function Taken({ listId, entries, todo }: { listId: string; entries: ListItem[]; todo: boolean }) {
+function Taken({ listId, entries, todo, clear }: { listId: string; entries: ListItem[]; todo: boolean; clear: boolean }) {
   const c = usePalette();
   const [open, setOpen] = useState(() => entries.length <= 3);
   const [since] = useState(() => Date.now());
@@ -275,7 +308,7 @@ function Taken({ listId, entries, todo }: { listId: string; entries: ListItem[];
           <Eyebrow>{todo ? tlx.doneTasks(entries.length) : tlx.taken(entries.length)}</Eyebrow>
           <Icon name={open ? 'chevron-up' : 'chevron-down'} size={16} color={c.muted} />
         </Pressable>
-        {entries.some((e) => e.done) && <Button compact variant="ghost" icon="trash-outline" label={tl.clearDone} onPress={() => clearTicked(listId)} />}
+        {clear && entries.some((e) => e.done) && <Button compact variant="ghost" icon="trash-outline" label={tl.clearDone} onPress={() => clearTicked(listId)} />}
       </Row>
       {shown.map((e, i) => (
         <ListEntryRow key={e.id} entry={e} last={i === shown.length - 1} />
@@ -284,8 +317,8 @@ function Taken({ listId, entries, todo }: { listId: string; entries: ListItem[];
   );
 }
 
-/** Behind "…": rename and icon, categories, order, clear what is taken, delete (second tap). */
-function ListOptions({ list, close, onCats, order, ordering, clear, todo }: { list: List; close: () => void; onCats: () => void; order?: () => void; ordering: boolean; clear: boolean; todo: boolean }) {
+/** Behind "…": rename and icon, categories, order, put all back, clear what is taken, delete (second tap). Someone else's list: put all back only. */
+function ListOptions({ src, list, close, onCats, order, ordering, clear, todo }: { src: ListSource; list: List; close: () => void; onCats: () => void; order?: () => void; ordering: boolean; clear: boolean; todo: boolean }) {
   const [name, setName] = useState(list.name);
   const [armed, press] = useConfirm();
   const ok = !!name.trim() && name.trim() !== list.name.trim();
@@ -298,6 +331,8 @@ function ListOptions({ list, close, onCats, order, ordering, clear, todo }: { li
     close();
     go();
   };
+  const again = <Button compact variant="soft" icon="refresh" label={todo ? tlx.markAllToDo : tlx.putAllBack} onPress={then(() => putAllBack(src))} />;
+  if (!src.canManage) return <View style={{ gap: space.sm, alignItems: 'flex-start' }}>{clear ? again : <Muted>{todo ? tlx.allDone : tk.nothingLeft}</Muted>}</View>;
   return (
     <View style={{ gap: space.lg }}>
       <View style={{ gap: space.md }}>
@@ -310,7 +345,7 @@ function ListOptions({ list, close, onCats, order, ordering, clear, todo }: { li
       <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
         <Button compact variant="soft" icon="pricetags-outline" label={tl.cats} onPress={onCats} />
         {order && <Button compact variant="soft" icon={ordering ? 'checkmark' : 'swap-vertical'} label={ordering ? tst.reorderDone : tst.reorder} onPress={then(order)} />}
-        {clear && <Button compact variant="soft" icon="refresh" label={todo ? tlx.markAllToDo : tlx.putAllBack} onPress={then(() => putAllBack(list.id))} />}
+        {clear && again}
         {clear && <Button compact variant="soft" icon="checkmark-done" label={tl.clearDone} onPress={then(() => clearTicked(list.id))} />}
         <Button
           compact
@@ -325,6 +360,23 @@ function ListOptions({ list, close, onCats, order, ordering, clear, todo }: { li
           }
         />
       </View>
+    </View>
+  );
+}
+
+/** Under the title of someone else's list: whose it is, or that it is read only, and how fresh the copy is offline. */
+function SharedLines({ shared }: { shared: NonNullable<ListSource['shared']> }) {
+  const name = shared.name || tcircle.someone;
+  return (
+    <View style={{ gap: 2 }}>
+      <Muted testID="shared-owner" style={{ fontSize: 13 }}>
+        {shared.role === 'viewer' ? tlx.viewOnly(name) : tlx.ownersList(name)}
+      </Muted>
+      {shared.status === 'offline' && shared.at ? (
+        <Muted testID="shared-offline" style={{ fontSize: 13 }}>
+          {tlx.offline(takenWhen(shared.at), !sameDay(shared.at))}
+        </Muted>
+      ) : null}
     </View>
   );
 }
