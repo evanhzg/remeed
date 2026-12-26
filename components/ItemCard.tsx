@@ -9,7 +9,7 @@ import { NARROW_BREAKPOINT, radius, space } from '@/constants/theme';
 import { useNarrow } from '@/lib/textScale';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { thh } from '@/lib/householdText';
-import { num, t, tit, tName } from '@/lib/i18n';
+import { num, t, tit, tName, unitFor } from '@/lib/i18n';
 import { nextSite, openExpiry, resolveItem, rxState, sitesFor, typeOf } from '@/lib/itemTypes';
 import { longDay } from '@/lib/careFormat';
 import { tscan } from '@/lib/scanText';
@@ -34,7 +34,7 @@ export function statusLabel(item: Item, now = Date.now()): string {
   if (s.spareDays !== null) return tes.spares(Math.floor(s.spareDays));
   if (s.daysLeft !== null) return lasts(item, s.daysLeft);
   if (s.nextChangeAt) return t.changeIn(daysUntil(s.nextChangeAt, now));
-  return `${item.qty} ${item.unit}`;
+  return `${num(item.qty)} ${unitFor(item.qty, item.unit)}`;
 }
 
 const RANK: Record<Level, number> = { ok: 0, soon: 1, now: 2 };
@@ -47,7 +47,7 @@ export function cardInfo(raw: Item, entries: Parameters<typeof resolveItem>[1], 
   const d = raw.details ?? {};
   let pill = statusLabel(item, now);
   let level = s.level;
-  let sub: string | null = raw.changeEveryDays ? `↻ ${raw.changeEveryDays}${t.dayShort}` : null;
+  let sub: string | null = raw.changeEveryDays ? t.everyN(raw.changeEveryDays) : null;
   if (type !== 'insulin' && type !== 'medication' && s.nextChangeAt) {
     sub = [tit.cardChange(fmtShort(s.nextChangeAt)), s.spareDays !== null && s.reorderAt !== null && item.qty > 0 ? orderText(s.reorderAt, now) : null].filter(Boolean).join(' · ');
   } else if (type === 'insulin') {
@@ -166,7 +166,7 @@ export function ItemCard({ item, shared, slim }: { item: Item; shared?: SharedCa
         <Row style={{ justifyContent: 'space-between', gap: space.sm, flexWrap: 'wrap' }}>
           {item.box?.size && (!shared || shared.change) ? <BoxRestock item={item} simple onAdd={shared?.change} /> : (replace ?? (info.estimate ? <View /> : <Muted>{tit.inStock}</Muted>))}
           {shared && !shared.change ? (
-            <Mono style={{ fontSize: 17 }}>{`${num(item.qty)} ${item.unit}`}</Mono>
+            <Mono style={{ fontSize: 17 }}>{`${num(item.qty)} ${unitFor(item.qty, item.unit)}`}</Mono>
           ) : (
             <Stepper name={tName(item.name)} value={item.qty} unit={item.unit} onMinus={() => (shared?.change ?? ((d) => stepStock(item.id, d)))(-1)} onPlus={() => (shared?.change ?? ((d) => stepStock(item.id, d)))(1)} onSet={onSet} lastCount={!!info.estimate} />
           )}

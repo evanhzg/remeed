@@ -33,7 +33,7 @@ test('add a sensor, an insulin and a medication, count them and change the senso
   await page.goto('stock');
   await expect(card(page, 'Dexcom G7')).toContainText('Changer ');
   await expect(card(page, 'NovoRapid')).toContainText('stylos');
-  await expect(card(page, 'Metformine')).toContainText('2 × 1 cp/j');
+  await expect(card(page, 'Metformine')).toContainText('1 comprimé, 2 fois par jour');
 
   // Nothing to do about it: one line, with the stepper inside the card.
   const insulin = card(page, 'NovoRapid');
@@ -61,7 +61,7 @@ test('add a sensor, an insulin and a medication, count them and change the senso
   // Stock is still there after a reload.
   await page.reload();
   await expect(sensor.getByText('2', { exact: true })).toBeVisible();
-  await tab(page, "Aujourd'hui").tap();
+  await tab(page, "Aujourd’hui").tap();
   await expect(page.getByRole('heading', { name: /Tout va bien|Stock/ }).first()).toBeVisible();
 });
 

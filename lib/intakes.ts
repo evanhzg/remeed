@@ -22,12 +22,13 @@ export function reconcileIntakes(
   reminders: Reminder[],
   now: number,
   fmt: (n: number) => string = String,
+  word?: (n: number, unit: string) => string,
 ): Reconciled {
   const out: Reconciled = { remove: [], update: [], add: [] };
   const mine = reminders.filter((r) => r.preset?.startsWith(`med:${item.id}:`)).sort((a, b) => timeOf(a, item.id).localeCompare(timeOf(b, item.id)));
   if (!mine.length) return out;
   const wanted = new Map(
-    intakeReminders({ id: item.id, name: after.name, unit: after.unit }, after.details, [], now, item.createdAt ?? now, fmt).map((r) => [r.time!, r]),
+    intakeReminders({ id: item.id, name: after.name, unit: after.unit }, after.details, [], now, item.createdAt ?? now, fmt, word).map((r) => [r.time!, r]),
   );
   const kept = new Map<string, Reminder>();
   const orphans: Reminder[] = [];

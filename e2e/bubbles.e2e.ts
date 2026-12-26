@@ -56,7 +56,7 @@ test('a page opened from the panel closes back to it', async ({ page }) => {
   await seed(page);
   await page.goto('./');
   await page.getByTestId('bubble-sick').tap();
-  await button(page, "Ma carte d'urgence").or(page.getByRole('button', { name: /urgence/ })).first().tap();
+  await button(page, "Ma carte d’urgence").or(page.getByRole('button', { name: /urgence/ })).first().tap();
   await expect(page).toHaveURL(/emergency/);
   await page.goBack();
   await expect(page.getByTestId('sick-mode')).toBeVisible();

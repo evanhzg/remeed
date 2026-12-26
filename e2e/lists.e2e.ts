@@ -223,7 +223,7 @@ test('a price is optional: typed with its €, totalled, edited and taken over',
 
   await type(page, '2 lait 1,20 €');
   await expect(entry(page, 'Lait').getByTestId('entry-price')).toHaveText(/2,40\s€/);
-  await expect(entry(page, 'Lait')).toContainText(/1,20\s€ l'unité/);
+  await expect(entry(page, 'Lait')).toContainText(/1,20\s€ l’unité/);
   await type(page, 'café 3€50');
   await expect(summary).toContainText('5,90 €');
   await expect(summary).toContainText('1 sans prix');
@@ -239,9 +239,11 @@ test('a price is optional: typed with its €, totalled, edited and taken over',
 
   // The same thing again keeps its price.
   await type(page, 'café');
-  await expect(entry(page, 'Café').getByTestId('entry-price')).toHaveCount(2);
+  // Already on the list: it is added to its row.
+  await expect(entry(page, 'Café')).toContainText('× 2');
+  await expect(entry(page, 'Café').getByTestId('entry-price')).toHaveText(/7,00\s€/);
   await page.reload();
   await expect(summary).toContainText('reste 9,10 €');
   await page.goto('plan?tab=lists');
-  await expect(page.getByTestId('list-card')).toContainText('3 à prendre · 9,10 €');
+  await expect(page.getByTestId('list-card')).toContainText('2 à prendre · 9,10 €');
 });

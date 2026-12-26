@@ -8,7 +8,7 @@ import { DateField, ExpiryField } from '@/components/DateField';
 import { TimeField } from '@/components/Reminders';
 import { Body, Button, Eyebrow, Field, Muted, Row, SaveBar, Screen, useDirty, useLeaveGuard, usePalette, type IconName, PageHeader, goBack, pressedState } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
-import { isFr, num as fmtNum, t, tcs, tit, tName, tpush, tsv, tval } from '@/lib/i18n';
+import { isFr, num as fmtNum, t, tcs, tit, tName, tpush, tsv, tval, unitFor, showTime } from '@/lib/i18n';
 import { NoRing, PushPrompt } from '@/components/PushPrompt';
 import { useSignedIn } from '@/lib/account';
 import { useReminders } from '@/lib/remindersStore';
@@ -204,7 +204,7 @@ export default function Add() {
     const id = add(tpl, name, qty, extra);
     if (remind && type === 'medication' && !asNeeded) {
       const reminders = useReminders.getState();
-      intakeReminders({ id, name, unit: extra.unit }, extra.details!, reminders.reminders, now, now, fmtNum).forEach((r) => reminders.add(r));
+      intakeReminders({ id, name, unit: extra.unit }, extra.details!, reminders.reminders, now, now, fmtNum, unitFor).forEach((r) => reminders.add(r));
     }
     if (another) next(name);
     else router.replace(`/item/${id}`);
@@ -226,6 +226,15 @@ export default function Add() {
     type === null ? false : type === 'medication' ? !!nameOf() && !!amountOf(f.dose) && (asNeeded || allTimes.length > 0) : type === 'sensor' || type === 'pumpSite' || type === 'insulin' ? !!nameOf() : type === 'other' || !allKinds ? !!nameOf() : true;
   // Right after one was added, the emptied form is not another item: something must be typed or chosen.
   const canSave = filled && valid && (!added.length || dirty);
+  // What the greyed button waits for, named as its field is.
+  const lacking = !type
+    ? []
+    : [
+        !nameOf() && (type === 'sensor' ? tit.model : type === 'pumpSite' ? tit.setName : type === 'insulin' ? tit.brand : type === 'supply' && allKinds ? tit.supplyName : t.name),
+        type === 'medication' && !amountOf(f.dose) && tit.dose,
+        type === 'medication' && !asNeeded && !allTimes.length && tit.time,
+      ].filter((x): x is string => !!x);
+  const why = !type ? undefined : !valid ? tval.fixRed : lacking.length ? tval.missing(lacking) : undefined;
 
   const qtyField = (unit?: string) => (
     <AmountField onSubmitEditing={submit} label={`${t.qty}${unit ? ` (${unit})` : ''}`} value={f.qty} onChangeText={set('qty')} rule={RULES.stock} placeholder="0" style={{ maxWidth: 160 }} />
@@ -288,7 +297,7 @@ export default function Add() {
                 <AmountField onSubmitEditing={submit} label={type === 'sensor' ? tit.wearDays : t.changeEvery} value={f.changeEveryDays ?? changeDefault} onChangeText={set('changeEveryDays')} rule={{ ...RULES.cycle, required: true }} />
                 {qtyField()}
               </Row>
-              <Muted>{isFr ? 'Posé maintenant : modifiable sur la fiche.' : 'Placed now: editable on the item screen.'}</Muted>
+              <Muted>{isFr ? 'Posé maintenant : modifiable sur la fiche.' : 'Placed now: editable on the item screen.'}</Muted>
             </>
           )}
 
@@ -349,7 +358,7 @@ export default function Add() {
                     {times.length > 0 &&
                       chips(
                         times.map((hm) => (
-                          <Chip key={hm} label={`${hm}  ✕`} on onPress={() => setTimes(times.filter((x) => x !== hm))} />
+                          <Chip key={hm} label={`${showTime(hm)}  ✕`} on onPress={() => setTimes(times.filter((x) => x !== hm))} />
                         )),
                       )}
                     <Row style={{ alignItems: 'flex-start' }}>
@@ -439,7 +448,7 @@ export default function Add() {
                 {qtyField()}
               </Row>
               <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                <Field onSubmitEditing={submit} label={tic.brand} value={f.brand} onChangeText={set('brand')} placeholder="Fleur du Pays" maxLength={60} />
+                <Field onSubmitEditing={submit} label={tic.brand} value={f.brand} onChangeText={set('brand')} maxLength={60} />
                 <Field onSubmitEditing={submit} label={tic.variant} value={f.variant} onChangeText={set('variant')} placeholder={tic.variantHint} maxLength={60} />
               </Row>
             </>
@@ -458,7 +467,7 @@ export default function Add() {
         </View>
       )}
       {failed ? <Muted role="alert" style={{ color: c.danger }}>{thh.notDone}</Muted> : null}
-      <SaveBar icon="checkmark" onSave={() => void save()} disabled={!canSave || sending} {...(type ? { cancelLabel: tsv.another, cancelDisabled: !canSave || sending, onCancel: () => void save(true) } : {})} />
+      <SaveBar icon="checkmark" onSave={() => void save()} disabled={!canSave || sending} why={why} {...(type ? { cancelLabel: tsv.another, cancelDisabled: !canSave || sending, onCancel: () => void save(true) } : {})} />
       {dialog}
     </Screen>
   );

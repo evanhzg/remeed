@@ -54,14 +54,14 @@ const SKEW_MS = MIN;
 
 const TEXT = {
   fr: {
-    someone: "Quelqu'un",
-    ask: (n: string) => `${n} vous demande : tout va bien ?`,
+    someone: "Quelqu’un",
+    ask: (n: string) => `${n} vous demande : tout va bien ?`,
     askBody: 'Répondez d’un geste.',
-    ok: (n: string) => `${n} : tout va bien`,
+    ok: (n: string) => `${n} : tout va bien`,
     okBody: 'C’est sa réponse à votre question.',
     tellBody: 'Un signe envoyé pour vous rassurer.',
     help: (n: string) => `${n} a besoin d’aide`,
-    helpBody: 'Appelez maintenant. En cas de danger : 15 ou 112.',
+    helpBody: 'Appelez maintenant. En cas de danger : 15 ou 112.',
     yes: 'Oui, tout va bien',
     no: 'J’ai besoin d’aide',
   },
@@ -117,7 +117,7 @@ export function checkinPushes(input: {
     const at = c.answered_at ? Date.parse(c.answered_at) : asked;
     const muted = !!input.muted?.has(`${to}|${from}`);
     // Never held nor muted.
-    if (c.state === 'help') return fresh(at, HELP_LATE_MS) ? out('help', tx.help(name), c.note ? `« ${c.note} » ${tx.helpBody}` : tx.helpBody, { loud: true }) : [];
+    if (c.state === 'help') return fresh(at, HELP_LATE_MS) ? out('help', tx.help(name), c.note ? `« ${c.note} » ${tx.helpBody}` : tx.helpBody, { loud: true }) : [];
     if (c.kind === 'ask' && c.state === 'ok') {
       // The answer to one's own question; within the hour they are waiting for it, whatever the time.
       const waiting = at - asked <= 60 * MIN;

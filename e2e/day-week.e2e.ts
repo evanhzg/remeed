@@ -44,7 +44,7 @@ test.describe('the evening wrap-up', () => {
     await expect(wrap.getByTestId('wrap-glucose')).toContainText('1 mesure sur 2 dans la cible');
     await expect(wrap.getByTestId('wrap-tomorrow')).toContainText('Demain 08:00 · Comprimé');
     await expect(wrap).toContainText('Journée clôturée 5 jours sur 7');
-    await expect(wrap).toContainText("Prises à l'heure 1 jour sur 2");
+    await expect(wrap).toContainText("Prises à l’heure 1 jour sur 2");
     // No weekly card on a Tuesday.
     await expect(page.getByTestId('bubble-week')).toHaveCount(0);
 
@@ -68,7 +68,7 @@ test.describe('the evening wrap-up', () => {
     await page.clock.install({ time: new Date('2026-12-15T16:00:00Z') }); // 17:00 in Paris
     await seed(page);
     await page.goto('./');
-    await expect(page.getByRole('heading', { name: "Aujourd'hui" })).toBeVisible();
+    await expect(page.getByRole('heading', { name: "Aujourd’hui" })).toBeVisible();
     await expect(page.getByTestId('bubble-evening')).toHaveCount(0);
     await page.clock.setSystemTime(new Date('2026-12-15T18:01:00Z'));
     await page.clock.runFor(61_000);
@@ -79,7 +79,7 @@ test.describe('the evening wrap-up', () => {
     await page.clock.install({ time: new Date('2026-12-15T19:30:00Z') });
     await seed(page, { reminders: [], days: null });
     await page.goto('./');
-    await expect(page.getByRole('heading', { name: "Aujourd'hui" })).toBeVisible();
+    await expect(page.getByRole('heading', { name: "Aujourd’hui" })).toBeVisible();
     await expect(page.getByTestId('bubble-evening')).toHaveCount(0);
   });
 });
@@ -92,16 +92,16 @@ test.describe('the week', () => {
     await page.goto('./');
     await page.getByRole('link', { name: 'Voir la semaine' }).tap();
     await expect(page).toHaveURL(/\/week$/);
-    await expect(page.getByTestId('week-doses')).toContainText("100 % des prises notées ces 7 jours, 50 % les 7 jours d'avant.");
+    await expect(page.getByTestId('week-doses')).toContainText("100 % des prises notées ces 7 jours, 50 % les 7 jours d’avant.");
     await expect(page.getByTestId('week-closed')).toContainText('5 / 7');
-    await expect(page.getByTestId('week-closed')).toContainText("Clôturée 5 jours sur 7, 0 la semaine d'avant.");
+    await expect(page.getByTestId('week-closed')).toContainText("Clôturée 5 jours sur 7, 0 la semaine d’avant.");
     await expect(page.getByTestId('week-appointments')).toContainText('1 rendez-vous dans les 7 jours.');
     await expect(page.getByTestId('week-appointments')).toContainText('Dentiste — Dr Exemple');
     await expect(page.getByTestId('week-runout')).toContainText('Rien ne devrait manquer dans les 7 jours.');
     await expect(page.getByText('Un résumé de ce qui a été noté. Pas un avis médical.')).toBeVisible();
 
     await page.goto('./');
-    await expect(page.getByRole('heading', { name: "Aujourd'hui" })).toBeVisible();
+    await expect(page.getByRole('heading', { name: "Aujourd’hui" })).toBeVisible();
     await expect(page.getByTestId('bubble-week')).toHaveCount(0);
   });
 

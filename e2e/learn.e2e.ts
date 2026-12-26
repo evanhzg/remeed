@@ -33,7 +33,7 @@ test('offers to move a reminder to the time it is really taken; moving changes o
   await seed(page, [{ ...pill, doneLog }]);
   await page.goto('plan');
   const offer = page.getByTestId('learn-offer');
-  await expect(offer).toHaveText(/Vous le prenez souvent vers 9:20\. Déplacer le rappel \?/);
+  await expect(offer).toHaveText(/Vous le prenez souvent vers 9:20\. Déplacer le rappel\s\?/);
   await offer.getByRole('button', { name: 'Déplacer « Vitamine D » à 9:20' }).tap();
   await expect(page.getByTestId('undo-toast')).toContainText('Rappel déplacé à 9:20');
   await expect(offer).toHaveCount(0);

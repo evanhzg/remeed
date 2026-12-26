@@ -127,9 +127,11 @@ describe('sick day checks', () => {
     const later = { id: 'c2', at: Date.parse('2027-03-28T06:05:00Z'), glucose: 100.8896 };
     const text = sickSummary({ from: '2027-03-27', to: '2027-03-28', every: 3, checks: [check, later] }, 'mmol/L');
     // 22:30 the evening before the change of time, 08:05 after it.
-    expect(text).toMatch(/22:30 · .*10[,.]0 mmol\/L.*0[,.]6 mmol\/L.*38[,.]4 °C.*Frissons/);
-    expect(text).toMatch(/08:05 · .*5[,.]6 mmol\/L/);
-    expect(text.indexOf('22:30')).toBeLessThan(text.indexOf('08:05'));
+    // The hours are written as the device's region does: 22:30 or 10:30 PM.
+    const [late, early] = [/(22:30|10:30\sPM)/.exec(text)![0], /(08:05|8:05\sAM)/.exec(text)![0]];
+    expect(text).toMatch(/(22:30|10:30\sPM) · .*10[,.]0 mmol\/L.*0[,.]6 mmol\/L.*38[,.]4 °C.*Frissons/);
+    expect(text).toMatch(/(08:05|8:05\sAM) · .*5[,.]6 mmol\/L/);
+    expect(text.indexOf(late)).toBeLessThan(text.indexOf(early));
     expect(sickSummary({ from: '2027-01-01', to: '2027-01-01', every: 3, checks: [] }, 'mg/dL').split('\n').length).toBe(4);
   });
 });

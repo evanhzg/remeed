@@ -239,13 +239,13 @@ test('a low-stock notification opens the item: who changed it, the count and the
   await field(page, 'Prévenir à partir de').fill('4');
   await button(page, 'Enregistrer').tap();
   await expect(page.getByText('Enregistré.')).toBeVisible();
-  await expect(page.getByTestId('move-by').first()).toHaveText("Vous, +2, aujourd'hui");
+  await expect(page.getByTestId('move-by').first()).toHaveText("Vous, +2, aujourd’hui");
   expect(s.find(HOST, 'item', 'gauze')!.data).toMatchObject({ qty: 12, minQty: 4 });
   await expect(button(page, /Supprimer/)).toHaveCount(0);
 
   // An item that is private, or gone.
   await page.goto(`item/secret?owner=${HOST}`);
-  await expect(page.getByTestId('stock-state')).toContainText("n'est plus partagé");
+  await expect(page.getByTestId('stock-state')).toContainText("n’est plus partagé");
 });
 
 test('an editor adds an item, by hand and by scanning', async ({ page }) => {
@@ -259,7 +259,7 @@ test('an editor adds an item, by hand and by scanning', async ({ page }) => {
   await field(page, 'Nom').fill('Piles');
   await field(page, 'Quantité').fill('4');
   await button(page, 'Enregistrer').tap();
-  await expect(page.getByTestId('move-by')).toHaveText(["Vous, +4, aujourd'hui"]);
+  await expect(page.getByTestId('move-by')).toHaveText(["Vous, +4, aujourd’hui"]);
   expect(s.state.rows.find((r) => r.data?.name === 'Piles')).toMatchObject({ user_id: HOST, store: 'item', data: { qty: 4 } });
 
   await page.goto('stock');

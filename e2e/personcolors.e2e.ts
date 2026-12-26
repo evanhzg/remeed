@@ -36,7 +36,7 @@ test('a shared goal shows who did what: a legend, and my colour on my part', asy
   await page.goto('goals/g1');
   const legend = page.getByTestId('people-legend');
   await expect(legend).toContainText('Moi');
-  await expect(legend).toContainText("Quelqu'un");
+  await expect(legend).toContainText("Quelqu’un");
   // The owner's colour is the one picked.
   await expect(legend.locator('div[aria-hidden="true"]').first()).toHaveCSS('background-color', 'rgb(208, 112, 74)');
 

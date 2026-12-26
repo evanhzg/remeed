@@ -227,7 +227,7 @@ export function useSharedStock(owner: string, me: string) {
   /** The host's list this item is bought from, if they share it; `on` once it asks for it. */
   const listFor = (item: Item): { list: List; on: boolean } | null => {
     const there = pendingFor(state.entries, buying.map((l) => l.id), item.id);
-    const list = there ? buying.find((l) => l.id === there.listId) : sortLists(buying).find((l) => l.kind === listKindFor(typeOf(item)));
+    const list = there ? buying.find((l) => l.id === there.listId) : sortLists(buying).find((l) => l.kind === listKindFor(typeOf(item), item.name));
     return list ? { list, on: !!there } : null;
   };
   const toList = (item: Item, words: Partial<ListItem> & { text: string }) =>

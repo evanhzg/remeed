@@ -21,5 +21,5 @@ test('where the data comes from: the sensor and how fresh, what was typed, what 
   await expect(typed).toContainText('Glycémie : 1 saisies, 1 du capteur');
   await expect(typed).toContainText('Insuline : 0 saisies, 1 de la pompe');
   await expect(typed).toContainText('Dernière saisie : il y a 1 h');
-  await expect(page.getByTestId('source-device')).toContainText("Photos d'ordonnances : 0");
+  await expect(page.getByTestId('source-device')).toContainText("Photos d’ordonnances : 0");
 });

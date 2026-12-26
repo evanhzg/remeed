@@ -74,7 +74,7 @@ test('with the largest text chosen, nothing is cut and the tabs keep their words
     await expect(page.getByTestId('screen').last()).toBeVisible();
     await expect.poll(() => cut(page), { message: path }).toEqual([]);
   }
-  await expect(tab(page, "Aujourd'hui").getByText("Aujourd'hui")).toBeVisible();
+  await expect(tab(page, "Aujourd’hui").getByText("Aujourd’hui")).toBeVisible();
 });
 
 test('at 360 px with the largest text the tabs keep their words (R041, R101)', async ({ page }) => {
@@ -82,7 +82,7 @@ test('at 360 px with the largest text the tabs keep their words (R041, R101)', a
   await page.addInitScript(() => localStorage.setItem('remeed-text-size', 'larger'));
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('plan');
-  await expect(tab(page, "Aujourd'hui").getByText("Aujourd'hui")).toBeVisible();
+  await expect(tab(page, "Aujourd’hui").getByText("Aujourd’hui")).toBeVisible();
   await expect(button(page, 'Objectifs').getByText('Objectifs')).toBeVisible();
   await expect.poll(() => cut(page)).toEqual([]);
 });
@@ -305,8 +305,8 @@ test('a sheet asks before it drops what was typed (R095)', async ({ page }) => {
 test('a stepper names what it counts when that is not a stock (R032)', async ({ page }) => {
   await page.goto('prescription');
   await expect(button(page, 'Déjà faites : 0, une de plus')).toBeVisible();
-  await button(page, /^Délivrances prévues en tout : \d+, une de plus$/).tap();
-  await expect(page.locator('#said')).toHaveText(/^Délivrances prévues en tout : \d+$/);
+  await button(page, /^Délivrances prévues en tout\s: \d+, une de plus$/).tap();
+  await expect(page.locator('#said')).toHaveText(/^Délivrances prévues en tout\s: \d+$/);
   await expect(page.getByRole('button', { name: /reste/ })).toHaveCount(0);
   await page.goto('meals');
   await button(page, 'Nouvel aliment').tap();
@@ -314,7 +314,7 @@ test('a stepper names what it counts when that is not a stock (R032)', async ({ 
   await field(page, 'Glucides par portion (g)').fill('15');
   await field(page, 'Nom').first().press('Enter');
   await button(page, 'Composer un repas').tap();
-  await button(page, /^Pomme : une demi-portion de plus/).tap();
+  await button(page, /^Pomme\s: une demi-portion de plus/).tap();
   await expect(page.locator('#said')).toHaveText('Pomme : portions 0,5');
 });
 
@@ -327,7 +327,7 @@ test('the new quantity is said when the card changes group (R032)', async ({ pag
   });
   await page.goto('stock');
   await button(page, /^−1 Aspirine/).tap();
-  await expect(page.locator('#said')).toHaveText(/Aspirine : reste 5 cp/);
+  await expect(page.locator('#said')).toHaveText(/Aspirine\s: reste 5 cp/);
 });
 
 test('Escape never drops what was typed (R095)', async ({ page }) => {

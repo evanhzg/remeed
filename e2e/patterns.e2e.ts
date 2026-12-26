@@ -22,7 +22,7 @@ test('links in the data: described with how sure and on how many days, or what i
   await expect(card).toContainText('Après les autres nuits (10 jours) : énergie 8/10.');
   // No headache at all: the same on both sides.
   await expect(page.getByTestId('pattern').filter({ hasText: 'Sommeil et maux de tête' })).toContainText('Pas de lien visible');
-  await expect(page.getByText("ce n'est ni une cause ni un conseil", { exact: false })).toBeVisible();
+  await expect(page.getByText("ce n’est ni une cause ni un conseil", { exact: false })).toBeVisible();
 });
 
 test('before enough days, it says what is needed', async ({ page }) => {

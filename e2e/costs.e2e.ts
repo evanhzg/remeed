@@ -21,7 +21,7 @@ test('costs and refunds: add, mark what came in, totals of the year, edit, delet
   const form = page.getByTestId('cost-form');
   await form.getByLabel('Quoi').fill('Diabétologue');
   await form.getByLabel('Payé (€)').fill('50');
-  await form.getByLabel("Attendu de l'Assurance Maladie (€)").fill('35,5');
+  await form.getByLabel("Attendu de l’Assurance Maladie (€)").fill('35,5');
   await form.getByLabel('Attendu de la mutuelle (€)').fill('abc');
   await expect(form.getByRole('alert')).toContainText('Montant non compris');
   await form.getByLabel('Attendu de la mutuelle (€)').fill('14,50');
@@ -41,7 +41,7 @@ test('costs and refunds: add, mark what came in, totals of the year, edit, delet
 
   // Changing the amount: no longer the refund that came in.
   await page.getByRole('button', { name: 'Modifier la dépense: Diabétologue' }).tap();
-  await form.getByLabel("Attendu de l'Assurance Maladie (€)").fill('36');
+  await form.getByLabel("Attendu de l’Assurance Maladie (€)").fill('36');
   await form.getByRole('button', { name: 'Enregistrer' }).tap();
   await expect(page.getByTestId('cost-refunded')).toContainText(/30,00/);
 
@@ -52,7 +52,7 @@ test('costs and refunds: add, mark what came in, totals of the year, edit, delet
   await expect(page.getByTestId('cost-row')).toHaveCount(2);
 
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: "Exporter l'année (tableur)" }).tap();
+  await page.getByRole('button', { name: "Exporter l’année (tableur)" }).tap();
   const file = await download;
   expect(file.suggestedFilename()).toBe(`remeed-frais-${year}.csv`);
   const text = await (await file.createReadStream()).toArray().then((b) => Buffer.concat(b).toString('utf8'));

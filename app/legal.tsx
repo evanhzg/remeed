@@ -1,12 +1,12 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { Segments } from '@/components/GoalsBits';
 import { DesignName } from '@/components/DesignName';
-import { Body, Card, goBack, Muted, PageHeader, Screen } from '@/components/ui';
+import { Body, Button, Card, goBack, Muted, PageHeader, Screen } from '@/components/ui';
 import { font, space } from '@/constants/theme';
 import { isFr } from '@/lib/i18n';
-import { legal, type LegalPart } from '@/lib/legalText';
+import { legal, PRIVACY_EN, type LegalPart } from '@/lib/legalText';
 import { sellerReady } from '@/lib/seller';
 
 const PARTS: { key: LegalPart; label: string }[] = [
@@ -18,15 +18,16 @@ const PARTS: { key: LegalPart; label: string }[] = [
 /** Terms of sale, legal notice and privacy policy. */
 export default function Legal() {
   const asked = useLocalSearchParams<{ part?: string }>().part;
-  const [part, setPart] = useState<LegalPart>(PARTS.find((p) => p.key === asked)?.key ?? 'vente');
+  // Terms of sale only once something is sold.
+  const parts = sellerReady() ? PARTS : PARTS.filter((p) => p.key !== 'vente');
+  const [part, setPart] = useState<LegalPart>(parts.find((p) => p.key === asked)?.key ?? parts[0].key);
   return (
     <Screen>
       <PageHeader back title={isFr ? 'Informations légales' : 'Legal information'} onClose={() => goBack('/settings')} />
-      <Segments options={PARTS} value={part} onChange={setPart} />
-      {sellerReady() ? null : <Muted testID="legal-draft">{isFr ? "Projet : rien n'est encore en vente, et les mentions entre crochets restent à compléter." : 'Draft: nothing is on sale yet, and the parts in brackets are still to be filled in.'}</Muted>}
-      {isFr ? null : <Muted>These texts are in French, the language of the sale.</Muted>}
+      <Segments options={parts} value={part} onChange={setPart} />
+      {isFr ? null : <Muted>These texts are in French.</Muted>}
       <Card style={{ gap: space.lg }}>
-        {legal()[part].map((s) => (
+        {[...(!isFr && part === 'donnees' ? [PRIVACY_EN] : []), ...legal()[part]].map((s) => (
           <View key={s.title} style={{ gap: space.xs }}>
             <Body accessibilityRole="header" aria-level={2} style={{ fontFamily: font.textMedium }}>
               {s.title}
@@ -36,6 +37,7 @@ export default function Legal() {
                 <DesignName>{l}</DesignName>
               </Muted>
             ))}
+            {s.link ? <Button compact variant="ghost" icon="open-outline" label={s.link.label} onPress={() => void Linking.openURL(s.link!.url)} style={{ alignSelf: 'flex-start' }} /> : null}
           </View>
         ))}
       </Card>

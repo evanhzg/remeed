@@ -17,7 +17,7 @@ import { tdose } from '@/lib/doseText';
 import { notThisTime } from '@/lib/insist';
 import { syncNow } from '@/lib/sync';
 import { changeItem, undoable } from '@/lib/undo';
-import { basalWords, dateLocale, num, t, tappt, tcs, tl, tName, tval } from '@/lib/i18n';
+import { basalWords, dateLocale, num, t, tappt, tcs, tl, tName, tval, showTime } from '@/lib/i18n';
 import { tfl } from '@/lib/flowText';
 import { tin } from '@/lib/insistText';
 import { CHECK_IN, consumes, cycleDays, dayDiff, hasAt, isRoutine, monthsOf, type Reminder, type Resolved, isOnce, ringDone, typeTime, weekdaysOf, zoneChange } from '@/lib/reminders';
@@ -83,7 +83,7 @@ function whenOf(r: Resolved): string {
   if (r.state === 'unscheduled') return t.setLastDate;
   if (r.state === 'done') return t.doneToday;
   if (r.kind === 'change') return t.changeIn(r.days ?? 0);
-  if (isRoutine(r) && r.days === 0) return r.time!;
+  if (isRoutine(r) && r.days === 0) return showTime(r.time!);
   const days = r.days ?? 0;
   // Further than tomorrow, or gone by, the date itself is said too.
   return days > 1 || days < 0 ? `${t.dueIn(days)} · ${listDate(r.dueAt!)}` : t.dueIn(days);
@@ -93,7 +93,7 @@ function whenOf(r: Resolved): string {
 export const weekdayName = (d: number) => new Date(2023, 0, 1 + d).toLocaleDateString(dateLocale, { weekday: 'short' });
 
 export function reminderRepeat(r: Pick<Reminder, 'time' | 'kind' | 'everyDays' | 'everyWeeks' | 'everyMonths' | 'weekdays' | 'at'>): string {
-  const time = isRoutine(r) ? r.time! : '';
+  const time = isRoutine(r) ? showTime(r.time!) : '';
   if (monthsOf(r)) return tplan.everyMonth(monthsOf(r), time);
   // Monday first.
   const days = weekdaysOf(r).sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
@@ -142,7 +142,7 @@ export function markDone(r: Reminder, at?: number) {
 
 /** The list a stock item would go to ("Pharmacie", "Courses"), by its type. */
 export function targetListName(item: Item): string {
-  const kind = listKindFor(typeOf(item));
+  const kind = listKindFor(typeOf(item), item.name);
   return useLists.getState().lists.find((l) => l.kind === kind)?.name ?? (kind === 'pharmacy' ? tcs.pharmacy : tl.kinds.groceries);
 }
 
@@ -293,7 +293,7 @@ export function DoneToday({ list }: { list: Resolved[] }) {
   const lines: { r: Resolved; hours: string[] }[] = [];
   for (const r of list) {
     const same = !canUndo(r) && !r.skipped && lines.find((l) => !canUndo(l.r) && !l.r.skipped && l.r.kind === r.kind && l.r.title === r.title);
-    const hour = r.time ?? '';
+    const hour = showTime(r.time ?? '');
     if (same) same.hours.push(hour);
     else lines.push({ r, hours: [hour] });
   }

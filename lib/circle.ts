@@ -144,7 +144,7 @@ const CLOCK_SKEW_MS = 60_000;
 export const LATE_REMINDER_MS = 60 * 60_000;
 
 const TEXT = {
-  fr: { someone: "Quelqu'un", reminder: 'Rappel', element: 'Discussion', several: (n: number) => `${n} nouveaux messages`, overnight: 'Pendant vos heures calmes.', photo: 'Photo' },
+  fr: { someone: "Quelqu’un", reminder: 'Rappel', element: 'Discussion', several: (n: number) => `${n} nouveaux messages`, overnight: 'Pendant vos heures calmes.', photo: 'Photo' },
   en: { someone: 'Someone', reminder: 'Reminder', element: 'Discussion', several: (n: number) => `${n} new messages`, overnight: 'During your quiet hours.', photo: 'Photo' },
 };
 

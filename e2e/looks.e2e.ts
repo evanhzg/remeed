@@ -34,7 +34,7 @@ test('a season and an accent: chosen, kept after a reload, and put away again', 
   await button(page, 'Lagon').tap();
   await expect.poll(() => accent(page)).not.toBe(autumn);
   await button(page, 'Au fil des saisons').tap();
-  await expect(page.getByTestId('look-seasons')).toContainText("En ce moment : l'hiver");
+  await expect(page.getByTestId('look-seasons')).toContainText("En ce moment : l’hiver");
   await button(page, 'Framboise').tap();
   await expect.poll(async () => (await saved(page)).extra).toEqual({ season: 'auto', accent: 355 });
   const chosen = await accent(page);
@@ -47,7 +47,7 @@ test('a season and an accent: chosen, kept after a reload, and put away again', 
   expect(await accent(page)).toBe(chosen);
 
   await page.goto('design');
-  await button(page, "Revenir à l'allure habituelle").tap();
+  await button(page, "Revenir à l’allure habituelle").tap();
   await expect.poll(() => accent(page)).toBe(usual);
   await expect(page.locator('[data-ground="hiver"]')).toHaveCount(0);
 });

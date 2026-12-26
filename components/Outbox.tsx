@@ -6,7 +6,7 @@ import { Body, Button, Card, Icon, Muted, Row, usePalette } from '@/components/u
 import { radius, space } from '@/constants/theme';
 import { threadPath } from '@/lib/circle';
 import { useMe } from '@/lib/circleApi';
-import { dateLocale, tcircle } from '@/lib/i18n';
+import { dateLocale, tcircle, HM } from '@/lib/i18n';
 import type { Outgoing } from '@/lib/outbox';
 import { keptPhoto } from '@/lib/outboxPhotos';
 import { forgetOutgoing, resend, useOutbox } from '@/lib/outboxStore';
@@ -29,7 +29,7 @@ export function OutgoingCard({ m }: { m: Outgoing }) {
     <View testID="outgoing" style={{ alignSelf: 'flex-end', maxWidth: '92%' }}>
       <Card style={{ gap: space.xs, borderRadius: radius.lg, backgroundColor: c.accentSoft, ...(refused ? { borderColor: c.danger } : {}) }}>
         <Muted style={{ fontSize: 13 }}>
-          {tcircle.you} · {new Date(m.at).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' })}
+          {tcircle.you} · {new Date(m.at).toLocaleTimeString(dateLocale, HM)}
         </Muted>
         {photo ? <Image source={{ uri: photoUri(photo) }} style={{ width: 240, maxWidth: '100%', borderRadius: radius.md, aspectRatio: photo.width / photo.height }} resizeMode="cover" /> : null}
         {m.body ? <Body>{m.body}</Body> : null}

@@ -235,7 +235,7 @@ test('who someone is to me is saved for me, and hidden while the database cannot
   await old.goto(`circle/person?id=${SAM}`);
   await expect(old.getByTestId('at-mine')).toBeVisible();
   await expect(old.getByTestId('my-words')).toHaveCount(0);
-  await expect(old.getByText(/Ça n'a pas marché|Impossible/)).toHaveCount(0);
+  await expect(old.getByText(/Ça n’a pas marché|Impossible/)).toHaveCount(0);
 });
 
 test('removing someone says the consequence first, and leaving keeps the other way', async ({ page }) => {

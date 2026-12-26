@@ -25,7 +25,7 @@ test.describe('goal steps', () => {
           goals: [{ id: 'g1', title: 'Mieux dormir', accent: 'sage', groupBy: 'chapter', createdAt: 1, updatedAt: 1 }],
           steps: [
             step('s1', 'Marcher', { chapter: 'Semaine 1', done: true, doneAt: 5 }),
-            step('s2', "Verres d'eau", { chapter: 'Semaine 1', kind: 'counter', value: 2, target: 3 }),
+            step('s2', "Verres d’eau", { chapter: 'Semaine 1', kind: 'counter', value: 2, target: 3 }),
             step('s3', 'Lire', { chapter: 'Semaine 2' }),
             step('s4', 'Écrans coupés', { chapter: 'Semaine 3', kind: 'number', value: 4, target: 10, unit: 'km' }),
           ],
@@ -40,14 +40,14 @@ test.describe('goal steps', () => {
     const groups = page.getByTestId('step-group');
     await expect(groups.nth(0)).toContainText(/1\s+Semaine 1/);
     await expect(steps(page).nth(1)).toContainText("1.2");
-    await button(page, "Détails de Verres d'eau").tap();
+    await button(page, "Détails de Verres d’eau").tap();
     await button(page, 'Répéter…').tap();
     await button(page, 'Dans tous les autres chapitres (2)').tap();
     await expect(page.getByTestId('step-sheet')).toHaveCount(0);
     await expect(steps(page)).toHaveCount(6);
     await expect(groups.nth(1).getByTestId('goal-step').nth(1)).toContainText("2.2");
     await expect(groups.nth(1).getByTestId('goal-step').nth(1)).toContainText('0 / 3');
-    await expect(groups.nth(2).getByTestId('goal-step').nth(1)).toContainText("Verres d'eau");
+    await expect(groups.nth(2).getByTestId('goal-step').nth(1)).toContainText("Verres d’eau");
     await expect(groups.nth(0)).toContainText('2 / 3');
 
     // A whole chapter again: "Semaine 3" is followed by "Semaine 4", with the same steps.
@@ -117,7 +117,7 @@ test('a to-do list: numbered, quantities stepped, entries duplicated and reorder
   await field(page, 'Nom de la liste').fill('Maison');
   await button(page, 'À faire').tap();
   await button(page, 'Créer').tap();
-  const input = field(page, 'Ajouter un article');
+  const input = field(page, 'Ajouter une tâche');
   for (const text of ['Vitres', 'Poussière', 'Linge']) {
     await input.fill(text);
     await input.press('Enter');

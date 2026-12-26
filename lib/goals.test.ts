@@ -204,6 +204,12 @@ describe('editing', () => {
     expect(parseAmount('-1')).toBeUndefined();
     expect(parseAmount('abc')).toBeUndefined();
   });
+  it('reads "1,000" as a thousand outside French', () => {
+    expect(parseAmount('1,000', false)).toBe(1000);
+    expect(parseAmount('12,500.5', false)).toBe(12500.5);
+    expect(parseAmount('4,5', false)).toBe(4.5);
+    expect(parseAmount('1,000', true)).toBe(1);
+  });
 });
 
 describe('parseStepLines', () => {

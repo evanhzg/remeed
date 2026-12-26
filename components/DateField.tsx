@@ -72,7 +72,7 @@ export function ExpiryField({ label, value, onChange, onSubmitEditing }: { label
           value={text}
           onChangeText={(next) => {
             // A refused date must not pass for a stored one.
-            const out = readExpiry(next) ?? (parseDay(next) === null ? next : `${next} ?`);
+            const out = readExpiry(next) ?? (parseDay(next) === null ? next : `${next} ?`);
             setTyped({ text: next, out });
             onChange(out);
           }}

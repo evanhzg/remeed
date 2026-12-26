@@ -33,7 +33,7 @@ import { usePaint } from '@/lib/designStore';
 import type { Range } from '@/lib/diabetes';
 import { isDirty } from '@/lib/dirty';
 import { InDrop, leaveWith } from '@/lib/dropStore';
-import { num, tnav, tsb, tsv } from '@/lib/i18n';
+import { num, tnav, tsb, tsv, unitFor } from '@/lib/i18n';
 import { say } from '@/lib/announce';
 import { useEscape, useScreenHeading } from '@/lib/useScreenHeading';
 import type { Level } from '@/lib/predict';
@@ -452,6 +452,8 @@ type SaveBarProps = {
   /** In a sheet or a card: a plain row, not pinned to the screen. */
   inline?: boolean;
   icon?: IconName;
+  /** Why it is greyed, said above it. */
+  why?: string;
 };
 
 /** The disabled look: a flat grey button, not a faded accent one. */
@@ -476,15 +478,25 @@ function SaveButton({ label, icon, onPress, disabled }: { label: string; icon?: 
  * child of <Screen> it is pinned to the bottom; `inline` makes it a plain row,
  * which stays at the bottom of its sheet while the form scrolls behind it.
  */
-export function SaveBar({ onSave, disabled, label = tsb.save, onCancel, cancelLabel = tsb.cancel, cancelDisabled, inline, icon }: SaveBarProps) {
-  const row = (
+export function SaveBar({ onSave, disabled, why, label = tsb.save, onCancel, cancelLabel = tsb.cancel, cancelDisabled, inline, icon }: SaveBarProps) {
+  const c = usePalette();
+  const buttons = (
     <Row style={{ gap: space.sm }}>
       {onCancel ? <Button variant="soft" label={cancelLabel} onPress={onCancel} disabled={cancelDisabled} style={{ flex: 1 }} /> : null}
       <SaveButton label={label} icon={icon} onPress={onSave} disabled={disabled} />
     </Row>
   );
+  // A greyed Save says what it is waiting for.
+  const row =
+    disabled && why ? (
+      <View style={{ gap: space.xs }}>
+        <Muted testID="save-why" role="status" style={{ fontSize: 13, color: c.ink2 }}>{why}</Muted>
+        {buttons}
+      </View>
+    ) : (
+      buttons
+    );
   const sheet = useContext(InSheet);
-  const c = usePalette();
   if (!inline) return row;
   return (
     <View testID="save-bar" style={sheet && Platform.OS === 'web' ? ({ position: 'sticky', bottom: 0, zIndex: 5, paddingVertical: space.sm, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.line } as object) : undefined}>
@@ -622,7 +634,7 @@ export function Stepper({ name, value, unit, onMinus, onPlus, onSet, lastCount, 
   // The text being typed, or null while the number is only shown.
   const [typed, setTyped] = useState<string | null>(null);
   const read = typed === null ? {} : readAmount(typed, RULES.stock);
-  const left = `${num(value)}${unit ? ` ${unit}` : ''}`;
+  const left = `${num(value)}${unit ? ` ${unitFor(value, unit)}` : ''}`;
   // The new number is said after a tap on −1 or +1, not when it changes by itself (sync, another screen).
   const now = said?.now ?? tsv.now(name, left);
   useEffect(() => {
@@ -649,12 +661,12 @@ export function Stepper({ name, value, unit, onMinus, onPlus, onSet, lastCount, 
       </Pressable>
       <View style={{ minWidth: 44, alignItems: 'center' }}>
         {typed === null ? (
-          <Pressable disabled={!onSet} accessibilityRole={onSet ? 'button' : undefined} accessibilityLabel={onSet ? tes.countButton(String(value), unit ?? '', !!lastCount) : undefined} onPress={() => {
+          <Pressable disabled={!onSet} accessibilityRole={onSet ? 'button' : undefined} accessibilityLabel={onSet ? tes.countButton(String(value), unitFor(value, unit ?? ''), !!lastCount) : undefined} onPress={() => {
             givenUp.current = false;
             setTyped(String(value));
           }} hitSlop={6} style={{ alignItems: 'center', minWidth: 44 }}>
             <Mono style={{ fontSize: 18, fontFamily: font.monoMedium, textDecorationLine: onSet ? 'underline' : 'none', textDecorationColor: c.muted }}>{value}</Mono>
-            {unit ? <Mono style={{ fontSize: 13, color: c.muted }}>{unit}</Mono> : null}
+            {unit ? <Mono style={{ fontSize: 13, color: c.muted }}>{unitFor(value, unit)}</Mono> : null}
             {lastCount ? <Mono style={{ fontSize: 13, color: c.muted, textAlign: 'center', maxWidth: 72 }}>{tes.lastCount}</Mono> : null}
           </Pressable>
         ) : (

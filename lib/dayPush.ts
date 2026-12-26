@@ -38,7 +38,7 @@ export type DayPushInput = {
 };
 
 const TEXT = {
-  fr: { close: 'Clôturer la journée ?', closeBody: "Un coup d'œil à ce qui a été fait aujourd'hui.", week: 'Votre semaine', weekBody: 'Les 7 derniers jours, en un coup d’œil.' },
+  fr: { close: 'Clôturer la journée ?', closeBody: "Un coup d’œil à ce qui a été fait aujourd’hui.", week: 'Votre semaine', weekBody: 'Les 7 derniers jours, en un coup d’œil.' },
   en: { close: 'Close the day?', closeBody: 'A look at what was done today.', week: 'Your week', weekBody: 'The last 7 days at a glance.' },
 };
 

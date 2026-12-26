@@ -29,8 +29,8 @@ export function tintOf(c: Colors, accent?: Accent): Tint {
 export const KIND_ACCENT: Record<ListKind, Accent> = { groceries: 'sage', pharmacy: 'clay', todo: 'blue', custom: 'plum', workout: 'ochre' };
 
 /** What nothing is known about keeps a plain card. */
-export const AISLE_ACCENT: Record<Aisle, Accent | undefined> = { produce: 'sage', fresh: 'teal', pantry: 'ochre', drinks: 'blue', hygiene: 'plum', pharmacy: 'clay', other: undefined };
-export const AISLE_ICONS = { produce: 'leaf-outline', fresh: 'snow-outline', pantry: 'basket-outline', drinks: 'wine-outline', hygiene: 'sparkles-outline', pharmacy: 'medkit-outline', other: 'ellipsis-horizontal' } as const satisfies Record<Aisle, string>;
+export const AISLE_ACCENT: Record<Aisle, Accent | undefined> = { produce: 'sage', fresh: 'teal', pantry: 'ochre', drinks: 'blue', hygiene: 'plum', pharmacy: 'clay', pets: 'sage', other: undefined };
+export const AISLE_ICONS = { produce: 'leaf-outline', fresh: 'snow-outline', pantry: 'basket-outline', drinks: 'wine-outline', hygiene: 'sparkles-outline', pharmacy: 'medkit-outline', pets: 'paw-outline', other: 'ellipsis-horizontal' } as const satisfies Record<Aisle, string>;
 
 /** A category's colour goes by its place in the list: two that follow each other never share one. */
 export const catAccent = (cats: { name: string }[], name: string | undefined): Accent | undefined => {

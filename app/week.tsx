@@ -16,7 +16,7 @@ import { useDays } from '@/lib/daysStore';
 import { useDiabetes } from '@/lib/diabetesStore';
 import { useGoals } from '@/lib/goalsStore';
 import { seeing } from '@/lib/itemTypes';
-import { dateLocale, num, t, tName } from '@/lib/i18n';
+import { dateLocale, num, t, tName, HM } from '@/lib/i18n';
 import { DAY_MS } from '@/lib/predict';
 import { useReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
@@ -25,7 +25,7 @@ import { weekCardShown, weekKey, weekReview } from '@/lib/week';
 const tx = t.dayWeek;
 const short = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' });
 const when = (at: number, timed: boolean) =>
-  new Date(at).toLocaleString(dateLocale, { weekday: 'long', day: 'numeric', month: 'short', ...(timed ? { hour: '2-digit', minute: '2-digit' } : {}) });
+  new Date(at).toLocaleString(dateLocale, { weekday: 'long', day: 'numeric', month: 'short', ...(timed ? HM : {}) });
 const one = (v: number) => num(Math.round(v * 10) / 10);
 
 function Section({ id, title, value, sentence, children }: { id: string; title: string; value?: ReactNode; sentence: string; children?: ReactNode }) {

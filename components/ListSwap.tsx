@@ -4,7 +4,7 @@ import { Sheet } from '@/components/GoalsBits';
 import { useColorScheme } from '@/components/useColorScheme';
 import { Body, Button, Field, Mono, Row, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
-import { num, tk } from '@/lib/i18n';
+import { num, tk, unitFor } from '@/lib/i18n';
 import { type ListItem, qtyLabel, type Swap, SWAP_KINDS, type SwapKind } from '@/lib/lists';
 
 // Three calm tints, one per kind: plum, ochre, teal.
@@ -37,7 +37,7 @@ export function SwapSheet({ entry, onClose, onTake }: { entry: ListItem; onClose
   const [text, setText] = useState('');
   const pick = (k: SwapKind) => {
     setKind(k);
-    setText(k === 'qty' ? qtyLabel(entry, num) : entry.text);
+    setText(k === 'qty' ? qtyLabel(entry, num, unitFor) : entry.text);
   };
   const confirm = () => kind && text.trim() && onTake({ kind, text });
   return (

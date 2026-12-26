@@ -1,16 +1,16 @@
 // Words of "Tout va bien ?" and of phones gone silent (app/allwell.tsx, components/Checkin.tsx).
-import { dateLocale, isFr } from './i18n';
+import { dateLocale, isFr, HM } from './i18n';
 
 const clock = (iso: string) => {
   const d = new Date(iso);
-  const time = d.toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' });
+  const time = d.toLocaleTimeString(dateLocale, HM);
   return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString(dateLocale, { weekday: 'long' })} ${time}`;
 };
 
 /** "à 14:10", "lundi à 14:10": after a verb. */
 const when = (iso: string) => {
   const d = new Date(iso);
-  const time = `${isFr ? 'à' : 'at'} ${d.toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' })}`;
+  const time = `${isFr ? 'à' : 'at'} ${d.toLocaleTimeString(dateLocale, HM)}`;
   return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString(dateLocale, { weekday: 'long' })} ${time}`;
 };
 
@@ -78,8 +78,8 @@ const en = {
 };
 
 const fr: typeof en = {
-  title: 'Tout va bien ?',
-  signIn: 'Connectez-vous d’abord : la question passe par votre compte.',
+  title: 'Tout va bien ?',
+  signIn: 'Connectez-vous d’abord : la question passe par votre compte.',
   failed: 'Ce n’est pas parti. Vérifiez la connexion, puis réessayez.',
   asksYou: (name) => `${name} demande si tout va bien`,
   at: (iso) => clock(iso),
@@ -93,8 +93,8 @@ const fr: typeof en = {
   sending: 'Votre appel à l’aide est en train de partir…',
   unsure: 'Nous ne savons pas si votre appel à l’aide est parti. Appelez, ou renvoyez-le d’ici.',
   helpSent: (names) => `Votre appel à l’aide a été envoyé à ${names}. Cela ne veut pas dire qu’on l’a vu.`,
-  unreached: (names) => `Aucune notification ne peut arriver chez ${names} en ce moment : appelez.`,
-  better: 'Ça va mieux : le dire',
+  unreached: (names) => `Aucune notification ne peut arriver chez ${names} en ce moment : appelez.`,
+  better: 'Ça va mieux : le dire',
   emergency: 'remeed ne remplace pas les secours. En cas de danger, appelez.',
   call15: 'Appeler le 15',
   call112: 'Appeler le 112',
@@ -106,33 +106,33 @@ const fr: typeof en = {
   addNumber: 'Ajouter son numéro',
   save: 'Enregistrer',
   ask: 'Demander',
-  askName: (name) => `Demander à ${name} : tout va bien ?`,
+  askName: (name) => `Demander à ${name} : tout va bien ?`,
   askAgain: 'Redemander',
   sent: (iso) => `Envoyée ${when(iso)}`,
   arrived: (iso) => `Arrivée sur son téléphone ${when(iso)}`,
   late: 'Pas encore de réponse. Son téléphone est peut-être loin, ou silencieux.',
-  ok: (iso) => `« Tout va bien », ${clock(iso)}`,
-  helpAt: (iso) => `« J’ai besoin d’aide », ${clock(iso)}`,
-  tooMany: 'C’est la limite : 6 par heure. En cas d’inquiétude, appelez.',
+  ok: (iso) => `« Tout va bien », ${clock(iso)}`,
+  helpAt: (iso) => `« J’ai besoin d’aide », ${clock(iso)}`,
+  tooMany: 'C’est la limite : 6 par heure. En cas d’inquiétude, appelez.',
   askTitle: 'Demander à quelqu’un',
   askHint: 'Pendant ses heures calmes, la question attend leur fin. La personne a aussi pu couper ces notifications. Une réponse est gardée 7 jours, entre vous deux seulement.',
   tellTitle: 'Dire que tout va bien',
-  tellHint: 'Sans qu’on vous le demande : « Tout va bien », aux personnes de votre choix.',
+  tellHint: 'Sans qu’on vous le demande : « Tout va bien », aux personnes de votre choix.',
   tell: 'Le dire',
   told: 'C’est envoyé.',
   helpTitle: 'Si j’ai besoin d’aide',
-  helpHint: 'Quand vous répondez « J’ai besoin d’aide », la personne qui a demandé est prévenue. Choisissez qui d’autre l’est, parmi les personnes avec qui vous partagez.',
-  helpersTold: (names) => `Aussi prévenu·es : ${names}.`,
+  helpHint: 'Quand vous répondez « J’ai besoin d’aide », la personne qui a demandé est prévenue. Choisissez qui d’autre l’est, parmi les personnes avec qui vous partagez.',
+  helpersTold: (names) => `Aussi prévenu·es : ${names}.`,
   mute: (name) => `Me notifier quand ${name} demande, ou dit que tout va bien`,
   muteHint: 'Un appel à l’aide vous est toujours notifié.',
-  nobody: 'Personne pour l’instant : cela marche entre deux personnes quand l’une partage quelque chose avec l’autre.',
+  nobody: 'Personne pour l’instant : cela marche entre deux personnes quand l’une partage quelque chose avec l’autre.',
   circle: 'Mon cercle',
   someone: 'Quelqu’un',
   and: ' et ',
   silentMe: 'Vos rappels ne peuvent pas sonner',
   silentMeBody: 'Aucun de vos appareils ne peut recevoir de notifications en ce moment. Si cela dure 2 heures, les personnes qui comptent sur vos rappels le verront, pour pouvoir prendre de vos nouvelles.',
   silentFix: 'Réglages des notifications',
-  silent: (name) => `Aucun appareil de ${name} ne peut recevoir de notifications en ce moment. Ses rappels ne sonnent peut-être pas : un message ou un appel peut aider.`,
+  silent: (name) => `Aucun appareil de ${name} ne peut recevoir de notifications en ce moment. Ses rappels ne sonnent peut-être pas : un message ou un appel peut aider.`,
 };
 
 export const tok = isFr ? fr : en;

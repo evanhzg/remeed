@@ -4,6 +4,7 @@
 // to the phone's wall clock first, so the shared reminder logic, which reads
 // local hours, sees the phone's local time.
 
+import { unitWord } from './units';
 import { DEFAULT_SETTINGS, type Entry, formatGlucose, type Settings } from './diabetes';
 import type { Item, StockMove } from './predict';
 import { dayKey } from './diabetes';
@@ -74,7 +75,7 @@ export function offsetMs(tz: string, at: number): number {
 const NAMES_FR: Record<string, string> = {
   'CGM sensor': 'Capteur CGM',
   'Pump site': 'Cathéter pompe',
-  'Insulin pen': "Stylo d'insuline",
+  'Insulin pen': "Stylo d’insuline",
   'Pen needles': 'Aiguilles stylo',
   'Test strips': 'Bandelettes',
   Pills: 'Comprimés',
@@ -83,34 +84,34 @@ const NAMES_FR: Record<string, string> = {
 const TEXT = {
   fr: {
     basal: (pump: boolean) => (pump ? 'Insuline basale' : 'Insuline lente'),
-    basalBody: (time: string) => `Pas encore notée aujourd'hui (${time}).`,
+    basalBody: (time: string) => `Pas encore notée aujourd’hui (${time}).`,
     again: (time: string) => `Toujours pas noté (prévu à ${time}).`,
-    late: (name: string) => `${name} : toujours pas noté`,
-    lateBody: (title: string, time: string) => `${title}, prévu à ${time}. Un message ou un appel ?`,
-    settled: (name: string) => `${name} : c'est fait`,
-    settledBody: (title: string, time: string) => `${title}, prévu à ${time} : noté depuis.`,
+    late: (name: string) => `${name} : toujours pas noté`,
+    lateBody: (title: string, time: string) => `${title}, prévu à ${time}. Un message ou un appel ?`,
+    settled: (name: string) => `${name} : c’est fait`,
+    settledBody: (title: string, time: string) => `${title}, prévu à ${time} : noté depuis.`,
     check: 'Pensez à mesurer votre glycémie.',
-    dated: "Prévu aujourd'hui. Rappel, pas un avis médical.",
-    change: (name: string) => `Changer : ${NAMES_FR[name] ?? name}`,
-    changeNow: "C'est le moment.",
+    dated: "Prévu aujourd’hui. Rappel, pas un avis médical.",
+    change: (name: string) => `Changer : ${NAMES_FR[name] ?? name}`,
+    changeNow: "C’est le moment.",
     changeTomorrow: 'Demain. Préparez-le ce soir.',
     tomorrow: 'Demain',
     in2h: 'Dans 2 h',
     inMin: (n: number) => `Dans ${n} min`,
     apptBody: 'Rappel, pas un avis médical.',
     low: 'Glycémie basse',
-    lowBody: (min: number, value: string) => `Il y a ${min} min : ${value}. Recontrôlez maintenant.`,
+    lowBody: (min: number, value: string) => `Il y a ${min} min : ${value}. Recontrôlez maintenant.`,
     name: (name: string) => NAMES_FR[name] ?? name,
-    stock: (name: string) => `Bientôt à court : ${name}`,
+    stock: (name: string) => `Bientôt à court : ${name}`,
     stockDays: (name: string, n: number) => `Plus que ~${n} jour${n > 1 ? 's' : ''} de ${name}.`,
-    stockQty: (name: string, qty: number, unit: string) => `Stock bas : ${qty} ${unit} de ${name}.`,
+    stockQty: (name: string, qty: number, unit: string) => `Stock bas : ${qty} ${unitWord(qty, unit, true)} de ${name}.`,
     stockOut: (name: string) => `Plus de ${name} en stock.`,
-    stockAction: "Pensez à l'ordonnance / la pharmacie.",
-    rx: (name: string) => `Fin d'ordonnance : ${name}`,
-    rxBody: (y: string, m: string, d: string) => `Valable jusqu'au ${d}/${m}/${y}. Pensez à la renouveler. Rappel, pas un avis médical.`,
-    open: (name: string) => `À jeter aujourd'hui : ${name}`,
+    stockAction: "Pensez à l’ordonnance / la pharmacie.",
+    rx: (name: string) => `Fin d’ordonnance : ${name}`,
+    rxBody: (y: string, m: string, d: string) => `Valable jusqu’au ${d}/${m}/${y}. Pensez à la renouveler. Rappel, pas un avis médical.`,
+    open: (name: string) => `À jeter aujourd’hui : ${name}`,
     openBody: (days: number) => `Ouvert depuis ${days} jours. Rappel, pas un avis médical.`,
-    step: (goal: string) => `Étape prévue aujourd'hui · ${goal}`,
+    step: (goal: string) => `Étape prévue aujourd’hui · ${goal}`,
   },
   en: {
     basal: (_pump: boolean) => 'Basal insulin',
@@ -134,7 +135,7 @@ const TEXT = {
     name: (name: string) => name,
     stock: (name: string) => `Running low: ${name}`,
     stockDays: (name: string, n: number) => `Only ~${n} day${n > 1 ? 's' : ''} of ${name} left.`,
-    stockQty: (name: string, qty: number, unit: string) => `Low stock: ${qty} ${unit} of ${name}.`,
+    stockQty: (name: string, qty: number, unit: string) => `Low stock: ${qty} ${unitWord(qty, unit, false)} of ${name}.`,
     stockOut: (name: string) => `No ${name} left.`,
     stockAction: 'Think about your prescription / the pharmacy.',
     rx: (name: string) => `Prescription ending: ${name}`,
@@ -303,7 +304,7 @@ export function planPushes(input: PushInput): Push[] {
         const since = Math.max(0, raw.countedAt ?? 0, ...again.filter((m) => m.itemId === item.id).map((m) => m.at));
         const n = low.daysLeft === null ? 0 : Math.floor(low.daysLeft);
         const left = low.qty <= 0 ? tx.stockOut(name) : n >= 1 ? tx.stockDays(name, n) : tx.stockQty(name, low.qty, item.unit);
-        out.push({ key: `${item.id}:low:${since}`, title: tx.stock(name), body: `${left} ${tx.stockAction}`, url: listKindFor(typeOf(item)) === 'pharmacy' ? `${BASE}lists/pharmacy` : url, category: 'stock' });
+        out.push({ key: `${item.id}:low:${since}`, title: tx.stock(name), body: `${left} ${tx.stockAction}`, url: listKindFor(typeOf(item), item.name) === 'pharmacy' ? `${BASE}lists/pharmacy` : url, category: 'stock' });
       }
 
       // An already-ended prescription is not announced: the window is what matters.

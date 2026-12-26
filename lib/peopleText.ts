@@ -1,7 +1,7 @@
 // Words of the circle's pages: the people, one person, and inviting.
 import type { Scope } from './circle';
 import type { Choice, Relation } from './circlePresets';
-import { dateLocale, isFr } from './i18n';
+import { dateLocale, isFr, HM } from './i18n';
 
 const en = {
   title: 'My circle',
@@ -134,7 +134,7 @@ const en = {
 
   /* Réglages → Partage */
   openCircle: 'Open my circle',
-  date: (iso: string) => new Date(iso).toLocaleString(dateLocale, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }),
+  date: (iso: string) => new Date(iso).toLocaleString(dateLocale, { day: 'numeric', month: 'long', ...HM }),
 };
 
 const fr: typeof en = {
@@ -147,14 +147,14 @@ const fr: typeof en = {
   offline: (at) => `Pas de connexion. Voici ce qui était connu le ${at}. Aucun changement possible pour l’instant.`,
   failed: 'Impossible de charger votre cercle. Vérifiez la connexion.',
   retry: 'Réessayer',
-  youAre: (name) => `Les autres vous voient sous le nom « ${name} ».`,
+  youAre: (name) => `Les autres vous voient sous le nom « ${name} ».`,
   noName: 'Vous n’avez pas encore donné votre nom.',
   changeName: 'Mon nom et ma couleur',
 
   seesMine: 'Voit chez moi',
-  seesMineLine: (what) => `Voit chez moi : ${what}`,
+  seesMineLine: (what) => `Voit chez moi : ${what}`,
   seeTheirs: (name) => `Je vois chez ${name}`,
-  seeTheirsLine: (name, what) => `Je vois chez ${name} : ${what}`,
+  seeTheirsLine: (name, what) => `Je vois chez ${name} : ${what}`,
   nothing: 'rien',
   canAdd: 'peut ajouter',
   readOnly: 'lecture seule',
@@ -164,7 +164,7 @@ const fr: typeof en = {
   detailsOf: (name) => `Réglages pour ${name}`,
   open: 'Ouvrir',
   openOf: (name) => `Ouvrir l’espace de ${name}`,
-  theirName: (name) => `Sur remeed : ${name}`,
+  theirName: (name) => `Sur remeed : ${name}`,
 
   pending: 'Invitations en attente',
   pendingUnnamed: 'Lien d’invitation',
@@ -173,10 +173,10 @@ const fr: typeof en = {
   resendOf: (name) => `Renvoyer l’invitation de ${name}`,
   newLink: 'Nouveau lien',
   newLinkOf: (name) => `Créer un nouveau lien pour ${name}`,
-  newLinkHint: 'Ce lien a été créé sur un autre appareil : un nouveau le remplace.',
+  newLinkHint: 'Ce lien a été créé sur un autre appareil : un nouveau le remplace.',
   cancelInvite: 'Annuler',
   cancelInviteOf: (name) => `Annuler l’invitation de ${name}`,
-  cancelConfirm: (name) => `Annuler l’invitation de ${name} ? Le lien déjà envoyé ne marchera plus.`,
+  cancelConfirm: (name) => `Annuler l’invitation de ${name} ? Le lien déjà envoyé ne marchera plus.`,
 
   scopes: { diabetes: 'diabète', reminders: 'rappels et rendez-vous', stock: 'stock', lists: 'listes', goals: 'objectifs partagés' },
   list: (items) => items.join(', '),
@@ -186,7 +186,7 @@ const fr: typeof en = {
   atMine: (name) => `Chez moi, ${name}…`,
   notShared: (name) => `${name} ne voit rien chez vous.`,
   inviteBack: (name) => `Partager avec ${name}`,
-  replaceDraft: (other) => `L’invitation commencée pour ${other} n’est pas finie. L’effacer ?`,
+  replaceDraft: (other) => `L’invitation commencée pour ${other} n’est pas finie. L’effacer ?`,
   change: 'Changer les accès',
   save: 'Enregistrer',
   saved: 'Enregistré.',
@@ -206,24 +206,24 @@ const fr: typeof en = {
   saveWords: 'Enregistrer',
   removeTitle: 'Arrêter de partager',
   remove: (name) => `Retirer ${name} de chez moi`,
-  removeWhat: (name) => `${name} ne verra plus rien chez vous : ni rappels, ni messages, ni notifications. Ce qui a été ajouté reste. Pour revenir, il faudra une nouvelle invitation.`,
+  removeWhat: (name) => `${name} ne verra plus rien chez vous : ni rappels, ni messages, ni notifications. Ce qui a été ajouté reste. Pour revenir, il faudra une nouvelle invitation.`,
   leave: (name) => `Quitter l’espace de ${name}`,
   leaveWhat: (name) => `Vous ne verrez plus rien chez ${name} et ne recevrez plus ses notifications. Pour revenir, ${name} devra vous inviter à nouveau.`,
 
   inviteTitle: 'Ajouter quelqu’un',
   step: (n) => `Étape ${n} sur 3`,
   steps: ['Qui', 'Ce qu’on voit', 'Envoyer'],
-  whoTitle: 'Qui voulez-vous ajouter ?',
+  whoTitle: 'Qui voulez-vous ajouter ?',
   yourName: 'Votre nom, tel que la personne le lira',
   whoName: 'Son nom, pour vous',
   whoNameHint: 'Pour retrouver cette personne. Vous seul·e le voyez.',
-  relation: 'Qui est-ce pour vous ? (facultatif)',
-  whatTitle: (name) => `Que peut voir ${name} ?`,
+  relation: 'Qui est-ce pour vous ? (facultatif)',
+  whatTitle: (name) => `Que peut voir ${name} ?`,
   sendTitle: (name) => `Envoyer l’invitation à ${name}`,
   next: 'Continuer',
   previous: 'Retour',
   restart: 'Recommencer',
-  restartConfirm: 'Recommencer ? Ce que vous avez rempli ici est effacé.',
+  restartConfirm: 'Recommencer ? Ce que vous avez rempli ici est effacé.',
   theyWillRead: (name) => `Ce que ${name} lira`,
   invites: (me) => `${me} vous invite dans son cercle.`,
   needName: 'Indiquez d’abord votre nom.',
@@ -236,7 +236,7 @@ const fr: typeof en = {
   copied: 'Lien copié.',
   copyFailed: 'Copie impossible. Sélectionnez le lien ci-dessus.',
   qr: 'QR code de l’invitation',
-  qrHint: 'Côte à côte : la personne vise ce code avec son appareil photo.',
+  qrHint: 'Côte à côte : la personne vise ce code avec son appareil photo.',
   done: 'Terminé',
   oldLink: 'Le lien créé avant garde les anciens choix. Si vous l’avez envoyé, annulez-le dans les invitations en attente.',
   tooMany: 'Trop d’invitations en attente. Annulez-en une d’abord.',
@@ -254,16 +254,16 @@ const fr: typeof en = {
   theyWillNot: (name) => `${name} ne verra pas`,
   theyMay: (name) => `${name} pourra`,
   onlyLook: 'Seulement regarder. Rien ne peut être changé.',
-  addIn: (what) => `ajouter et cocher : ${what}`,
+  addIn: (what) => `ajouter et cocher : ${what}`,
   talk: 'Et discuter de ce qui est partagé.',
   settingsNever: 'vos réglages',
-  emergencyHow: (name) => `Ensuite, dans un rappel : « Me relancer », puis « Prévenir aussi » pour que ${name} soit prévenu·e.`,
+  emergencyHow: (name) => `Ensuite, dans un rappel : « Me relancer », puis « Prévenir aussi » pour que ${name} soit prévenu·e.`,
 
   relations: { partner: 'Partenaire', parent: 'Parent', child: 'Enfant', sibling: 'Frère ou sœur', grandparent: 'Grand-parent', friend: 'Ami·e', carer: 'Aidant·e', nurse: 'Infirmier·ère', other: 'Un autre mot' },
   someone: 'Quelqu’un',
 
   openCircle: 'Ouvrir mon cercle',
-  date: (iso) => new Date(iso).toLocaleString(dateLocale, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }),
+  date: (iso) => new Date(iso).toLocaleString(dateLocale, { day: 'numeric', month: 'long', ...HM }),
 };
 
 export const peopleWords = { en, fr };

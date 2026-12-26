@@ -95,7 +95,8 @@ test('the list takes one out in place and says the quantity once (R053)', async 
   await seed(page, [item('a', 'Compresses', { qty: 3, unit: 'pcs' })], { stockList: true });
   await page.goto('stock');
   const row = rows(page).first();
-  await expect(row.getByText('pcs')).toHaveCount(1);
+  // "pcs" is said in French.
+  await expect(row.getByText('unités')).toHaveCount(1);
   await row.getByRole('button', { name: /^−1 Compresses / }).tap();
   await expect(row).toContainText('2');
   await expect(page).toHaveURL(/\/stock$/);
@@ -112,7 +113,7 @@ test('a fortnightly injection counts from the dose given, and item and reminder 
   await field(page, /^Quantité/).fill('3');
   await button(page, 'Enregistrer').tap();
 
-  await expect(page.getByText(/Prochaines : .*29 déc.*12 janv/)).toBeVisible();
+  await expect(page.getByText(/Prochaines\s: .*29 déc.*12 janv/)).toBeVisible();
   await button(page, 'Détails').tap();
   const next = page.getByLabel('Prochaine prise (ou une passée)');
   await expect(next).toHaveValue('2026-12-29');
@@ -123,7 +124,7 @@ test('a fortnightly injection counts from the dose given, and item and reminder 
   await button(page, 'Enregistrer').tap();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('remeed-reminders')!).state.reminders.map((r: { nextDue: string }) => r.nextDue))).toEqual(['2027-01-02']);
   await button(page, 'Stock').tap();
-  await expect(page.getByText(/Prochaines : .*2 janv.*16 janv/)).toBeVisible();
+  await expect(page.getByText(/Prochaines\s: .*2 janv.*16 janv/)).toBeVisible();
 });
 
 test('several items are added without leaving the form, by keyboard (R091)', async ({ page }) => {

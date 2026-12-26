@@ -59,7 +59,7 @@ test.describe('the monthly card', () => {
     await expect(page).not.toHaveURL(/wrapped/);
     await expect(card).toHaveCount(0);
     await page.reload();
-    await expect(page.getByRole('heading', { name: "Aujourd'hui" })).toBeVisible();
+    await expect(page.getByRole('heading', { name: "Aujourd’hui" })).toBeVisible();
     await expect(card).toHaveCount(0);
   });
 
@@ -67,7 +67,7 @@ test.describe('the monthly card', () => {
     await page.clock.install({ time: new Date('2026-12-08T09:00:00Z') });
     await seed(page);
     await page.goto('./');
-    await expect(page.getByRole('heading', { name: "Aujourd'hui" })).toBeVisible();
+    await expect(page.getByRole('heading', { name: "Aujourd’hui" })).toBeVisible();
     await expect(page.getByTestId('bubble-wrapped')).toHaveCount(0);
   });
 

@@ -176,7 +176,7 @@ test('with no reader on the device and no way to get it, the scan says so (R100)
   await page.addInitScript(() => delete (window as { BarcodeDetector?: unknown }).BarcodeDetector);
   await page.goto('stock');
   await button(page, 'Scanner').tap();
-  await expect(page.getByTestId('scan-sheet')).toContainText("Le lecteur de codes-barres n'est pas encore sur cet appareil");
+  await expect(page.getByTestId('scan-sheet')).toContainText("Le lecteur de codes-barres n’est pas encore sur cet appareil");
   // Typing the code still works.
   await expect(page.getByTestId('scan-sheet').getByRole('textbox', { name: 'Code' })).toBeVisible();
   await expect(tab(page, 'Stock')).toBeAttached();

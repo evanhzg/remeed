@@ -1,13 +1,14 @@
 // What is said about an estimated quantity: that it is one, since when, and how to correct it.
 
-import { dateLocale, isFr, num, t } from './i18n';
+import { isOne } from './units';
+import { dateLocale, isFr, num, t, unitFor } from './i18n';
 import { calendarDays, type Item } from './predict';
 
 const day = (ts: number) => new Date(ts).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short' });
 
 const en = {
   days: (n: number) => (n <= 0 ? 'probably out' : `≈ ${t.daysLeft(n)}`),
-  left: (n: number, unit: string) => `estimate: ≈ ${num(n)} ${unit} left`,
+  left: (n: number, unit: string) => `estimate: ≈ ${num(n)} ${unitFor(n, unit)} left`,
   ago: (n: number) => (n <= 0 ? 'counted today' : n === 1 ? 'counted yesterday' : `counted ${n} days ago`),
   recount: 'Recount',
   spares: (n: number) => (n <= 0 ? 'no spare' : n === 1 ? 'spares: 1 day' : `spares: ${n} days`),
@@ -20,10 +21,10 @@ const en = {
 
 const fr: typeof en = {
   days: (n) => (n <= 0 ? 'sans doute épuisé' : `≈ ${t.daysLeft(n)}`),
-  left: (n, unit) => `estimation : ≈ ${num(n)} ${unit} restants`,
+  left: (n, unit) => `estimation : ≈ ${num(n)} ${unitFor(n, unit)} restant${isOne(n, true) ? '' : 's'}`,
   ago: (n) => (n <= 0 ? 'compté aujourd’hui' : n === 1 ? 'compté hier' : `compté il y a ${n} jours`),
   recount: 'Recompter',
-  spares: (n) => (n <= 0 ? 'aucune réserve' : n === 1 ? 'réserve : 1 jour' : `réserve : ${n} jours`),
+  spares: (n) => (n <= 0 ? 'aucune réserve' : n === 1 ? 'réserve : 1 jour' : `réserve : ${n} jours`),
   orderBy: (ts) => `à commander avant le ${day(ts)}`,
   orderNow: 'à commander maintenant',
   typeCount: (unit) => `Saisir le nombre (${unit})`,

@@ -8,7 +8,7 @@ import { StepperField } from '@/components/StepperField';
 import { Fill, useTint } from '@/components/Tinted';
 import { Body, Button, Icon, Mono, Row, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
-import { num, tg, tst } from '@/lib/i18n';
+import { num, tg, tst, unitFor } from '@/lib/i18n';
 import { type Accent, dueState, isStepDone, POSTPONED_SHOWN, type Step, stepProgress } from '@/lib/goals';
 import { useGoals } from '@/lib/goalsStore';
 import { tplan } from '@/lib/planText';
@@ -225,7 +225,7 @@ function NumberInput({ step, accent, readOnly, onPatch }: Act) {
         value={step.value ?? 0}
         onChange={(value) => onPatch({ value })}
         inc={amountInc(target, step.unit)}
-        suffix={`/ ${num(target)}${step.unit ? ` ${step.unit}` : ''}`}
+        suffix={`/ ${num(target)}${step.unit ? ` ${unitFor(target, step.unit)}` : ''}`}
         readOnly={readOnly}
       />
       <ContribBar step={step} accent={accent} />

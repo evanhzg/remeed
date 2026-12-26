@@ -203,7 +203,7 @@ export type TripLine = { item: Item; why: 'low' | 'rx' };
 export function tripItems(items: Item[], entries: Entry[], moves: Move[], now: number): TripLine[] {
   const out: TripLine[] = [];
   for (const item of items) {
-    if (listKindFor(typeOf(item)) !== 'pharmacy') continue;
+    if (listKindFor(typeOf(item), item.name) !== 'pharmacy') continue;
     if (lowStock(item, entries, moves, now)) out.push({ item, why: 'low' });
     else if (rxDue(item, now)) out.push({ item, why: 'rx' });
   }

@@ -19,13 +19,13 @@ const fr: typeof en = {
   seasons: 'Saisons',
   seasonNames: { auto: 'Au fil des saisons', printemps: 'Printemps', ete: 'Été', automne: 'Automne', hiver: 'Hiver' },
   seasonHint: 'Une saison a ses couleurs et son fond. Touchez-la à nouveau pour revenir à vos couleurs.',
-  seasonNow: (s) => `Suit le calendrier (hémisphère nord). En ce moment : ${{ printemps: 'le printemps', ete: "l'été", automne: "l'automne", hiver: "l'hiver" }[s]}.`,
+  seasonNow: (s) => `Suit le calendrier (hémisphère nord). En ce moment : ${{ printemps: 'le printemps', ete: "l’été", automne: "l’automne", hiver: "l’hiver" }[s]}.`,
   accent: 'Ma couleur d’accent',
   ownAccent: 'L’accent des couleurs choisies',
   hueNames: { 115: 'Olive', 210: 'Turquoise', 235: 'Azur', 260: 'Bleu', 285: 'Violet', 310: 'Pourpre', 335: 'Fuchsia', 355: 'Framboise' },
   accentHint: 'Le rouge, l’orange et le vert sont réservés aux alertes et à la glycémie.',
   tint: 'Une teinte selon ma glycémie',
-  tintHint: 'La lueur d’Aujourd’hui prend la couleur d’une mesure de moins de 15 minutes. Un simple décor : fiez-vous aux chiffres, aux flèches et aux alertes.',
+  tintHint: 'La lueur d’Aujourd’hui prend la couleur d’une mesure de moins de 15 minutes. Un simple décor : fiez-vous aux chiffres, aux flèches et aux alertes.',
 };
 
 export const tlooks = isFr ? fr : en;

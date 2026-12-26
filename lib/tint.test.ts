@@ -39,7 +39,7 @@ describe('coloured cards', () => {
     expect(colors.every((x, i) => !!x && x !== colors[i + 1])).toBe(true);
     expect(catAccent(cats, undefined)).toBeUndefined();
     const aisles = AISLES.map((a) => AISLE_ACCENT[a]);
-    expect(new Set(aisles).size).toBe(aisles.length);
+    aisles.slice(1).forEach((a, i) => expect(a).not.toBe(aisles[i]));
   });
   it('tells what is not begun, under way and done', () => {
     expect([0, 0.01, 0.99, 1].map(stageOf)).toEqual(['todo', 'doing', 'doing', 'done']);

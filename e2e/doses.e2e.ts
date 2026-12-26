@@ -33,7 +33,7 @@ test('"Fait" tapped by mistake is taken back, from the message or from the done 
   await expect(row(page, 'Vitamines')).toContainText('09:00');
 
   await row(page, 'Vitamines').getByRole('button', { name: /^Fait( ·|$)/ }).tap();
-  await page.getByTestId('done-today').getByText("Fait aujourd'hui").tap();
+  await page.getByTestId('done-today').getByText("Fait aujourd’hui").tap();
   await page.getByTestId('done-today').getByRole('button', { name: 'Pas encore pris' }).tap();
   await expect(row(page, 'Vitamines')).toContainText('09:00');
 });
@@ -127,8 +127,8 @@ test('a changed dose and time change the reminders, not add to them', async ({ p
   await button(page, 'Enregistrer').tap();
   await expect(page.getByTestId('undo-toast')).toContainText('Rappels mis à jour : 09:00, 20:00');
   expect((await saved(page)).map((r) => [r.time, r.title, r.uses]).sort()).toEqual([
-    ['09:00', 'Lamotrigine · 2 comprimé', 2],
-    ['20:00', 'Lamotrigine · 2 comprimé', 2],
+    ['09:00', 'Lamotrigine · 2 comprimés', 2],
+    ['20:00', 'Lamotrigine · 2 comprimés', 2],
   ]);
 });
 

@@ -16,7 +16,7 @@ test.describe('a branch site', () => {
     await expect(tab(page, 'Plan')).toHaveAttribute('aria-selected', 'true');
     await tab(page, 'Stock').tap();
     await expect(page).toHaveURL(new RegExp(`${BASE}/stock$`));
-    await tab(page, "Aujourd'hui").tap();
+    await tab(page, "Aujourd’hui").tap();
     await expect(page).toHaveURL(new RegExp(`${BASE}/?$`));
   });
 
@@ -49,7 +49,7 @@ test.describe('a branch site', () => {
 
     test('its worker covers the folder only, caches in its own name, and opens a page offline', async ({ page, context }) => {
       await page.goto('./');
-      await expect(tab(page, "Aujourd'hui")).toBeVisible();
+      await expect(tab(page, "Aujourd’hui")).toBeVisible();
       const sw = await page.evaluate(async () => {
         const reg = await navigator.serviceWorker.ready;
         return { scope: reg.scope, script: reg.active?.scriptURL };
@@ -82,7 +82,7 @@ test.describe('the root site', () => {
 
   test('its worker leaves a branch site to the network, even offline', async ({ page, context }) => {
     await page.goto('./');
-    await expect(tab(page, "Aujourd'hui")).toBeVisible();
+    await expect(tab(page, "Aujourd’hui")).toBeVisible();
     await page.evaluate(() => navigator.serviceWorker.ready);
     await page.reload();
     await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);

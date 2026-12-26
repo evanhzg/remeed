@@ -26,10 +26,10 @@ const paris = (time: string) => {
   return new Date(utc - (hour(utc) - Number(time.slice(0, 2))) * 3_600_000);
 };
 
-type Server = { share: { owner: string; member: string; scopes: string[] }; views?: object[] | 'missing'; records?: object[] };
+type Server = { share: { owner: string; member: string; scopes: string[] }; views?: object[] | 'missing'; records?: object[]; role?: 'editor' | 'viewer' };
 
 /** Signed in as B, at 15:00. `views`: what share_views holds, or the database without it. Returns the mark_seen calls. */
-async function device(page: Page, { share, views = [], records = [] }: Server, theme = 'light') {
+async function device(page: Page, { share, views = [], records = [], role = 'viewer' }: Server, theme = 'light') {
   const marks: { p_owner: string; p_scopes: string[] }[] = [];
   await page.clock.setFixedTime(paris('15:00'));
   await page.addInitScript(
@@ -55,7 +55,7 @@ async function device(page: Page, { share, views = [], records = [] }: Server, t
       return route.fulfill({ status: 204, headers });
     }
     if (req.method() !== 'GET') return json([], 201);
-    if (url.pathname === '/rest/v1/shares') return json([{ owner_id: share.owner, member_id: share.member, role: 'viewer', scopes: share.scopes, notify: [], created_at: '2026-12-01T00:00:00Z' }]);
+    if (url.pathname === '/rest/v1/shares') return json([{ owner_id: share.owner, member_id: share.member, role, scopes: share.scopes, notify: [], created_at: '2026-12-01T00:00:00Z' }]);
     if (url.pathname === '/rest/v1/profiles') return json([{ user_id: A, name: 'Ana' }, { user_id: B, name: 'Béa' }]);
     if (url.pathname === '/rest/v1/share_views') return views === 'missing' ? json({ code: 'PGRST205', message: 'no such table' }, 404) : json(views);
     if (url.pathname === '/rest/v1/records') return json(url.searchParams.get('user_id') === `eq.${share.owner}` && !url.search.includes('store=eq.') ? records : []);
@@ -101,7 +101,7 @@ test('a page loaded out of sight is noted when it is looked at, not before', asy
 test('the database without it: nothing is said and nothing is sent', async ({ page }) => {
   const marks = await device(page, { ...fromAna, views: 'missing' });
   await page.goto(`circle/${A}`);
-  await expect(page.getByText("Ana n'a pas encore de rappel.")).toBeVisible();
+  await expect(page.getByText("Ana n’a pas encore de rappel.")).toBeVisible();
   await page.waitForTimeout(500);
   await expect(page.getByText(/voit quand vous ouvrez/)).toHaveCount(0);
   expect(marks).toEqual([]);
@@ -118,13 +118,13 @@ for (const theme of ['light', 'dark']) {
     await device(page, { ...toAna, views }, theme);
     // On the circle's home, the last time at a glance; on the person's page, each part on tap.
     await page.goto('circle');
-    await expect(page.getByTestId('person-seen')).toHaveText("Vu aujourd'hui à 14:10");
+    await expect(page.getByTestId('person-seen')).toHaveText("Vu aujourd’hui à 14:10");
     await page.goto(`circle/person?id=${A}`);
     const card = page.getByTestId('at-mine');
-    const line = button(page, "Ana · Vu aujourd'hui à 14:10");
+    const line = button(page, "Ana · Vu aujourd’hui à 14:10");
     await expect(line).toHaveAttribute('aria-expanded', 'false');
     await line.tap();
-    await expect(card.getByTestId('seen-scopes')).toContainText("Rappels : aujourd'hui à 14:10");
+    await expect(card.getByTestId('seen-scopes')).toContainText("Rappels : aujourd’hui à 14:10");
     await expect(card.getByTestId('seen-scopes')).toContainText('Stock : hier à 09:05');
     await expect(card.getByTestId('seen-scopes')).toContainText('Listes : pas encore ouvert');
   });
@@ -142,3 +142,24 @@ test('the owner without the database sees their people as before', async ({ page
   await expect(button(page, 'Réglages pour Ana')).toBeVisible();
   await expect(page.getByTestId('person-seen')).toHaveCount(0);
 });
+
+test('a helper’s task on a shared to-do list is kept as written, with no house button', async ({ page }) => {
+  const at = '2026-12-01T00:00:00Z';
+  const rec = (store: string, data: { id: string }) => ({ user_id: A, store, id: data.id, data, deleted: false, updated_at: at, synced_at: at });
+  await device(page, {
+    share: { owner: A, member: B, scopes: ['lists'] },
+    role: 'editor',
+    records: [rec('list', { id: 'l', name: 'Papiers', kind: 'todo', createdAt: 1 } as { id: string }), rec('listItem', { id: 'e', listId: 'l', text: 'Poster', done: false, createdAt: 1, updatedAt: 1 } as { id: string })],
+  });
+  const written: { data: Record<string, unknown> }[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().includes('/rest/v1/records')) written.push(...[r.postDataJSON()].flat());
+  });
+  await page.goto(`circle/${A}`);
+  await expect(page.getByTestId('owner-entry')).toContainText('Poster');
+  await expect(page.getByRole('button', { name: /à la maison/i })).toHaveCount(0);
+  await page.getByRole('textbox', { name: 'Ajouter une tâche' }).fill('3 rue Pasteur : rendre 20 €');
+  await page.getByRole('button', { name: 'Ajouter', exact: true }).last().tap();
+  await expect.poll(() => written.map((w) => w.data).filter((d) => d?.listId === 'l')).toMatchObject([{ text: '3 rue Pasteur : rendre 20 €' }]);
+});
+

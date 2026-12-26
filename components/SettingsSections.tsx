@@ -27,7 +27,7 @@ import { useWriting } from '@/lib/writingPrefs';
 import { eraseData, exportData, isIos, pickFile, restoreData } from '@/lib/backup';
 import { LAST_EXPORT_KEY, needsBackup, parseBackup } from '@/lib/backup-format';
 import { tde } from '@/lib/designText';
-import { isFr, tmenu, tpc, ts, tsafe, tsu, ttr, tw } from '@/lib/i18n';
+import { isFr, tmenu, tpc, ts, tsafe, tsu, ttr, tw, dateLocale } from '@/lib/i18n';
 import { useMyColor } from '@/lib/myColor';
 import { hiddenTabs } from '@/lib/navPrefs';
 import { useNavPrefs } from '@/lib/navPrefsStore';
@@ -40,7 +40,7 @@ import type { Section } from '@/lib/settingsMenu';
 const web = Platform.OS === 'web';
 
 export const day = (iso: string) =>
-  new Date(iso).toLocaleDateString(isFr ? 'fr-FR' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  new Date(iso).toLocaleDateString(dateLocale, { day: 'numeric', month: 'long', year: 'numeric' });
 
 type InstallPrompt = Event & { prompt: () => Promise<unknown> };
 type InstallWindow = Window & { __remeedInstall?: InstallPrompt };

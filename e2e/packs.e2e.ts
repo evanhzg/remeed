@@ -58,7 +58,7 @@ test('create a pack, add it from quick add, then undo', async ({ page }) => {
   // It survives a reload, and quick add leads to it.
   await page.reload();
   await button(page, 'Ajout rapide').tap();
-  await page.getByTestId('quick-add').getByRole('button', { name: "Plus d'ajouts" }).tap();
+  await page.getByTestId('quick-add').getByRole('button', { name: "Plus d’ajouts" }).tap();
   await page.getByTestId('quick-add').getByRole('button', { name: 'Pack', exact: true }).tap();
   await sheet.getByRole('button', { name: 'Ajouter le pack', exact: true }).tap();
   await expect(sheet).toContainText('+15');

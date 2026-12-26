@@ -66,7 +66,7 @@ export function PharmacyTrip() {
           </Row>
         ))}
         {ending.map((rx) => (
-          <Muted key={rx.id}>{`${rx.name} : ${trx.endsSoon(validUntil(rx))}`}</Muted>
+          <Muted key={rx.id}>{`${rx.name} : ${trx.endsSoon(validUntil(rx))}`}</Muted>
         ))}
         {lines.map((l) => (
           <Row key={l.item.id} style={{ justifyContent: 'space-between' }}>

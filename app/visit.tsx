@@ -65,7 +65,7 @@ function VisitScreen() {
 function Page({ visit, visits, now, onDelete }: { visit: Visit; visits: Visit[]; now: number; onDelete?: () => void }) {
   const c = usePalette();
   const [text, setText] = useState('');
-  const [confirm, press] = useConfirm(`${tvi.remove} ?`);
+  const [confirm, press] = useConfirm(`${tvi.remove} ?`);
   const diabetes = useHasDiabetes();
   const save = (patch: Partial<Visit>) => useVisits.getState().save({ ...visit, ...patch });
   const add = (...texts: string[]) => {
@@ -165,7 +165,7 @@ function Page({ visit, visits, now, onDelete }: { visit: Visit; visits: Visit[];
         <Button
           variant="danger"
           icon="trash-outline"
-          label={confirm ? `${tvi.remove} ?` : tvi.remove}
+          label={confirm ? `${tvi.remove} ?` : tvi.remove}
           onPress={() =>
             press(() => {
               onDelete?.();
@@ -189,11 +189,11 @@ function Changed({ since, now }: { since?: string; now: number }) {
     ...items.filter((i) => ['medication', 'insulin'].includes(typeOf(i)) && (i.createdAt ?? 0) >= from).map((i) => tvi.newItem(tName(i.name))),
     ...care.measures.flatMap((id) => {
       const a = averageOf(id, checks, days, now, care.custom);
-      return a?.change && a.change !== tca.steady ? [`${measureName(id, care.custom)} : ${a.text}, ${a.change}`] : [];
+      return a?.change && a.change !== tca.steady ? [`${measureName(id, care.custom)} : ${a.text}, ${a.change}`] : [];
     }),
     ...rx.flatMap((r) => {
       const today = dayOf(now);
-      return r.done >= r.fills || lapsed(r, today) ? [tvi.rxOver(r.name)] : endsSoon(r, today) ? [`${r.name} : ${trx.endsSoon(validUntil(r))}`] : isLastFill(r, today) ? [tvi.rxLast(r.name)] : [];
+      return r.done >= r.fills || lapsed(r, today) ? [tvi.rxOver(r.name)] : endsSoon(r, today) ? [`${r.name} : ${trx.endsSoon(validUntil(r))}`] : isLastFill(r, today) ? [tvi.rxLast(r.name)] : [];
     }),
   ];
   return (

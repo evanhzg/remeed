@@ -29,14 +29,14 @@ test('a trip: packing from the stock with its margin, the reminders in both cloc
   await expect(pack).toContainText('80 u · vous en avez 50');
   await expect(pack).toContainText('30 u manquants');
   await expect(pack).not.toContainText('Crème');
-  await expect(page.getByTestId('trip-clock')).toContainText(/Insuline lente : 22:00 sur place · 1[45]:00 chez vous/);
+  await expect(page.getByTestId('trip-clock')).toContainText(/Insuline lente\s: 22:00 sur place · 1[45]:00 chez vous/);
 
   await page.getByRole('button', { name: 'Ajouter les manquants à la pharmacie' }).tap();
   await expect(page.getByText('1 ajoutés à la liste pharmacie')).toBeVisible();
   await page.getByRole('button', { name: 'Créer la liste de bagages' }).tap();
   await expect(page.getByText('Liste de bagages créée')).toBeVisible();
   const lists = await page.evaluate(() => JSON.parse(localStorage.getItem('remeed-lists') ?? '{}').state);
-  const packing = lists.lists.find((l: { name: string }) => l.name === 'Bagages : Tokyo');
+  const packing = lists.lists.find((l: { name: string }) => l.name === 'Bagages\u00a0: Tokyo');
   expect(packing).toBeTruthy();
   const items = lists.entries.filter((i: { listId: string }) => i.listId === packing.id);
   expect(items.find((i: { itemId?: string }) => i.itemId === 'strips')?.qty).toBe(80);
@@ -66,7 +66,7 @@ test('a sick day: a plan written ahead, check reminders while it lasts, all gone
   await page.getByRole('button', { name: '4 h' }).tap();
   await start(page);
   await expect.poll(() => sickReminders(page)).toEqual(['08:00 Point santé', '12:00 Point santé', '16:00 Point santé', '20:00 Point santé']);
-  await expect(page.getByTestId('sick-mode')).toContainText("Jour 1 · depuis aujourd'hui");
+  await expect(page.getByTestId('sick-mode')).toContainText("Jour 1 · depuis aujourd’hui");
 
   await page.goto('');
   await expect(page.getByTestId('bubble-sick')).toContainText('Malade · ');
@@ -91,7 +91,7 @@ test('a check: an implausible value saves nothing, a good one goes to the sick d
 
   await page.getByLabel('Glycémie (mg/dL)').fill('180');
   await page.getByLabel('Température (°C)').fill('38,4');
-  await page.getByRole('button', { name: "J'ai bu" }).tap();
+  await page.getByRole('button', { name: "J’ai bu" }).tap();
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).tap();
   const list = page.getByTestId('sick-checks');
   await expect(list).toContainText('glycémie 180 mg/dL');

@@ -11,7 +11,7 @@ describe('legal texts', () => {
   it('say what is missing, and nothing sells until all of it is there', () => {
     expect(sellerReady(full)).toBe(true);
     for (const k of Object.keys(full)) expect(sellerReady({ ...full, [k]: ' ' })).toBe(false);
-    expect(text({ ...full, siret: '' })).toContain('[numéro : à compléter]');
+    expect(text({ ...full, siret: '' })).toContain('[numéro : à compléter]');
   });
   it('once complete, leave no blank, and name the seller and the mediator', () => {
     const t = text(full);
@@ -23,7 +23,7 @@ describe('legal texts', () => {
   });
   it('say the same as the consent screen on what matters', () => {
     const data = JSON.stringify(legal(full).donnees);
-    for (const words of ['Francfort', 'HDS', 'bout en bout', 'Ne plus stocker en ligne', '15 ans', "photos d'ordonnances restent sur l'appareil"]) {
+    for (const words of ['Francfort', 'HDS', 'bout en bout', 'Ne plus stocker en ligne', '15 ans', "photos d’ordonnances restent sur l’appareil"]) {
       expect(data).toContain(words);
       expect(JSON.stringify(consentFr.terms)).toContain(words);
     }

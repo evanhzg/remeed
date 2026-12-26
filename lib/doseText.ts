@@ -32,8 +32,8 @@ const fr: typeof en = {
   doneLate: 'Fait en retard',
   skippedDose: 'Non pris',
   skippedOther: 'Pas fait',
-  skipped: (title, medicine) => `${title} : ${medicine ? 'non pris' : 'pas fait'}`,
-  done: (title) => `${title} : fait`,
+  skipped: (title, medicine) => `${title} : ${medicine ? 'non pris' : 'pas fait'}`,
+  done: (title) => `${title} : fait`,
   doneOn: (ms) => `Fait le ${day(ms)}`,
   doneGroup: 'Faits',
   zone: (hours) => `Fuseau horaire changé depuis la dernière fois${hours === null ? '' : ` (il y a ${hours < 1 ? 'moins d’1' : hours} h)`}.`,
@@ -41,8 +41,8 @@ const fr: typeof en = {
   notThisTime: 'Mis de côté pour cette fois. Rien de plus à faire.',
   lastVisit: 'Date de votre dernière visite',
   nextVisit: 'Date du prochain rendez-vous',
-  future: '« Fait le » ne peut pas être une date à venir.',
-  updated: (times) => (times ? `Rappels mis à jour : ${times}` : 'Rappels de prise supprimés'),
+  future: '« Fait le » ne peut pas être une date à venir.',
+  updated: (times) => (times ? `Rappels mis à jour : ${times}` : 'Rappels de prise supprimés'),
   see: 'Voir',
 };
 

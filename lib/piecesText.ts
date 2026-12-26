@@ -29,7 +29,7 @@ const en = {
 
 const fr: typeof en = {
   title: 'À ouvrir',
-  hint: "Ce que vous ouvrez est à vous, pour de bon. Touchez une pièce pour la voir sur toute l'app avant de l'ouvrir.",
+  hint: "Ce que vous ouvrez est à vous, pour de bon. Touchez une pièce pour la voir sur toute l’app avant de l’ouvrir.",
   kinds: { motif: 'Motifs', halo: 'Halos', mark: 'Forme de vos meeds' },
   usual: 'Habituel',
   names: {
@@ -39,17 +39,17 @@ const fr: typeof en = {
   },
   yours: 'À vous',
   costs: (n) => `${n} meeds`,
-  trying: (name) => `${name}, pour essayer : rien n'est gardé quand vous quittez cette page.`,
+  trying: (name) => `${name}, pour essayer : rien n’est gardé quand vous quittez cette page.`,
   open: (name, cost) => `Ouvrir ${name} pour ${cost} meeds`,
   missing: (n) => (n === 1 ? 'Encore 1 meed.' : `Encore ${n} meeds.`),
   opened: (n, all) => `${n} sur ${all} ouvertes`,
-  allLooks: 'Avec remeed design, toutes les allures sont déjà à vous : couleurs, saisons, titres et angles.',
+  allLooks: 'Avec remeed design, toutes les allures sont déjà à vous : couleurs, saisons, titres et angles.',
   without: 'Les meeds font partie de remeed design. Elles sont gardées sur votre compte et ouvrent des motifs, des halos et des formes.',
   link: 'Des récompenses, avec remeed design',
   kept: (n) => (n === 1 ? 'Votre meed est gardée. Vous la retrouverez avec remeed design.' : `Vos ${n} meeds sont gardées. Vous les retrouverez avec remeed design.`),
-  offline: "Ça n'est pas passé, et rien n'a été dépensé. Vérifiez votre connexion et réessayez.",
+  offline: "Ça n’est pas passé, et rien n’a été dépensé. Vérifiez votre connexion et réessayez.",
   waiting: (n) => (n === 1 ? 'La pièce que vous avez ouverte est gardée. Elle revient avec remeed design.' : `Les ${n} pièces que vous avez ouvertes sont gardées. Elles reviennent avec remeed design.`),
-  worn: (name) => `Motif en place : ${name}. Choisissez un fond pour le ranger.`,
+  worn: (name) => `Motif en place : ${name}. Choisissez un fond pour le ranger.`,
 };
 
 export const tpi = isFr ? fr : en;

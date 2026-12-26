@@ -74,7 +74,7 @@ test('R067: a date years ago is questioned, and listed with its year', async ({ 
   await expect(page.getByTestId('past-date')).toContainText('2020');
   await expect(button(page, 'Enregistrer')).toBeDisabled();
   await page.getByLabel('Jour', { exact: true }).fill('9999-12-31');
-  await expect(page.getByText("Vérifiez l'année de cette date.")).toBeVisible();
+  await expect(page.getByText("Vérifiez l’année de cette date.")).toBeVisible();
   await page.getByLabel('Jour', { exact: true }).fill('2020-01-01');
   await button(page, 'Garder cette date').tap();
   await button(page, 'Enregistrer').tap();
@@ -242,7 +242,7 @@ test('F-7: the suggestion sheet refuses a time already gone today', async ({ pag
   const sheet = page.getByTestId('appt-date-sheet');
   await sheet.getByLabel('Prochain rendez-vous', { exact: true }).fill('2027-01-12');
   await sheet.getByLabel('Heure (facultatif)', { exact: true }).fill('08:00');
-  await expect(sheet).toContainText("08:00 est déjà passé aujourd'hui.");
+  await expect(sheet).toContainText("08:00 est déjà passé aujourd’hui.");
   await expect(sheet.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
   await sheet.getByLabel('Heure (facultatif)', { exact: true }).fill('17:00');
   await expect(sheet.getByRole('button', { name: 'Enregistrer' })).toBeEnabled();

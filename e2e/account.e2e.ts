@@ -63,7 +63,7 @@ test("a device that holds someone else's data never sends it to the account that
   await device(page, B, A);
   const seen = await server(page, [row]);
   await page.goto('settings/account');
-  await expect(page.getByTestId('other-account')).toContainText("Cet appareil contient les données d'un autre compte");
+  await expect(page.getByTestId('other-account')).toContainText("Cet appareil contient les données d’un autre compte");
   // Going around and coming back to the front would normally sync.
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await page.waitForTimeout(500);
@@ -230,7 +230,7 @@ test('notifications refused: it says where to allow them, without a button that 
 });
 
 // F-13: no network and an access token past its hour is out of reach, not signed out.
-const AWAY = "Hors d'atteinte : la synchro reprendra au retour du réseau.";
+const AWAY = "Hors d’atteinte : la synchro reprendra au retour du réseau.";
 
 /** Signed in as A, the token past its hour and the auth server out of reach. `answer`: what the device remembers about online storage. */
 async function awayDevice(page: Page, answer?: object) {

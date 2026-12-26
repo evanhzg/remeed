@@ -103,7 +103,7 @@ export function Question({ q }: { q: Checkin }) {
           <Button icon="checkmark" label={tok.yes} disabled={busy} onPress={answer('ok')} />
           <Button variant="danger" icon="hand-left-outline" label={tok.help} disabled={busy} onPress={answer('help')} />
           <Field label={tok.note} value={note} onChangeText={setNote} maxLength={NOTE_MAX} />
-          {others.length ? <Muted style={{ fontSize: 13 }}>{`${tok.help} : ${tok.helpersTold(listed(others)).charAt(0).toLowerCase()}${tok.helpersTold(listed(others)).slice(1)}`}</Muted> : null}
+          {others.length ? <Muted style={{ fontSize: 13 }}>{`${tok.help} : ${tok.helpersTold(listed(others)).charAt(0).toLowerCase()}${tok.helpersTold(listed(others)).slice(1)}`}</Muted> : null}
         </>
       )}
       <EmergencyCalls />
@@ -122,7 +122,7 @@ export function HelpCard({ h }: { h: Checkin }) {
         <H2 color={c.danger}>{tok.needsHelp(name)}</H2>
         <Muted style={{ fontSize: 13 }}>{tok.at(h.answered_at ?? h.asked_at)}</Muted>
       </View>
-      {h.note ? <Body>« {h.note} »</Body> : null}
+      {h.note ? <Body>« {h.note} »</Body> : null}
       <CallPerson id={h.person_id} name={name} strong />
       <EmergencyCalls />
     </Card>
@@ -154,7 +154,7 @@ export function AskOk({ me, id, name, label = name }: { me: string; id: string; 
               {line}
             </Muted>
           ) : null}
-          {last?.note ? <Muted style={{ fontSize: 13 }}>« {last.note} »</Muted> : null}
+          {last?.note ? <Muted style={{ fontSize: 13 }}>« {last.note} »</Muted> : null}
         </View>
         {mayAskAgain(last, now) ? (
           <Button

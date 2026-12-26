@@ -49,7 +49,7 @@ test('with the plan: the look is kept, titles and corners after a restart', asyn
   await button(page, 'Appliquer').tap();
   await expect(button(page, 'Appliquer')).toHaveCount(0);
   await page.goto('./');
-  const title = page.getByRole('heading', { name: "Aujourd'hui" }).first();
+  const title = page.getByRole('heading', { name: "Aujourd’hui" }).first();
   await expect(title).toHaveCSS('font-family', /Inter/);
   expect(await accent(page)).toBe(lagoon);
 });
@@ -126,7 +126,7 @@ test('an ended plan: back to the usual look and order, and the choices are not l
   await seed(page, { look: { colors: 'prune', titles: 'machine', corners: 'nets', ground: 'uni' }, plan: { active: true, until: inDays(-1) }, selling: true });
   await page.addInitScript(() => localStorage.setItem('remeed-today', JSON.stringify({ state: { layout: { order: ['stock', 'glucose'], hidden: ['goals'], tiles: ['stock'] } }, version: 0 })));
   await page.goto('./');
-  await expect(page.getByRole('heading', { name: "Aujourd'hui" }).first()).toHaveCSS('font-family', /Outfit/);
+  await expect(page.getByRole('heading', { name: "Aujourd’hui" }).first()).toHaveCSS('font-family', /Outfit/);
   await expect(page.getByTestId('glucose-panel')).toBeVisible();
   await expect(page.getByTestId('today-tiles')).toHaveCount(0);
   await page.goto('design');
@@ -136,11 +136,12 @@ test('an ended plan: back to the usual look and order, and the choices are not l
   expect(saved).toBe('prune');
 });
 
-test('the legal texts can be read before the set-up, and say they are a draft', async ({ page }) => {
+test('the legal texts can be read before the set-up: nothing on sale, no terms of sale and no blank', async ({ page }) => {
   await page.addInitScript(() => localStorage.removeItem('remeed-nav-prefs'));
   await page.goto('legal');
-  await expect(page.getByTestId('legal-draft')).toBeVisible();
-  await expect(page.getByText('Renoncer au contrat ici')).toBeVisible();
+  await expect(page.getByText('Éditeur')).toBeVisible();
+  await expect(button(page, 'Vente')).toHaveCount(0);
+  await expect(page.getByText(/à compléter|SIRET/)).toHaveCount(0);
   await button(page, 'Vos données').tap();
   await expect(page.getByText(/réclamation à la CNIL/)).toBeVisible();
   await expect(page).toHaveURL(/legal/);

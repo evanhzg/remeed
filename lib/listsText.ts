@@ -12,6 +12,16 @@ const en = {
   price: 'Price (optional)',
   priceBad: 'Price not understood: write it like 1.20.',
   each: (price: string): string => `${price} each`,
+  addedMany: (n: number): string => `${n} items added`,
+  mergedInto: (name: string, qty: string): string => `${name} was already there: now ${qty}`,
+  // A to-do list speaks of tasks.
+  addTask: 'Add a task',
+  taskPlaceholder: 'Call the plumber, pay the rent…',
+  task: 'Task',
+  toDo: 'To do',
+  doneTasks: (n: number): string => `Done · ${n}`,
+  allDone: 'Nothing left to do.',
+  tasksLeft: (n: number): string => (n === 0 ? 'Nothing left to do' : n === 1 ? '1 task left' : `${n} tasks left`),
 };
 
 const fr: typeof en = {
@@ -23,8 +33,17 @@ const fr: typeof en = {
   basket: (taken, left) => `Dans le panier ${taken} · reste ${left}`,
   unpriced: (n) => `${n} sans prix`,
   price: 'Prix (facultatif)',
-  priceBad: 'Prix non compris : écrivez-le comme 1,20.',
-  each: (price) => `${price} l'unité`,
+  priceBad: 'Prix non compris : écrivez-le comme 1,20.',
+  each: (price) => `${price} l’unité`,
+  addedMany: (n) => `${n} articles ajoutés`,
+  mergedInto: (name, qty) => `${name} y était déjà : maintenant ${qty}`,
+  addTask: 'Ajouter une tâche',
+  taskPlaceholder: 'Appeler le plombier, payer le loyer…',
+  task: 'Tâche',
+  toDo: 'À faire',
+  doneTasks: (n) => `Fait · ${n}`,
+  allDone: 'Plus rien à faire.',
+  tasksLeft: (n) => (n === 0 ? 'Plus rien à faire' : n === 1 ? '1 tâche restante' : `${n} tâches restantes`),
 };
 
 export const tlx = isFr ? fr : en;

@@ -197,8 +197,8 @@ function AddBoxes({ rx, onDone }: { rx: Rx; onDone: () => void }) {
               <Body>{name}</Body>
               <Muted>{`${n} ${boxWord(item.box!.label, n, tpk.words)} (${n * item.box!.size})`}</Muted>
             </View>
-            <IconButton icon="remove" label={`${name} : ${tpk.fewer}`} disabled={n === 0} onPress={() => set(item.id, n - 1)} />
-            <IconButton icon="add" label={`${name} : ${tpk.more}`} onPress={() => set(item.id, n + 1)} />
+            <IconButton icon="remove" label={`${name} : ${tpk.fewer}`} disabled={n === 0} onPress={() => set(item.id, n - 1)} />
+            <IconButton icon="add" label={`${name} : ${tpk.more}`} onPress={() => set(item.id, n + 1)} />
           </Row>
         );
       })}

@@ -1,4 +1,5 @@
 import { AmountField } from '@/components/AmountField';
+import { tlx } from '@/lib/listsText';
 import { amountOf, anyInvalid, RULES } from '@/lib/input';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -17,11 +18,11 @@ import { myShareIn, names, ownerRecords, type Rec, useMe, watchOwner, writeRecor
 import { withReadings, type Reading } from '@/lib/cgm';
 import { DEFAULT_SETTINGS, dayKey, type Entry, formatGlucose, latest, type Settings } from '@/lib/diabetes';
 import type { Goal, Step } from '@/lib/goals';
-import { basalWords, dateLocale, num, t, tcircle, th, tk, tName, tpk, ts, two } from '@/lib/i18n';
+import { basalWords, dateLocale, num, t, tcircle, th, tk, tName, tpk, ts, two, HM, unitFor } from '@/lib/i18n';
 import { usesPump } from '@/lib/pump';
 import { tseen } from '@/lib/seenText';
 import { euros } from '@/lib/costsText';
-import { linePrice, type List, type ListItem, nextOrder, parseEntry, pastPrice, PUT_BACK, qtyLabel, sortLists, splitEntries, swapOf, takenPatch } from '@/lib/lists';
+import { linePrice, type List, type ListItem, nextOrder, pastPrice, PUT_BACK, qtyLabel, sortLists, splitEntries, swapOf, takenPatch, isShopList, readEntry } from '@/lib/lists';
 import { numberOf } from '@/lib/outline';
 import { boxWord } from '@/lib/packs';
 import { type Item, status } from '@/lib/predict';
@@ -38,7 +39,7 @@ import { blocksOf, exerciseOf, exercisesOf, sessionsOf } from '@/lib/workout';
 import { dayText, exerciseText } from '@/lib/workoutText';
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-const clock = (at: string | number) => new Date(at).toLocaleTimeString(dateLocale, { hour: '2-digit', minute: '2-digit' });
+const clock = (at: string | number) => new Date(at).toLocaleTimeString(dateLocale, HM);
 
 /** Someone's shared space, read online (never copied into this phone's own stores). With `goal`, that shared goal alone. */
 export default function OwnerSpace() {
@@ -267,7 +268,7 @@ function Stock({ name: who, owner, share, items, moves, write, count }: { name: 
             <Stepper name={tName(i.name)} value={i.qty} unit={i.unit} onMinus={() => count(i.id, -1)} onPlus={() => count(i.id, 1)} onSet={(n) => n !== i.qty && count(i.id, Math.round((n - i.qty) * 1000) / 1000, { reason: 'correct' })} lastCount={!!estimateLine(see(i), now)} />
           ) : (
             <Mono>
-              {i.qty} {i.unit}
+              {num(i.qty)} {unitFor(i.qty, i.unit)}
             </Mono>
           )}
         </View>
@@ -347,10 +348,11 @@ function Lists({ name, owner, me, share, lists, entries, write }: { name: string
               <Discuss owner={owner} thread={threadKey('list', l.id)} title={l.name} />
             </Row>
             {[...open, ...home, ...done].map((e) => {
-              const qty = qtyLabel(e, num);
+              const qty = qtyLabel(e, num, unitFor);
               const price = linePrice(e);
               const text = [e.text, qty, price === undefined ? '' : euros(price)].filter(Boolean).join(' · ');
-              const atHome = !!e.home && !e.done;
+              // A task is never "at home".
+              const atHome = l.kind !== 'todo' && !!e.home && !e.done;
               const swap = swapOf(e);
               return (
                 <View key={e.id} testID="owner-entry" style={[atHome && { backgroundColor: c.homeSoft, borderRadius: radius.md }, swap && { backgroundColor: tint(swap.kind).bg, borderRadius: radius.md }]}>
@@ -361,7 +363,7 @@ function Lists({ name, owner, me, share, lists, entries, write }: { name: string
                     icon={e.done ? 'checkbox' : atHome ? 'home' : 'square-outline'}
                     // A replaced entry shows its two lines beside the box instead.
                     label={swap ? undefined : text}
-                    accessibilityLabel={atHome ? `${text}, ${th.label}` : swap ? `${text}, ${tk.kinds[swap.kind]} : ${swap.text}` : text}
+                    accessibilityLabel={atHome ? `${text}, ${th.label}` : swap ? `${text}, ${tk.kinds[swap.kind]} : ${swap.text}` : text}
                     disabled={!editor}
                     accessibilityState={{ checked: e.done }}
                     onPress={() => {
@@ -375,7 +377,7 @@ function Lists({ name, owner, me, share, lists, entries, write }: { name: string
                       <SwapText swap={swap} original={text} />
                     </View>
                   )}
-                  {editor && !e.done && (
+                  {editor && !e.done && l.kind !== 'todo' && (
                     <Button
                       variant="ghost"
                       compact
@@ -391,7 +393,7 @@ function Lists({ name, owner, me, share, lists, entries, write }: { name: string
             })}
             {editor && (
               <Row style={{ alignItems: 'flex-end' }}>
-                <Field label={tcircle.addEntry} value={typed} onChangeText={(v) => setText({ ...text, [l.id]: v })} maxLength={200} />
+                <Field label={l.kind === 'todo' ? tlx.addTask : tcircle.addEntry} value={typed} onChangeText={(v) => setText({ ...text, [l.id]: v })} maxLength={200} />
                 <Button
                   icon="add"
                   accessibilityLabel={tcircle.add}
@@ -399,8 +401,8 @@ function Lists({ name, owner, me, share, lists, entries, write }: { name: string
                   onPress={() => {
                     const now = Date.now();
                     const id = uid();
-                    const parsed = parseEntry(typed);
-                    const price = parsed.price ?? pastPrice(entries, l.id, parsed);
+                    const parsed = readEntry(l.kind, typed);
+                    const price = isShopList(l.kind) ? (parsed.price ?? pastPrice(entries, l.id, parsed)) : undefined;
                     const entry: ListItem = { id, listId: l.id, ...parsed, ...(price !== undefined ? { price } : {}), done: false, addedBy: me, createdAt: now, updatedAt: now, order: nextOrder([...open, ...home]) };
                     void write('listItem', id, entry as unknown as Record<string, unknown>);
                     setText({ ...text, [l.id]: '' });

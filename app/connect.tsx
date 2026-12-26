@@ -36,7 +36,7 @@ function spoken(step: Step): string {
   const name = request.name || tcn.someone;
   if (request.state === 'done') return tcn.done;
   if (request.state === 'ended') return `${tcn.over}. ${side === 'sender' ? tcn.overSender : tcn.overReceiver}`;
-  if (side === 'receiver') return request.state === 'asked' ? tcn.asks(name) : [tcn.code(name), [...codeOf(request.id)].join(' ')].filter(Boolean).join(' : ');
+  if (side === 'receiver') return request.state === 'asked' ? tcn.asks(name) : [tcn.code(name), [...codeOf(request.id)].join(' ')].filter(Boolean).join(' : ');
   return request.state === 'asked' ? tcn.asked(name) : `${tcn.accepted(name)}. ${tcn.typeCode}`;
 }
 

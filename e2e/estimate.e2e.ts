@@ -57,7 +57,7 @@ test('insulin use is averaged over the days with a dose, and says how many (R029
   const entries = [...Array.from({ length: 12 }, (_, i) => entry(i + 1, 'glucose', 120)), entry(2, 'insulin', 30), entry(5, 'insulin', 30), entry(9, 'insulin', 30)];
   await seed(page, [item('pen', 'NovoRapid', { type: 'insulin', unit: 'stylos', qty: 3, details: { unitsPerContainer: 300 } })], { 'remeed-diabetes': { state: { entries }, version: 0 } });
   await page.goto('item/pen');
-  await expect(page.getByText(/30 U\/jour d'après 3 jours notés/)).toBeVisible();
+  await expect(page.getByText(/30 U\/jour d’après 3 jours notés/)).toBeVisible();
 });
 
 test('the real count is typed on the number itself, and can be undone (R031)', async ({ page }) => {
@@ -84,7 +84,7 @@ test('spare sensors say how long they last and when to order (R102)', async ({ p
   await expect(card(page, 'Libre 3')).toContainText('réserve : 42 jours');
   await expect(card(page, 'Libre 3')).toContainText('à commander avant le');
   await page.goto('item/libre');
-  await expect(page.getByText(/réserve : 42 jours · à commander avant le/)).toBeVisible();
+  await expect(page.getByText(/réserve\s: 42 jours · à commander avant le/)).toBeVisible();
 });
 
 test('a daily use added long after the count applies from now, not to all that time', async ({ page }) => {

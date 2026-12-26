@@ -442,9 +442,10 @@ export function parseStops(text: string): string[] | undefined {
   return stops.length >= MIN_STOPS ? stops : undefined;
 }
 
-/** "4,5" → 4.5; undefined when not a number ≥ 0. */
-export function parseAmount(text: string): number | undefined {
-  const n = Number(text.trim().replace(',', '.'));
+/** "4,5" → 4.5; undefined when not a number ≥ 0. Outside French (`french` false), "1,000" is a thousand. */
+export function parseAmount(text: string, comma = true): number | undefined {
+  const t = text.trim();
+  const n = Number(!comma && /^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(t) ? t.replace(/,/g, '') : t.replace(',', '.'));
   return text.trim() && Number.isFinite(n) && n >= 0 ? n : undefined;
 }
 

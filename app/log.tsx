@@ -7,6 +7,7 @@ import { Chip, clock } from '@/components/diabetes';
 import { LocalOnly } from '@/components/LocalOnly';
 import { MealsRow } from '@/components/Meals';
 import { draftText, logMeal, saveEntries, toastMeal, UsualMeals } from '@/components/QuickLog';
+import { ErrorUnder } from '@/components/AmountField';
 import { Body, Button, Card, Eyebrow, Field, goBack, H2, Muted, PageHeader, Row, SaveBar, Screen, useDirty, useLeaveGuard, usePalette } from '@/components/ui';
 import { font, radius, size, space } from '@/constants/theme';
 import {
@@ -25,7 +26,7 @@ import {
 } from '@/lib/diabetes';
 import { useGlucoseEntries } from '@/lib/cgmStore';
 import { useDiabetes, useDiabetesReady } from '@/lib/diabetesStore';
-import { num, t, tpump } from '@/lib/i18n';
+import { num, t, tpump, tval } from '@/lib/i18n';
 import { useBasalWords, useHidden } from '@/lib/usePump';
 import { addPortions, type Option, type Pick, round1 } from '@/lib/meals';
 import { useMeals } from '@/lib/mealsStore';
@@ -126,6 +127,16 @@ function LogForm({ entry, preset, focus, link, forDay }: { entry?: Entry; preset
     return { kind: f.kind, value };
   });
   const invalid = parsed.some((p) => !isPlausible(p.kind, p.value));
+  /** Why one field can't be saved, under that field. */
+  const refusal = (kind: Kind, text: string): string | null => {
+    const p = parsed.find((x) => x.kind === kind);
+    if (!text.trim() || !p || isPlausible(kind, p.value)) return null;
+    if (Number.isNaN(p.value)) return tval.number;
+    if (kind === 'carbs') return tval.upTo('500', 'g');
+    if (kind === 'insulin') return tval.upTo('100', 'U');
+    const range = tval.range(num(formatGlucose(10, settings.unit)), num(formatGlucose(1000, settings.unit)), settings.unit);
+    return settings.unit === 'mg/dL' && p.value > 0 && p.value < 10 ? `${range} ${tval.mmolHint}` : range;
+  };
   const future = !!custom && custom.getTime() > Date.now() + 5 * 60_000;
   const valid = parsed.length > 0 && !invalid && !future;
   // An edit also needs a change; a new entry only needs valid values.
@@ -280,12 +291,22 @@ function LogForm({ entry, preset, focus, link, forDay }: { entry?: Entry; preset
         {!entry && <UsualMeals onPick={pickMeal} />}
         {show('glucose') && (
           <Row>
-            <Field label={`${t.glucose} (${settings.unit})`} value={glucose} onChangeText={setGlucose} inputMode="decimal" autoFocus={!entry && focus === 'glucose'} onSubmitEditing={() => save()} style={big} />
+            <ErrorUnder error={refusal('glucose', glucose)}>
+              {(tied) => <Field {...tied} label={`${t.glucose} (${settings.unit})`} value={glucose} onChangeText={setGlucose} inputMode="decimal" autoFocus={!entry && focus === 'glucose'} onSubmitEditing={() => save()} style={big} />}
+            </ErrorUnder>
           </Row>
         )}
         <Row style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
-          {show('carbs') && <Field label={`${t.carbs} (g)`} value={carbs} onChangeText={typeCarbs} inputMode="decimal" autoFocus={!entry && focus === 'carbs'} onSubmitEditing={() => save()} style={big} />}
-          {show('insulin') && <Field label={`${t.insulin} (U)`} value={units} onChangeText={(text) => { setUnits(text); setSuggested(null); }} inputMode="decimal" autoFocus={!entry && focus === 'insulin'} onSubmitEditing={() => save()} style={big} />}
+          {show('carbs') && (
+            <ErrorUnder error={refusal('carbs', carbs)}>
+              {(tied) => <Field {...tied} label={`${t.carbs} (g)`} value={carbs} onChangeText={typeCarbs} inputMode="decimal" autoFocus={!entry && focus === 'carbs'} onSubmitEditing={() => save()} style={big} />}
+            </ErrorUnder>
+          )}
+          {show('insulin') && (
+            <ErrorUnder error={refusal('insulin', units)}>
+              {(tied) => <Field {...tied} label={`${t.insulin} (U)`} value={units} onChangeText={(text) => { setUnits(text); setSuggested(null); }} inputMode="decimal" autoFocus={!entry && focus === 'insulin'} onSubmitEditing={() => save()} style={big} />}
+            </ErrorUnder>
+          )}
         </Row>
         {show('carbs') && <MealsRow picks={picks} onAdd={addMealPortions} />}
         {suggest && (
@@ -312,7 +333,6 @@ function LogForm({ entry, preset, focus, link, forDay }: { entry?: Entry; preset
             {tpump.already(`${num(e.value)} ${e.kind === 'carbs' ? 'g' : 'U'}`, clock(e.at))}
           </Muted>
         ))}
-        {invalid && <Muted style={{ color: c.danger }}>{t.outOfBounds}</Muted>}
 
         <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
           {TAGS.map((x) => (
@@ -357,7 +377,7 @@ function LogForm({ entry, preset, focus, link, forDay }: { entry?: Entry; preset
             }
           />
         )}
-        <SaveBar icon="checkmark" onSave={() => save()} disabled={!canSave} />
+        <SaveBar icon="checkmark" onSave={() => save()} disabled={!canSave} why={invalid ? tval.fixRed : undefined} />
       </Screen>
       {dialog}
     </>

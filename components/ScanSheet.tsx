@@ -14,7 +14,7 @@ import { useCodes } from '@/lib/codesStore';
 import { sharedItemPath } from '@/lib/household';
 import type { SharedStock } from '@/lib/householdApi';
 import { thh } from '@/lib/householdText';
-import { isFr, tName, tpk } from '@/lib/i18n';
+import { isFr, tName, tpk, unitFor } from '@/lib/i18n';
 import { defaultIcon } from '@/lib/icons';
 import { type InsulinFormat, sameUnit } from '@/lib/itemTypes';
 import { useLists } from '@/lib/listsStore';
@@ -183,7 +183,7 @@ function Result({ code, expiresAt, target, onAgain, onClose }: Scan & { target: 
         <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
           <Button
             icon="add"
-            label={tscan.restock(item.box ? `${item.box.size} ${item.unit}` : `1 ${item.unit}`)}
+            label={tscan.restock(`${item.box?.size ?? 1} ${unitFor(item.box?.size ?? 1, item.unit)}`)}
             disabled={busy}
             onPress={() => {
               const n = item.box?.size ?? 1;

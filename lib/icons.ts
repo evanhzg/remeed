@@ -41,7 +41,7 @@ candy|bonbon|sweet, candy
 lollipop|sucette|lollipop
 chocolate-bar|chocolat|chocolate
 ice-cream-cone|glace|ice cream
-popsicle|glace à l'eau|ice lolly
+popsicle|glace à l’eau|ice lolly
 popcorn|pop-corn|popcorn
 pizza|pizza|pizza
 hamburger|burger, frites|burger, fries

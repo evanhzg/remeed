@@ -34,11 +34,11 @@ const base = process.env.PREVIEW_BASE ?? '';
     const moved = page
       .replace(/(["'])\/(?=manifest|flat\/|apple-touch-icon|icon-|sw\.js)/g, (_, q) => (n++, `${q}${base}/`))
       .replace("scope: '/'", () => (n++, `scope: '${base}/'`));
-    // The three links, the icon switch's six and the service worker's two.
-    if (n !== 11) throw new Error(`stamp-sw: index.html has changed, ${n} of its paths moved to "${base}/" instead of 11`);
+    // The three links, the icon switch's five (it builds the manifest's name) and the service worker's two.
+    if (n !== 10) throw new Error(`stamp-sw: index.html has changed, ${n} of its paths moved to "${base}/" instead of 10`);
     fs.writeFileSync(at, moved);
     const inBase = (u) => (typeof u === 'string' && u.startsWith('/') ? base + u : u);
-    for (const f of ['manifest.webmanifest', 'manifest-flat.webmanifest']) {
+    for (const f of ['manifest.webmanifest', 'manifest-flat.webmanifest', 'manifest-en.webmanifest', 'manifest-flat-en.webmanifest']) {
       const file = path.join(dist, f);
       const m = JSON.parse(fs.readFileSync(file, 'utf8'));
       // Its own id: installed next to the root's (or another branch's), not instead of it.
@@ -73,7 +73,7 @@ if (preview) {
   ]);
   // Its icons in rust, the colour of the tag, to tell it from the real app on the home screen.
   tintIcons();
-  for (const f of ['manifest.webmanifest', 'manifest-flat.webmanifest']) edit(f, [[/"short_name": *"[^"]*"/.exec(fs.readFileSync(path.join(dist, f), 'utf8'))?.[0] ?? '"short_name"', '"short_name": "remeed dev"']]);
+  for (const f of ['manifest.webmanifest', 'manifest-flat.webmanifest', 'manifest-en.webmanifest', 'manifest-flat-en.webmanifest']) edit(f, [[/"short_name": *"[^"]*"/.exec(fs.readFileSync(path.join(dist, f), 'utf8'))?.[0] ?? '"short_name"', '"short_name": "remeed dev"']]);
 }
 
 /** dev.remeed.fr: the icon's dark disc in rust, shading and cream lettering kept. */

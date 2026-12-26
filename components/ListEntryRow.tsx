@@ -21,7 +21,7 @@ import { qtyInc } from '@/lib/steps';
 import { useStore } from '@/lib/store';
 import { tun } from '@/lib/undoText';
 import { deleteEntry, undoable } from '@/lib/undo';
-import { isFr, num, t, th, tk, tl, tst, tName } from '@/lib/i18n';
+import { isFr, num, t, th, tk, tl, tst, tName, unitFor } from '@/lib/i18n';
 
 type Props = { entry: ListItem; siblings?: ListItem[]; /** Its number, in a list with an order of its own. */ n?: string; /** The product's icon before its name. */ icons?: boolean; /** The last of its card: no line under it. */ last?: boolean };
 
@@ -42,12 +42,13 @@ export function ListEntryRow({ entry, siblings, n, icons, last }: Props) {
   const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState(false);
   const stock = useStore((s) => (entry.itemId ? s.items.find((i) => i.id === entry.itemId) : undefined));
-  const qty = qtyLabel(entry, num);
+  const todo = useLists((s) => s.lists.find((l) => l.id === entry.listId)?.kind === 'todo');
+  const qty = qtyLabel(entry, num, unitFor);
   const home = !!entry.home && !entry.done;
   const taken = entry.done || home;
   const swap = swapOf(entry);
   const sub = home ? c.ink2 : c.muted;
-  const name = home ? `${entry.text}, ${th.label}` : swap ? `${entry.text}, ${tk.kinds[swap.kind]} : ${swap.text}` : entry.text;
+  const name = home ? `${entry.text}, ${th.label}` : swap ? `${entry.text}, ${tk.kinds[swap.kind]} : ${swap.text}` : entry.text;
 
   const take = (picked?: Swap) => {
     setAsking(false);
@@ -122,14 +123,14 @@ export function ListEntryRow({ entry, siblings, n, icons, last }: Props) {
             {label}
             {amount}
           </Pressable>
-          <Button compact variant="ghost" icon="home-outline" accessibilityLabel={tk.home(entry.text)} onPress={() => useLists.getState().toggleHome(entry.id)} />
+          {todo ? null : <Button compact variant="ghost" icon="home-outline" accessibilityLabel={tk.home(entry.text)} onPress={() => useLists.getState().toggleHome(entry.id)} />}
           <Pressable
             accessibilityRole="checkbox"
             accessibilityState={{ checked: false }}
             aria-checked={false}
             accessibilityLabel={name}
             onPress={() => take()}
-            onLongPress={() => setAsking(true)}
+            onLongPress={todo ? undefined : () => setAsking(true)}
             style={[{ width: 56, minHeight: 56, alignItems: 'center', justifyContent: 'center' }, holdable]}>
             {({ pressed }) => (
               <View style={{ width: 44, height: 44, borderRadius: radius.pill, borderWidth: 2, borderColor: c.lineStrong, backgroundColor: pressed ? c.successSoft : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
@@ -159,7 +160,8 @@ export function ListEntryTile({ entry, siblings, icons }: Props) {
   const c = usePalette();
   const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState(false);
-  const qty = qtyLabel(entry, num);
+  const todo = useLists((s) => s.lists.find((l) => l.id === entry.listId)?.kind === 'todo');
+  const qty = qtyLabel(entry, num, unitFor);
   const price = linePrice(entry);
   const icon = entry.icon ?? (icons ? defaultIcon(entry.text) : undefined);
   const more = [qty, entry.brand, entry.variant, entry.note].filter(Boolean).join(' · ');
@@ -176,7 +178,7 @@ export function ListEntryTile({ entry, siblings, icons }: Props) {
         aria-checked={false}
         accessibilityLabel={entry.text}
         onPress={() => take()}
-        onLongPress={() => setAsking(true)}
+        onLongPress={todo ? undefined : () => setAsking(true)}
         style={({ pressed }) => [
           { flexGrow: 1, minHeight: 104, gap: 4, padding: 10, borderRadius: 16, borderWidth: 1, borderColor: c.line, backgroundColor: pressed ? c.successSoft : c.surface, transform: [{ scale: pressed ? 0.96 : 1 }] },
           holdable,
@@ -243,6 +245,7 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
   const cents = price.trim() ? parseEuros(price) : undefined;
   const bad = cents === null;
   const cats = useLists((s) => s.lists.find((l) => l.id === entry.listId)?.cats) ?? [];
+  const todo = useLists((s) => s.lists.find((l) => l.id === entry.listId)?.kind === 'todo');
   const [cat, setCat] = useState(entry.cat && cats.some((x) => x.name === entry.cat) ? entry.cat : '');
   const subs = cats.find((x) => x.name === cat)?.subs ?? [];
   const [sub, setSub] = useState(entry.sub && subs.includes(entry.sub) ? entry.sub : '');
@@ -278,20 +281,27 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
     <Sheet open title={entry.text} guarded onClose={() => leave(close)} testID="entry-sheet">
     <View style={{ gap: space.md }}>
       <Row>
-        <Field label={tl.text} value={text} onChangeText={setText} onSubmitEditing={save} />
+        <Field label={todo ? tlx.task : tl.text} value={text} onChangeText={setText} onSubmitEditing={save} />
       </Row>
       <Row style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
         <StepperField label={tl.qty} name={tl.qty} value={parseFloat(qty.replace(',', '.')) || undefined} onChange={(v) => setQty(v ? num(v) : '')} inc={(v) => qtyInc(v, unit)} empty={unit ? 0 : 1} />
-        <Field label={tl.unit} value={unit} onChangeText={setUnit} />
+        {todo && !entry.unit ? null : <Field label={tl.unit} value={unit} onChangeText={setUnit} />}
       </Row>
-      <Row>
-        <Field label={tlx.price} value={price} onChangeText={setPrice} inputMode="decimal" maxLength={12} onSubmitEditing={save} />
-      </Row>
-      {bad && <Muted style={{ fontSize: 13, color: c.danger }}>{tlx.priceBad}</Muted>}
-      <Row style={{ flexWrap: 'wrap' }}>
-        <Field label={tic.brand} value={brand} onChangeText={setBrand} placeholder="Fleur du Pays" maxLength={60} />
-        <Field label={tic.variant} value={variant} onChangeText={setVariant} placeholder={tic.variantHint} maxLength={60} />
-      </Row>
+      {/* A task has no unit, price or brand; one the old reading gave is shown, to be taken off. */}
+      {todo && entry.price === undefined ? null : (
+        <>
+          <Row>
+            <Field label={tlx.price} value={price} onChangeText={setPrice} inputMode="decimal" maxLength={12} onSubmitEditing={save} />
+          </Row>
+          {bad && <Muted style={{ fontSize: 13, color: c.danger }}>{tlx.priceBad}</Muted>}
+        </>
+      )}
+      {todo ? null : (
+        <Row style={{ flexWrap: 'wrap' }}>
+          <Field label={tic.brand} value={brand} onChangeText={setBrand} maxLength={60} />
+          <Field label={tic.variant} value={variant} onChangeText={setVariant} placeholder={tic.variantHint} maxLength={60} />
+        </Row>
+      )}
       <Row>
         <Field label={tl.note} value={note} onChangeText={setNote} onSubmitEditing={save} />
       </Row>
@@ -319,8 +329,9 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
         </View>
       )}
       <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
-        {!entry.done && <Button compact variant="soft" icon="swap-horizontal" label={tk.title} onPress={askSwap} />}
+        {!entry.done && !todo && <Button compact variant="soft" icon="swap-horizontal" label={tk.title} onPress={askSwap} />}
         {swapOf(entry) && <Button compact variant="soft" icon="close" label={tk.clearSwap} onPress={() => useLists.getState().clearSwap(entry.id)} />}
+        {todo ? null : (
         <Button
           compact
           variant={entry.home ? 'primary' : 'soft'}
@@ -329,6 +340,7 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
           {...pressedState(!!entry.home)}
           onPress={() => useLists.getState().toggleHome(entry.id)}
         />
+        )}
       </Row>
       <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
         <Button compact variant="danger" icon="trash-outline" label={t.delete} onPress={() => deleteEntry(entry.id)} />

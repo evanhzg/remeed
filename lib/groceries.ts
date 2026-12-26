@@ -26,7 +26,7 @@ const SHELF: Record<Shelf, { fr: string; en: string; aisle: Aisle; words: string
   hygiene: { fr: 'Hygiène', en: 'Toiletries', aisle: 'hygiene', words: 'hygiène, beauté, toilette, soin, cosmétique, parfumerie, toiletries, beauty, hygiene, personal care' },
   cleaning: { fr: 'Entretien', en: 'Cleaning', aisle: 'hygiene', words: 'entretien, ménage, droguerie, lessive, nettoyage, cleaning, household, laundry' },
   baby: { fr: 'Bébé', en: 'Baby', aisle: 'hygiene', words: 'bébé, puériculture, baby, nursery' },
-  pets: { fr: 'Animaux', en: 'Pets', aisle: 'other', words: 'animal, animaux, animalerie, chat, chien, pet, cat, dog' },
+  pets: { fr: 'Animaux', en: 'Pets', aisle: 'pets', words: 'animal, animaux, animalerie, chat, chien, pet, cat, dog' },
   garden: { fr: 'Jardin', en: 'Garden', aisle: 'other', words: 'jardin, jardinage, jardinerie, plante, fleur, garden, gardening, plant, outdoor' },
   diy: { fr: 'Bricolage', en: 'DIY', aisle: 'other', words: 'bricolage, quincaillerie, outil, diy, hardware, tool' },
   home: { fr: 'Maison', en: 'Home', aisle: 'other', words: 'maison, déco, décoration, cuisine, vaisselle, bazar, art de la table, home, kitchen, homeware' },
@@ -154,6 +154,7 @@ const RAW = `
 🦀|Surimi|Crab sticks|fish
 🥛|Lait|Milk|dairy|lait demi-écrémé,lait entier,lait écrémé
 🧈|Beurre|Butter|dairy
+🍞|Feuilles de brick|Brick pastry|dairy|brick,pâte filo
 🥚|Œufs|Eggs|dairy|oeufs
 🥛|Crème fraîche|Cream|dairy|crème liquide,crème épaisse
 🥛|Yaourts|Yoghurts|dairy|yogourts,yogurt,yaourt nature
@@ -202,7 +203,7 @@ const RAW = `
 🍬|Sucre|Sugar|pantry|sucre en poudre,sucre en morceaux
 🧂|Sel|Salt|pantry
 🧂|Poivre|Black pepper|pantry
-🫒|Huile d'olive|Olive oil|pantry
+🫒|Huile d’olive|Olive oil|pantry
 🌻|Huile|Oil|pantry|huile de tournesol,sunflower oil
 🍶|Vinaigre|Vinegar|pantry|vinaigre balsamique
 🫙|Moutarde|Mustard|pantry
@@ -239,7 +240,7 @@ const RAW = `
 🫖|Thé|Tea|breakfast|tisane,infusion
 🍫|Chocolat en poudre|Cocoa powder|breakfast|cacao,nesquik
 🥣|Céréales|Cereal|breakfast|corn flakes
-🥣|Flocons d'avoine|Porridge oats|breakfast|avoine,oats,muesli,granola
+🥣|Flocons d’avoine|Porridge oats|breakfast|avoine,oats,muesli,granola
 🍯|Miel|Honey|breakfast
 🍓|Confiture|Jam|breakfast
 🫙|Pâte à tartiner|Chocolate spread|breakfast|nutella
@@ -250,15 +251,15 @@ const RAW = `
 🍰|Gâteau|Cake|sweets|madeleines,quatre-quarts
 🍎|Compote|Apple sauce|sweets|compotes,gourdes
 🥜|Barres de céréales|Cereal bars|sweets|barres
-💧|Eau|Water|drinks|eau minérale,eau gazeuse,eau pétillante,bouteilles d'eau
-🧃|Jus d'orange|Orange juice|drinks
+💧|Eau|Water|drinks|eau minérale,eau gazeuse,eau pétillante,bouteilles d’eau
+🧃|Jus d’orange|Orange juice|drinks
 🧃|Jus de pomme|Apple juice|drinks
 🧃|Jus de fruits|Fruit juice|drinks|jus
 🥤|Soda|Fizzy drinks|drinks|coca,cola,limonade,coca zéro,soda zéro
 🥤|Sirop|Squash|drinks|cordial
 🧋|Thé glacé|Iced tea|drinks|ice tea
-🥛|Lait d'amande|Almond milk|drinks
-🥛|Lait d'avoine|Oat milk|drinks
+🥛|Lait d’amande|Almond milk|drinks
+🥛|Lait d’avoine|Oat milk|drinks
 🥛|Lait de soja|Soy milk|drinks
 🍺|Bière|Beer|drinks|bières
 🍷|Vin rouge|Red wine|drinks|vin
@@ -335,7 +336,7 @@ const RAW = `
 ✂️|Ciseaux|Scissors|office
 📎|Scotch|Sticky tape|office
 🧴|Colle|Glue|office
-🖨️|Cartouches d'encre|Ink cartridges|office
+🖨️|Cartouches d’encre|Ink cartridges|office
 🔌|Chargeur|Charger|tech|câble
 🎧|Écouteurs|Headphones|tech
 🧦|Chaussettes|Socks|clothes

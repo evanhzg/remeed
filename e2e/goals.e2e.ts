@@ -64,11 +64,11 @@ test('create a goal, add a step of each kind, act on each, postpone, and keep it
   await sheet.getByRole('switch', { name: 'Me le rappeler' }).tap();
   await sheet.getByRole('button', { name: 'Enregistrer' }).tap();
   await expect(sheet).toHaveCount(0);
-  await expect(stepRow(page, 'Sorties')).toContainText("aujourd'hui");
+  await expect(stepRow(page, 'Sorties')).toContainText("aujourd’hui");
 
   // Postpone three times: the third shows quietly.
   const postpone = async (choice: RegExp | string) => {
-    await stepRow(page, 'Sorties').getByRole('button', { name: /^(Reporter|Planifier) « Sorties »$/ }).tap();
+    await stepRow(page, 'Sorties').getByRole('button', { name: /^(Reporter|Planifier) «\sSorties\s»$/ }).tap();
     await page.getByTestId('postpone-sheet').getByRole('button', { name: choice }).tap();
     await expect(page.getByTestId('postpone-sheet')).toHaveCount(0);
   };
@@ -176,7 +176,7 @@ test('steps due today show on Today, and a done goal folds away', async ({ page 
 test('quick add opens a new goal ready to type', async ({ page }) => {
   await page.goto('stock');
   await button(page, 'Ajout rapide').tap();
-  await page.getByTestId('quick-add').getByRole('button', { name: "Plus d'ajouts" }).tap();
+  await page.getByTestId('quick-add').getByRole('button', { name: "Plus d’ajouts" }).tap();
   await page.getByTestId('quick-add').getByRole('button', { name: 'Objectif', exact: true }).tap();
   await expect(page).toHaveURL(/\/plan\?tab=goals&add=1$/);
   await expect(field(page, 'Titre')).toBeFocused();

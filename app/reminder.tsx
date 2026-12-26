@@ -16,7 +16,7 @@ import { useSignedIn } from '@/lib/account';
 import { dayKey } from '@/lib/diabetes';
 import { tdose } from '@/lib/doseText';
 import { intakeUses } from '@/lib/consume';
-import { num as fmtNum, t, tappt, tcs, tName, tpush, tval } from '@/lib/i18n';
+import { num as fmtNum, t, tappt, tcs, tName, tpush, tval, showTime } from '@/lib/i18n';
 import { ALERT_AFTER, alertAfter, canAlert } from '@/lib/insist';
 import { addDays, addMonthsTo, CHECK_IN, cycleDays, DEFAULT_DURATION_MIN, DOCTOLIB_BOOK_URL, DOCTOLIB_URL, gridDay, hasAt, isOnce, isRoutine, MONTH_DAYS, parseTime, type Reminder, startOfDay, weekdaysOf } from '@/lib/reminders';
 import { tin } from '@/lib/insistText';
@@ -223,7 +223,7 @@ function AppointmentForm({ r, day: onDay }: { r?: Reminder; day?: string }) {
           }
         />
       )}
-      <SaveBar onSave={save} disabled={!canSave || (!!r && !dirty)} />
+      <SaveBar onSave={save} disabled={!canSave || (!!r && !dirty)} why={canSave ? undefined : !title.trim() ? tval.missing([tappt.kindLabel]) : tval.fixRed} />
       {dialog}
     </Screen>
   );
@@ -316,6 +316,14 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
     if (isDay(day) && !badDay(day) && !farDay(day) && day <= today && cycles) setNext(nextAfter(day));
   };
 
+  // What the greyed button waits for: the empty fields by name, else the one in red.
+  const lacking = [
+    !title.trim() && kind !== 'change' && t.reminderTitle,
+    !time.trim() && needsTime && !times.length && t.timeLabel,
+    !repeat && !isDay(next) && tin.onDay,
+  ].filter((x): x is string => !!x);
+  const why = lacking.length ? tval.missing(lacking) : !timeOk || doneAhead || !datesOk || !numbersOk ? tval.fixRed : undefined;
+
   const save = () => {
     if (!timeOk || !past.ok || doneAhead || !datesOk || !numbersOk || (!title.trim() && kind !== 'change')) return;
     // By the month, it needs a first day to keep.
@@ -380,7 +388,7 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
               {times.length > 0 && (
                 <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
                   {times.map((hm) => (
-                    <Chip key={hm} label={`${hm}  ✕`} accessibilityLabel={tplan.removeTime(hm)} on onPress={() => setTimes(times.filter((x) => x !== hm))} />
+                    <Chip key={hm} label={`${showTime(hm)}  ✕`} accessibilityLabel={tplan.removeTime(showTime(hm))} on onPress={() => setTimes(times.filter((x) => x !== hm))} />
                   ))}
                 </Row>
               )}
@@ -463,7 +471,11 @@ function Form({ r, day }: { r?: Reminder; day?: string }) {
           }
         />
       )}
-      <SaveBar onSave={save} disabled={!timeOk || !past.ok || doneAhead || !datesOk || !numbersOk || (!title.trim() && kind !== 'change') || (!!r && !dirty)} />
+      <SaveBar
+        onSave={save}
+        disabled={!timeOk || !past.ok || doneAhead || !datesOk || !numbersOk || (!title.trim() && kind !== 'change') || (!!r && !dirty)}
+        why={why}
+      />
       {dialog}
     </Screen>
   );

@@ -4,18 +4,18 @@ import { isFr } from './i18n';
 
 const fr = {
   icon: 'Icône',
-  change: "Changer l'icône",
+  change: "Changer l’icône",
   title: 'Choisir une icône',
   search: 'Chercher une icône',
   auto: 'Automatique',
-  autoHint: "Celle que son nom donne, s'il y en a une.",
+  autoHint: "Celle que son nom donne, s’il y en a une.",
   dot: 'Pastille',
   dotHint: 'Sa pastille de couleur, sans icône.',
   none: 'Aucune icône ne correspond.',
   pick: (label: string) => `Icône ${label}`,
   brand: 'Marque',
   variant: 'Type',
-  variantHint: 'paquet de 40 g, bouteille de 1 L…',
+  variantHint: 'taille 4, paquet de 40…',
   sets: {
     food: 'Alimentation',
     drinks: 'Boissons',
@@ -46,7 +46,7 @@ const en: typeof fr = {
   pick: (label) => `${label} icon`,
   brand: 'Brand',
   variant: 'Type',
-  variantHint: '40 g pouch, 1 L bottle…',
+  variantHint: 'size 4, pack of 40…',
   sets: {
     food: 'Food',
     drinks: 'Drinks',

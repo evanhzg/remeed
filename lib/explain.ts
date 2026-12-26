@@ -68,50 +68,50 @@ const en: Record<ExplainId, Explained> = {
 const fr: Record<ExplainId, Explained> = {
   phq9: {
     title: 'Score PHQ-9',
-    what: "Neuf questions sur les deux dernières semaines, chacune de 0 (jamais) à 3 (presque tous les jours), additionnées : de 0 à 27. Les paliers sont ceux du questionnaire : 5, 10, 15 et 20 marquent un niveau léger, modéré, modérément sévère et sévère. Il mesure à quel point c'est lourd, il ne pose pas de diagnostic.",
-    target: "À partir de 10, ça vaut la peine d'en parler à un médecin.",
+    what: "Neuf questions sur les deux dernières semaines, chacune de 0 (jamais) à 3 (presque tous les jours), additionnées : de 0 à 27. Les paliers sont ceux du questionnaire : 5, 10, 15 et 20 marquent un niveau léger, modéré, modérément sévère et sévère. Il mesure à quel point c’est lourd, il ne pose pas de diagnostic.",
+    target: "À partir de 10, ça vaut la peine d’en parler à un médecin.",
     source: PHQ9,
   },
   gad7: {
     title: 'Score GAD-7',
-    what: "Sept questions sur les deux dernières semaines, chacune de 0 à 3, additionnées : de 0 à 21. Les paliers sont ceux du questionnaire : 5, 10 et 15 marquent une anxiété légère, modérée et sévère. Il mesure à quel point c'est lourd, il ne pose pas de diagnostic.",
-    target: "À partir de 10, ça vaut la peine d'en parler à un médecin.",
+    what: "Sept questions sur les deux dernières semaines, chacune de 0 à 3, additionnées : de 0 à 21. Les paliers sont ceux du questionnaire : 5, 10 et 15 marquent une anxiété légère, modérée et sévère. Il mesure à quel point c’est lourd, il ne pose pas de diagnostic.",
+    target: "À partir de 10, ça vaut la peine d’en parler à un médecin.",
     source: GAD7,
   },
-  avg: { title: 'Glycémie moyenne', what: "La moyenne de toutes les mesures de la période. Seule, elle cache les hypos et les hypers : deux semaines très différentes peuvent avoir la même moyenne." },
+  avg: { title: 'Glycémie moyenne', what: "La moyenne de toutes les mesures de la période. Seule, elle cache les hypos et les hypers : deux semaines très différentes peuvent avoir la même moyenne." },
   gmi: {
     title: 'GMI (HbA1c estimée)',
-    what: "L'HbA1c à laquelle correspond d'habitude la glycémie moyenne, calculée à partir du capteur : GMI (%) = 3,31 + 0,02392 × glycémie moyenne (mg/dL). Une HbA1c de laboratoire peut s'en écarter de plusieurs dixièmes, pour des raisons qui ne dépendent pas de vous.",
+    what: "L’HbA1c à laquelle correspond d’habitude la glycémie moyenne, calculée à partir du capteur : GMI (%) = 3,31 + 0,02392 × glycémie moyenne (mg/dL). Une HbA1c de laboratoire peut s’en écarter de plusieurs dixièmes, pour des raisons qui ne dépendent pas de vous.",
     source: GMI,
   },
   cv: {
     title: 'Variabilité (CV)',
-    what: "À quel point les mesures s'écartent de leur moyenne : l'écart-type divisé par la moyenne. Plus il est bas, plus la glycémie est stable.",
-    target: 'Repère habituel : 36 % ou moins.',
+    what: "À quel point les mesures s’écartent de leur moyenne : l’écart-type divisé par la moyenne. Plus il est bas, plus la glycémie est stable.",
+    target: 'Repère habituel : 36 % ou moins.',
     source: CONSENSUS,
   },
   coverage: {
     title: 'Données du capteur',
     what: "La part de la période pendant laquelle le capteur envoyait des mesures. Les trous (changement de capteur, signal perdu) sont exclus de tous les chiffres.",
-    target: 'Pour des chiffres fiables : 14 jours avec le capteur actif au moins 70 % du temps.',
+    target: 'Pour des chiffres fiables : 14 jours avec le capteur actif au moins 70 % du temps.',
     source: CONSENSUS,
   },
-  count: { title: 'Mesures', what: "Le nombre de mesures d'où viennent les chiffres. Sans capteur, ils dépendent des moments choisis : une mesure après un repas est plus haute qu'au réveil." },
+  count: { title: 'Mesures', what: "Le nombre de mesures d’où viennent les chiffres. Sans capteur, ils dépendent des moments choisis : une mesure après un repas est plus haute qu’au réveil." },
   lows: {
     title: 'Hypoglycémies de 15 min ou plus',
-    what: "Les fois où le capteur est resté sous 54 mg/dL (3,0 mmol/L) au moins 15 minutes d'affilée. Une seule mesure basse ne compte pas.",
+    what: "Les fois où le capteur est resté sous 54 mg/dL (3,0 mmol/L) au moins 15 minutes d’affilée. Une seule mesure basse ne compte pas.",
     source: CONSENSUS,
   },
   tir: {
     title: 'Temps dans les plages',
-    what: 'La part des mesures dans chaque plage : très bas (moins de 54 mg/dL, 3,0 mmol/L), bas (54–69), dans la cible (70–180, 3,9–10,0 mmol/L), haut (181–250) et très haut (plus de 250, 13,9 mmol/L). Les plages sont les mêmes pour tous, pour que les bilans se comparent.',
-    target: "Repères habituels pour la plupart des adultes avec un diabète de type 1 ou 2 : plus de 70 % dans la cible, moins de 4 % sous 70 (dont moins de 1 % sous 54), moins de 25 % au-dessus de 180 (dont moins de 5 % au-dessus de 250). Les personnes âgées ou fragiles visent souvent plus de marge. Les vôtres sont ceux fixés avec votre médecin.",
+    what: 'La part des mesures dans chaque plage : très bas (moins de 54 mg/dL, 3,0 mmol/L), bas (54–69), dans la cible (70–180, 3,9–10,0 mmol/L), haut (181–250) et très haut (plus de 250, 13,9 mmol/L). Les plages sont les mêmes pour tous, pour que les bilans se comparent.',
+    target: "Repères habituels pour la plupart des adultes avec un diabète de type 1 ou 2 : plus de 70 % dans la cible, moins de 4 % sous 70 (dont moins de 1 % sous 54), moins de 25 % au-dessus de 180 (dont moins de 5 % au-dessus de 250). Les personnes âgées ou fragiles visent souvent plus de marge. Les vôtres sont ceux fixés avec votre médecin.",
     source: CONSENSUS,
   },
-  hypos: { title: 'Hypos', what: "Les mesures sous votre propre limite basse (réglée dans les réglages du diabète), comptées une à une : une longue hypo avec beaucoup de mesures compte plusieurs fois." },
+  hypos: { title: 'Hypos', what: "Les mesures sous votre propre limite basse (réglée dans les réglages du diabète), comptées une à une : une longue hypo avec beaucoup de mesures compte plusieurs fois." },
 };
 
 export const explained = (id: ExplainId): Explained => (isFr ? fr : en)[id];
 export const texplain = isFr
-  ? { open: (what: string) => `Ce que veut dire : ${what}`, target: 'Repère', source: 'Source', more: 'Lire la source' }
+  ? { open: (what: string) => `Ce que veut dire : ${what}`, target: 'Repère', source: 'Source', more: 'Lire la source' }
   : { open: (what: string) => `What this means: ${what}`, target: 'Goal', source: 'Source', more: 'Read the source' };

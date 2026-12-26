@@ -165,7 +165,7 @@ test('signed out, nothing is spent and the page says so', async ({ page }) => {
   await page.goto('meeds');
   await button(page, 'Écailles, 60 meeds').tap();
   await button(page, 'Ouvrir Écailles pour 60 meeds').tap();
-  await expect(page.getByTestId('pieces-motif')).toContainText("Ça n'est pas passé, et rien n'a été dépensé.");
+  await expect(page.getByTestId('pieces-motif')).toContainText("Ça n’est pas passé, et rien n’a été dépensé.");
   await expect(balanceOf(page)).toContainText('63 meeds');
 });
 
@@ -216,7 +216,7 @@ test('colours opened with meeds before run to their end, then the choice is kept
   const until = new Date(Date.now() + 5 * 86_400_000).toISOString();
   await device(page, 21, { meeds: { spent: [{ at: dayAgo(25) + 'T10:00:00.000Z', what: 'lagon', cost: 60, until }], kept: {} } }, { look: { colors: 'lagon' }, plan: null, selling: false, unlocked: [{ colors: 'lagon', until }] });
   await page.goto('meeds');
-  await expect(page.getByTestId('meeds-look-lagon')).toContainText("Ouverte jusqu'au");
+  await expect(page.getByTestId('meeds-look-lagon')).toContainText("Ouverte jusqu’au");
   await expect(page.getByTestId('meeds-looks').getByRole('button')).toHaveCount(2);
   const accent = () => button(page, 'Ajout rapide').evaluate((el) => [el, ...el.querySelectorAll('*')].map((x) => getComputedStyle(x).backgroundColor).filter((c) => c !== 'rgba(0, 0, 0, 0)').join(' '));
   const lagon = await accent();

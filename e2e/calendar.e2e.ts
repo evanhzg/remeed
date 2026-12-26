@@ -30,7 +30,7 @@ test('the month, a day, and what is on it', async ({ page }) => {
   await page.goto('plan?tab=calendar');
   await expect(page.getByTestId('calendar-heading')).toHaveText('Janvier 2027');
   // Today is chosen: the daily pill is on it.
-  await expect(day(page)).toContainText("Aujourd'hui · mardi 12 janvier");
+  await expect(day(page)).toContainText("Aujourd’hui · mardi 12 janvier");
   // Its hour has passed: though daily, it is not folded away.
   await expect(day(page).getByTestId('calendar-event')).toContainText('En retard');
 
@@ -51,7 +51,7 @@ test('the month, a day, and what is on it', async ({ page }) => {
 
   await button(page, 'Mois suivant').tap();
   await expect(page.getByTestId('calendar-heading')).toHaveText('Février 2027');
-  await button(page, "Aujourd'hui").tap();
+  await button(page, "Aujourd’hui").tap();
   await expect(page.getByTestId('calendar-heading')).toHaveText('Janvier 2027');
 });
 
@@ -70,7 +70,7 @@ test('the week and the list leave the daily ones aside', async ({ page }) => {
   await expect(days).toHaveCount(5);
   await expect(days.nth(0)).toContainText('En retard');
   await expect(days.nth(1)).toContainText('Ordonnance');
-  await expect(days.nth(4)).toContainText("Date de l'objectif");
+  await expect(days.nth(4)).toContainText("Date de l’objectif");
   await expect(page.getByTestId('calendar').getByText('Cette semaine')).toBeVisible();
   await days.nth(4).getByTestId('calendar-event').tap();
   await expect(page).toHaveURL(/goals\/run/);
@@ -153,6 +153,6 @@ test('the view is remembered after a reload', async ({ page }) => {
   // Another week: a tap on the heading comes back.
   await button(page, 'Semaine suivante').tap();
   await expect(page.getByTestId('calendar-heading')).toHaveText('18 – 24 janv.');
-  await button(page, "Aujourd'hui").tap();
+  await button(page, "Aujourd’hui").tap();
   await expect(page.getByTestId('calendar-heading')).toHaveText('11 – 17 janv.');
 });
