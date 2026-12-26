@@ -10,6 +10,7 @@ import { tcircle, two } from '@/lib/i18n';
 import type { List, ListItem, Repeat } from '@/lib/lists';
 import type { ListPerson } from '@/lib/listPeople';
 import { useLists } from '@/lib/listsStore';
+import { useLivePeople } from '@/lib/peopleStore';
 import { tlx } from '@/lib/listsText';
 
 /** Chores and routines on task and custom lists (lib/chores.ts): who does it, starting over, turns. */
@@ -28,15 +29,20 @@ export function usePersonOf(): (key: string) => { name: string; self: boolean; p
 }
 
 /**
- * "Who does it?" in the entry sheet: me, the people who see the list, the names already typed on it,
- * or "Someone else…" with a first name. `typing` is kept by the sheet, so its guard covers it.
+ * "Who does it?" in the entry sheet: me, the people who see the list, the people I look after (For
+ * whom, lib/people.ts; pets don't do chores), the names already typed on it, or "Someone else…" with a
+ * first name. Those without the app are kept as a typed name. `typing` is kept by the sheet, so its
+ * guard covers it.
  */
 export function WhoPicker({ value, onChange, typing, setTyping, entries }: { value: string | undefined; onChange: (key: string | undefined) => void; typing: string | null; setTyping: (s: string | null) => void; entries: ListItem[] }) {
   const people = useListPeopleContext();
   const nameOf = usePersonOf();
   const me = getActor();
-  const typed = [...new Set(entries.map(personOf).filter((p): p is string => !!p && p.startsWith('~')))];
-  const keys = [me, ...people.members.map((p) => p.id).filter((id) => id !== me), ...typed];
+  const lookedAfter = useLivePeople()
+    .filter((p) => p.kind === 'person' && typedName(p.name))
+    .map((p) => `~${typedName(p.name)}`);
+  const typed = entries.map(personOf).filter((p): p is string => !!p && p.startsWith('~'));
+  const keys = [...new Set([me, ...people.members.map((p) => p.id).filter((id) => id !== me), ...lookedAfter, ...typed])];
   if (value && !keys.includes(value)) keys.push(value);
   return (
     <View style={{ gap: space.xs }} testID="who-does">
