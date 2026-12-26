@@ -20,7 +20,9 @@ export type ListPeopleInput = {
   nicknames?: Record<string, string | undefined>;
   /** The viewer's own colour, shown at once. */
   myColor?: string | null;
-  entries: Pick<ListItem, 'addedBy' | 'doneBy'>[];
+  entries: Pick<ListItem, 'addedBy' | 'doneBy' | 'assignee'>[];
+  /** Others to name, such as the people taking turns. */
+  extra?: string[];
   /** The word for someone whose name can't be read (they left, or no name yet). */
   someone: string;
 };
@@ -36,6 +38,15 @@ export type ListPeople = {
 
 export const NO_PEOPLE: ListPeople = { active: false, members: [], other: () => undefined };
 
+/**
+ * Whose profiles a list screen reads to name them: its owner, who sees it, who added or ticked,
+ * who does each chore and who takes turns. Typed first names and the signed-out "me" need none.
+ */
+export function idsToRead(owner: string | undefined, members: string[], entries: Pick<ListItem, 'addedBy' | 'doneBy' | 'assignee'>[], extra: string[] = []): string[] {
+  const actors = [...entries.flatMap((e) => [e.addedBy, e.doneBy, e.assignee]), ...extra].filter((x): x is string => !!x && x !== 'me' && !x.startsWith('~'));
+  return [...new Set([owner ?? '', ...members, ...actors])].filter(Boolean).sort();
+}
+
 /** Their first name: my word for them, else the first word of their profile's name. */
 const firstName = (input: ListPeopleInput, id: string) => (input.nicknames?.[id] || (input.profiles[id]?.name ?? '').trim().split(/\s+/)[0] || input.someone);
 
@@ -44,7 +55,7 @@ export function listPeople(input: ListPeopleInput): ListPeople {
   // Seen by nobody else: nothing changes on screen.
   const active = viewer !== owner || members.length > 0;
   if (!active) return NO_PEOPLE;
-  const actors = entries.flatMap((e) => [e.addedBy, e.doneBy]).filter((x): x is string => !!x).map((x) => resolveWho(x, owner));
+  const actors = [...entries.flatMap((e) => [e.addedBy, e.doneBy, e.assignee]), ...(input.extra ?? [])].filter((x): x is string => !!x && !x.startsWith('~')).map((x) => resolveWho(x, owner));
   const ids = [...new Set([owner, viewer, ...members, ...actors])].sort();
   const prefs = (list: string[]) => list.map((id) => ({ id, pref: id === viewer && isColor(input.myColor) ? input.myColor : input.profiles[id]?.color }));
   const colors = assignColors(owner, prefs(ids), PERSON_PALETTE);

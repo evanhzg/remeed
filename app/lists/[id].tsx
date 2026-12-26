@@ -101,7 +101,7 @@ function ListBody({ src, add }: { src: ListSource; add?: string }) {
   // With the field empty, every past entry once the chips can't show them all.
   const usual = typed.trim() || !src.canWrite ? [] : usualItems(history, onList, cleared);
   const mine = useMemo(() => [...toBuy, ...taken], [toBuy, taken]);
-  const people = useListPeople(mine, shared?.owner);
+  const people = useListPeople(mine, shared?.owner, list.rota?.people);
   const back = () => goBack('/plan?tab=lists');
 
   const todo = list.kind === 'todo';

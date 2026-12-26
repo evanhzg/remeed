@@ -21,7 +21,9 @@ import { tic } from '@/lib/iconsText';
 import type { ListPerson } from '@/lib/listPeople';
 import { linePrice, type ListItem, qtyLabel, restockBoxes, restockQty, subFor, type Swap, swapOf } from '@/lib/lists';
 import { useListSource } from '@/components/ListSource';
-import { choresOn, pickedPerson, usePersonOf, WhoPicker } from '@/components/ListChores';
+import { choresOn, pickedPerson, useListOwner, usePersonOf, WhoPicker } from '@/components/ListChores';
+import { resolveWho } from '@/lib/attribution';
+import { typedName } from '@/lib/chores';
 import { storedFor, whoNow } from '@/lib/chores';
 import { useLists } from '@/lib/listsStore';
 import { qtyInc } from '@/lib/steps';
@@ -238,8 +240,9 @@ export function ListEntryTile({ entry, siblings, icons }: Props) {
 function useDoer(entry: ListItem): { person?: ListPerson; text: string } {
   const src = useListSource();
   const nameOf = usePersonOf();
+  const owner = useListOwner();
   if (entry.done || !choresOn(src.list)) return { text: '' };
-  const key = whoNow(src.list, entry, Date.now());
+  const key = whoNow(src.list, entry, Date.now(), owner);
   if (!key) return { text: '' };
   const p = nameOf(key);
   return { person: p.person, text: tlx.doesIt(p.name, p.self) };
@@ -308,10 +311,16 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
   const [sub, setSub] = useState(entry.sub && subs.includes(entry.sub) ? entry.sub : '');
   // Who does it (chores): who does it now, or a first name being typed.
   const chores = own && choresOn(src.list);
-  const [doer, setDoer] = useState(() => whoNow(src.list, entry, Date.now()));
+  const owner = useListOwner();
+  const [doer, setDoer] = useState(() => {
+    const k = whoNow(src.list, entry, Date.now(), owner);
+    return k && !k.startsWith('~') ? resolveWho(k, owner) : k;
+  });
   const [typing, setTyping] = useState<string | null>(null);
-  const [start] = useState({ text, qty, unit, note, cat, sub, brand, variant, icon, price, doer, typing });
-  const dirty = useDirty(start, { text, qty, unit, note, cat, sub, brand, variant, icon, price, doer, typing });
+  // An open "Someone else…" field with nothing typed changes nothing.
+  const name = (typing !== null && typedName(typing)) || null;
+  const [start] = useState({ text, qty, unit, note, cat, sub, brand, variant, icon, price, doer, name });
+  const dirty = useDirty(start, { text, qty, unit, note, cat, sub, brand, variant, icon, price, doer, name });
   const pickCat = (name: string) => {
     setCat(name);
     setSub(subFor(text, cats.find((x) => x.name === name)) ?? '');
@@ -334,7 +343,7 @@ function Editor({ entry, siblings, close, askSwap }: Props & { close: () => void
       sub: (cat && sub) || undefined,
     });
     const picked = pickedPerson(doer, typing);
-    if (chores && picked !== start.doer) useLists.getState().assign(entry.id, storedFor(src.list, picked, Date.now()));
+    if (chores && picked !== start.doer) useLists.getState().assign(entry.id, storedFor(src.list, picked, Date.now(), owner));
     close();
   };
   const move = (dir: -1 | 1) => useLists.getState().move(entry.id, dir, siblings!);

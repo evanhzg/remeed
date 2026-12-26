@@ -37,6 +37,9 @@ export function current(list: Pick<List, 'id' | 'repeat'> | undefined, entries: 
   return entries.map((e) => (e.listId === list.id && isStale(list, e, now) ? { ...e, done: false, doneAt: undefined, doneBy: undefined, swap: undefined } : e));
 }
 
+/** The signed-out key "me" (a list made before signing in) is its owner. */
+const norm = (p: string | undefined, owner?: string): string | undefined => (p === 'me' && owner ? owner : p);
+
 /** Who an entry was given to, as one key: an account id, or "~" and a typed name. */
 export const personOf = (e: Pick<ListItem, 'assignee' | 'assigneeName'>): string | undefined => e.assignee ?? (e.assigneeName ? `~${e.assigneeName}` : undefined);
 /** The fields for a person's key. */
@@ -48,8 +51,8 @@ export const NAME_MAX = 30;
 export const typedName = (s: string): string => s.trim().replace(/\s+/g, ' ').slice(0, NAME_MAX);
 
 /** Who does it now: with turns, each period moves every chore one person on. */
-export function whoNow(list: Pick<List, 'repeat' | 'rota'>, e: ListItem, now: number): string | undefined {
-  const p = personOf(e);
+export function whoNow(list: Pick<List, 'repeat' | 'rota'>, e: ListItem, now: number, owner?: string): string | undefined {
+  const p = norm(personOf(e), owner);
   const r = list.rota;
   if (!p || !r || !list.repeat || r.people.length < 2) return p;
   const i = r.people.indexOf(p);
@@ -60,11 +63,11 @@ export function whoNow(list: Pick<List, 'repeat' | 'rota'>, e: ListItem, now: nu
 }
 
 /** The people a list's chores are given to, in the order they first appear: who takes turns by default. */
-export function peopleOn(list: Pick<List, 'id' | 'repeat' | 'rota'>, entries: ListItem[], now: number): string[] {
+export function peopleOn(list: Pick<List, 'id' | 'repeat' | 'rota'>, entries: ListItem[], now: number, owner?: string): string[] {
   const seen: string[] = [];
   for (const e of entries) {
     if (e.listId !== list.id) continue;
-    const p = whoNow(list, e, now);
+    const p = whoNow(list, e, now, owner);
     if (p && !seen.includes(p)) seen.push(p);
   }
   return seen;
@@ -74,18 +77,20 @@ export function peopleOn(list: Pick<List, 'id' | 'repeat' | 'rota'>, entries: Li
  * Turns start, change order or stop from the current period: each entry keeps who does it now,
  * and the new order counts from today. Returns the list's new rota and the entries to rewrite.
  */
-export function rebase(list: Pick<List, 'id' | 'repeat' | 'rota'>, entries: ListItem[], people: string[] | undefined, now: number): { rota?: Rota; changed: ListItem[] } {
+export function rebase(list: Pick<List, 'id' | 'repeat' | 'rota'>, entries: ListItem[], people: string[] | undefined, now: number, owner?: string): { rota?: Rota; changed: ListItem[] } {
   const changed = entries.flatMap((e) => {
     if (e.listId !== list.id) return [];
-    const p = whoNow(list, e, now);
+    const p = whoNow(list, e, now, owner);
     return p !== personOf(e) ? [{ ...e, ...assigneeOf(p) }] : [];
   });
-  const rota = people && people.length > 1 && list.repeat ? { people, from: periodIndex(list.repeat, now) } : undefined;
+  const all = people ? [...new Set(people.map((p) => norm(p, owner)!))] : undefined;
+  const rota = all && all.length > 1 && list.repeat ? { people: all, from: periodIndex(list.repeat, now) } : undefined;
   return { rota, changed };
 }
 
 /** The person to store so that `picked` does it now: with turns, counted back to when they started. */
-export function storedFor(list: Pick<List, 'repeat' | 'rota'>, picked: string | undefined, now: number): string | undefined {
+export function storedFor(list: Pick<List, 'repeat' | 'rota'>, chosen: string | undefined, now: number, owner?: string): string | undefined {
+  const picked = norm(chosen, owner);
   const r = list.rota;
   if (!picked || !r || !list.repeat || r.people.length < 2) return picked;
   const i = r.people.indexOf(picked);

@@ -55,7 +55,8 @@ export function useListSource(): ListSource {
  * to do again. Worked out again when the period changes (checked each minute), never written.
  */
 export function useCurrentEntries(list: List | undefined, entries: ListItem[]): ListItem[] {
-  const now = useNow(60_000).getTime();
+  // A list that never starts over needs no clock: a day apart is as good as never.
+  const now = useNow(list?.repeat ? 60_000 : 86_400_000).getTime();
   const period = list?.repeat ? periodStart(list.repeat, now) : 0;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   return useMemo(() => current(list, entries, Date.now()), [list, entries, period]);

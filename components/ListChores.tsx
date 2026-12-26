@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Chip } from '@/components/diabetes';
 import { useListPeopleContext } from '@/components/ListPeople';
+import { useListSource } from '@/components/ListSource';
+import { resolveWho } from '@/lib/attribution';
 import { Button, Eyebrow, Field, Muted, Row } from '@/components/ui';
 import { space } from '@/constants/theme';
 import { getActor } from '@/lib/actor';
@@ -16,13 +18,21 @@ import { tlx } from '@/lib/listsText';
 /** Chores and routines on task and custom lists (lib/chores.ts): who does it, starting over, turns. */
 export const choresOn = (list: Pick<List, 'kind'>) => list.kind === 'todo' || list.kind === 'custom';
 
-/** A person's key (account id, or "~" and a typed name) as a name, with their colour when they have one. */
+/** Whose list it is: the signed-out key "me" on it stands for them. */
+export function useListOwner(): string {
+  const src = useListSource();
+  return src.shared?.owner ?? getActor();
+}
+
+/** A person's key (account id, "me" signed out, or "~" and a typed name) as a name, with their colour when they have one. */
 export function usePersonOf(): (key: string) => { name: string; self: boolean; person?: ListPerson } {
   const people = useListPeopleContext();
   const me = getActor();
-  return (key) => {
-    if (key.startsWith('~')) return { name: key.slice(1), self: false };
-    if (key === me || key === 'me') return { name: tlx.me, self: true };
+  const owner = useListOwner();
+  return (raw) => {
+    if (raw.startsWith('~')) return { name: raw.slice(1), self: false };
+    const key = resolveWho(raw, owner);
+    if (key === me) return { name: tlx.me, self: true };
     const person = people.members.find((p) => p.id === key) ?? people.other(key);
     return { name: person?.name ?? tcircle.someone, self: false, person };
   };
@@ -37,7 +47,7 @@ export function usePersonOf(): (key: string) => { name: string; self: boolean; p
 export function WhoPicker({ value, onChange, typing, setTyping, entries }: { value: string | undefined; onChange: (key: string | undefined) => void; typing: string | null; setTyping: (s: string | null) => void; entries: ListItem[] }) {
   const people = useListPeopleContext();
   const nameOf = usePersonOf();
-  const me = getActor();
+  const me = useListOwner();
   const lookedAfter = useLivePeople()
     .filter((p) => p.kind === 'person' && typedName(p.name))
     .map((p) => `~${typedName(p.name)}`);
@@ -73,11 +83,15 @@ const dayName = (d: number) => (isFr ? two.dayNames[d].toLowerCase() : two.dayNa
 /** In the list's options: start over (never, every day, every week on a day), and take turns. */
 export function RepeatOptions({ list, entries }: { list: List; entries: ListItem[] }) {
   const nameOf = usePersonOf();
+  const owner = useListOwner();
   const r = list.repeat;
   const set = (repeat: Repeat | undefined) => useLists.getState().setRepeat(list.id, repeat);
   const [now] = useState(() => Date.now());
-  const onList = peopleOn(list, entries, now);
-  const order = [...(list.rota?.people ?? []), ...onList.filter((p) => !list.rota?.people.includes(p))];
+  const onList = peopleOn(list, entries, now, owner);
+  // With turns, only those in them are numbered; anyone given a chore since is offered to join.
+  const inTurns = list.rota?.people ?? [];
+  const order = list.rota ? inTurns : onList;
+  const outside = list.rota ? onList.filter((p) => !inTurns.includes(p)) : [];
   const up = (i: number) => useLists.getState().setRota(list.id, [...order.slice(0, i - 1), order[i], order[i - 1], ...order.slice(i + 1)]);
   return (
     <View style={{ gap: space.sm }} testID="repeat-options">
@@ -114,6 +128,13 @@ export function RepeatOptions({ list, entries }: { list: List; entries: ListItem
                   <Button compact variant="ghost" icon="arrow-up" accessibilityLabel={tlx.moveUp(nameOf(k).name)} disabled={i === 0} onPress={() => up(i)} />
                 </Row>
               ))}
+              {outside.length > 0 && (
+                <Row style={{ flexWrap: 'wrap', gap: space.xs }}>
+                  {outside.map((k) => (
+                    <Chip key={k} label={`+ ${nameOf(k).name}`} accessibilityLabel={tlx.addToTurns(nameOf(k).name)} onPress={() => useLists.getState().setRota(list.id, [...inTurns, k])} />
+                  ))}
+                </Row>
+              )}
             </>
           ) : null}
         </View>

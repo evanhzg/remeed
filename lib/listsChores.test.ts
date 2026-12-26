@@ -75,6 +75,13 @@ describe('chores in the lists store', () => {
     expect(useLists.getState().entries.map((e) => e.id)).toEqual(['old']);
   });
 
+  it('choosing the repeat a list already has writes nothing', () => {
+    useLists.setState({ lists: [list({ repeat: MONDAYS, updatedAt: 7 })], entries: [entry('bath', { assignee: 'u-zoe' })] });
+    const before = useLists.getState();
+    useLists.getState().setRepeat('l', { every: 'week', day: 1 });
+    expect([theList().updatedAt, useLists.getState().entries]).toEqual([7, before.entries]);
+  });
+
   it('changing the day keeps the turns, counted from this week', () => {
     useLists.setState({ lists: [list({ repeat: MONDAYS })], entries: [entry('bath', { assignee: 'u-zoe' })] });
     useLists.getState().setRota('l', ['u-zoe', 'u-manon']);

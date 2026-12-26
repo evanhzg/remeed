@@ -55,6 +55,31 @@ test('chores: who does it, a list that starts over each Monday, and turns that m
     await expect(page.getByTestId('repeat-options')).toHaveCount(0, { timeout: 500 });
   }).toPass();
 
+  // Given a chore after the turns were set, Lucas is offered to join them, not numbered.
+  // Just after a sheet closed, the first Enter can be lost: typed again until the row is there.
+  await expect(async () => {
+    if ((await row(page, 'Poubelles').count()) === 0) {
+      await field(page, 'Ajouter une tâche').fill('Poubelles');
+      await field(page, 'Ajouter une tâche').press('Enter');
+    }
+    await expect(row(page, 'Poubelles')).toHaveCount(1, { timeout: 1000 });
+  }).toPass();
+  await give(page, 'Poubelles', 'Lucas');
+  // "Someone else…" opened with nothing typed: leaving asks nothing.
+  await button(page, /^Modifier Poubelles/).tap();
+  await page.getByTestId('who-does').getByRole('button', { name: 'Quelqu’un d’autre…' }).tap();
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('entry-sheet')).toHaveCount(0, { timeout: 500 });
+  }).toPass();
+  await button(page, 'Options de Maison').tap();
+  await expect(page.getByTestId('turns')).not.toContainText('3. Lucas');
+  await expect(page.getByRole('button', { name: 'Ajouter Lucas au tour de rôle' })).toBeVisible();
+  await expect(async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('repeat-options')).toHaveCount(0, { timeout: 500 });
+  }).toPass();
+
   // V10/V11: ticked this week, it stays done until Monday 00:00.
   await tick(page, 'Salle de bain, Zoé s’en charge').tap();
   await expect(tick(page, 'Salle de bain')).toBeChecked();

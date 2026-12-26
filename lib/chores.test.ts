@@ -111,6 +111,18 @@ describe('turns', () => {
     expect(storedFor(l, '~Mamie', at(2027, 1, 4))).toBe('~Mamie');
   });
 
+  it('a chore given to "me" before signing in is the owner’s, in the turns too', () => {
+    const LUCAS = 'u-lucas';
+    const now = at(2027, 1, 5, 9);
+    const mine = entry('bins', { assignee: 'me' });
+    expect(whoNow(list(), mine, now, LUCAS)).toBe(LUCAS);
+    const { rota } = rebase(list({ repeat: MONDAYS }), [mine, bath], ['me', 'u-zoe'], now, LUCAS);
+    expect(rota?.people).toEqual([LUCAS, 'u-zoe']);
+    const l2 = list({ repeat: MONDAYS, rota });
+    expect([whoNow(l2, mine, now, LUCAS), whoNow(l2, mine, at(2027, 1, 12, 9), LUCAS)]).toEqual([LUCAS, 'u-zoe']);
+    expect(whoNow(l2, entry('x', assigneeOf(storedFor(l2, 'me', at(2027, 1, 12, 9), LUCAS))), at(2027, 1, 12, 9), LUCAS)).toBe(LUCAS);
+  });
+
   it('stopping turns keeps who does it this week', () => {
     const { rota, changed } = rebase(l, [bath], undefined, at(2027, 1, 5));
     expect(rota).toBeUndefined();

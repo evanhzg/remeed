@@ -275,7 +275,8 @@ export const useLists = create<State>()(
           if (!l) return;
           const now = Date.now();
           // Who does each chore today stays so; turns, which need a repeat, count again from today.
-          const { changed } = rebase(l, get().entries, undefined, now);
+          if (JSON.stringify(l.repeat ?? null) === JSON.stringify(repeat ?? null)) return;
+          const { changed } = rebase(l, get().entries, undefined, now, getActor());
           const byId = new Map(changed.map((e) => [e.id, { ...e, updatedAt: now }]));
           if (byId.size) set({ entries: get().entries.map((e) => byId.get(e.id) ?? e) });
           const rota = l.rota && repeat ? { people: l.rota.people, from: periodIndex(repeat, now) } : undefined;
@@ -285,7 +286,7 @@ export const useLists = create<State>()(
           const l = get().lists.find((x) => x.id === listId);
           if (!l) return;
           const now = Date.now();
-          const { rota, changed } = rebase(l, get().entries, people, now);
+          const { rota, changed } = rebase(l, get().entries, people, now, getActor());
           const byId = new Map(changed.map((e) => [e.id, { ...e, updatedAt: now }]));
           if (byId.size) set({ entries: get().entries.map((e) => byId.get(e.id) ?? e) });
           patchList(listId, () => ({ rota }));
