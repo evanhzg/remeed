@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aisleOf, groupByAisle, linePrice, type List, type ListItem, listTotals, moveOrder, pastPrice, keepPrices, priceKey, nextOrder, parseEntry, pendingFor, PUT_BACK, redundantSeeds, remember, restockQty, sections, splitEntries, suggest, swapOf, takenPatch, listKindFor, readEntry, splitList, sameEntry, qtyLabel } from './lists';
+import { aisleOf, groupByAisle, linePrice, type List, type ListItem, listTotals, moveOrder, pastPrice, keepPrices, priceKey, nextOrder, parseEntry, pendingFor, PUT_BACK, redundantSeeds, remember, restockQty, sections, splitEntries, suggest, swapOf, takenPatch, listKindFor, readEntry, splitList, sameEntry, qtyLabel, ticked, usualItems } from './lists';
 import { unitWord } from './units';
 import { keyOf, planPull, planPush, type Row } from './syncCore';
 
@@ -290,5 +290,29 @@ describe('the same thing again', () => {
   it('agrees a pack unit with its count', () => {
     expect(qtyLabel({ qty: 3, unit: 'boîte' }, String, (n, u) => unitWord(n, u, true))).toBe('3 boîtes');
     expect(qtyLabel({ qty: 6, unit: '× 1 L' }, String, (n, u) => unitWord(n, u, true))).toBe('6 × 1 L');
+  });
+});
+
+describe('who took it', () => {
+  it('is kept with the tick and dropped when it is put back', () => {
+    expect(takenPatch(5, undefined, 'u-1')).toEqual({ done: true, doneAt: 5, doneBy: 'u-1', swap: undefined });
+    const back = { ...entry('a', takenPatch(5, undefined, 'u-1')), ...PUT_BACK };
+    expect(JSON.parse(JSON.stringify(back)).doneBy).toBeUndefined();
+  });
+});
+
+describe('reusing a list', () => {
+  it('puts back only what is ticked, never a finished session or another list', () => {
+    const all = [entry('a', { done: true }), entry('b', { home: true }), entry('c'), entry('d', { done: true, listId: 'x' }), entry('e', { done: true, session: { startedAt: 1, sec: 1, sets: [] } as never })];
+    expect(ticked(all, 'a').map((e) => e.id)).toEqual(['a']);
+  });
+
+  it('offers everything the list had and lacks now, what was cleared last time ticked', () => {
+    const history = ['Pain', 'Lait', 'Œufs', 'Beurre'];
+    expect(usualItems(history, [{ text: 'lait' }], ['Pain', 'oeufs'])).toEqual([
+      { text: 'Pain', checked: true },
+      { text: 'Œufs', checked: true },
+      { text: 'Beurre', checked: false },
+    ]);
   });
 });

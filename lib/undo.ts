@@ -6,6 +6,7 @@ import { MAX_QUESTIONS, type Visit } from './visits';
 import { useCare } from './careStore';
 import { tName } from './i18n';
 import { useLists } from './listsStore';
+import { tlx } from './listsText';
 import { useModes } from './modesStore';
 import { belongsTo } from './reminders';
 import { useReminders } from './remindersStore';
@@ -115,6 +116,19 @@ export function clearTicked(listId: string) {
   const left = new Set(useLists.getState().entries.map((e) => e.id));
   const gone = before.filter((e) => !left.has(e.id));
   if (gone.length) undoable(tun.cleared(gone.length), () => useLists.setState({ entries: putBack(useLists.getState().entries, gone) }));
+}
+
+/** "Put all back to get": every ticked entry of the list, with one undo. */
+export function putAllBack(listId: string) {
+  const todo = useLists.getState().lists.find((l) => l.id === listId)?.kind === 'todo';
+  const { count, undo } = useLists.getState().putAllBack(listId);
+  if (count) undoable(todo ? tlx.toDoMany(count) : tlx.putBackMany(count), undo);
+}
+
+/** The usual items picked in "See all", each its own row, with one undo. */
+export function addUsual(listId: string, texts: string[]) {
+  const { added, undo } = useLists.getState().addMany(listId, texts);
+  if (added) undoable(tlx.addedMany(added), undo);
 }
 
 export function removeSub(listId: string, cat: string, name: string) {

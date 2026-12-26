@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
+import { getActor } from './actor';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { fromTemplate, TEMPLATES } from './exercises';
 import { type Chapter, cleanChapter, removeChapter, renameChapter, saveChapter } from './goals';
@@ -11,7 +12,7 @@ import { boxWord } from './packs';
 import { useStore } from './store';
 import {
   addCat, addSub, type Cat, freeName, moveCat, subFor,
-  type List, type ListItem, type ListKind, listKindFor, moveOrder, needsPharmacy, PHARMACY_SEED_ID, nextOrder, type Parsed, isShopList, mergedPatch, pendingFor, readEntry, sameEntry, splitList, PUT_BACK, redundantSeeds, remember, SEED_PREFIX, sortLists, type Swap, takenPatch, capitalizeFirst, keepPrices, pastPrice, priceKey } from './lists';
+  type List, type ListItem, type ListKind, listKindFor, moveOrder, needsPharmacy, PHARMACY_SEED_ID, nextOrder, type Parsed, isShopList, mergedPatch, pendingFor, readEntry, sameEntry, splitList, PUT_BACK, redundantSeeds, remember, SEED_PREFIX, sortLists, type Swap, takenPatch, ticked, capitalizeFirst, keepPrices, pastPrice, priceKey } from './lists';
 import { useWriting } from './writingPrefs';
 import { blockList, type Exercise, exercisesOf, newWeights, type Session } from './workout';
 
@@ -24,6 +25,8 @@ type State = {
   history: Record<string, string[]>;
   /** Per list, the last price of what was cleared from it, by normalized name: next week's shopping has it again. This device only. */
   prices: Record<string, Record<string, number>>;
+  /** Per list, what the last "Clear ticked" took away (texts): offered again, ticked, in "See all". This device only. */
+  cleared?: Record<string, string[]>;
   seeded: boolean;
   /** The pharmacy list was offered once (never again, even if deleted). Missing on older saves. */
   pharmacySeeded?: boolean;
@@ -60,6 +63,10 @@ type State = {
   tick: (id: string, swap?: Swap) => void;
   /** A taken entry (ticked or at home) goes back to buy. */
   putBack: (id: string) => void;
+  /** Every ticked entry of a list back to get (at home stays at home); returns how many and how to take it back. */
+  putAllBack: (listId: string) => { count: number; undo: () => void };
+  /** Several past entries again, each its own row; returns how many and how to take them back. */
+  addMany: (listId: string, texts: string[]) => { added: number; undo: () => void };
   clearSwap: (id: string) => void;
   /** Marks an entry as already owned at home, or back to buy. */
   toggleHome: (id: string) => void;
@@ -142,8 +149,10 @@ export const useLists = create<State>()(
           set({ lists: get().lists.map((l) => (l.id === id ? { ...l, name: name.trim(), updatedAt: Date.now() } : l)) });
         },
         setListIcon: (id, icon) => set({ lists: get().lists.map((l) => (l.id === id ? { ...l, icon, updatedAt: Date.now() } : l)) }),
-        removeList: (id) =>
-          set({ lists: get().lists.filter((l) => l.id !== id), entries: get().entries.filter((e) => e.listId !== id) }),
+        removeList: (id) => {
+          const { [id]: _gone, ...cleared } = get().cleared ?? {};
+          set({ lists: get().lists.filter((l) => l.id !== id), entries: get().entries.filter((e) => e.listId !== id), cleared });
+        },
         groceriesId: () => {
           const found = sortLists(get().lists).find((l) => l.kind === 'groceries');
           return found?.id ?? get().addList(isFr ? 'Courses' : 'Groceries', 'groceries');
@@ -235,8 +244,29 @@ export const useLists = create<State>()(
           patchList(listId, (l) => ({ cats: (l.cats ?? []).map((c) => (c.name === cat ? { ...c, subs: (c.subs ?? []).filter((x) => x !== name) } : c)) }));
           patchWhere(listId, (e) => e.cat === cat && e.sub === name, { sub: undefined });
         },
-        tick: (id, swap) => patch(id, takenPatch(Date.now(), swap)),
+        tick: (id, swap) => patch(id, takenPatch(Date.now(), swap, getActor())),
         putBack: (id) => patch(id, PUT_BACK),
+        putAllBack: (listId) => {
+          const was = ticked(get().entries, listId);
+          const ids = new Set(was.map((e) => e.id));
+          const now = Date.now();
+          set({ entries: get().entries.map((e) => (ids.has(e.id) ? { ...e, ...PUT_BACK, home: e.home, updatedAt: now } : e)) });
+          // Only those still as "Put all back" left them go back to ticked.
+          const undo = () => {
+            const at = Date.now();
+            set({
+              entries: get().entries.map((e) => {
+                const w = ids.has(e.id) && !e.done ? was.find((x) => x.id === e.id) : undefined;
+                return w ? { ...e, done: true, doneAt: w.doneAt, doneBy: w.doneBy, swap: w.swap, updatedAt: at } : e;
+              }),
+            });
+          };
+          return { count: was.length, undo };
+        },
+        addMany: (listId, texts) => {
+          const added = texts.map((text) => get().add(listId, text)).filter((x): x is string => !!x);
+          return { added: added.length, undo: () => set({ entries: get().entries.filter((e) => !added.includes(e.id)) }) };
+        },
         clearSwap: (id) => patch(id, { swap: undefined }),
         toggleHome: (id) => {
           const e = get().entries.find((x) => x.id === id);
@@ -255,7 +285,7 @@ export const useLists = create<State>()(
           const at = (x: ListItem) => x.order ?? x.createdAt;
           const mine = exercisesOf(get().entries, e.listId);
           const next = mine[mine.findIndex((x) => x.id === id) + 1];
-          const { done: _d, doneAt: _a, home: _h, swap: _s, restockedAt: _r, ...kept } = e;
+          const { done: _d, doneAt: _a, doneBy: _b, home: _h, swap: _s, restockedAt: _r, ...kept } = e;
           const copy = (order: number, chapter = kept.chapter): ListItem => ({ ...kept, id: uid(), chapter, done: false, createdAt: now, updatedAt: now, order });
           const last = Math.max(...mine.map(at));
           const copies = to === 'here' ? [copy(next ? (at(e) + at(next)) / 2 : at(e) + 1)] : to.map((chapter, i) => copy(last + 1 + i, chapter));
@@ -347,9 +377,14 @@ export const useLists = create<State>()(
           return id;
         },
         clearDone: (listId) => {
-          const { entries, prices } = get();
+          const { entries, prices, cleared } = get();
           const gone = entries.filter((e) => e.listId === listId && e.done && !e.session);
-          set({ entries: entries.filter((e) => !gone.includes(e)), prices: { ...prices, [listId]: keepPrices(prices[listId], gone) } });
+          if (!gone.length) return;
+          set({
+            entries: entries.filter((e) => !gone.includes(e)),
+            prices: { ...prices, [listId]: keepPrices(prices[listId], gone) },
+            cleared: { ...cleared, [listId]: [...new Set(gone.map((e) => e.text))] },
+          });
         },
         addStockItem: (itemId, name, chosen) => {
           const item = useStore.getState().items.find((i) => i.id === itemId);

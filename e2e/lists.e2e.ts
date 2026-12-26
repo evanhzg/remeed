@@ -247,3 +247,58 @@ test('a price is optional: typed with its €, totalled, edited and taken over',
   await page.goto('plan?tab=lists');
   await expect(page.getByTestId('list-card')).toContainText('2 à prendre · 9,10 €');
 });
+
+test("last week's shop again: put all back in one tap, or pick the usual items from See all", async ({ page }) => {
+  const ten = ['Pommes', 'Poires', 'Lait', 'Pain', 'Riz', 'Thé', 'Café', 'Sel', 'Sucre', 'Miel'];
+  await page.goto('plan?tab=lists');
+  await page.getByRole('link', { name: /Courses/ }).tap();
+  await type(page, ten.join(', '));
+  await expect(entries(page)).toHaveCount(10);
+  await type(page, 'savon');
+  await button(page, /^À la maison : Savon/).tap();
+  for (const name of ten) await tick(page, name).tap();
+  await expect(page.getByTestId('to-buy').getByTestId('list-entry')).toHaveCount(0);
+
+  // One tap puts the ten back; at home stays at home; one undo ticks them again.
+  await button(page, 'Options de Courses').tap();
+  await button(page, 'Tout remettre à prendre').tap();
+  await expect(page.getByTestId('to-buy').getByTestId('list-entry')).toHaveCount(10);
+  await expect(tick(page, 'Savon, à la maison')).toBeChecked();
+  await page.getByRole('button', { name: 'Annuler' }).tap();
+  await expect(page.getByTestId('to-buy').getByTestId('list-entry')).toHaveCount(0);
+
+  // Cleared, they come back from "See all", already ticked, in one tap with one undo.
+  await button(page, 'Vider les cochés').tap();
+  await expect(entries(page)).toHaveCount(1);
+  await button(page, 'Voir les 10 articles habituels').tap();
+  const sheet = page.getByTestId('usual-sheet');
+  await expect(sheet.getByRole('checkbox')).toHaveCount(10);
+  await expect(sheet.getByRole('checkbox', { name: 'Lait' })).toBeChecked();
+  // Escape adds nothing (it counts once the sheet has slid in: tried until it does).
+  await expect(async () => {
+    await sheet.getByRole('checkbox', { name: 'Lait' }).press('Escape');
+    await expect(sheet).toHaveCount(0, { timeout: 1000 });
+  }).toPass();
+  await expect(entries(page)).toHaveCount(1);
+  await button(page, 'Voir les 10 articles habituels').tap();
+  await sheet.getByRole('checkbox', { name: 'Miel' }).tap();
+  await expect(sheet.getByRole('checkbox', { name: 'Miel' })).not.toBeChecked();
+  await sheet.getByRole('button', { name: 'Ajouter 9' }).tap();
+  await expect(page.getByTestId('to-buy').getByTestId('list-entry')).toHaveCount(9);
+  await page.getByRole('button', { name: 'Annuler' }).tap();
+  await expect(entries(page)).toHaveCount(1);
+});
+
+test('a task list marks all as to do', async ({ page }) => {
+  await page.goto('plan?tab=lists');
+  await button(page, 'Nouvelle liste').tap();
+  await page.getByRole('button', { name: 'À faire', exact: true }).tap();
+  await field(page, 'Nom de la liste').fill('Maison');
+  await button(page, 'Créer').tap();
+  await field(page, 'Ajouter une tâche').fill('Aspirateur');
+  await field(page, 'Ajouter une tâche').press('Enter');
+  await tick(page, 'Aspirateur').tap();
+  await button(page, 'Options de Maison').tap();
+  await button(page, 'Tout remettre à faire').tap();
+  await expect(tick(page, 'Aspirateur')).not.toBeChecked();
+});

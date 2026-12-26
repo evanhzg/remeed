@@ -1,5 +1,6 @@
 // Words of the Lists tab and of a list: what is left, and what it costs.
-import { isFr } from './i18n';
+import { listDate } from './dates';
+import { dateLocale, HM, isFr } from './i18n';
 
 const en = {
   toGet: (n: number): string => `${n} to get`,
@@ -12,7 +13,7 @@ const en = {
   price: 'Price (optional)',
   priceBad: 'Price not understood: write it like 1.20.',
   each: (price: string): string => `${price} each`,
-  addedMany: (n: number): string => `${n} items added`,
+  addedMany: (n: number): string => (n === 1 ? '1 item added' : `${n} items added`),
   mergedInto: (name: string, qty: string): string => `${name} was already there: now ${qty}`,
   // A to-do list speaks of tasks.
   addTask: 'Add a task',
@@ -22,6 +23,22 @@ const en = {
   doneTasks: (n: number): string => `Done · ${n}`,
   allDone: 'Nothing left to do.',
   tasksLeft: (n: number): string => (n === 0 ? 'Nothing left to do' : n === 1 ? '1 task left' : `${n} tasks left`),
+  // Reusing a list.
+  putAllBack: 'Put all back to get',
+  markAllToDo: 'Mark all as to do',
+  putBackMany: (n: number): string => (n === 1 ? '1 item back to get' : `${n} items back to get`),
+  toDoMany: (n: number): string => (n === 1 ? '1 task back to do' : `${n} tasks back to do`),
+  seeAll: (n: number): string => `See all (${n})`,
+  seeAllLabel: (n: number): string => `See all ${n} usual items`,
+  usual: 'Usual items',
+  usualTasks: 'Usual tasks',
+  usualHint: 'Ticked: what was cleared last time.',
+  addN: (n: number): string => (n === 0 ? 'Add' : `Add ${n}`),
+  // Who did what, on a list someone else sees.
+  addedBy: (name: string, _task: boolean): string => `added by ${name}`,
+  takenBy: (name: string | undefined, when: string, task: boolean): string => `${task ? 'done' : 'taken'}${name ? ` by ${name}` : ''} · ${when}`,
+  sharedWith: (names: string): string => `Shared with ${names}`,
+  and: 'and',
 };
 
 const fr: typeof en = {
@@ -35,7 +52,7 @@ const fr: typeof en = {
   price: 'Prix (facultatif)',
   priceBad: 'Prix non compris : écrivez-le comme 1,20.',
   each: (price) => `${price} l’unité`,
-  addedMany: (n) => `${n} articles ajoutés`,
+  addedMany: (n) => (n === 1 ? '1 article ajouté' : `${n} articles ajoutés`),
   mergedInto: (name, qty) => `${name} y était déjà : maintenant ${qty}`,
   addTask: 'Ajouter une tâche',
   taskPlaceholder: 'Appeler le plombier, payer le loyer…',
@@ -44,6 +61,27 @@ const fr: typeof en = {
   doneTasks: (n) => `Fait · ${n}`,
   allDone: 'Plus rien à faire.',
   tasksLeft: (n) => (n === 0 ? 'Plus rien à faire' : n === 1 ? '1 tâche restante' : `${n} tâches restantes`),
+  putAllBack: 'Tout remettre à prendre',
+  markAllToDo: 'Tout remettre à faire',
+  putBackMany: (n) => (n === 1 ? '1 article remis à prendre' : `${n} articles remis à prendre`),
+  toDoMany: (n) => (n === 1 ? '1 tâche remise à faire' : `${n} tâches remises à faire`),
+  seeAll: (n) => `Tout voir (${n})`,
+  seeAllLabel: (n) => `Voir les ${n} articles habituels`,
+  usual: 'Articles habituels',
+  usualTasks: 'Tâches habituelles',
+  usualHint: 'Cochés : ce qui a été vidé la dernière fois.',
+  addN: (n) => (n === 0 ? 'Ajouter' : `Ajouter ${n}`),
+  addedBy: (name, task) => `${task ? 'ajoutée' : 'ajouté'} par ${name}`,
+  takenBy: (name, when, task) => `${task ? 'faite' : 'pris'}${name ? ` par ${name}` : ''} · ${when}`,
+  sharedWith: (names) => `Partagée avec ${names}`,
+  and: 'et',
 };
 
+/** "Manon", "Manon and Zoé", "Manon, Zoé and Lucas". */
+export const nameList = (names: string[]): string => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} ${tlx.and} ${names[names.length - 1]}`);
+
 export const tlx = isFr ? fr : en;
+
+/** When an entry was taken: its time today, else its date. */
+export const takenWhen = (at: number, now = Date.now()): string =>
+  new Date(at).toDateString() === new Date(now).toDateString() ? new Date(at).toLocaleTimeString(dateLocale, HM) : listDate(at, now);

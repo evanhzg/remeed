@@ -8,6 +8,8 @@ import { Sheet } from '@/components/GoalsBits';
 import { LIST_ICONS } from '@/components/ListsPanel';
 import { ScanSheet } from '@/components/ScanSheet';
 import { ListEntryRow, ListEntryTile } from '@/components/ListEntryRow';
+import { ListPeopleContext, useListPeople } from '@/components/ListPeople';
+import { Checkbox } from '@/components/Tutors';
 import { Reorder } from '@/components/Reorder';
 import { RoutineScreen } from '@/components/Routine';
 import { Block, Grid, GridToggle } from '@/components/Tinted';
@@ -19,15 +21,15 @@ import { productName, productOf, suggestProducts } from '@/lib/groceries';
 import { defaultIcon } from '@/lib/icons';
 import { isFr, t, tcs, tk, tl, tst, num, unitFor } from '@/lib/i18n';
 import { tscan } from '@/lib/scanText';
-import { aisleOf, catGroups, isShopList, type List, type ListItem, listTotals, normalize, qtyLabel, readEntry, sections, sortLists, suggest } from '@/lib/lists';
-import { tlx } from '@/lib/listsText';
+import { aisleOf, catGroups, isShopList, type List, type ListItem, listTotals, normalize, qtyLabel, readEntry, sections, sortLists, suggest, USUAL_CHIPS, usualItems } from '@/lib/lists';
+import { nameList, tlx } from '@/lib/listsText';
 import { usePlanView } from '@/lib/planView';
 import { AISLE_ACCENT, AISLE_ICONS, catAccent, KIND_ACCENT, tintOf } from '@/lib/tint';
 import { useWriting } from '@/lib/writingPrefs';
 import { useLists, useListsReady } from '@/lib/listsStore';
 import { useLiveSync } from '@/lib/liveSync';
 import { useConfirm } from '@/lib/useConfirm';
-import { clearTicked, undoable } from '@/lib/undo';
+import { addUsual, clearTicked, putAllBack, undoable } from '@/lib/undo';
 
 const foldKey = (listId: string, name: string) => `${listId}|${name}`;
 
@@ -42,10 +44,11 @@ export default function ListScreen() {
   const list = useLists((s) => s.lists.find((l) => l.id === id));
   const all = useLists((s) => s.entries);
   const history = useLists((s) => s.history[id]);
+  const cleared = useLists((s) => s.cleared?.[id]);
   const [typed, setTyped] = useState('');
   const capitalize = useWriting((s) => s.capitalize);
   const [ordering, setOrdering] = useState(false);
-  const [sheet, setSheet] = useState<'options' | 'cats'>();
+  const [sheet, setSheet] = useState<'options' | 'cats' | 'usual'>();
   const [scan, setScan] = useState(false);
   const [scope, setScope] = useCatScope(list);
   const grid = usePlanView((s) => !!s.grid.entries);
@@ -53,6 +56,10 @@ export default function ListScreen() {
   const { toBuy, taken } = useMemo(() => sections(all, id), [all, id]);
   const onList = [...toBuy, ...taken.filter((e) => !e.done)];
   const chips = suggestions(history ?? [], onList.map((e) => e.text), typed, list?.kind);
+  // With the field empty, every past entry once the chips can't show them all.
+  const usual = typed.trim() ? [] : usualItems(history ?? [], onList, cleared);
+  const mine = useMemo(() => [...toBuy, ...taken], [toBuy, taken]);
+  const people = useListPeople(mine);
 
   const back = () => goBack('/plan?tab=lists');
   if (!ready) return null;
@@ -111,6 +118,7 @@ export default function ListScreen() {
 
   return (
     <Screen>
+      <ListPeopleContext.Provider value={people}>
       <PageHeader
         back
         mark={<ItemIcon name={list.icon ?? LIST_ICONS[list.kind]} size={20} />}
@@ -123,11 +131,22 @@ export default function ListScreen() {
           </Row>
         }
       />
+      {people.members.length > 0 && (
+        <Muted testID="shared-with" style={{ fontSize: 13 }}>
+          {tlx.sharedWith(nameList(people.members.map((p) => p.name)))}
+        </Muted>
+      )}
       {total > 0 && <PageSummary facts={facts.filter(Boolean).join(' · ')} />}
       {/* One sheet for both: a second one opening as the first closes would lose the focus to it. */}
-      <Sheet open={!!sheet} title={sheet === 'cats' ? tl.cats : list.name} onClose={() => setSheet(undefined)} testID={sheet === 'cats' ? 'cats-sheet' : 'list-sheet'}>
+      <Sheet
+        open={!!sheet}
+        title={sheet === 'cats' ? tl.cats : sheet === 'usual' ? (todo ? tlx.usualTasks : tlx.usual) : list.name}
+        onClose={() => setSheet(undefined)}
+        testID={sheet === 'cats' ? 'cats-sheet' : sheet === 'usual' ? 'usual-sheet' : 'list-sheet'}>
         {sheet === 'cats' ? (
           <CatsPanel list={list} />
+        ) : sheet === 'usual' ? (
+          <UsualPicker key={list.id} items={usual} close={() => setSheet(undefined)} onAdd={(texts) => addUsual(list.id, texts)} />
         ) : sheet ? (
           <ListOptions
             list={list}
@@ -136,6 +155,7 @@ export default function ListScreen() {
             order={canOrder ? () => setOrdering(!ordering) : undefined}
             ordering={ordering}
             clear={taken.some((e) => e.done)}
+            todo={todo}
           />
         ) : null}
       </Sheet>
@@ -181,6 +201,9 @@ export default function ListScreen() {
               <Icon name="add" size={16} color={c.ink2} />
             </Pressable>
           ))}
+          {usual.length > USUAL_CHIPS && (
+            <Button compact variant="soft" icon="list-outline" testID="see-all" label={tlx.seeAll(usual.length)} accessibilityLabel={tlx.seeAllLabel(usual.length)} aria-expanded={sheet === 'usual'} onPress={() => setSheet('usual')} />
+          )}
         </ChipBar>
       )}
 
@@ -226,6 +249,7 @@ export default function ListScreen() {
       </View>
 
       {taken.length > 0 && <Taken key={list.id} listId={list.id} entries={taken} todo={todo} />}
+      </ListPeopleContext.Provider>
     </Screen>
   );
 }
@@ -261,7 +285,7 @@ function Taken({ listId, entries, todo }: { listId: string; entries: ListItem[];
 }
 
 /** Behind "…": rename and icon, categories, order, clear what is taken, delete (second tap). */
-function ListOptions({ list, close, onCats, order, ordering, clear }: { list: List; close: () => void; onCats: () => void; order?: () => void; ordering: boolean; clear: boolean }) {
+function ListOptions({ list, close, onCats, order, ordering, clear, todo }: { list: List; close: () => void; onCats: () => void; order?: () => void; ordering: boolean; clear: boolean; todo: boolean }) {
   const [name, setName] = useState(list.name);
   const [armed, press] = useConfirm();
   const ok = !!name.trim() && name.trim() !== list.name.trim();
@@ -286,6 +310,7 @@ function ListOptions({ list, close, onCats, order, ordering, clear }: { list: Li
       <View style={{ gap: space.sm, alignItems: 'flex-start' }}>
         <Button compact variant="soft" icon="pricetags-outline" label={tl.cats} onPress={onCats} />
         {order && <Button compact variant="soft" icon={ordering ? 'checkmark' : 'swap-vertical'} label={ordering ? tst.reorderDone : tst.reorder} onPress={then(order)} />}
+        {clear && <Button compact variant="soft" icon="refresh" label={todo ? tlx.markAllToDo : tlx.putAllBack} onPress={then(() => putAllBack(list.id))} />}
         {clear && <Button compact variant="soft" icon="checkmark-done" label={tl.clearDone} onPress={then(() => clearTicked(list.id))} />}
         <Button
           compact
@@ -300,6 +325,42 @@ function ListOptions({ list, close, onCats, order, ordering, clear }: { list: Li
           }
         />
       </View>
+    </View>
+  );
+}
+
+/** "See all": every past entry as a box to tick, what was cleared last time already ticked; one "Add n". */
+function UsualPicker({ items, close, onAdd }: { items: { text: string; checked: boolean }[]; close: () => void; onAdd: (texts: string[]) => void }) {
+  const [picked, setPicked] = useState(() => new Set(items.filter((i) => i.checked).map((i) => i.text)));
+  const n = items.filter((i) => picked.has(i.text)).length;
+  return (
+    <View style={{ gap: space.md }}>
+      {items.some((i) => i.checked) && <Muted style={{ fontSize: 13 }}>{tlx.usualHint}</Muted>}
+      <View testID="usual-items">
+        {items.map((i) => (
+          <Checkbox
+            key={i.text}
+            on={picked.has(i.text)}
+            label={i.text}
+            onChange={(on) => {
+              const next = new Set(picked);
+              if (on) next.add(i.text);
+              else next.delete(i.text);
+              setPicked(next);
+            }}
+          />
+        ))}
+      </View>
+      <SaveBar
+        inline
+        icon="add"
+        label={tlx.addN(n)}
+        disabled={!n}
+        onSave={() => {
+          onAdd(items.filter((i) => picked.has(i.text)).map((i) => i.text));
+          close();
+        }}
+      />
     </View>
   );
 }
