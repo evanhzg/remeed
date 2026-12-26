@@ -66,7 +66,8 @@ describe('what is suggested and shared', () => {
     expect(keys(['parkinson'], none)).toEqual(['gp', 'neurologist', 'dentist']);
     expect(keys(['parkinson', 'alzheimer', 'migraine'], none).filter((k) => k === 'neurologist')).toHaveLength(1);
     expect(keys(['allergy'], none)).toContain('allergist');
-    expect(keys(['adhd'], none)).toEqual(['gp', 'child-psychiatrist', 'dentist']);
+    // Adults live with ADHD too: the psychiatrist, not a child psychiatrist (PR14c may suggest one for a child looked after).
+    expect(keys(['adhd'], none)).toEqual(['gp', 'psychiatrist', 'dentist']);
     // None of them is diabetes: no glucose or insulin suggestion comes with them.
     expect(keys(['allergy', 'adhd', 'parkinson', 'alzheimer'], none).filter((k) => ['basal', 'check-morning', 'check-bedtime', 'endo', 'hba1c', 'eyes', 'feet'].includes(k))).toEqual([]);
     expect(keys([], none)).not.toContain('neurologist');

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PRESETS } from './reminders';
 import { apptKinds } from './specialists';
 
 const USUAL = ['Psychiatrist', 'Endocrinologist', 'GP'];
@@ -17,5 +18,10 @@ describe('appointment shortcuts', () => {
     expect(apptKinds(USUAL, [], false)).toEqual(USUAL);
     expect(apptKinds(USUAL, null, false)).toEqual(USUAL);
     expect(apptKinds(USUAL, ['depression', 'constructor', 'toString'], false)).toEqual(USUAL);
+  });
+  it('words a specialist as Plan words its yearly visit, so booking one hides the suggestion', () => {
+    const title = (p: string) => PRESETS.find((x) => x.preset === p)!.title;
+    expect(apptKinds([], ['parkinson'], true)[0]).toBe(title('neurologist').fr);
+    expect(apptKinds([], ['allergy'], false)).toEqual([title('allergist').en]);
   });
 });

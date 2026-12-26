@@ -1,10 +1,15 @@
 // The appointment form's shortcuts: the usual visits, then the specialists of the conditions chosen.
 // Pure; kept out of reminders.ts, which the server functions copy.
 
+import { PRESETS } from './reminders';
+
+/** A yearly visit's title, as Plan suggests it: one wording, so a visit booked from a shortcut hides its suggestion. */
+const presetTitle = (preset: string) => PRESETS.find((p) => p.preset === preset)!.title;
+
 /** The specialists a condition brings to the appointment form's shortcuts, after the usual ones. */
 const SPECIALISTS = {
-  allergist: { fr: 'Allergologue', en: 'Allergist' },
-  neurologist: { fr: 'Neurologue', en: 'Neurologist' },
+  allergist: presetTitle('allergist'),
+  neurologist: presetTitle('neurologist'),
   physio: { fr: 'Kinésithérapeute', en: 'Physiotherapist' },
   speech: { fr: 'Orthophoniste', en: 'Speech therapist' },
   paediatrician: { fr: 'Pédiatre', en: 'Paediatrician' },

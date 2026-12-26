@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { band, type Check, checksToday, cleanCare, complete, CONDITION_IDS, CONDITIONS, dayOf, defOf, forMind, lastDays, lowSpell, MEASURES, needsHelp, pairOk, score, series, summary, telOf, testsFor, testWait, withConditions } from './care';
+import { hash } from './syncCore';
+import { band, type Check, checksToday, cleanCare, complete, CONDITION_IDS, CONDITIONS, dayOf, defOf, forMind, knownConditions, lastDays, lowSpell, MEASURES, needsHelp, pairOk, score, series, summary, telOf, testsFor, testWait, withConditions } from './care';
 
 const at = (day: string, h = 9) => new Date(`${day}T${String(h).padStart(2, '0')}:00:00`).toISOString();
 const check = (day: string, values: Record<string, number>, h = 9): Check => ({ id: `${day}-${h}`, kind: 'check', at: at(day, h), values });
@@ -29,6 +30,19 @@ describe('conditions', () => {
     expect(testsFor(withConditions(null, ['adhd', 'parkinson', 'alzheimer', 'allergy']))).toEqual([]);
     expect(cleanCare({ conditions: ['adhd', 'alzheimer'], measures: [], custom: [] })?.conditions).toEqual(['adhd', 'alzheimer']);
   });
+  it('keeps a condition a newer version added, so saving here never takes it off the account', () => {
+    // As an older version would pull it: an id it doesn't know.
+    const raw = { conditions: ['parkinson', 'lupus'], measures: ['pain'], custom: [] };
+    const here = cleanCare(raw)!;
+    // Read as is: nothing looks changed, so nothing is pushed back.
+    expect(hash(here)).toBe(hash(raw));
+    expect(knownConditions(here.conditions)).toEqual(['parkinson']);
+    // Choosing conditions here keeps it, and it suggests nothing.
+    const changed = withConditions(here, ['parkinson', 'asthma']);
+    expect(changed.conditions).toEqual(['parkinson', 'asthma', 'lupus']);
+    expect(withConditions(here, []).conditions).toEqual(['lupus']);
+    expect(forMind(here)).toBe(false);
+  });
   it('offers the questionnaires only where they belong', () => {
     expect(testsFor(withConditions(null, ['diabetes', 'migraine']))).toEqual([]);
     expect(testsFor(withConditions(null, ['depression', 'anxiety']))).toEqual(['phq9', 'gad7']);
@@ -37,7 +51,7 @@ describe('conditions', () => {
   });
   it('cleans what was saved', () => {
     expect(cleanCare(null)).toBeNull();
-    expect(cleanCare({ conditions: ['depression', 'nope', 'depression', 'toString'], measures: ['mood', 'x', 'constructor'], custom: [{ id: 'c_1' }], other: 3 })).toEqual({ conditions: ['depression'], measures: ['mood'], custom: [] });
+    expect(cleanCare({ conditions: ['depression', 'nope', 'depression', 'toString', 'constructor', 'Bad id', 3], measures: ['mood', 'x', 'constructor'], custom: [{ id: 'c_1' }], other: 3 })).toEqual({ conditions: ['depression', 'nope'], measures: ['mood'], custom: [] });
   });
   it('knows own measures', () => {
     const custom = [{ id: 'c_1', name: 'Café', kind: 'number' as const, unit: 'tasses' }];

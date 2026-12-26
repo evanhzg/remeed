@@ -24,7 +24,7 @@ const cutChips = (page: Page) =>
     }),
   );
 
-for (const [what, width, height, larger] of [['at 360 px with the largest text', 360, 740, true], ['on a page zoomed to 200 %', 195, 422, false]] as const) {
+for (const [what, width, height, larger] of [['at 360 px with the largest text', 360, 740, true], ['on a 360 px phone zoomed to 200 %', 180, 400, false]] as const) {
   test(`the newer conditions are offered, and whole ${what}`, async ({ page }) => {
     await noCare(page);
     if (larger) await page.addInitScript(() => localStorage.setItem('remeed-text-size', 'larger'));
@@ -55,12 +55,21 @@ test('Parkinson brings the neurologist, physio and speech therapist to the appoi
   await page.goto('plan');
   await expect(page.getByText('Neurologue', { exact: true })).toHaveCount(1);
 
+  // An appointment booked from the shortcut, then the condition taken away: the appointment stays.
+  await page.goto('reminder?kind=appointment');
+  await button(page, 'Neurologue').tap();
+  await button(page, 'Enregistrer').tap();
+  await expect(page).not.toHaveURL(/reminder/);
+
   await page.goto('settings/care');
   await page.getByTestId('conditions').getByRole('button', { name: 'Parkinson', exact: true }).tap();
   await expect(page.getByTestId('conditions').getByRole('button', { name: 'Parkinson', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await page.goto('reminder?kind=appointment');
   await expect(button(page, 'Psychologue')).toBeVisible();
   await expect(button(page, 'Neurologue')).toHaveCount(0);
+  await page.goto('plan');
+  await expect(page.getByText('Neurologue', { exact: true })).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('remeed-reminders') ?? '{}').state?.reminders?.filter((r: { title: string }) => r.title === 'Neurologue').length)).toBe(1);
 });
 
 test.describe('in English', () => {
