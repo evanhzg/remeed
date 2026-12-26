@@ -1,5 +1,9 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
-import { type ReactNode, useEffect, useState } from 'react';
+import { PersonSwitch, useShowName } from '@/components/People';
+import { tfor } from '@/lib/forText';
+import { isShown } from '@/lib/people';
+import { useShowFor } from '@/lib/showForStore';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { cardInfo, ItemCard } from '@/components/ItemCard';
 import { PageTabs } from '@/components/PageTabs';
@@ -48,7 +52,11 @@ export default function Stock() {
 
 function MyStock({ sides }: { sides: ReactNode }) {
   const c = usePalette();
-  const items = useStore((s) => s.items);
+  const everyone = useStore((s) => s.items);
+  // One person's things only, when chosen on the switch (Plan and Lists follow the same choice).
+  const show = useShowFor();
+  const showName = useShowName(show);
+  const items = useMemo(() => everyone.filter((i) => isShown(show, i.for)), [everyone, show]);
   const entries = useDiabetes((s) => s.entries);
   const moves = useStore((s) => s.moves);
   const see = useSee();
@@ -91,6 +99,7 @@ function MyStock({ sides }: { sides: ReactNode }) {
         {sides}
         <PageTabs tabs={[{ key: 'stock', label: tpo.stock }, { key: 'pouches', label: toPut ? tpo.tabCount(toPut) : tpo.tab }]} value={part} onChange={(k) => router.setParams({ tab: k === 'stock' ? undefined : k })} />
         {part === 'pouches' ? <PouchesTab /> : null}
+        {part === 'stock' && everyone.length > 0 ? <PersonSwitch /> : null}
         {part === 'stock' && sorted.length > 0 && (
           <View style={{ gap: space.sm }}>
             <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
@@ -111,7 +120,9 @@ function MyStock({ sides }: { sides: ReactNode }) {
             {q && !shown.length ? <Muted>{tsv.noMatch(q)}</Muted> : null}
           </View>
         )}
-        {part === 'pouches' ? null : sorted.length === 0 ? (
+        {part === 'pouches' ? null : sorted.length === 0 && everyone.length > 0 ? (
+          <Muted>{tfor.nothingFor(showName)}</Muted>
+        ) : sorted.length === 0 ? (
           <Empty icon="cube-outline" scene="blister" title={t.emptyStock} action={<Button icon="add" label={t.addFirst} onPress={() => router.push('/add')} />} />
         ) : list ? (
           <StockList items={found} sort={sort} />

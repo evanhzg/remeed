@@ -28,3 +28,11 @@ export function apptKinds(usual: readonly string[], conditions: readonly string[
   const seen = new Set<string>();
   return [...usual, ...extra].filter((k) => !seen.has(k.toLowerCase()) && !!seen.add(k.toLowerCase()));
 }
+
+/** A pet's visits: the vet first. No Doctolib there. */
+const PET_KINDS = [
+  { fr: 'Vétérinaire', en: 'Vet' },
+  { fr: 'Vaccination', en: 'Vaccination' },
+  { fr: 'Toilettage', en: 'Grooming' },
+] as const;
+export const petKinds = (fr: boolean): string[] => PET_KINDS.map((k) => (fr ? k.fr : k.en));

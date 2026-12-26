@@ -8,9 +8,10 @@ import { Body, Button, Card, Eyebrow, Field, Muted, pressedState, Row, usePalett
 import { font, radius, size, space } from '@/constants/theme';
 import { knownConditions } from '@/lib/care';
 import { tfor } from '@/lib/forText';
-import { countFor, livePeople, MAX_PEOPLE, nextColor, type Person, type PersonKind, type Tag, tagOf, tagsIn } from '@/lib/people';
+import { countFor, livePeople, MAX_PEOPLE, nextColor, type Person, type PersonKind, type ShowFor, SWITCH_CHIPS, type Tag, tagOf, tagsIn } from '@/lib/people';
 import { useSharedStock } from '@/lib/householdApi';
 import { usePeople } from '@/lib/peopleStore';
+import { useShowFor, useShowForStore } from '@/lib/showForStore';
 import { useReminders } from '@/lib/remindersStore';
 import { useStore } from '@/lib/store';
 import { useToast } from '@/lib/toast';
@@ -78,6 +79,67 @@ export function SharedForRow({ owner, me, value, onChange }: { owner: string; me
   const stock = useSharedStock(owner, me);
   const choices = useMemo(() => tagsIn(stock.items), [stock.items]);
   return <ForRow value={value} onChange={onChange} choices={choices} />;
+}
+
+/** The name a choice of the switch goes by. */
+export function useShowName(show: ShowFor): string {
+  const people = usePeople((s) => s.people);
+  const main = useMainName();
+  return show === 'all' ? tfor.everyone : show === 'main' ? main : (livePeople(people).find((p) => p.id === show)?.name ?? tfor.everyone);
+}
+
+/**
+ * Whose things Stock, Plan and Lists show (decision 3 A): one remembered choice for the three, with a
+ * banner while it hides others. Nothing at all until someone has been added.
+ */
+export function PersonSwitch() {
+  const c = usePalette();
+  const people = usePeople((s) => s.people);
+  const show = useShowFor();
+  const main = useMainName();
+  const name = useShowName(show);
+  const [picking, setPicking] = useState(false);
+  const live = livePeople(people);
+  if (!live.length) return null;
+  const set = (k: ShowFor) => useShowForStore.getState().setShow(k);
+  const options: { key: ShowFor; label: string; dot?: string }[] = [{ key: 'all', label: tfor.everyone }, { key: 'main', label: main }, ...live.map((p) => ({ key: p.id, label: p.name, dot: p.color }))];
+  return (
+    <View testID="person-switch" style={{ gap: space.sm }}>
+      {live.length > SWITCH_CHIPS ? (
+        <Button compact variant="soft" icon="chevron-down" label={tfor.pickFor(name)} accessibilityLabel={`${tfor.showLabel}: ${name}`} onPress={() => setPicking(true)} style={{ alignSelf: 'flex-start' }} />
+      ) : (
+        <View role="radiogroup" aria-label={tfor.showLabel} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+          {options.map((o) => (
+            <Chip key={o.key} label={o.label} dot={o.dot} on={show === o.key} onPress={() => set(o.key)} />
+          ))}
+        </View>
+      )}
+      {show !== 'all' ? (
+        <Row testID="show-banner" role="status" style={{ flexWrap: 'wrap', gap: space.sm, alignItems: 'center', paddingVertical: space.xs, paddingHorizontal: space.md, borderRadius: radius.md, backgroundColor: c.accentSoft }}>
+          <Body style={{ flexShrink: 1, color: c.accentText }}>{tfor.only(name)}</Body>
+          <Button compact variant="ghost" label={tfor.showAll} onPress={() => set('all')} />
+        </Row>
+      ) : null}
+      {picking ? (
+        <Sheet open title={tfor.showLabel} onClose={() => setPicking(false)} testID="show-sheet">
+          <View role="radiogroup" aria-label={tfor.showLabel} style={{ gap: space.xs }}>
+            {options.map((o) => (
+              <Chip
+                key={o.key}
+                label={o.label}
+                dot={o.dot}
+                on={show === o.key}
+                onPress={() => {
+                  set(o.key);
+                  setPicking(false);
+                }}
+              />
+            ))}
+          </View>
+        </Sheet>
+      ) : null}
+    </View>
+  );
 }
 
 /** "Retirer Mamie ? 1 article, 2 rappels et 1 liste restent, sans le nom." with the shared counts. */

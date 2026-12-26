@@ -278,3 +278,28 @@ describe('goal steps', () => {
     expect(memberPushes(pushes, { owner_id: 'o', scopes: ['diabetes', 'reminders', 'stock', 'lists'], notify: ['diabetes', 'reminders', 'stock', 'lists'] }, 'Owner')).toEqual([]);
   });
 });
+
+describe('whom a push is for (R068)', () => {
+  const MAMIE = { id: 'pm', name: 'Mamie', color: '#4f7cdb' };
+  const doli: Reminder = { id: 'd', kind: 'custom', title: 'Doliprane', time: '21:00', everyDays: 1, enabled: true, for: MAMIE };
+
+  it('names the person after the title; one for the main person is unchanged', () => {
+    const [push] = planPushes(input({ reminders: [doli] }));
+    expect(push.title).toBe('Doliprane · Mamie');
+    const [mine] = planPushes(input({ reminders: [{ ...doli, for: undefined }] }));
+    expect(mine.title).toBe('Doliprane');
+  });
+
+  it('a reminder from a stock item is for the item\'s person', () => {
+    const sensor: Item = { id: 'cgm', name: 'CGM sensor', icon: 'pulse', unit: 'pcs', qty: 3, minQty: 1, leadDays: 7, createdAt: 0, changeEveryDays: 14, lastChangedAt: paris('2026-12-01T19:00:00'), for: MAMIE };
+    const change: Reminder = { id: 'c', kind: 'change', title: 'CGM sensor', itemId: 'cgm', enabled: true };
+    const [due] = planPushes(input({ reminders: [change], items: [sensor], now: paris('2026-12-15T19:05:00') }));
+    expect(due.title).toBe('Changer\u00a0: Capteur CGM · Mamie');
+  });
+
+  it('a stock push names the item\'s person', () => {
+    const strips: Item = { icon: 'cube', unit: 'pcs', minQty: 1, leadDays: 7, createdAt: Date.parse('2026-12-15T08:00:00+01:00'), id: 's', name: 'Test strips', type: 'supply', qty: 20, usagePerDay: 4, for: MAMIE };
+    const [low] = planPushes(input({ items: [strips], now: paris('2026-12-15T09:00:00') }));
+    expect(low).toMatchObject({ title: 'Bientôt à court\u00a0: Bandelettes · Mamie', body: "Plus que ~5 jours de Bandelettes. Pensez à l’ordonnance / la pharmacie." });
+  });
+});

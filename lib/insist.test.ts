@@ -125,6 +125,13 @@ describe('the delay before a relative is told, and "it is done"', () => {
   const iso = (x: string) => new Date(paris(x)).toISOString();
   const input = (x: string, reminder: Reminder, entries: Entry[] = []) => ({ now: paris(x), tz: 'Europe/Paris', reminders: [reminder], entries });
 
+  it('tells the relative whom it is for', () => {
+    const [late] = planAlerts(input('2026-12-15T22:30:00', { ...r, for: { id: 'pm', name: 'Mamie', color: '#4f7cdb' } }));
+    expect(alertPush(late, { id: 'o', name: 'Evan' }, 'fr', false).body).toContain(`${r.title} · Mamie`);
+    const [plain] = planAlerts(input('2026-12-15T22:30:00', r));
+    expect(alertPush(plain, { id: 'o', name: 'Evan' }, 'fr', false).body).not.toContain(' · ');
+  });
+
   it('follows the reminder, and an unknown delay is the usual one', () => {
     expect(planAlerts(input('2026-12-15T21:29:00', { ...r, alertAfter: 30 }))).toEqual([]);
     expect(planAlerts(input('2026-12-15T21:30:00', { ...r, alertAfter: 30 }))).toHaveLength(1);

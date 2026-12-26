@@ -40,6 +40,11 @@ describe('basal and what is next', () => {
     expect(buildFeed(input({ reminders: [basal], entries: [dose] })).basal).toEqual({ done: true });
   });
 
+  it('names whom an appointment is for after the practitioner', () => {
+    const appt: Reminder = { id: 'a', kind: 'appointment', title: 'Vétérinaire', at: iso('2026-12-17T14:30:00'), enabled: true, for: { id: 'pf', name: 'Filou', color: '#d0704a' } };
+    expect(buildFeed(input({ reminders: [appt] })).next[0].title).toBe('Vétérinaire · Filou');
+  });
+
   it('lists an appointment tomorrow with its time and practitioner, not the basal routine', () => {
     const appt: Reminder = { id: 'a', kind: 'appointment', title: 'Psychiatre', practitioner: 'Dr X', at: iso('2026-12-17T14:30:00'), enabled: true };
     expect(buildFeed(input({ reminders: [basal, appt] })).next).toEqual([{ title: 'Psychiatre · Dr X', when: 'Demain 14:30', late: false }]);

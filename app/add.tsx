@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { newTag } from '@/lib/showForStore';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
@@ -90,8 +91,9 @@ export default function Add() {
   const [failed, setFailed] = useState(false);
   const [type, setType] = useState<ItemType | null>(null);
   const me = useHousehold((s) => s.me);
-  // Whom it is for (R068): the main person unless chosen.
-  const [forTag, setFor] = useState<Tag | undefined>(undefined);
+  // Whom it is for (R068): the person shown on the switch, else the main person; into someone's stock, nobody named.
+  const [firstFor] = useState<Tag | undefined>(() => (owner ? undefined : newTag()));
+  const [forTag, setFor] = useState<Tag | undefined>(firstFor);
   const [f, setF] = useState<Record<string, string>>({});
   const [times, setTimes] = useState<string[]>([]);
   // Giving intake times means being reminded at them, unless said otherwise.
@@ -224,7 +226,7 @@ export default function Add() {
   const submit = () => void save(added.length > 0);
 
   // Leaving asks only once something was chosen or typed beyond the defaults.
-  const dirty = useDirty(type ? { f: defaults(type), times: [], for: '' } : {}, type ? { f, times, for: forTag?.id ?? '' } : {});
+  const dirty = useDirty(type ? { f: defaults(type), times: [], for: firstFor?.id ?? '' } : {}, type ? { f, times, for: forTag?.id ?? '' } : {});
   const { leave, dialog } = useLeaveGuard(dirty);
   // A new item: Save is on as soon as the required fields are valid.
   const filled =

@@ -1,4 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { PersonSwitch, useShowName } from '@/components/People';
+import { tfor } from '@/lib/forText';
+import { isShown, reminderTag } from '@/lib/people';
+import { useShowFor } from '@/lib/showForStore';
 import { useMemo, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { RecheckCard } from '@/components/GlucosePanel';
@@ -68,7 +72,7 @@ function useLateSteps(): number {
 }
 
 function RemindersPanel() {
-  const list = useResolvedReminders();
+  const everyone = useResolvedReminders();
   const guest = !useSignedIn();
   const reminders = useReminders((s) => s.reminders);
   const dismissed = useReminders((s) => s.dismissed);
@@ -78,12 +82,16 @@ function RemindersPanel() {
   const entries = useDiabetes((s) => s.entries);
   const care = useCare((s) => s.care);
   const diabetes = useHasDiabetes();
+  // One person's reminders only, when chosen on the switch (as on Stock and Lists). Today never is.
+  const show = useShowFor();
+  const showName = useShowName(show);
+  const list = useMemo(() => everyone.filter((r) => isShown(show, reminderTag(r, items))), [everyone, show, items]);
 
   const asks = useFirstOffer(list);
   const [dating, setDating] = useState<Preset | null>(null);
   const off = useMemo(
-    () => reminders.filter((r) => !r.enabled).map((r) => resolve(r, { items, entries, pump })),
-    [reminders, items, entries, pump],
+    () => reminders.filter((r) => !r.enabled && isShown(show, reminderTag(r, items))).map((r) => resolve(r, { items, entries, pump })),
+    [reminders, items, entries, pump, show],
   );
 
   const suggestions = useMemo<Suggestion[]>(() => {
@@ -126,6 +134,8 @@ function RemindersPanel() {
 
   return (
     <View style={{ gap: space.lg }}>
+      {reminders.length > 0 ? <PersonSwitch /> : null}
+      {reminders.length > 0 && !list.length && !off.length ? <Muted>{tfor.nothingFor(showName)}</Muted> : null}
       {list.length > 0 && <NoRing list={list} many />}
 
       {reminders.length === 0 && suggestions.length === 0 && (

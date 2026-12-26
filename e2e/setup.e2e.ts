@@ -8,7 +8,7 @@ test.use({ skipSetup: false, contextOptions: { reducedMotion: 'reduce' } });
 /** From the first screen to "what matters to you", without playing. */
 async function skimTour(page: Page) {
   await button(page, "C’est parti").tap();
-  for (let i = 0; i < 6; i++) await button(page, 'Suivant').tap();
+  for (let i = 0; i < 7; i++) await button(page, 'Suivant').tap();
   // Signed in (the tests' default): the account step only says so.
   await expect(page.getByTestId('tour-signed-in')).toBeVisible();
   await button(page, 'Suivant').tap();
@@ -23,6 +23,9 @@ test('first start: the loader gives way to the tour, and its buttons work', asyn
   await expect(page.getByTestId('stage')).toBeVisible();
 
   await button(page, "C’est parti").tap();
+  // Who remeed is for: "Moi" unless said otherwise.
+  await expect(button(page, 'Moi')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Suivant').tap();
   // What they live with decides what comes next: the glucose screen for diabetes.
   await expect(page.getByText('Avec quoi vivez-vous ?')).toBeVisible();
   await button(page, 'Diabète').tap();
