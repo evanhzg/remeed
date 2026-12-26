@@ -31,7 +31,8 @@ export type ListSource = {
   clearSwap: (id: string) => void;
   edit: (id: string, patch: Fields) => void;
   /** `undo` is missing when what was added can't be taken back from here (a member never deletes). */
-  addTyped: (input: string, extra?: { cat?: string }) => { added: number; merged: ListItem[]; undo?: () => void };
+  /** `sent`: false once it is known not to have reached the list (the typed text goes back). */
+  addTyped: (input: string, extra?: { cat?: string }) => { added: number; merged: ListItem[]; undo?: () => void; sent?: Promise<boolean> };
   putAllBack: () => { count: number; undo: () => void };
   addMany: (texts: string[], cat?: string) => { added: number; undo?: () => void };
 };

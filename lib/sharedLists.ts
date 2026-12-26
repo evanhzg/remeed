@@ -8,7 +8,9 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { SHARED_LISTS_KEY } from './backup-format';
 import type { Role } from './circle';
-import { circlesIBelong, ownerRecords, writeRecord } from './circleApi';
+import { circlesIBelong, ownerRecords, type RecordChange, writeRecord } from './circleApi';
+import { tlx } from './listsText';
+import { useToast } from './toast';
 import { applyTyped, type List, type ListItem, makeEntry, PUT_BACK, remember, type Swap, takenPatch, ticked } from './lists';
 
 export type SharedOwner = { id: string; name: string; role: Role; lists: List[]; entries: ListItem[] };
@@ -100,17 +102,37 @@ export function forgetShared() {
   useSharedLists.setState({ ...empty(null), status: 'loading' });
 }
 
+/** A Realtime change worth reading the lists again for: a list or an entry, or one that doesn't say. */
+export function listChange(c: RecordChange): boolean {
+  const store = c.new?.store ?? c.old?.store;
+  return typeof store !== 'string' || store === 'list' || store === 'listItem';
+}
+
 /**
  * An editor writes one entry of `owner`'s list: shown at once, then sent (the server stamps the
- * time). Refused or unreachable, the server's copy is read again.
+ * time). Refused or unreachable, the entry goes back to what it was, on screen and in the copy,
+ * I am told it was not sent, and the server's copy is read again. A load already on its way, read
+ * before this change, is dropped.
  */
-export async function writeShared(me: string, owner: string, entry: ListItem): Promise<boolean> {
-  const put = (s: State) => s.owners.map((o) => (o.id !== owner ? o : { ...o, entries: o.entries.some((e) => e.id === entry.id) ? o.entries.map((e) => (e.id === entry.id ? entry : e)) : [...o.entries, entry] }));
-  useSharedLists.setState((s) => ({ owners: put(s) }));
+export async function writeShared(me: string, owner: string, entry: ListItem, before: ListItem | undefined): Promise<boolean> {
+  run++;
+  const swap = (s: State, from: ListItem | undefined, to: ListItem | undefined) =>
+    s.owners.map((o) => {
+      if (o.id !== owner) return o;
+      const rest = o.entries.filter((e) => e.id !== entry.id);
+      const was = o.entries.find((e) => e.id === entry.id);
+      // Put back only what this write put there: a later change stays.
+      if (from && was !== from) return o;
+      return { ...o, entries: to ? (was ? o.entries.map((e) => (e.id === entry.id ? to : e)) : [...o.entries, to]) : rest };
+    });
+  useSharedLists.setState((s) => ({ owners: swap(s, undefined, entry) }));
   try {
     await writeRecord(owner, 'listItem', entry.id, entry as unknown as Record<string, unknown>);
     return true;
-  } catch {
+  } catch (e) {
+    useSharedLists.setState((s) => ({ owners: swap(s, entry, before) }));
+    const refused = (e as { code?: string } | null)?.code === '42501';
+    useToast.getState().show({ text: refused ? tlx.notSentAccess : tlx.notSentOffline, action: tlx.ok, onUndo: () => undefined, group: 'not-sent' });
     await loadShared(me);
     return false;
   }
@@ -127,11 +149,13 @@ type Fields = Partial<Pick<ListItem, 'text' | 'qty' | 'unit'>>;
 export function sharedActions(me: string, owner: string, listId: string, capitalize = false) {
   const entries = () => useSharedLists.getState().owners.find((o) => o.id === owner)?.entries ?? [];
   const list = () => useSharedLists.getState().owners.find((o) => o.id === owner)?.lists.find((l) => l.id === listId);
-  const write = (e: ListItem) => void writeShared(me, owner, e);
+  const send = (e: ListItem) => writeShared(me, owner, e, entries().find((x) => x.id === e.id));
+  const write = (e: ListItem) => void send(e);
   const change = (id: string, patch: (e: ListItem) => Partial<ListItem>) => {
     const e = entries().find((x) => x.id === id);
     if (e) write({ ...e, ...patch(e), updatedAt: Date.now() });
   };
+  const all = (ps: Promise<boolean>[]) => Promise.all(ps).then((oks) => oks.every(Boolean));
   const make = (input: string, es: ListItem[], now: number, cat?: string) => {
     const l = list();
     return l ? makeEntry({ id: uid(), listId, kind: l.kind, input, now, entries: es, cats: l.cats, capitalize, extra: { ...(cat ? { cat } : {}), addedBy: me } }) : undefined;
@@ -147,9 +171,9 @@ export function sharedActions(me: string, owner: string, listId: string, capital
     addTyped: (input: string, extra?: { cat?: string }) => {
       const now = Date.now();
       const r = applyTyped(entries(), listId, list()?.kind, input, extra?.cat, (part, es) => make(part, es, now, extra?.cat));
-      for (const e of [...r.added, ...r.merged.map((m) => ({ ...m.after, updatedAt: now }))]) write(e);
+      const sent = all([...r.added, ...r.merged.map((m) => ({ ...m.after, updatedAt: now }))].map(send));
       const undo = r.added.length ? undefined : () => r.merged.forEach((m) => write({ ...m.before, updatedAt: Date.now() }));
-      return { added: r.added.length, merged: r.merged.map((m) => m.after), undo };
+      return { added: r.added.length, merged: r.merged.map((m) => m.after), undo, sent };
     },
     putAllBack: () => {
       const was = ticked(entries(), listId);

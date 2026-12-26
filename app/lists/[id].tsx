@@ -74,8 +74,8 @@ function SharedList({ me, owner, id, add }: { me?: string; owner: string; id: st
   const ready = useSharedListsReady();
   const status = useSharedLists((s) => s.status);
   const src = useSharedListSource(me, owner, id);
-  if (!ready || (!src && status === 'loading')) return null;
   if (!me) return <Missing text={tcircle.signInFirst} />;
+  if (!ready || (!src && status === 'loading')) return null;
   if (!src) return <Missing text={tlx.notShared} />;
   return <ListBody src={src} add={add} />;
 }
@@ -104,7 +104,9 @@ function ListBody({ src, add }: { src: ListSource; add?: string }) {
 
   const todo = list.kind === 'todo';
   const submit = (text: string) => {
-    const { added, merged, undo } = src.addTyped(text, scope ? { cat: scope } : undefined);
+    const { added, merged, undo, sent } = src.addTyped(text, scope ? { cat: scope } : undefined);
+    // Not sent: what was typed comes back, unless something new was typed meanwhile.
+    void sent?.then((ok) => ok || setTyped((now) => (now.trim() ? now : text)));
     // Several rows from one line, or a row that grew: said, and taken back in one tap.
     const last = merged[merged.length - 1];
     if (undo && added + merged.length > 1) undoable(tlx.addedMany(added + merged.length), undo);

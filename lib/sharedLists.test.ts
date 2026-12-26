@@ -7,6 +7,8 @@ const api = vi.hoisted(() => ({
   recs: {} as Record<string, { store: string; id: string; data: unknown }[]>,
   down: false,
   refuse: false,
+  /** Holds the next owner read until released. */
+  gate: null as Promise<void> | null,
   written: [] as { owner: string; id: string; data: Record<string, unknown> }[],
 }));
 vi.mock('./circleApi', () => ({
@@ -16,15 +18,20 @@ vi.mock('./circleApi', () => ({
   },
   ownerRecords: async (owner: string) => {
     if (api.down) throw new Error('offline');
-    return api.recs[owner] ?? [];
+    const answer = structuredClone(api.recs[owner] ?? []);
+    if (api.gate) await api.gate;
+    return answer;
   },
   writeRecord: async (owner: string, _store: string, id: string, data: Record<string, unknown>) => {
-    if (api.refuse) throw new Error('refused');
+    if (api.down) throw new TypeError('Failed to fetch');
+    if (api.refuse) throw { code: '42501', message: 'new row violates row-level security policy' };
     api.written.push({ owner, id, data });
   },
 }));
-const { forgetShared, loadShared, openable, ownersFor, quickGroceries, sharedActions, sharedHistory, useSharedLists } = await import('./sharedLists');
+const { forgetShared, listChange, loadShared, openable, ownersFor, quickGroceries, sharedActions, sharedHistory, useSharedLists } = await import('./sharedLists');
 const { useLists } = await import('./listsStore');
+const { useToast } = await import('./toast');
+const { tlx } = await import('./listsText');
 
 const ME = 'u-manon';
 const LUCAS = 'u-lucas';
@@ -41,6 +48,8 @@ beforeEach(() => {
   api.recs = { [LUCAS]: [rec('list', list('l')), rec('list', list('w', { kind: 'workout' })), rec('listItem', entry('Lait')), rec('listItem', entry('Pain', { done: true, doneAt: 5, doneBy: LUCAS }))] };
   api.down = false;
   api.refuse = false;
+  api.gate = null;
+  useToast.getState().hide();
   api.written = [];
 });
 
@@ -124,13 +133,56 @@ describe('an editor on a shared list', () => {
     expect(theirs().find((e) => e.id === 'Pain')).toMatchObject({ done: true, doneBy: LUCAS });
   });
 
-  it('reads the owner’s copy again when a change is refused', async () => {
+  it('reads the owner’s copy again when a change is refused, and says so', async () => {
     api.refuse = true;
     sharedActions(ME, LUCAS, 'l').tick('Lait');
     expect(theirs().find((e) => e.id === 'Lait')?.done).toBe(true);
     await flush();
     await flush();
     expect(theirs().find((e) => e.id === 'Lait')?.done).toBe(false);
+    expect(useToast.getState().toast?.text).toBe(tlx.notSentAccess);
+  });
+
+  it('offline, a change that never left is undone on screen and in the saved copy, and I am told', async () => {
+    api.down = true;
+    const act = sharedActions(ME, LUCAS, 'l');
+    act.tick('Lait');
+    expect(theirs().find((e) => e.id === 'Lait')?.done).toBe(true);
+    const { sent } = act.addTyped('beurre');
+    expect(theirs().some((e) => e.text === 'beurre')).toBe(true);
+    expect(await sent).toBe(false);
+    await flush();
+    expect(theirs().find((e) => e.id === 'Lait')?.done).toBe(false);
+    expect(theirs().some((e) => e.text === 'beurre')).toBe(false);
+    expect(useSharedLists.getState().status).toBe('offline');
+    // What is saved on the phone is the server's copy, not what failed.
+    const saved = (useSharedLists.persist.getOptions().partialize!(useSharedLists.getState()) as { owners: { entries: ListItem[] }[] }).owners[0].entries;
+    expect(saved.find((e) => e.id === 'Lait')?.done).toBe(false);
+    expect(useToast.getState().toast?.text).toBe(tlx.notSentOffline);
+    expect(api.written).toEqual([]);
+  });
+
+  it('a load already on its way, read before a tick, never takes the tick back', async () => {
+    let release = () => undefined as void;
+    api.gate = new Promise<void>((r) => (release = r));
+    const loading = loadShared(ME);
+    await flush();
+    api.gate = null;
+    sharedActions(ME, LUCAS, 'l').tick('Lait');
+    await flush();
+    release();
+    await loading;
+    expect(theirs().find((e) => e.id === 'Lait')?.done).toBe(true);
+  });
+});
+
+describe('Realtime', () => {
+  it('reads the lists again only for a list or an entry, or a change that doesn’t say', () => {
+    expect(listChange({ new: { store: 'listItem' } })).toBe(true);
+    expect(listChange({ old: { store: 'list' } })).toBe(true);
+    expect(listChange({})).toBe(true);
+    expect(listChange({ new: { store: 'glucose' } })).toBe(false);
+    expect(listChange({ new: { store: 'meal' }, old: { store: 'meal' } })).toBe(false);
   });
 });
 

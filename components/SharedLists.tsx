@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { watchOwner } from '@/lib/circleApi';
-import { loadShared, ownersFor, useSharedLists } from '@/lib/sharedLists';
+import { listChange, loadShared, ownersFor, useSharedLists } from '@/lib/sharedLists';
 
 /* One Realtime channel per owner, however many screens show their lists (Plan → Lists and a list behind it). */
 const watched = new Map<string, { users: number; stop: () => void }>();
@@ -15,7 +15,9 @@ function watch(me: string, owner: string): () => void {
       users: 1,
       stop: watchOwner(
         owner,
-        () => {
+        (c) => {
+          // Their readings, meals or medicines change often: only lists matter here.
+          if (!listChange(c)) return;
           clearTimeout(timer);
           timer = setTimeout(() => void loadShared(me), 800);
         },
