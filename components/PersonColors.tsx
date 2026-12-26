@@ -27,9 +27,9 @@ const off: PersonColorsValue = { active: false, colorOf: () => undefined, people
 export const PersonColorsContext = createContext<PersonColorsValue>(off);
 export const usePersonColorsContext = () => useContext(PersonColorsContext);
 
-/* Profiles are read once per person and kept for the session. */
+/* Profiles are read once per person and kept for the session (shared goals and lists). */
 const cache = new Map<string, Promise<Profile | null>>();
-function profileOf(id: string): Promise<Profile | null> {
+export function profileOf(id: string): Promise<Profile | null> {
   if (!cache.has(id)) {
     cache.set(
       id,

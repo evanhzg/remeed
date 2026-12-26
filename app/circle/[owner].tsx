@@ -368,7 +368,7 @@ function Lists({ name, owner, me, share, lists, entries, write }: { name: string
                     accessibilityState={{ checked: e.done }}
                     onPress={() => {
                       const now = Date.now();
-                      void write('listItem', e.id, { ...e, ...(e.done ? PUT_BACK : takenPatch(now)), home: e.home, updatedAt: now });
+                      void write('listItem', e.id, { ...e, ...(e.done ? PUT_BACK : takenPatch(now, undefined, me)), home: e.home, updatedAt: now });
                     }}
                     style={swap ? undefined : { flex: 1, justifyContent: 'flex-start' }}
                   />

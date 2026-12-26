@@ -11,11 +11,14 @@ import { Body, Button, Eyebrow, Field, Icon, Mono, Muted, pressedState, Row, Sav
 import { radius, size, space } from '@/constants/theme';
 import { parseEuros, typedEuros } from '@/lib/costs';
 import { euros } from '@/lib/costsText';
+import { PersonLine, useListPeopleContext } from '@/components/ListPeople';
+import { doneWhen } from '@/lib/dates';
 import { tlx } from '@/lib/listsText';
 import type { Item } from '@/lib/predict';
 import { IconField, ItemIcon } from '@/components/ItemIcon';
 import { defaultIcon } from '@/lib/icons';
 import { tic } from '@/lib/iconsText';
+import type { ListPerson } from '@/lib/listPeople';
 import { linePrice, type ListItem, qtyLabel, restockBoxes, restockQty, subFor, type Swap, swapOf } from '@/lib/lists';
 import { useLists } from '@/lib/listsStore';
 import { qtyInc } from '@/lib/steps';
@@ -49,7 +52,8 @@ export function ListEntryRow({ entry, siblings, n, icons, last }: Props) {
   const taken = entry.done || home;
   const swap = swapOf(entry);
   const sub = home ? c.ink2 : c.muted;
-  const name = home ? `${entry.text}, ${th.label}` : swap ? `${entry.text}, ${tk.kinds[swap.kind]}${colon} ${swap.text}` : entry.text;
+  const who = useWho(entry, todo);
+  const name = [home ? `${entry.text}, ${th.label}` : swap ? `${entry.text}, ${tk.kinds[swap.kind]}${colon} ${swap.text}` : entry.text, who.text].filter(Boolean).join(', ');
 
   const take = (picked?: Swap) => {
     setAsking(false);
@@ -72,6 +76,7 @@ export function ListEntryRow({ entry, siblings, n, icons, last }: Props) {
       ) : null}
       {entry.price !== undefined && entry.qty !== undefined && !entry.unit ? <Mono style={{ color: sub, fontSize: 13 }}>{tlx.each(euros(entry.price))}</Mono> : null}
       {entry.note ? <Mono style={{ color: sub, fontSize: 13 }}>{entry.note}</Mono> : null}
+      {who.text ? <PersonLine person={who.person} text={who.text} testID={entry.done ? 'taken-by' : 'added-by'} /> : null}
     </View>
   );
   const icon = entry.icon ?? (icons ? defaultIcon(entry.text) : undefined);
@@ -112,7 +117,7 @@ export function ListEntryRow({ entry, siblings, n, icons, last }: Props) {
         <Row style={{ gap: space.xs }}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={tk.edit([entry.text, qty, entry.note].filter(Boolean).join(', '))}
+            accessibilityLabel={tk.edit([entry.text, qty, entry.note, who.text].filter(Boolean).join(', '))}
             aria-expanded={editing}
             onPress={() => setEditing(!editing)}
             style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingVertical: space.sm }}>
@@ -167,6 +172,7 @@ export function ListEntryTile({ entry, siblings, icons }: Props) {
   const price = linePrice(entry);
   const icon = entry.icon ?? (icons ? defaultIcon(entry.text) : undefined);
   const more = [qty, entry.brand, entry.variant, entry.note].filter(Boolean).join(' · ');
+  const who = useWho(entry, todo);
   const take = (picked?: Swap) => {
     setAsking(false);
     haptic();
@@ -178,7 +184,7 @@ export function ListEntryTile({ entry, siblings, icons }: Props) {
         accessibilityRole="checkbox"
         accessibilityState={{ checked: false }}
         aria-checked={false}
-        accessibilityLabel={entry.text}
+        accessibilityLabel={[entry.text, who.text].filter(Boolean).join(', ')}
         onPress={() => take()}
         onLongPress={todo ? undefined : () => setAsking(true)}
         style={({ pressed }) => [
@@ -190,6 +196,7 @@ export function ListEntryTile({ entry, siblings, icons }: Props) {
         </View>
         <Body numberOfLines={3} style={{ fontSize: 14, lineHeight: 18 }}>{entry.text}</Body>
         {more ? <Mono numberOfLines={2} style={{ color: c.muted, fontSize: 13 }}>{more}</Mono> : null}
+        {who.text ? <PersonLine person={who.person} text={who.text} testID="added-by" /> : null}
         {price !== undefined ? <Mono testID="entry-price" style={{ color: c.muted, fontSize: 13 }}>{euros(price)}</Mono> : null}
       </Pressable>
       <Pressable
@@ -204,6 +211,23 @@ export function ListEntryTile({ entry, siblings, icons }: Props) {
       {asking && <SwapSheet entry={entry} onClose={() => setAsking(false)} onTake={take} />}
     </View>
   );
+}
+
+/**
+ * On a list someone else sees: who added it, while it is to get ("added by Manon", never oneself),
+ * and who took it and when, once ticked ("taken by Lucas · 18:02"; one's own: "taken · 18:02").
+ */
+function useWho(entry: ListItem, todo: boolean): { person?: ListPerson; text: string } {
+  const people = useListPeopleContext();
+  if (!people.active) return { text: '' };
+  if (entry.done) {
+    if (!entry.doneBy || !entry.doneAt) return { text: '' };
+    const person = people.other(entry.doneBy);
+    return { person, text: tlx.takenBy(person?.name, doneWhen(entry.doneAt), todo) };
+  }
+  // Only while it is to get: at home, nobody has to fetch it.
+  const person = entry.home ? undefined : people.other(entry.addedBy);
+  return person ? { person, text: tlx.addedBy(person.name, todo) } : { text: '' };
 }
 
 /** "+N en stock" after ticking a stock item, N adjustable. */

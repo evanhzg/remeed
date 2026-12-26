@@ -48,6 +48,8 @@ export type ListItem = {
   variant?: string;
   done: boolean;
   doneAt?: number;
+  /** Who ticked it (an account id, 'me' signed out); cleared when it is put back. Set by the app, like a goal step's. */
+  doneBy?: string;
   /** Already owned at home: no need to buy it. */
   home?: boolean;
   /** Taken, but not quite what was written. Only meaningful while ticked. */
@@ -356,14 +358,19 @@ export function sections(all: ListItem[], listId: string): { toBuy: ListItem[]; 
   return { toBuy: open, taken: [...done, ...home] };
 }
 
-/** Ticks an entry, with what was taken instead if it differs. */
-export function takenPatch(now: number, swap?: Swap): Partial<ListItem> {
+/** Ticks an entry, with what was taken instead if it differs, and who took it. */
+export function takenPatch(now: number, swap?: Swap, by?: string): Partial<ListItem> {
   const text = swap?.text.trim();
-  return { done: true, doneAt: now, swap: swap && text ? { kind: swap.kind, text } : undefined };
+  return { done: true, doneAt: now, doneBy: by, swap: swap && text ? { kind: swap.kind, text } : undefined };
 }
 
 /** Back to buy, from ticked or from at home. */
-export const PUT_BACK: Partial<ListItem> = { done: false, doneAt: undefined, home: false, swap: undefined };
+export const PUT_BACK: Partial<ListItem> = { done: false, doneAt: undefined, doneBy: undefined, home: false, swap: undefined };
+
+/** What "Put all back to get" changes: every ticked entry, with what it was. Entries at home stay at home. */
+export function ticked(all: ListItem[], listId: string): ListItem[] {
+  return all.filter((e) => e.listId === listId && e.done && !e.session);
+}
 
 /* ---------- Suggestions ---------- */
 
@@ -385,6 +392,18 @@ export function suggest(history: string[], open: Pick<ListItem, 'text'>[], typed
       return !taken.has(k) && (!q || k.startsWith(q) || k.includes(` ${q}`));
     })
     .slice(0, max);
+}
+
+/** How many the "See all" sheet would offer: once the chips can't show them all. */
+export const USUAL_CHIPS = 8;
+
+/**
+ * Everything this list has had and doesn't have now, latest first, for the "See all" sheet; what
+ * the last "Clear ticked" took away comes ticked, so last week's shop is one tap.
+ */
+export function usualItems(history: string[], onList: Pick<ListItem, 'text'>[], cleared: string[] = []): { text: string; checked: boolean }[] {
+  const again = new Set(cleared.map(normalize));
+  return suggest(history, onList, '', HISTORY_MAX).map((text) => ({ text, checked: again.has(normalize(text)) }));
 }
 
 /* ---------- Stock link ---------- */
