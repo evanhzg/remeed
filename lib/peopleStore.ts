@@ -11,7 +11,7 @@ type State = {
   people: People | null;
   /** The new person's id, or null when the name is empty or the list full. */
   add: (v: { name: string; kind: Person['kind']; color?: string }) => string | null;
-  change: (id: string, patch: Partial<Pick<Person, 'name' | 'color' | 'kind' | 'conditions'>>) => void;
+  change: (id: string, patch: Partial<Pick<Person, 'name' | 'color' | 'kind' | 'conditions' | 'card'>>) => void;
   /** Their things stay, without the tag. */
   remove: (id: string) => void;
   renameMain: (name: string) => void;

@@ -1,6 +1,14 @@
 import { type Href, router } from 'expo-router';
+import { shareText } from '@/lib/share';
+import { PersonChoice } from '@/components/People';
+import { Checkbox } from '@/components/Tutors';
+import { tfor } from '@/lib/forText';
+import { leftOf } from '@/lib/leftText';
+import { livePeople } from '@/lib/people';
+import { usePeople } from '@/lib/peopleStore';
+import type { Item } from '@/lib/predict';
 import { useState } from 'react';
-import { Platform, Share } from 'react-native';
+import { View } from 'react-native';
 import { Chip } from '@/components/diabetes';
 import { Body, Button, Card, goBack, Icon, Muted, PageHeader, Row, Screen, usePalette } from '@/components/ui';
 import { space } from '@/constants/theme';
@@ -20,22 +28,7 @@ import { useStore } from '@/lib/store';
 
 const PERIODS = [14, 30, 90];
 
-async function send(text: string): Promise<boolean> {
-  if (Platform.OS !== 'web') {
-    await Share.share({ message: text });
-    return false;
-  }
-  if (navigator.share) {
-    try {
-      await navigator.share({ title: tca.report, text });
-      return false;
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') return false;
-    }
-  }
-  await navigator.clipboard?.writeText(text);
-  return !!navigator.clipboard;
-}
+const send = (text: string) => shareText(tca.report, text);
 
 /** What to show or send before an appointment: read it first, then share it. */
 export default function Report() {
@@ -50,16 +43,30 @@ export default function Report() {
   const [days, setDays] = useState(30);
   const [notes, setNotes] = useState(false);
   const [copied, setCopied] = useState(false);
+  // Whose summary (R081): the main person's, or someone looked after with their own treatments.
+  const people = usePeople((s) => s.people);
+  const [who, setWho] = useState('main');
+  const owner = livePeople(people).find((p) => p.id === who);
+  // Lines left out of what is sent, and "what's left" added to each.
+  const [off, setOff] = useState<string[]>([]);
+  const [left, setLeft] = useState(false);
+  const entries = useDiabetes((s) => s.entries);
+  const moves = useStore((s) => s.moves);
   if (!ready) return null;
 
-  const g = diabetes ? stats(glucose, days, settings, new Date()) : null;
+  const now = Date.now();
+  const mine = items.filter((i) => ['medication', 'insulin'].includes(typeOf(i)) && (owner ? i.for?.id === owner.id : !i.for));
+  const lineOf = (i: Item) => (left ? `${treatmentLine(i)} (${leftOf(i, entries, moves, now)})` : treatmentLine(i));
+  // The glucose and check-in parts are the main person's only.
+  const g = diabetes && !owner ? stats(glucose, days, settings, new Date()) : null;
   const text = report({
-    care,
-    tracks,
+    care: owner ? { ...EMPTY_CARE, conditions: owner.kind === 'pet' ? [] : (owner.conditions ?? []) } : care,
+    tracks: owner ? [] : tracks,
     days,
-    now: Date.now(),
-    notes,
-    treatments: items.filter((i) => ['medication', 'insulin'].includes(typeOf(i))).map(treatmentLine),
+    now,
+    notes: notes && !owner,
+    who: owner ? tfor.forOf(owner.name) : undefined,
+    treatments: mine.filter((i) => !off.includes(i.id)).map(lineOf),
     glucose: g?.count
       ? [
           `${t.average} ${num(formatGlucose(g.avg!, settings.unit))} ${settings.unit}`,
@@ -74,13 +81,23 @@ export default function Report() {
   return (
     <Screen>
       <PageHeader title={tca.report} onClose={() => goBack('/follow' as Href)} />
+      <PersonChoice value={owner ? who : 'main'} onChange={(k) => { setWho(k); setOff([]); setCopied(false); }} label={tfor.whoseReport} />
       <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
         {PERIODS.map((p) => (
           <Chip key={p} label={tca.period(p)} on={p === days} onPress={() => { setDays(p); setCopied(false); }} />
         ))}
-        {tracks.some((x) => x.kind === 'check' && x.note) ? <Chip label={tca.reportNotes} on={notes} onPress={() => { setNotes(!notes); setCopied(false); }} /> : null}
+        {mine.length ? <Chip label={tfor.left} on={left} onPress={() => { setLeft(!left); setCopied(false); }} /> : null}
+        {!owner && tracks.some((x) => x.kind === 'check' && x.note) ? <Chip label={tca.reportNotes} on={notes} onPress={() => { setNotes(!notes); setCopied(false); }} /> : null}
       </Row>
-      {diabetes ? <Button variant="soft" icon="pulse-outline" label={tagp.open} onPress={() => router.push('/glucose-report' as Href)} /> : null}
+      {mine.length ? (
+        <View testID="report-lines" role="group" aria-label={tfor.lines} style={{ gap: space.xs }}>
+          <Muted>{tfor.lines}</Muted>
+          {mine.map((i) => (
+            <Checkbox key={i.id} label={lineOf(i)} on={!off.includes(i.id)} onChange={(on) => { setOff(on ? off.filter((x) => x !== i.id) : [...off, i.id]); setCopied(false); }} />
+          ))}
+        </View>
+      ) : null}
+      {diabetes && !owner ? <Button variant="soft" icon="pulse-outline" label={tagp.open} onPress={() => router.push('/glucose-report' as Href)} /> : null}
       <Button icon="share-outline" label={tca.send} onPress={() => void send(text).then(setCopied, () => setCopied(false))} />
       <Button variant="ghost" icon="medkit-outline" label={tvi.all} onPress={() => router.push('/visits' as Href)} />
       {copied ? (

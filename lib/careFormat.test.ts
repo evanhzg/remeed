@@ -45,6 +45,9 @@ describe('the summary for the doctor', () => {
     expect(text).toContain('Metoprolol');
     expect(text).not.toContain('A long day');
     const withNotes = report({ ...input, notes: true });
+    // Someone looked after: their name under the title.
+    expect(report({ ...input, who: 'For Mamie' }).split('\n')[1]).toBe('For Mamie');
+    expect(text.split('\n')[1]).not.toBe('For Mamie');
     expect(withNotes).toContain('A long day');
     expect(withNotes).not.toContain('Too old');
   });

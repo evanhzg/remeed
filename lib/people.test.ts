@@ -160,3 +160,34 @@ describe('the switch: whose things are shown', () => {
     expect(isListShown('pnoah', { kind: 'groceries', for: { id: 'other' } })).toBe(false);
   });
 });
+
+describe('a person\'s emergency card', () => {
+  const base = { main: { name: '', at: 0 }, list: [] };
+  const card = { name: 'Mamie', allergies: 'Pénicilline', blood: 'O+', meds: ['d'], people: [{ name: 'Paul', phone: '0600000000' }] };
+
+  it('is kept with them, and a pet\'s has no blood group', () => {
+    const p = cleanPeople({ ...base, list: [{ id: 'pm', name: 'Mamie', color: PERSON_PALETTE[0], kind: 'person', at: 1, card }, { id: 'pf', name: 'Filou', color: PERSON_PALETTE[1], kind: 'pet', at: 1, card: { ...card, name: 'Filou' } }] })!;
+    expect(p.list[0].card).toMatchObject({ allergies: 'Pénicilline', blood: 'O+', meds: ['d'] });
+    expect(p.list[1].card?.blood).toBeUndefined();
+    expect(p.list[1].card?.name).toBe('Filou');
+  });
+
+  it('a blank one is not kept', () => {
+    const p = cleanPeople({ ...base, list: [{ id: 'pm', name: 'Mamie', color: PERSON_PALETTE[0], kind: 'person', at: 1, card: { meds: [], people: [] } }] })!;
+    expect(p.list[0].card).toBeUndefined();
+  });
+
+  it('an older app\'s copy without the card, at the same time, doesn\'t take it away', () => {
+    const mine = cleanPeople({ ...base, list: [{ id: 'pm', name: 'Mamie', color: PERSON_PALETTE[0], kind: 'person', at: 5, card }] })!;
+    const stripped = cleanPeople({ ...base, list: [{ id: 'pm', name: 'Mamie', color: PERSON_PALETTE[0], kind: 'person', at: 5 }] })!;
+    expect(mergePeople(stripped, mine)!.list[0].card).toBeDefined();
+    expect(mergePeople(mine, stripped)!.list[0].card).toBeDefined();
+  });
+
+  it('changing it is a change of the person', () => {
+    const p = cleanPeople({ ...base, list: [{ id: 'pm', name: 'Mamie', color: PERSON_PALETTE[0], kind: 'person', at: 5 }] })!;
+    const next = changePerson(p, 'pm', { card: { ...card, meds: [] } }, 10);
+    expect(next.list[0]).toMatchObject({ at: 10, card: { allergies: 'Pénicilline' } });
+  });
+});
+

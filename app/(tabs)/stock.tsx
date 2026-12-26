@@ -1,4 +1,7 @@
 import { type Href, router, useLocalSearchParams } from 'expo-router';
+import { usePeople } from '@/lib/peopleStore';
+import { shareText } from '@/lib/share';
+import { stockText } from '@/lib/stockShare';
 import { PersonSwitch, useShowName } from '@/components/People';
 import { tfor } from '@/lib/forText';
 import { isShown } from '@/lib/people';
@@ -56,6 +59,8 @@ function MyStock({ sides }: { sides: ReactNode }) {
   // One person's things only, when chosen on the switch (Plan and Lists follow the same choice).
   const show = useShowFor();
   const showName = useShowName(show);
+  const mainSet = usePeople((p) => !!p.people?.main.name);
+  const [shared, setShared] = useState(false);
   const items = useMemo(() => everyone.filter((i) => isShown(show, i.for)), [everyone, show]);
   const entries = useDiabetes((s) => s.entries);
   const moves = useStore((s) => s.moves);
@@ -110,11 +115,14 @@ function MyStock({ sides }: { sides: ReactNode }) {
                 <Button compact variant="soft" icon="add" label={t.add} onPress={() => router.push('/add')} />
               </Row>
             </Row>
-            {items.some((i) => listKindFor(typeOf(i), i.name) === 'pharmacy') ? (
-              <Row>
+            <Row style={{ flexWrap: 'wrap', gap: space.sm }}>
+              {items.some((i) => listKindFor(typeOf(i), i.name) === 'pharmacy') ? (
                 <Button compact variant="ghost" icon="receipt-outline" label={trx.title} onPress={() => router.push('/prescriptions' as Href)} />
-              </Row>
-            ) : null}
+              ) : null}
+              {/* For someone with no account: what is left, until when, and what to buy, of what is shown. */}
+              <Button compact variant="ghost" icon="share-outline" label={tfor.shareStock} onPress={() => void shareText(tfor.shareStock, stockText({ items, entries, moves, now: Date.now(), who: show === 'all' || (show === 'main' && !mainSet) ? undefined : showName })).then(setShared, () => setShared(false))} />
+            </Row>
+            {shared ? <Muted role="status">{tfor.shared}</Muted> : null}
             {long ? <StockSearch value={query} onChange={setQuery} /> : null}
             {list && <SortChips value={sort} diabetes={diabetes} onChange={(k) => useNavPrefs.getState().setStockSort(k)} />}
             {q && !shown.length ? <Muted>{tsv.noMatch(q)}</Muted> : null}
